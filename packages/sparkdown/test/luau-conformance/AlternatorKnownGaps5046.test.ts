@@ -4,7 +4,7 @@ import { makeUnrecordedStoryFromSource, type RecordingContext } from "../runtime
 import { KEYWORDS } from "./alternatorSweep/alternators";
 import { CODE_BATCHES } from "./alternatorSweep/codePlaces";
 import { EXIT_BATCHES, REPORTED_CASES } from "./alternatorSweep/exits";
-import { HEAD_BATCHES } from "./alternatorSweep/headValues";
+import { HEAD_BATCHES, HEAD_REPORTED } from "./alternatorSweep/headValues";
 import { idOf, KNOWN_GAPS, sweptCases, ticketsOf, type SweptCase } from "./alternatorSweep/knownGaps";
 import { compareAnswers, compareTranscripts } from "./alternatorSweep/playedSweep";
 import { reportedAs } from "./alternatorSweep/reports";
@@ -30,7 +30,7 @@ const CASES: readonly CheckedCase[] = [
   ...[...STORY_BATCHES, ...HEAD_BATCHES.storied]
     .flatMap((batch) => sweptCases(batch))
     .map(({ swept, ...id }) => ({ ...id, compare: (context: RecordingContext) => compareTranscripts([swept], context, makeUnrecordedStoryFromSource) })),
-  ...[...REPORTED_CASES, ...MISPLACED_CASES].map(({ keyword, place, name, script, expects }) => ({
+  ...[...REPORTED_CASES, ...HEAD_REPORTED, ...MISPLACED_CASES].map(({ keyword, place, name, script, expects }) => ({
     keyword,
     place,
     name,

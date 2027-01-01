@@ -1,6 +1,7 @@
 import { indented } from "./alternators";
-import { ONE_LINE, SEVERAL_LINES, type Form, type StoryBatch } from "./storySweep";
-import type { AnsweredBatch, Fragment } from "./sweep";
+import { ONE_LINE, SEVERAL_LINES, storyScript, type Form, type StoryBatch } from "./storySweep";
+import type { ReportedCase } from "./exits";
+import { answeredStory, type AnsweredBatch, type Fragment } from "./sweep";
 
 type Conditional = "match" | "plural";
 
@@ -67,6 +68,9 @@ const answered = (spelled: (value: string) => string, spelling: string): Answere
     })),
   );
 
+const storyLines = (form: Form, keyword: Conditional, value: string): string[] =>
+  form === ONE_LINE ? [oneLineOf(keyword, value, "yes", "no")] : [headed(keyword, value), ...indented(armsFor(keyword, "yes", "no").map((arm) => `| ${arm}`)), "end"];
+
 const storied = (spelled: (value: string) => string, spelling: string): StoryBatch[] =>
   CONDITIONALS.flatMap((keyword) =>
     [SEVERAL_LINES, ONE_LINE].map((form: Form): StoryBatch => ({
@@ -75,10 +79,7 @@ const storied = (spelled: (value: string) => string, spelling: string): StoryBat
       place: `the value of a \`${keyword}\`, ${form.name}`,
       cases: VALUES[keyword].map(({ name, value, chosen }) => ({
         name,
-        lines:
-          form === ONE_LINE
-            ? [oneLineOf(keyword, spelled(value), "yes", "no")]
-            : [headed(keyword, spelled(value)), ...indented(armsFor(keyword, "yes", "no").map((arm) => `| ${arm}`)), "end"],
+        lines: storyLines(form, keyword, spelled(value)),
         transcript: [chosen, "After 0."],
         errors: form.errorsUnder(keyword),
       })),
@@ -90,3 +91,22 @@ const WITHOUT = "without them";
 
 export const HEAD_CONTROLS = { answered: answered(bracketed, IN_BRACKETS), storied: storied(bracketed, IN_BRACKETS) };
 export const HEAD_BATCHES = { answered: answered(bare, WITHOUT), storied: storied(bare, WITHOUT) };
+
+const FUNCTION_VALUE = { name: "a function value", value: "function() return 1 end" };
+
+export const HEAD_REPORTED: readonly ReportedCase[] = [
+  ...PLACES.map(([place, write]) => ({
+    place: `the value of ${place} \`plural\``,
+    scriptOf: (value: string) => answeredStory([{ name: place, write: (index) => write("plural", value, index), answer: () => "" }]).script,
+  })),
+  ...[SEVERAL_LINES, ONE_LINE].map((form) => ({
+    place: `the value of a \`plural\`, ${form.name}`,
+    scriptOf: (value: string) => storyScript([{ name: value, lines: storyLines(form, "plural", value), transcript: [], errors: [] }]),
+  })),
+].map(({ place, scriptOf }) => ({
+  name: FUNCTION_VALUE.name,
+  keyword: "plural",
+  place,
+  script: scriptOf(FUNCTION_VALUE.value),
+  expects: { kind: "the errors of", script: scriptOf(bracketed(FUNCTION_VALUE.value)) },
+}));

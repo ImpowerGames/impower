@@ -51,8 +51,10 @@ interface Batch<Case extends { readonly name: string }> {
 export const sweptCases = <Case extends { readonly name: string }>({ keyword, place, cases }: Batch<Case>): (SweptCase & { readonly swept: Case })[] =>
   cases.map((swept) => ({ keyword, place, name: swept.name, swept }));
 
-export const withoutGaps = <Case extends { readonly name: string }, Swept extends Batch<Case>>(batches: readonly Swept[]): [name: string, batch: Swept][] =>
+export const withTitles = <Swept extends Batch<{ readonly name: string }>>(batches: readonly Swept[]): [title: string, batch: Swept][] =>
   batches
-    .map((batch) => ({ ...batch, cases: batch.cases.filter(({ name }) => ticketsOf({ ...batch, name }).length === 0) }))
     .filter(({ cases }) => cases.length > 0)
     .map((batch) => [`${batch.name}, ${batch.cases.length} case${batch.cases.length === 1 ? "" : "s"}`, batch]);
+
+export const withoutGaps = <Case extends { readonly name: string }, Swept extends Batch<Case>>(batches: readonly Swept[]): [title: string, batch: Swept][] =>
+  withTitles(batches.map((batch) => ({ ...batch, cases: batch.cases.filter(({ name }) => ticketsOf({ ...batch, name }).length === 0) })));

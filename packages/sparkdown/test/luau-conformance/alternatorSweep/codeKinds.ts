@@ -100,10 +100,10 @@ const SEMICOLONS = luau("statements that end with a semicolon", [
 const DECLARATIONS = luau("declarations a function's body takes", [
   ["const", "const a = 1", "a"],
   ["type", "type T = number local a: T = 1", "a"],
-  ["function", "function g() return 3 end", "g()"],
-  ["function with an attribute", "@native function g() return 3 end", "g()"],
-  ["function with an attribute list", "@[native] function g() return 3 end", "g()"],
-  ["function with both", "@native @[checked] function g() return 3 end", "g()"],
+  ["function", "function first() return 3 end", "first()"],
+  ["function with an attribute", "@native function second() return 4 end", "second()"],
+  ["function with an attribute list", "@[native] function third() return 5 end", "third()"],
+  ["function with both", "@native @[checked] function fourth() return 6 end", "fourth()"],
   ["function of a table", "local t = {} @[native] function t.g() return 3 end", "t.g()"],
   ["method of a table", "local t = { n = 3 } function t:g() return self.n end", "t:g()"],
 ]);

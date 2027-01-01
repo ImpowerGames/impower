@@ -62,38 +62,63 @@ const scriptOf = (fragments: readonly Fragment[]): string => {
   return [...declarationsFor(lines), ...lines].join("\n");
 };
 
-const answersIn = (fragments: readonly Fragment[], { output, options }: Shown): string[] => {
+interface Reading {
+  readonly answers: readonly string[];
+  readonly stray: readonly string[];
+}
+
+const readingOf = (fragments: readonly Fragment[], { output, options }: Shown): Reading => {
   const shown = new Map<number, string>();
+  const stray: string[] = [];
   const answering = fragments.flatMap(({ answer }, i) => (answer === undefined ? [] : [i]));
   for (const part of output.split(/^(?=V\d+\b|Answers )/m)) {
     const [, answers] = /^Answers (.*)\n$/.exec(part) ?? [];
     const [, index, answer] = /^V(\d+) (.*)\.\n$/.exec(part) ?? [];
+    const [, cut] = /^V(\d+)/.exec(part) ?? [];
     if (answers !== undefined) {
       answers.split("; ").forEach((text, at) => shown.set(answering[at]!, text));
     } else if (index !== undefined) {
       shown.set(Number(index), answer!);
+    } else if (cut !== undefined) {
+      shown.set(Number(cut), JSON.stringify(part));
     } else if (part !== "") {
-      shown.set(Number(/^V(\d+)/.exec(part)?.[1] ?? 0), JSON.stringify(part));
+      stray.push(part);
     }
   }
   for (const text of options) {
     const [, index, answer] = /^V(\d+) (.*)\.$/.exec(text) ?? [];
-    shown.set(Number(index ?? 0), answer ?? JSON.stringify(text));
+    if (index === undefined) {
+      stray.push(text);
+    } else {
+      shown.set(Number(index), answer!);
+    }
   }
-  return fragments.map((_fragment, i) => shown.get(i) ?? "nothing");
+  return { answers: fragments.map((_fragment, i) => shown.get(i) ?? "nothing"), stray };
 };
 
 export const answeredStory = (cases: readonly AnsweredCase[]): { script: string; read(shown: Shown): string[] } => {
   const fragments = cases.map((answered, i) => answered.write(i));
   return {
     script: scriptOf(fragments),
-    read: (shown) => answersIn(fragments, shown).map((answer, i) => `${cases[i]!.name} => ${answer}`),
+    read: (shown) => {
+      const { answers, stray } = readingOf(fragments, shown);
+      return [...answers.map((answer, i) => `${cases[i]!.name} => ${answer}`), ...stray.map((part) => `beside the answers => ${JSON.stringify(part)}`)];
+    },
   };
 };
 
 export const answersOf = (cases: readonly AnsweredCase[], luau: LuauVm): string[] => cases.map((answered) => `${answered.name} => ${answered.answer(luau)}`);
 
+const luauAnswers = new Map<string, string>();
+
 export const inLuau = (luau: LuauVm, body: readonly string[], shown: string): string => {
-  const { prints, error } = luau(["local function keep(v) return v end", "local function f()", ...body, "end", "local v = f()", `print(${shown})`].join("\n"));
-  return error ?? prints[0]!;
+  const script = ["local function keep(v) return v end", "local function f()", ...body, "end", "local v = f()", `print(${shown})`].join("\n");
+  const known = luauAnswers.get(script);
+  if (known !== undefined) {
+    return known;
+  }
+  const { prints, error } = luau(script);
+  const answer = error ?? prints[0]!;
+  luauAnswers.set(script, answer);
+  return answer;
 };

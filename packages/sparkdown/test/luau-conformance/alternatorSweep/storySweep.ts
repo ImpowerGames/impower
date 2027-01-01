@@ -1,7 +1,7 @@
 import type { StoryPart } from "../../../src/display/storyParts";
 import { coded } from "../../reportText";
 import { shownParts } from "../../runtime/runtimeRecordingHarness";
-import { armsOf, headOf, indented, KEYWORDS, oneLine, otherArm, overLines, passValue, playsInRandomOrder, runsFullList, type Keyword } from "./alternators";
+import { armsOf, headOf, indented, KEYWORDS, oneLine, otherArm, overLines, passValue, runsFullList, type Keyword } from "./alternators";
 import type { ExpectedReport, ReportedCase } from "./exits";
 import { declarationsFor } from "./sweep";
 
@@ -53,8 +53,10 @@ export const transcriptOf = (story: PlayedStory): string[] => {
   for (;;) {
     while (story.canContinue) {
       story.Continue();
-      const shown = [shownParts(story.currentParts).replace(/\n$/, ""), ...(story.currentTags ?? []).map((tag) => `#${tag}`)].join(" ");
-      if (shown !== "") transcript.push(shown);
+      const tags = (story.currentTags ?? []).map((tag) => `#${tag}`);
+      if (story.currentParts.length > 0 || tags.length > 0) {
+        transcript.push([shownParts(story.currentParts).replace(/\n$/, ""), ...tags].join(" "));
+      }
     }
     if (story.currentChoices.length === 0) return transcript;
     transcript.push(`? ${story.currentChoices.map((choice) => choice.text).join(" | ")}`);
@@ -146,7 +148,6 @@ interface LinesContent {
   readonly name: string;
   readonly lines: readonly string[];
   readonly shows: readonly string[];
-  readonly showsInBothArms?: readonly string[];
   readonly within?: "a loop" | "a menu";
 }
 
@@ -166,7 +167,6 @@ const LINES: readonly LinesContent[] = [
     lines: ["continue"],
     within: "a loop",
     shows: ["Row 1.", "Row 2.", "other", "Below 2.", AFTER],
-    showsInBothArms: ["Row 1.", "Row 2.", AFTER],
   },
   { name: "an option of a menu", lines: ["+ Pick", "  Picked."], within: "a menu", shows: ["? Pick", "Pick", "Picked.", AFTER] },
 ];
@@ -179,13 +179,13 @@ const placedIn = (within: LinesContent["within"], set: readonly string[]): reado
   return within === "a menu" ? ["choose", ...indented(set), "end"] : set;
 };
 
-const linesCase = ({ name, lines, shows, showsInBothArms, within }: LinesContent, keyword: Keyword): StoryCase => {
+const linesCase = ({ name, lines, shows, within }: LinesContent, keyword: Keyword): StoryCase => {
   const written = lines.join("\n  ");
   const other = within === "a menu" ? undefined : otherArm(keyword, written, "other");
   return {
     name,
     lines: placedIn(within, overLines(keyword, written, other, within === "a loop" ? passValue(keyword) : undefined)),
-    transcript: (playsInRandomOrder(keyword) && showsInBothArms) || shows,
+    transcript: shows,
     errors: [],
   };
 };

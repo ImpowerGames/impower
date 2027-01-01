@@ -13,5 +13,20 @@
     "cases": [
       "a function value"
     ]
+  },
+  {
+    "keywords": [
+      "plural"
+    ],
+    "places": [
+      "the value of a returned `plural`",
+      "the value of a function's `local` `plural`",
+      "the value of an `& local`'s `plural`",
+      "the value of a braced `plural`",
+      "the value of a choice's `plural`"
+    ],
+    "cases": [
+      "a function value"
+    ]
   }
 ]

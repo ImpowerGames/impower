@@ -6,7 +6,6 @@ interface CodePlace {
   readonly name: string;
   takes(kind: CodeKind): boolean;
   write(kind: CodeKind, keyword: Keyword, index: number): Fragment;
-  readonly asked?: (value: string) => string;
 }
 
 const spaced = (...parts: string[]) => parts.filter((part) => part !== "").join(" ");
@@ -50,7 +49,7 @@ const inScene = (
   name,
   takes,
   write: (kind, keyword, index) => ({
-    scene: [`& local v${index} = nil`, write(kind, keyword, `v${index}`)],
+    scene: [`& local v${index} = nil`, ...write(kind, keyword, `v${index}`).split("\n")],
     answer: readAs(kind, `v${index}`),
   }),
 });
@@ -88,7 +87,7 @@ const CODE_PLACES: readonly CodePlace[] = [
       `  ${kind.body}`,
       `  return ${kind.value}`,
       "end",
-      `if ${both(keyword, armOf(kind), "0")} == wanted() then`,
+      `if wanted() == ${both(keyword, armOf(kind), "0")} then`,
       "  return wanted()",
       "end",
       'return "another value"',
@@ -103,22 +102,16 @@ const CODE_PLACES: readonly CodePlace[] = [
   inScene("an arm of `& local`, before another arm", (kind, keyword, local) => `& local ${local} = ${both(keyword, armOf(kind), "0")}`),
   inScene("an arm of `& local`, in parentheses", (kind, keyword, local) => `& local ${local} = (${oneLine(keyword, armOf(kind))})`),
   inScene("an arm of a statement on an `&` line", (kind, keyword, local) => `& ${both(keyword, assigning(kind, local), `${local} = 0`)}`, onLine),
-  {
-    name: "an arm in a scene's `if` header",
-    takes: (kind) => onLine(kind) && endsInValue(kind),
-    asked: (value) => `if ${value} then "yes" else "no"`,
-    write: (kind, keyword, index) => ({
-      scene: [
-        `& local v${index} = nil`,
-        `if ${both(keyword, armOf(kind), "0")} then`,
-        `  & v${index} = "yes"`,
-        "else",
-        `  & v${index} = "no"`,
+  inScene(
+    "an arm in a scene's `if` header",
+    (kind, keyword, local) =>
+      [
+        `& local wanted_${local} = (function() ${spaced(kind.body, `return ${kind.value}`)} end)()`,
+        isText(kind) ? `if ${both(keyword, armOf(kind), "0")} == wanted_${local} then` : `if ${both(keyword, armOf(kind), "false")} then`,
+        `  & ${local} = wanted_${local}`,
         "end",
-      ],
-      answer: `v${index}`,
-    }),
-  },
+      ].join("\n"),
+  ),
   inText("an arm in braces", "text", (arm, keyword) => both(keyword, arm, "0")),
   inText("an arm of an arm in braces", "text", (arm, keyword) => both(keyword, both(keyword, arm, "0"), "0")),
   inText("an arm in a choice's text", "option", (arm, keyword) => both(keyword, arm, "0")),
@@ -133,12 +126,7 @@ const answering = (place: CodePlace, keyword: Keyword, { name, kinds }: KindGrou
     .map((kind) => ({
       name: kind.name,
       write: (index) => place.write(kind, keyword, index),
-      answer: (luau) => {
-        if (kind.answer !== undefined) {
-          return place.asked ? "yes" : kind.answer;
-        }
-        return inLuau(luau, [kind.body, `return ${kind.value}`], place.asked ? place.asked("v") : readAs(kind, "v"));
-      },
+      answer: (luau) => kind.answer ?? inLuau(luau, [kind.body, `return ${kind.value}`], readAs(kind, "v")),
     })),
 });
 
