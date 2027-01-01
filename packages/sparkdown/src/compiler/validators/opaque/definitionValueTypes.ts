@@ -57,7 +57,7 @@ import type { Range } from "../../types/diagnosticTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { ProgramDefinitions } from "./undeclaredProperties";
 import type { AssignedValueType } from "../tables/declarationExpectations";
-import { type ExpectedType, isTime, ITEM, knownDefinitionProperties, type KnownWrittenNames, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
+import { type ExpectedType, holdsZero, isTime, ITEM, knownDefinitionProperties, type KnownWrittenNames, type NamedIn, OPEN_KEY } from "../tables/definitionProperties";
 import { levelsAt, namesKey, takesAnyKey } from "../tables/heldDefinitions";
 import { holdsNumber, literalType, type StoreValue } from "./definitionAnnotationTypes";
 import { type DefinedTarget, definitionReading, type OpenAnnotation, type PlacedReading } from "./definitionReadings";
@@ -631,7 +631,7 @@ class DefinitionValues {
     if (!expected) return false;
     const { fields } = value;
     if (expected.written === "" && isList(value) && this.hasNamedFields(path)) {
-      if (this.hasItemsBesideNames(path)) return false;
+      if (this.hasItemsBesideNames(path, expected)) return false;
       if (!this.isReplaced(path)) this.add(valueOfType(this.places.locationOf(value), listType(fields)), this.wholeType(expected));
       return true;
     }
@@ -708,11 +708,10 @@ class DefinitionValues {
     return this.document.definitions.held.isReplaced(this.around.statement, this.target, path);
   }
 
-  private hasItemsBesideNames(path: readonly string[]): boolean {
+  private hasItemsBesideNames(path: readonly string[], { declaredIn, amended }: ExpectedType): boolean {
     const { type, name } = this.target;
     const { view } = this.document.definitions;
-    const { open, properties } = knownDefinitionProperties(view, type, name, path, true);
-    return !open && !properties.some(({ key }) => key === ITEM) && knownDefinitionProperties(view, type, name, [...path, ITEM], true).described;
+    return !knownDefinitionProperties(view, type, name, path, true).open && !holdsZero(view, type, { name: declaredIn, amended }, path) && knownDefinitionProperties(view, type, name, [...path, ITEM], true).described;
   }
 
   private hasNamedFields(path: readonly string[]): boolean {

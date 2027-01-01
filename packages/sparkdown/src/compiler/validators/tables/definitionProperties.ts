@@ -607,23 +607,30 @@ const isInTableItem = (types: PropertyTypes, type: string, block: NamedIn, path:
 
 const placedIn = ({ owner, amended = false }: KnownProperty): NamedIn => ({ name: owner.name ?? KIND_DEFAULTS, amended });
 
-const isOfItems = (read: ProjectReadView, type: string, name: string, property: KnownProperty, zero: KnownProperty): boolean => {
-  const chain = chainNames(read, type, name);
-  return chain.indexOf(placedIn(property).name) < chain.indexOf(placedIn(zero).name);
-};
+export const holdsZero = (read: ProjectReadView, type: string, { name, amended }: NamedIn, path: readonly string[]): boolean =>
+  valuesAt(valueWritten(read, type, name, amended), path).some((value) => !Array.isArray(value) && ownValue(value, ITEM) !== undefined);
+
+interface Side {
+  depth: number;
+  isZero: boolean;
+}
+
+const sideAt = (path: readonly string[], depth: number, isItemHere: boolean, property: KnownProperty | undefined): Side[] =>
+  isItemHere || (property && isItem(path, depth)) ? [{ depth, isZero: !isItemHere }] : [];
 
 interface Place {
   block: NamedIn;
   path: readonly string[];
   depth: number;
   isItem: boolean;
-  zero: KnownProperty | undefined;
+  sides: readonly Side[];
 }
 
-const propertyAt = (types: PropertyTypes, type: string, name: string, { properties }: KnownDefinitionProperties, { block, path, depth, isItem, zero }: Place): KnownProperty | "unsure" | undefined => {
+const propertyAt = (types: PropertyTypes, type: string, { properties }: KnownDefinitionProperties, { block, path, depth, isItem, sides }: Place): KnownProperty | "unsure" | undefined => {
+  const { read } = types;
   const property = properties.find(({ key }) => key === path[depth]);
-  if (property && !isItem) return zero && isOfItems(types.read, type, name, property, zero) ? "unsure" : property;
-  return (property && property.owner.name !== name) || hasTypedItem(types, type, block, path, depth) ? "unsure" : undefined;
+  if (property && !isItem) return sides.every((side) => holdsZero(read, type, placedIn(property), path.slice(0, side.depth)) === side.isZero) ? property : "unsure";
+  return (property && holdsZero(read, type, block, path.slice(0, depth))) || hasTypedItem(types, type, block, path, depth) ? "unsure" : undefined;
 };
 
 export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[], zeros: readonly boolean[] = []): ExpectedType | undefined => {
@@ -633,12 +640,14 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
   let amended = false;
   let written = "";
   let lastNamedIn: NamedIn | undefined;
-  let zero: KnownProperty | undefined;
+  const sides: Side[] = [];
   for (let depth = 0; depth < at.length; depth++) {
     const block = { name: declaredIn, amended };
     const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
-    const property = propertyAt(types, type, name, known, { block, path: at, depth, isItem: isItem(at, depth) && zeros[depth] === false, zero });
+    const isItemHere = isItem(at, depth) && zeros[depth] === false;
+    const property = propertyAt(types, type, known, { block, path: at, depth, isItem: isItemHere, sides });
     if (property === "unsure") return undefined;
+    sides.push(...sideAt(at, depth, isItemHere, property));
     const open = openTypeOf(types, type, known.openMarks, at.slice(0, depth));
     const place = at.slice(0, depth + 1);
     const nested = knownDefinitionProperties(read, type, name, place, true).described;
@@ -647,7 +656,6 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
       return depth === at.length - 1 ? scalarItemType(types, type, block, at, lastNamedIn) : undefined;
     }
     const namedIn = property && placedIn(property);
-    if (isItem(at, depth)) zero = property;
     written = property ? propertyType(types, type, name, property, place, nested, open) : open!.written;
     if (holdsFor(open, property) && written === open.written) {
       return { declaredIn: open.declaredIn, amended: open.amended, written, path: [...at.slice(0, depth), OPEN_KEY], inner: at.slice(depth + 1), namedIn };

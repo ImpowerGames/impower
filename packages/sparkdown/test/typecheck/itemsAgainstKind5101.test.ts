@@ -79,6 +79,16 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
     expect(await inBothModes(body("tool", kind) + block("tool.probe", "b", items))).toEqual(found);
   });
 
+  it.each<[string, string, string[]]>([
+    ["an `override` of the kind declares a table under 0", lines("override tool {", '  b { declare ["0"] = { c = "q" } }', "}"), []],
+    ["an `override` of the kind declares 0 beside an item", lines("override tool {", '  b { declare ["0"] = "zero", { c = "x" } }', "}"), [NUMBER]],
+    ["a parent declares 0", lines("define tool.parent {", '  b { declare ["0"] = "zero" }', "}", "define tool.child as parent {", '  b { { c = "x" } }', "}"), [NUMBER]],
+    ["a parent declares 0 and the value is right", lines("define tool.parent {", '  b { declare ["0"] = "zero" }', "}", "define tool.child as parent {", "  b { a = 1, { c = 2 } }", "}"), []],
+    ["a parent declares a name both under 0 and in an item", lines("define tool.parent {", '  b { declare ["0"] = { d = 1 }, { declare d = "t" } }', "}", "define tool.child as parent {", '  b { { d = "q" } }', "}"), []],
+  ])("asks the record that gives the type about 0: %s", async (_, own, found) => {
+    expect(await inBothModes(block("tool", "b", ["a = 1", "{ c = 1 }"]) + own)).toEqual(found);
+  });
+
   it("is held to its type where a call or a store gives the value", async () => {
     const found = await inBothModes(
       lines('store name = "bob"', "store hp = 5", "function text()", '  return "t"', "end") +
