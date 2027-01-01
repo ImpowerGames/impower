@@ -389,7 +389,7 @@ variables:
 repository:
   # lookaround: LuauEmptyDivert reads the `->` that closes an alternator's arm with its `end`.
   LuauDivertTargetLiteral:
-    match: (?!{{AFTER_ALTERNATOR_ARM_SEPARATOR}}{{END_DIVERT_CLOSING_ALTERNATOR}}){{#ExtraWhitespace}}?{{#DivertMark}}{{#OptionalWhitespace}}(?<#DivertPath>{{IDENTIFIER}}{{LUAU_SHARED_DIVERT_DOTTED_PART}}*){{#ExtraWhitespace}}?
+    match: (?!{{AFTER_ALTERNATOR_ARM_SEPARATOR}}{{END_DIVERT_CLOSING_ALTERNATOR}}){{#ExtraWhitespace}}?{{#DivertMark}}{{#OptionalWhitespace}}(?<#DivertPath>{{IDENTIFIER}}{{LUAU_SHARED_DIVERT_DOTTED_PART}}*)
 
   LuauDivertMissingTarget:
     match: '{{#ExtraWhitespace}}?{{#LuauEmptyDivertMark}}{{#OptionalWhitespace}}'
@@ -478,7 +478,7 @@ repository:
       - '{{BEAT}}'
       - ^
       - '{{WS}}'
-      - '[,;)\]}]'
+      - '[,;)\]}|]'
       - '{{LUAU_GLUED_KEYWORD}}'
 
   # lookaround: `LuauThenExpression`'s end took an `elseif` glued to its value.

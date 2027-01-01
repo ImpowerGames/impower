@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MAIN_FILE, type CorpusCase } from "../corpus/caseFormat";
+import { toSparkdown } from "../luauSpelling";
 import { applyUpstreamPatches } from "./upstreamPatches";
 
 export const UPSTREAM_DIR = join(dirname(fileURLToPath(import.meta.url)), "upstream", "conformance");
@@ -103,7 +104,7 @@ export const upstreamSource = (luau: string): string =>
     "end",
     "",
     "function conformance_file()",
-    luau,
+    toSparkdown(luau, "divisions").text,
     "end",
     "",
   ].join("\n");

@@ -1,5 +1,6 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { findChildByName, nodeBefore } from "../../syntax/cstTraversal";
+import { markedDefinition } from "../../syntax/declarationPlacement";
 import { containsUnreadToken, isExplicitRuleName, luauNameAtStart, STATEMENT_SEPARATOR, UNREAD_TOKENS } from "../../syntax/ruleNames";
 import { commentAt, hotCommentContent } from "../../syntax/codeComments";
 import {
@@ -272,6 +273,10 @@ export class LuauTokenizer {
   private readExplicitStatement(node: SyntaxNodeLike): void {
     const first = this.tokens.length;
     this.readChildren(node);
+    if (this.tokens.length === first + 1 && this.tokens[first]!.kind === "mark" && markedDefinition(node)) {
+      this.tokens.pop();
+      return;
+    }
     for (let i = first; i < this.tokens.length; i++) this.tokens[i]!.authoredIsland ??= node.to;
     let eof = node.to;
     if (this.text[eof - 1] === "\n") eof--;

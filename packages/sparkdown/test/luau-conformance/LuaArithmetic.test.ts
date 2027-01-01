@@ -5,12 +5,12 @@ describe("division and modulo", () => {
   test("/ is float division; // floors toward -infinity (lines 93, 106-111)", (context) => {
     const r = runConformanceSource(
       `assert((function() local a = 1 a = a / 2 return a end)() == 0.5)
-assert(1 // 2 == 0)
-assert(3 // 2 == 1)
-assert(3.5 // 2 == 1)
-assert(-1 // 2 == -1)
-assert(-3 // 2 == -2)
-assert(-3.5 // 2 == -2)`, context,
+assert(1 \\ 2 == 0)
+assert(3 \\ 2 == 1)
+assert(3.5 \\ 2 == 1)
+assert(-1 \\ 2 == -1)
+assert(-3 \\ 2 == -2)
+assert(-3.5 \\ 2 == -2)`, context,
     );
     expect(
       r.errorMessages.filter((e) => !e.startsWith("RUNTIME")),
