@@ -25,7 +25,8 @@ import {
   STORY_ALTERNATORS,
 } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
-import { findWithin } from "../../syntax/declarations";
+import { isDefine } from "../../syntax/declarationPlacement";
+import { findWithin, unmarkedStatements } from "../../syntax/declarations";
 import { LUAU_BLOCKS } from "../../syntax/localScopes";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import {
@@ -106,10 +107,12 @@ import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../wea
 import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
 import { ArmOptions } from "./armOptions";
-import { buildDisplayCall, separateTags } from "./displayCall";
+import { buildDisplayCall, displayText, separateTags } from "./displayCall";
+import { DISPLAY_LINE_TYPES } from "./displayCalls";
+import { appendExprSegment, isInterpolation } from "./displaySegments";
+import { appendPiece, collectStoryParts, writePartRange, type PartCursor, type PartPiece } from "./displaySpans";
+import { pieceObjects } from "./partObjects";
 import { plainTagText } from "./tagContent";
-import { appendPiece, readStoryParts, type PartPiece } from "./displaySpans";
-import { PartObject, pieceObjects } from "./partObjects";
 
 const BARE_NUMBERS = nodeNameSet([
   "LuauNumericDecimal",
@@ -268,13 +271,13 @@ function lowerStoryArmValue(
   outputValue(lowerExpressionFromNodes(nodes, ctx, null), body);
 }
 
+function soleDivertTarget(child: SyntaxNode): SyntaxNode | null {
+  const [only, ...rest] = unmarkedStatements(child);
+  return only && rest.length === 0 && isExplicitRuleName(only.name, "LuauDivertTargetLiteral") ? only : null;
+}
+
 function lowerArmDivert(child: SyntaxNode, body: ParsedObject[], ctx: LowerContext): boolean {
-  const divertLiteral = isExplicitRuleName(child.name, "LuauDivertTargetLiteral")
-    ? child
-    : getDescendent(
-        ["LuauDivertTargetLiteral", "LuauSparkdownExplicitDivertTargetLiteral"],
-        child,
-      );
+  const divertLiteral = soleDivertTarget(child);
   if (divertLiteral) {
     const divert = buildDivertFromTargetLiteral(divertLiteral, ctx);
     if (divert) {
@@ -285,6 +288,17 @@ function lowerArmDivert(child: SyntaxNode, body: ParsedObject[], ctx: LowerConte
   const emptyDivert = emptyDivertMark(child);
   if (emptyDivert) ctx.diagnostics?.push(emptyDivertDiagnostic(emptyDivert, ctx));
   return emptyDivert !== null;
+}
+
+const holdsDivert = (name: string): boolean => name === "Divert" || Object.hasOwn(DISPLAY_LINE_TYPES, name);
+
+function withDivertTags(child: SyntaxNode, objects: ParsedObject[], ctx: LowerContext): ParsedObject[] {
+  const at = objects.findIndex((obj) => obj instanceof Divert || obj instanceof TunnelOnwards);
+  if (at < 0 || !holdsDivert(child.name)) return objects;
+  const tags = getDescendents("Divert", child)
+    .flatMap((divert) => getDescendents("Tags", divert))
+    .flatMap((tag) => unwrapBlockContent(lower(tag as unknown as SparkdownSyntaxNodeRef, ctx)));
+  return [...objects.slice(0, at), ...tags, ...objects.slice(at)];
 }
 
 function lowerStoryArmPart(
@@ -300,11 +314,11 @@ function lowerStoryArmPart(
     return;
   }
   if (lowerArmDivert(child, current.body, ctx)) return;
-  if (isLuauNodeName(child.name)) armNodes.push(child);
+  if (isLuauNodeName(child.name) && !isDefine(child.name)) armNodes.push(child);
   const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
   forwardBlockDiagnostics(block, ctx);
   if (block?.content) {
-    current.body.push(...unwrapBlockContent(block));
+    current.body.push(...withDivertTags(child, unwrapBlockContent(block), ctx));
     return;
   }
   if (ARM_VALUES.has(child.name)) lowerStoryArmValue([child], current.body, ctx);
@@ -324,11 +338,10 @@ function lowerArmElement(
     const armContent = findChildByName(child, `${child.name}_content`);
     if (!armContent) return;
     if (child.name !== "LuauSparkdownAlternatorArm") {
-      lowerArmContent(armContent, current.body, ctx, true);
+      const { line, divert } = lowerArmContent(armContent, ctx, true);
+      current.body.push(...displayText(line), ...divert);
     } else {
-      const parts: ParsedObject[] = [];
-      lowerArmContent(armContent, parts, ctx);
-      current.body.push(...armLineAsDisplayCall(parts, ctx));
+      current.body.push(...armLineAsDisplayCall(lowerArmContent(armContent, ctx), ctx));
     }
     return;
   }
@@ -490,6 +503,14 @@ function lowerArmStatements(part: AlternatorStatements, ctx: LowerContext, stamp
   return unwrapBlockContent(block);
 }
 
+function inInlineOption(inline: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
+  const around = ctx.inInlineOption;
+  ctx.inInlineOption = around || inline;
+  const body = lowerBody();
+  ctx.inInlineOption = around;
+  return body;
+}
+
 function inArmScope(scoped: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
   if (!scoped) return lowerBody();
   ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
@@ -508,7 +529,7 @@ function valueArmBody(
   const last = parts[parts.length - 1];
   if (!mode.discarded && !unnamed) reportArmWithoutValue(last, ctx);
   if (!mode.exits) reportArmExits(arm.body, ctx);
-  return inArmScope(parts.some(isStatements), ctx, () => {
+  const lowerBody = () => {
     const body: ParsedObject[] = [];
     let value: Expression | null = null;
     for (const part of parts) {
@@ -527,7 +548,8 @@ function valueArmBody(
     }
     body.push(value ?? new NullExpression());
     return body;
-  });
+  };
+  return inInlineOption(!mode.discarded, ctx, () => inArmScope(parts.some(isStatements), ctx, lowerBody));
 }
 
 const isStatements = (part: AlternatorPart): part is AlternatorStatements => part.kind === "statements";
@@ -540,28 +562,30 @@ const declaresLocal = (stat: AstStat): boolean =>
 const DIVERT_LITERALS = nodeNameSet(["LuauDivertTargetLiteral", "LuauEmptyDivert"]);
 
 function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
-  const diverts = new Set<SyntaxNode>();
-  const body = inArmScope(arm.body.body.some(declaresLocal), ctx, () => {
+  const lowered = new Set<SyntaxNode>();
+  const lowerBody = () => {
     const out: ParsedObject[] = [];
     for (const part of arm.parts) {
       const [child, ...rest] = part.nodes as [SyntaxNode, ...SyntaxNode[]];
       const divertsAlone = rest.length === 0 || DIVERT_LITERALS.has(child.name);
       if (divertsAlone && lowerArmDivert(child, out, ctx)) {
-        diverts.add(child);
+        lowered.add(child);
         if (rest.length > 0) lowerStoryArmValue(rest, out, ctx);
       } else if (isStatements(part)) {
         out.push(...lowerArmStatements(part, ctx, true));
       } else if (isAlternatorExpr(part.expr) || ARM_VALUES.has(part.nodes[part.nodes.length - 1]!.name) || ARM_VALUES.has(child.name)) {
         outputValue(lowerAlternatorPartValue(part, ctx), out);
       } else {
+        if (isDefine(child.name)) lowered.add(child);
         const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
         forwardBlockDiagnostics(block, ctx);
         out.push(...unwrapBlockContent(block));
       }
     }
     return out;
-  });
-  reportReadArm(arm, ctx, diverts);
+  };
+  const body = inInlineOption(true, ctx, () => inArmScope(arm.body.body.some(declaresLocal), ctx, lowerBody));
+  reportReadArm(arm, ctx, lowered);
   return body;
 }
 
@@ -676,20 +700,20 @@ function reportReadPart(part: AlternatorPart, ctx: LowerContext): void {
   reportReadingErrors(partSource(part, ctx).errors, part.nodes[0] as SyntaxNode, ctx, "expression");
 }
 
-function reportReadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
-  const nodes = (arm.nodes as readonly SyntaxNode[]).filter((node) => !diverts?.has(node));
+function reportReadArm(arm: ReadArm, ctx: LowerContext, lowered?: ReadonlySet<SyntaxNode>): void {
+  const nodes = (arm.nodes as readonly SyntaxNode[]).filter((node) => !lowered?.has(node));
   if (nodes.some(containsUnreadToken)) {
-    reportUnreadArm(arm, ctx, diverts);
+    reportUnreadArm(arm, ctx, lowered);
     return;
   }
   for (const part of arm.parts) {
     const [first, ...rest] = part.nodes as [SyntaxNode, ...SyntaxNode[]];
-    if (diverts?.has(first)) reportArmReading(rest, ctx, false);
+    if (lowered?.has(first)) reportArmReading(rest, ctx, false);
     else reportReadPart(part, ctx);
   }
 }
 
-function reportUnreadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<SyntaxNode>): void {
+function reportUnreadArm(arm: ReadArm, ctx: LowerContext, lowered?: ReadonlySet<SyntaxNode>): void {
   let values: SyntaxNode[] = [];
   const reportValues = () => {
     reportArmReading(values, ctx, true);
@@ -700,7 +724,7 @@ function reportUnreadArm(arm: ReadArm, ctx: LowerContext, diverts?: ReadonlySet<
       reportValues();
       reportReadPart(part, ctx);
     } else {
-      values.push(...(part.nodes as readonly SyntaxNode[]).filter((node) => !diverts?.has(node)));
+      values.push(...(part.nodes as readonly SyntaxNode[]).filter((node) => !lowered?.has(node)));
     }
   }
   reportValues();
@@ -786,68 +810,60 @@ export function tokenAfter(
   )?.from;
 }
 
-function armLineAsDisplayCall(
-  parts: ParsedObject[],
-  ctx: LowerContext,
-): ParsedObject[] {
-  const text: ParsedObject[] = [];
-  const tail: ParsedObject[] = [];
-  const tagObjects: ParsedObject[] = [];
-  let inTag = false;
-  for (const obj of parts) {
-    if (obj instanceof Tag) {
-      inTag = obj.isStart;
-      tagObjects.push(obj);
-    } else if (inTag) {
-      tagObjects.push(obj);
-    } else if (tail.length === 0 && (obj instanceof Text || obj instanceof PartObject)) {
-      text.push(obj);
-    } else {
-      tail.push(obj);
-    }
-  }
+interface ArmLine {
+  line: ParsedObject[];
+  divert: ParsedObject[];
+}
+
+function armLineAsDisplayCall({ line, divert }: ArmLine, ctx: LowerContext): ParsedObject[] {
+  const { tags, rest: text } = separateTags(line);
   const out: ParsedObject[] = [];
   if (text.length === 0) {
-    out.push(...tagObjects);
+    out.push(...line);
   } else {
-    const { tags } = separateTags(tagObjects);
     const open =
-      tail.length > 0 &&
-      tail.every((obj) => obj instanceof Divert || obj instanceof TunnelOnwards);
+      divert.length > 0 &&
+      divert.every((obj) => obj instanceof Divert || obj instanceof TunnelOnwards);
     out.push(
       buildDisplayCall(undefined, undefined, text, null, ctx, tags, { open }),
     );
   }
-  if (text.length === 0 || tail.length > 0) {
-    out.push(...tail, new Text("\n"));
+  if (text.length === 0 || divert.length > 0) {
+    out.push(...divert, new Text("\n"));
   }
   return out;
 }
 
+function interpolationsIn(node: SyntaxNode): SyntaxNode[] {
+  if (isInterpolation(node)) return [node];
+  const found: SyntaxNode[] = [];
+  for (let child = node.firstChild; child; child = child.nextSibling) found.push(...interpolationsIn(child));
+  return found;
+}
+
 function lowerArmContent(
   armContent: SyntaxNode,
-  out: ParsedObject[],
   ctx: LowerContext,
   inString = false,
-): void {
+): ArmLine {
+  const line: ParsedObject[] = [];
+  const divert: ParsedObject[] = [];
   let textBuf: PartPiece[] = [];
   const flushText = (trim: boolean): void => {
     const last = textBuf.length - 1;
     if (trim && typeof textBuf[last] === "string") {
       textBuf[last] = textBuf[last].trimEnd();
     }
-    out.push(...pieceObjects(textBuf));
+    line.push(...pieceObjects(textBuf));
     textBuf = [];
   };
   const pushTag = (tag: SyntaxNode): void => {
     const tagContent = getDescendent("ArmTagContent", tag);
     const raw = tagContent ? plainTagText(tagContent, ctx) : "";
     if (raw.length > 0 && inString) {
-      out.push(new LegacyTag(raw));
+      line.push(new LegacyTag(raw));
     } else if (raw.length > 0) {
-      out.push(new Tag(true));
-      out.push(new Text(raw));
-      out.push(new Tag(false));
+      line.push(new Tag(true), new Text(raw), new Tag(false));
     }
   };
   let child = armContent.firstChild;
@@ -863,13 +879,24 @@ function lowerArmContent(
       getDescendents("ArmTag", child).forEach(pushTag);
       const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
       forwardBlockDiagnostics(block, ctx);
-      out.push(...unwrapBlockContent(block));
+      divert.push(...unwrapBlockContent(block));
+    } else if (isInterpolation(child)) {
+      flushText(false);
+      appendExprSegment(child, ctx, line);
     } else {
-      for (const piece of readStoryParts(child, child.from, child.to, ctx)) {
-        appendPiece(textBuf, piece);
+      const parts = collectStoryParts(child, child.from, child.to, ctx, isInterpolation);
+      const written: PartCursor = { code: 0, mark: 0 };
+      let at = child.from;
+      for (const interpolation of interpolationsIn(child)) {
+        writePartRange(parts, at, interpolation.from, ctx, written).forEach((piece) => appendPiece(textBuf, piece));
+        flushText(false);
+        appendExprSegment(interpolation, ctx, line);
+        at = interpolation.to;
       }
+      writePartRange(parts, at, child.to, ctx, written).forEach((piece) => appendPiece(textBuf, piece));
     }
     child = child.nextSibling;
   }
   flushText(true);
+  return { line, divert };
 }
