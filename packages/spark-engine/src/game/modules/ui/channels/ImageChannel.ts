@@ -24,7 +24,7 @@ import { pictureLineAnimations, pictureWriteLength, type AnimationContext } from
 import type { LiveClears } from "../utils/liveClears";
 import { recordPictures, shownPicture } from "../utils/pictureRecords";
 import { hidesPicture, nextPictureView, onlyAnimates, pictureHide, pictureParts, pictureShown, type PictureView } from "../utils/pictureSequence";
-import { redirects, resolveTravels, travelStart, type WrittenTravel } from "../utils/pictureTravels";
+import { TravelGatherer } from "../utils/pictureTravels";
 import type { ImagePort } from "./ImagePort";
 import { SentPictures, type PictureRequest } from "./SentPictures";
 
@@ -411,29 +411,14 @@ export class ImageChannel {
     revealLayer = true,
   ): PictureInstructions {
     const instructions: WriteImageInstruction[] = [];
-    const written: WrittenTravel[] = [];
-    let stretch = 0;
+    const gathered = new TravelGatherer(this._parts.pictures, instant);
     for (const e of sequence) {
       const before = instant || e.control !== "show" ? undefined : view.show;
       const shown = before?.assets?.map((asset) => ({ asset, pick: this._parts.pictures.imagePick(before, asset) }));
       view = this.nextView(e, view);
       const framing = view.framing;
       const out: WriteImageInstruction = { control: e.control };
-      if (e.control === "animate" && e.to && view.picture && !e.assets?.length) {
-        const destination = instant ? framing : this._parts.pictures.getFraming(e.to);
-        written.push({
-          travel: {
-            instruction: instructions.length,
-            ...(destination ? { framing: destination } : {}),
-            timing: this._parts.pictures.getTravelTiming(e, instant),
-          },
-          start: instant ? 0 : travelStart(e),
-          lasts: !instant && (e.over ?? 0) > 0,
-          stretch,
-        });
-      } else if (!redirects(e)) {
-        stretch += 1;
-      }
+      gathered.add(e, view, instructions.length);
       const plays = pictureLineAnimations(this._port.context() as AnimationContext, e, instant, { layerElementName: elementName, revealLayer });
       const targetAnimations: LineAnimation[] = plays.targetAnimations;
       const assets = e.assets;
@@ -460,7 +445,7 @@ export class ImageChannel {
       }
       instructions.push(out);
     }
-    return { instructions, ...(written.length > 0 ? { travels: resolveTravels(written) } : {}) };
+    return { instructions, ...gathered.resolved() };
   }
 
   protected content(e: ImageInstruction, assets: string[], shown: ShownPicture[] | undefined): PictureContent {
