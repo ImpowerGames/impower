@@ -80,7 +80,7 @@ export class SparkdownTypechecker {
     this.stats = { checked: 0, reused: 0 };
     const globals = this.frontend.globals.globalScope;
     const names = [...new Set(programNames)].sort();
-    const types = [...new Set([...names, ...definitionNames])].sort();
+    const types = [...new Set(definitionNames)].sort();
     const key = JSON.stringify([names, types]);
     if (this.programScope?.key !== key) {
       const any = this.frontend.builtinTypes.anyType;
@@ -116,11 +116,11 @@ export class SparkdownTypechecker {
       for (const error of entry.check.errors) {
         if (parseErrors.has(error)) continue;
         const { data } = error;
-        const unknownGlobal = data.kind === "UnknownSymbol" && data.context === UnknownSymbolContext.Binding ? data.name : undefined;
+        const unknownName = data.kind !== "UnknownSymbol" ? {} : data.context === UnknownSymbolContext.Binding ? { unknownGlobal: data.name } : { unknownType: data.name };
         published.add(unit, {
           ...error.location,
           report: checkerReport(data.kind, errorToString(error)),
-          ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+          ...unknownName,
         });
       }
     };
