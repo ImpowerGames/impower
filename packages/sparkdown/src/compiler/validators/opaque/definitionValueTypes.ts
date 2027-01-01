@@ -519,7 +519,7 @@ class DefinitionValues {
     if (value.reported || this.readsLocals(value.expr)) return;
     const { location } = value.expr;
     const written = this.textAt(location);
-    const known = this.knownValue(value.expr);
+    const known = this.knownValue(value.expr) ?? (mayTakeWords(this.textAt(type.location)) ? this.valueWithWords(value.expr) : undefined);
     if (known) this.keepFromMark(value);
     const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
     const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
@@ -588,7 +588,7 @@ class DefinitionValues {
   }
 
   private withKnownValues(expr: AstExpr, path: readonly string[]): AstExpr {
-    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch, path)) : (this.knownValue(expr) ?? this.tableElsewhere(expr, path) ?? expr);
+    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch, path)) : (this.knownValue(expr) ?? this.typeWithWords(expr, path) ?? this.tableElsewhere(expr, path) ?? expr);
   }
 
   private knownValue(expr: AstExpr): AstExpr | undefined {
@@ -606,6 +606,17 @@ class DefinitionValues {
     const annotation = written === undefined ? undefined : writtenType(written);
     if (annotation !== undefined) return mayTakeWords(annotation);
     return written === "" && [ITEM, ...knownDefinitionProperties(view, type, name, path, true).properties.map(({ key }) => key)].some((key) => this.takesWords([...path, key]));
+  }
+
+  private valueWithWords(expr: AstExpr): AstExpr | undefined {
+    const global = tableGlobalAt(expr);
+    const { held, isType } = this.document.definitions;
+    return global === undefined || isType(global) ? undefined : held.valueWithWords(this.around.statement, this.document.uri, expr);
+  }
+
+  private typeWithWords(expr: AstExpr, path: readonly string[]): AstExpr | undefined {
+    const value = this.takesWords(path) ? this.valueWithWords(expr) : undefined;
+    return value && valueOfType(expr.location, new AstTypeTypeof(HIDDEN, value));
   }
 
   private tableElsewhere(expr: AstExpr, path: readonly string[]): AstExpr | undefined {

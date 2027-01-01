@@ -38,7 +38,7 @@ import { type ExpectedType, UNWRITABLE } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { runsFromOne, withoutBrackets } from "./definitionLists";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
-import { type Aliases, type FieldPath, startingTable, writtenFieldsIn } from "./startingTables";
+import { type Aliases, type FieldPath, startingTable, startingWords, type StartSources, writtenFieldsIn } from "./startingTables";
 import type { FieldDocument } from "./storeFields";
 
 const HELD = "\u0001held";
@@ -65,6 +65,7 @@ export interface HeldFields {
   startsEmpty(statement: StatementPlace | undefined, value: AstExpr): boolean;
   startingTypes(statement: StatementPlace | undefined, uri: string, value: AstExpr): readonly AstType[] | undefined;
   tableElsewhere(statement: StatementPlace | undefined, uri: string, value: AstExpr, keepsWords: boolean): AstType | undefined;
+  valueWithWords(statement: StatementPlace | undefined, uri: string, value: AstExpr): AstExpr | undefined;
   linesOf(type: string, name: string): readonly string[];
   holdsValue(type: string, name: string, path: Path): boolean;
 }
@@ -77,6 +78,7 @@ export const NOTHING_HELD: HeldFields = {
   startsEmpty: () => false,
   startingTypes: () => undefined,
   tableElsewhere: () => undefined,
+  valueWithWords: () => undefined,
   linesOf: () => [],
   holdsValue: () => false,
 };
@@ -196,6 +198,13 @@ class ProgramHeldFields implements HeldFields {
   private statements: ReadonlyMap<string, readonly Statement[]> | undefined;
   private starts: ReadonlyMap<string, readonly StartingValue[]> | undefined;
 
+  private readonly sources: StartSources = {
+    startOf: (name) => this.startOf(name),
+    aliasesIn: (uri) => this.aliasesIn(uri),
+    writtenFields: (uri, name) => this.writtenFields(uri, name),
+    isDefinition: (type, name) => this.view.entry(type, name) !== undefined,
+  };
+
   constructor(
     private readonly documents: readonly FieldDocument[],
     private readonly isOtherName: (name: string) => boolean,
@@ -247,8 +256,11 @@ class ProgramHeldFields implements HeldFields {
   }
 
   tableElsewhere(statement: StatementPlace | undefined, uri: string, value: AstExpr, keepsWords: boolean): AstType | undefined {
-    const sources = { startOf: (name: string) => this.startOf(name), aliasesIn: (uri: string) => this.aliasesIn(uri), writtenFields: (uri: string, name: string) => this.writtenFields(uri, name), isDefinition: (type: string, name: string) => this.view.entry(type, name) !== undefined };
-    return startingTable(sources, value, uri, { onlyAnnotated: statement === undefined, keepsWords });
+    return startingTable(this.sources, value, uri, { onlyAnnotated: statement === undefined, keepsWords });
+  }
+
+  valueWithWords(statement: StatementPlace | undefined, uri: string, value: AstExpr): AstExpr | undefined {
+    return startingWords(this.sources, value, uri, statement === undefined);
   }
 
   private typesOf(from: Start, isLater: boolean): readonly AstType[] | undefined {
