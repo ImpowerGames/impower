@@ -7,7 +7,7 @@ export const travelStart = ({ after }: Pick<ImageInstruction, "after">): number 
 
 export const startsLast = (event: Pick<ImageInstruction, "after">, latest = -Infinity): boolean => travelStart(event) >= latest;
 
-export const redirects = ({ control, assets }: ImageInstruction): boolean => control === "animate" && !assets?.length;
+const redirects = ({ control, assets }: ImageInstruction): boolean => control === "animate" && !assets?.length;
 
 interface WrittenTravel {
   travel: PictureTravel;
