@@ -134,22 +134,23 @@ describe("the built-in `layout cutscene`, rendered (I-5001)", () => {
     });
   }, 120_000);
 
-  test("shows an author's text over the video", async () => {
-    const layout = 'replace layout cutscene {\n  image\n  hint { text "Click to skip" }\n}\n';
+  test("shows an author's text over the video, in white", async () => {
+    const layout = 'replace layout cutscene {\n  image\n  text "Click to skip"\n}\n';
     await playing(story(layout), VIEWPORTS.desktop, async (page) => {
-      expect(await page.locator(".cutscene .hint .text").count()).toBe(1);
-      const hint = await boxOf(page, ".cutscene .hint .text");
+      expect(await page.locator(".cutscene > .text").count()).toBe(1);
+      const hint = await boxOf(page, ".cutscene > .text");
       expect(hint.width).toBeGreaterThan(0);
       expect(hint.height).toBeGreaterThan(0);
       const over = await page.evaluate(
         ([x, y]) => {
-          const text = document.querySelector<HTMLElement>("#game-ui .cutscene .hint .text")!;
+          const text = document.querySelector<HTMLElement>("#game-ui .cutscene > .text")!;
           text.style.pointerEvents = "auto";
           return text.contains(document.elementFromPoint(x, y));
         },
         [hint.x + hint.width / 2, hint.y + hint.height / 2] as const,
       );
       expect(over).toBe(true);
+      expect(await styleOf(page, ".cutscene > .text", ["color"])).toEqual({ color: "rgb(255, 255, 255)" });
       expect(await boxOf(page, ".cutscene video")).toEqual({ x: 0, y: 0, ...VIEWPORTS.desktop });
     });
   }, 120_000);
