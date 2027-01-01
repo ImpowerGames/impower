@@ -1,0 +1,8 @@
+store s = 0
+store n = 0
+store t = { 1, 2 }
+scene start
+  & s = 5 n += 7; t[1], s = s, n
+  & s = 1 & n = 2
+  & s = 3 -> start
+end

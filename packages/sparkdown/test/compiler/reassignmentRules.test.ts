@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
 import GRAMMAR_DEFINITION from "../../language/sparkdown.language-grammar.json";
-import { endsBut, endsWritten, expanded, patternEndsInOrder } from "./grammarSource";
+import { callingForm, endsBut, endsWritten, expanded, patternEndsInOrder } from "./grammarSource";
 
 type Patterns = { include: string }[];
 const repository = GRAMMAR_DEFINITION.repository as unknown as Record<
@@ -13,15 +12,14 @@ describe("the two reassignment rules", () => {
   const luau = repository["LuauReassignment"]!;
   const narrative = repository["LuauSparkdownReassignment"]!;
 
-  test("share their begin and captures, except the Luau rule's target list that ends its line and its spaces around a method's colon", () => {
-    const method = (begin: string) => begin.replaceAll("[^\\S\\n\\r]*[:][^\\S\\n\\r]*", "[:]");
-    const begins = (targets: string, after: string) => patternForm(expanded(`({{WS}}*)(${targets})(?={{WS}}*(?:${after}))`));
+  test("share their begin and captures, except the Luau rule's target list that ends its line and its spaces and comments around a method's colon", () => {
+    const begins = (targets: string, after: string) => callingForm(expanded(`({{WS}}*)({{LUAU_IDENTIFIER}}(?:${targets})*)(?={{LUAU_LINE_TRIVIA_AHEAD}}(?:${after}))`));
+    const part = "{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_LISTED_PART}}";
+    const method = "{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_METHOD_CALLS}}";
     const operator = "{{LUAU_ASSIGNMENT_OPERATORS}}";
-    expect(method(luau.begin!)).not.toBe(luau.begin!);
-    expect(method(narrative.begin!)).toBe(narrative.begin!);
-    expect(patternForm(narrative.begin!)).toBe(begins("{{LUAU_STORY_REASSIGNMENT_TARGETS}}", operator));
-    expect(patternForm(method(luau.begin!))).toBe(
-      begins("{{LUAU_STORY_REASSIGNMENT_TARGETS}}", `${operator}|,{{WS}}*{{LUAU_LINE_END_OR_COMMENT}}`),
+    expect(callingForm(narrative.begin!)).toBe(begins(`${part}|[:]${method}`, operator));
+    expect(callingForm(luau.begin!)).toBe(
+      begins(`{{LUAU_LINE_TRIVIA_AHEAD}}(?:{{LUAU_REASSIGNMENT_LISTED_PART}}|[:]{{LUAU_LINE_TRIVIA_AHEAD}}${method})`, `${operator}|,{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_END_OR_COMMENT_TO_IT}}`),
     );
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
   });
