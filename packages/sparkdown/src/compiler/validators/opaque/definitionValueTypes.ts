@@ -242,7 +242,7 @@ function globalAt(expr: AstExpr): string | undefined {
 }
 
 function tableGlobalAt(expr: AstExpr): string | undefined {
-  if (expr instanceof AstExprGroup) return tableGlobalAt(expr.expr);
+  if (expr instanceof AstExprGroup || expr instanceof AstExprIndexName) return tableGlobalAt(expr.expr);
   return expr instanceof AstExprIndexExpr && expr.index instanceof AstExprConstantString ? tableGlobalAt(expr.expr) : globalAt(expr);
 }
 
@@ -611,7 +611,7 @@ class DefinitionValues {
   private tableElsewhere(expr: AstExpr, path: readonly string[]): AstExpr | undefined {
     const global = tableGlobalAt(expr);
     const { held, isType } = this.document.definitions;
-    if (global === undefined || this.document.ownGlobals.has(global) || isType(global)) return undefined;
+    if (global === undefined || isType(global)) return undefined;
     const type = held.tableElsewhere(this.around.statement, this.document.uri, expr, this.takesWords(path));
     return type && valueOfType(expr.location, type);
   }

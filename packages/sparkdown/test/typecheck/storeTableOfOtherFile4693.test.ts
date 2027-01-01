@@ -10,11 +10,14 @@ const KINDS: Readonly<Record<string, string>> = {
   "without a written type": lines("define item {", "  stats = { strength = 3, luck = 5 }", "}"),
 };
 const AXE = lines("define item.axe {", "  stats = mine", "}");
+const THIRD = "inmemory:///third.sd";
 const SCENE = inScene("Hi.");
 
 const ofType = (type: string, first: string) => lines("define item {", `  stats: ${type} = ${first}`, "}") + AXE + SCENE;
 
 const places = (found: readonly string[]) => found.map((report) => report.split(": ")[0]);
+
+const mismatches = (found: readonly string[]) => found.filter((report) => report.includes("Expected this to be") || report.includes("not compatible"));
 
 const inBothModes = async (text: string, other: string): Promise<string[]> => {
   const found = await reports(text, { [OTHER]: other });
@@ -40,10 +43,11 @@ describe("a definition's table from a store of another file is checked as one of
       ["its keys are numbers", "store mine = { [1] = 1, [2] = 3 }"],
       ["its key is quoted", 'store mine = { ["strength"] = 1 }'],
       ["it is in brackets", "store mine = ({ strength = 1 })"],
+      ["a field is a text with braces", 'store mine = { strength = "a{1}", luck = 1 }'],
+      ["a function writes a field it has", "store mine = { strength = 1 }\nfunction grow()\n  mine.strength += 1\n  mine.strength = 5\nend"],
       ["it starts with another store", "store first = { strength = 1 }\nstore mine = first"],
       ["it is a field of another store", "store first = { inner = { strength = 1 } }\nstore mine = first.inner"],
       ["its type is written", "store mine: { strength: number } = { strength = 1 }"],
-      ["its type may be nil", "store mine: { strength: number }? = { strength = 1 }"],
       ["it is cast", "store mine = { strength = 1 } :: { strength: number }"],
       ["a scene adds the field later", "store mine = { strength = 1 }\nscene grow\n  & mine.luck = 2\nend"],
     ])("is reported where %s", async (_case, store) => {
@@ -56,22 +60,36 @@ describe("a definition's table from a store of another file is checked as one of
       ["has every field", "store mine = { strength = -1, luck = 1 + 2 }"],
       ["has one more", "store mine = { strength = 1, luck = 2, extra = true }"],
       ["has a type with every field", "type Both = { strength: number, luck: number }\nstore mine: Both = { strength = 1, luck = 2 }"],
+      ["has a type that may be nil and every field", "store mine: { strength: number, luck: number }? = { strength = 1, luck = 2 }"],
+      ["has a type whose field may be nil and every field", "store mine: { strength: number, luck: number? } = { strength = 1, luck = 2 }"],
       ["is any", "store mine: any = { strength = 1 }"],
       ["is cast to any", "store mine = { strength = 1 } :: any"],
       ["has a computed key", 'store key = "luck"\nstore mine = { [key] = 1, strength = 1 }'],
       ["gets the field in a function of its file", "store mine = { strength = 1 }\nfunction grow()\n  mine.luck = 2\nend"],
+      ["gets the field in a function by the name of a store that starts with it", "store first = { strength = 1 }\nstore mine = first\nfunction grow()\n  mine.luck = 2\nend"],
+      ["gets the field in a function by the name of the store it starts with", "store first = { strength = 1 }\nstore mine = first\nfunction grow()\n  first.luck = 2\nend"],
+      ["is a constant that gets the field in a function", "const mine = { strength = 1 }\nfunction grow()\n  mine.luck = 2\nend"],
+      ["gets the field in a function by a local", "store mine = { strength = 1 }\nfunction grow()\n  local held = mine\n  held.luck = 2\nend"],
+      ["gets the field in a function by a local that is given the table later", "store mine = { strength = 1 }\nfunction grow()\n  local held = {}\n  held = mine\n  held = held\n  held.luck = 2\nend"],
+      ["gets the field in a function by rawset", 'store mine = { strength = 1 }\nfunction grow()\n  rawset(mine, "luck", 2)\nend'],
+      ["gets a computed field in a function", "store mine = { strength = 1 }\nfunction grow(key)\n  mine[key] = 2\nend"],
+      ["starts with a store that says nothing yet", "store first = {}\nstore mine = first"],
       ["has a field that a function gives", "function one()\n  return 1\nend\nstore mine = { strength = one(), luck = one() }"],
       ["is what a function gives", "function make()\n  return { strength = 1 }\nend\nstore mine = make()"],
     ])("has no warning where it %s", async (_case, store) => {
       expect(await inBothModes(text, `${store}\n`)).toEqual([]);
     });
 
-    test("has no warning where the store is declared in two files, in a scene or nowhere", async () => {
+    test("has no warning about its type where the store is declared in two files, in a scene or nowhere", async () => {
       const store = "store mine = { strength = 1 }\n";
-      const third = "inmemory:///third.sd";
-      expect(await reports(text, { [OTHER]: store, [third]: store })).toEqual([]);
-      expect(places(await reports(text, { [OTHER]: inScene("& store mine = { strength = 1 }") }))).not.toContain("mine: Expected this to be");
+      expect(await reports(text, { [OTHER]: store })).toHaveLength(1);
+      expect(await reports(text, { [OTHER]: store, [THIRD]: store })).toEqual([]);
+      for (const other of [lines("scene later", "  & store mine = { strength = 1 }", "  Hi.", "end"), "store others = { strength = 1 }\n"]) expect(mismatches(await reports(text, { [OTHER]: other }))).toEqual([]);
     });
+  });
+
+  test("a type that may be nil is no reason for a warning, and a missing field is", async () => {
+    for (const kind of Object.values(KINDS)) expect(await inBothModes(kind + AXE + SCENE, "store mine: { strength: number }? = { strength = 1 }\n")).toEqual(["mine: Expected this to be"]);
   });
 
   test("a constant, and a type with a name, are shown by what they hold", async () => {
@@ -122,6 +140,8 @@ describe("a definition's table from a store of another file is checked as one of
     ["in a table", ["define item.axe {", "  stats = { strength = 1, deep = mine }", "}"], "{ one = 1 }"],
     ["by a field", ["define item.axe {", "  stats { deep = mine.part }", "}"], "{ part = { one = 1 } }"],
     ["by a quoted field", ["define item.axe {", '  stats { deep = mine["part"] }', "}"], "{ part = { one = 1 } }"],
+    ["by a field of a quoted field", ["define item.axe {", '  stats { deep = mine["part"].inner }', "}"], "{ part = { inner = { one = 1 } } }"],
+    ["by a field that is empty", ["define item.axe {", "  stats { deep = mine.part }", "}"], "{ part = {} }"],
     ["in brackets", ["define item.axe {", "  stats { deep = (mine) }", "}"], "{ one = 1 }"],
     ["in an override", ["define item.axe { }", "override item.axe {", "  stats { deep = mine }", "}"], "{ one = 1 }"],
     ["in a replace", ["define item.axe { }", "replace item.axe {", "  stats { deep = mine }", "}"], "{ one = 1 }"],
@@ -131,6 +151,27 @@ describe("a definition's table from a store of another file is checked as one of
     const own = (await reports(store + text)).filter((report) => report.startsWith("mine") || report.startsWith("(mine"));
     expect(own).toHaveLength(1);
     expect((await reports(text, { [OTHER]: store })).filter((report) => report.includes(": Expected this to be"))).toEqual(own);
+  });
+
+  test.each([
+    ["an empty store", "store inner = {}"],
+    ["a store that starts as nil", "store inner = nil"],
+  ])("%s in a table says nothing about its field", async (_case, inner) => {
+    const text = lines("define item {", "  stats = { strength = 3, deep = { one = 1, two = 2 } }", "}") + AXE + SCENE;
+    const other = `${inner}\nstore mine = { strength = 1, deep = inner }\n`;
+    expect(await reports(other + text)).toEqual([]);
+    expect(await inBothModes(text, other)).toEqual([]);
+  });
+
+  test("a store that starts with a table of the definition's own file, and one of its own file that starts with another's", async () => {
+    const text = KINDS["with a written type"]! + AXE + SCENE;
+    expect(places(await inBothModes("const base = { strength = 1 }\n" + text, "store mine = base\n"))).toEqual(["mine"]);
+    expect(places(await inBothModes("store mine = base\n" + text, "const base = { strength = 1 }\n"))).toEqual(["mine"]);
+  });
+
+  test("a local that a store starts with is not the store of the same name in a third file", async () => {
+    const found = await reports(KINDS["with a written type"]! + AXE + SCENE, { [OTHER]: "local held = { strength = 1, luck = 2 }\nstore mine = held\n", [THIRD]: "store held = { strength = 1 }\n" });
+    expect(mismatches(found)).toEqual([]);
   });
 
   test("an override that leaves out what its own definition writes", async () => {

@@ -271,7 +271,7 @@ class ProgramHeldFields implements HeldFields {
   private startOfValue(from: Start, isLater: boolean): Start | undefined {
     const { value, through } = from;
     if (value instanceof AstExprGroup) return this.startOfValue({ ...from, value: value.expr }, isLater);
-    const name = value instanceof AstExprGlobal ? value.name : value instanceof AstExprLocal && through.size > 0 ? value.local.name : undefined;
+    const name = value instanceof AstExprGlobal ? value.name : value instanceof AstExprLocal && value.local.isConst && through.size > 0 ? value.local.name : undefined;
     if (name !== undefined) {
       const start = through.has(name) ? undefined : this.startOf(name);
       if (!start?.value) return undefined;
