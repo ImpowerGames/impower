@@ -207,15 +207,26 @@ impl Area {
                 steps.push(Step { step, expected });
             }
         }
-        let positions = build(&self.name, name).join("program.positions.json");
-        let positions = positions_of(&built(&positions)?, &positions)?;
+        let folder = build(&self.name, name);
+        let mut updates = Vec::new();
+        for (number, line) in (1..).zip(&steps) {
+            if line.step.get("op").and_then(Value::as_str) == Some("setProgram") {
+                let update = folder.join(format!("update-{number}.bin"));
+                updates.push(CaseUpdate {
+                    step: number,
+                    update: built(&update)?,
+                    positions: Positions::read(&update.with_extension("positions.json"))?,
+                });
+            }
+        }
         Ok(Case {
             area: self.name.clone(),
             name: name.to_owned(),
             program: program(&self.name, name)?,
             steps,
             tolerance,
-            positions,
+            positions: Positions::read(&folder.join("program.positions.json"))?,
+            updates,
         })
     }
 }
@@ -242,7 +253,52 @@ pub struct Case {
     pub steps: Vec<Step>,
     /// How closely the story's own numbers have to match the expected ones.
     pub tolerance: Tolerance,
-    positions: BTreeMap<i64, String>,
+    /// The position of each address of that program.
+    pub(crate) positions: Positions,
+    /// What each `setProgram` step gives the VM, in the order of the steps.
+    pub(crate) updates: Vec<CaseUpdate>,
+}
+
+/// What a `setProgram` step gives the VM, with the positions of the program it makes.
+#[derive(Clone, Debug)]
+pub(crate) struct CaseUpdate {
+    /// The number of the step, counted from 1.
+    pub(crate) step: usize,
+    /// The packed update.
+    pub(crate) update: Vec<u8>,
+    /// The position of each address of the program after the step.
+    pub(crate) positions: Positions,
+}
+
+/// The place in the source where each instruction of one program begins, by its address.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Positions(BTreeMap<i64, String>);
+
+impl Positions {
+    /// Reads a positions file: one object whose keys are addresses in decimal and whose values are their positions.
+    fn read(path: &Path) -> Result<Self, CorpusError> {
+        let unreadable =
+            || format_error(path, "is not one object of addresses and their positions");
+        let positions: BTreeMap<String, String> =
+            serde_json::from_slice(&built(path)?).map_err(|_| unreadable())?;
+        let positions = positions.into_iter().map(|(address, position)| {
+            let address = address.parse().map_err(|_| unreadable())?;
+            Ok((address, position))
+        });
+        positions.collect::<Result<_, _>>().map(Self)
+    }
+
+    /// The position a record writes `address` as.
+    pub(crate) fn of(&self, address: Address) -> Option<&str> {
+        self.0.get(&address.to_number()).map(String::as_str)
+    }
+
+    /// The address a step names by `position`: the first of the program's addresses with that position.
+    pub(crate) fn address_at(&self, position: &str) -> Option<Address> {
+        let mut positions = self.0.iter();
+        let (address, _) = positions.find(|(_, held)| *held == position)?;
+        Address::from_number(*address)
+    }
 }
 
 impl Case {
@@ -255,18 +311,10 @@ impl Case {
         Area::read(area)?.case(name)
     }
 
-    /// The position a record writes `address` as: the place in the source where its instruction begins.
+    /// The position a record writes `address` as, an address of the program that the case begins with: the place in the source where its instruction begins.
     #[must_use]
     pub fn position(&self, address: Address) -> Option<&str> {
-        self.positions.get(&address.to_number()).map(String::as_str)
-    }
-
-    /// The address a step names by `position`: the first of the program's addresses with that position.
-    #[must_use]
-    pub fn address_at(&self, position: &str) -> Option<Address> {
-        let mut positions = self.positions.iter();
-        let (address, _) = positions.find(|(_, held)| *held == position)?;
-        Address::from_number(*address)
+        self.positions.of(address)
     }
 
     /// The text a player shows that plays the case's story from its beginning to its end and shows text alone: the text of each beat, one after another.
@@ -331,22 +379,6 @@ fn built(path: &Path) -> Result<Vec<u8>, CorpusError> {
     })
 }
 
-/// Reads a positions file: one object whose keys are addresses in decimal and whose values are their positions.
-fn positions_of(json: &[u8], path: &Path) -> Result<BTreeMap<i64, String>, CorpusError> {
-    let unreadable = || format_error(path, "is not one object of addresses and their positions");
-    let positions: BTreeMap<String, String> =
-        serde_json::from_slice(json).map_err(|_| unreadable())?;
-    positions
-        .into_iter()
-        .map(|(address, position)| {
-            address
-                .parse()
-                .map(|address| (address, position))
-                .map_err(|_| unreadable())
-        })
-        .collect()
-}
-
 fn parse(line: &str, path: &Path) -> Result<Value, CorpusError> {
     serde_json::from_str(line)
         .map_err(|error| format_error(path, &format!("holds a line that is not JSON ({error})")))
@@ -361,11 +393,9 @@ fn format_error(path: &Path, problem: &str) -> CorpusError {
 
 #[cfg(test)]
 mod tests {
-    use alloc::collections::BTreeMap;
-
     use serde_json::{Value, json};
 
-    use super::{Case, Step};
+    use super::{Case, Positions, Step};
     use crate::Tolerance;
 
     fn case_of(steps: &[(Value, Value)]) -> Case {
@@ -378,7 +408,20 @@ mod tests {
                 .map(|(step, expected)| Step { step, expected })
                 .collect(),
             tolerance: Tolerance::Exact,
-            positions: BTreeMap::new(),
+            positions: Positions::default(),
+            updates: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_long_number_is_read_as_the_double_nearest_to_it() {
+        let numbers = [
+            "134652177032337711395982011889559911",
+            "141818424298712893562787997864719411",
+        ];
+        for number in numbers {
+            let read: Value = serde_json::from_str(number).unwrap();
+            assert_eq!(read.as_f64(), number.parse().ok(), "{number}");
         }
     }
 

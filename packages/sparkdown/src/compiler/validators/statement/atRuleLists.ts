@@ -44,8 +44,8 @@ export const AT_RULE_LISTS: StatementValidator<NodeView> = {
     if (!isAtRuleState(state)) return [];
     const text = statementReader(node);
     const breakpoints = read.get(BREAKPOINTS, "");
-    const player = selectorRefusalAt(node, text, "attribute", breakpoints);
-    const refusal = player ?? selectorRefusalAt(node, text, "media", breakpoints);
+    const player = selectorRefusalAt(node, text, { colorScheme: "attribute", breakpoints });
+    const refusal = player ?? selectorRefusalAt(node, text, { colorScheme: "media", breakpoints });
     if (!refusal || refusal.kind === "game-wide") return [];
     return [validationDiagnostic(refusalReport({ ...refusal, state }, player ? "player" : "preview"), refusal.from, refusal.to)];
   },

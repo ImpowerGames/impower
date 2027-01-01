@@ -180,7 +180,8 @@ impl Story {
     fn function_text(&self, function: SymbolRef) -> String {
         let label = self.symbol_of(function);
         let label = label.and_then(|symbol| self.program.shown_label(symbol));
-        let label = label.unwrap_or_default();
+        let lost = || self.lost.shown_label(function).unwrap_or_default().to_vec();
+        let label = label.unwrap_or_else(lost);
         format!("function: {}", String::from_utf8_lossy(&label))
     }
 

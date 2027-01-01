@@ -180,6 +180,12 @@ impl<T> Arena<T> {
         })
     }
 
+    /// Every object the arena holds, to change, in the order of their slots.
+    pub(crate) fn items_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        let items = self.slots.iter_mut();
+        items.filter_map(|slot| slot.item.as_mut())
+    }
+
     /// The key of every object the arena holds, in the order of their slots.
     pub(crate) fn keys(&self) -> Vec<Key> {
         self.iter().map(|(key, _)| key).collect()
