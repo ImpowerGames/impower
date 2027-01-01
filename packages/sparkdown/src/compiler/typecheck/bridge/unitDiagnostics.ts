@@ -6,6 +6,7 @@ import type { HotComment } from "../luau/Module";
 import { documentLine, documentPosition, isHiddenLine, isStoryLine, type LuauUnit, type TableGiven } from "./LuauDocumentChecker";
 import { doubledColonReport } from "./doubledPictureColon";
 import { trimmedRange, type LineIndex } from "./luauLexUtils";
+import { ERROR_NAME } from "./luauReadTypes";
 import diagnostics from "./unitDiagnostics.diagnostics.ts";
 
 export interface UndeclaredProperty {
@@ -170,6 +171,7 @@ export class DocumentDiagnostics {
   add(unit: LuauUnit, found: UnitDiagnostic): void {
     const { begin, end, unknownGlobal, unknownType, undeclared, missed } = found;
     const code = found.report.code;
+    if (unknownType?.includes(ERROR_NAME)) return;
     if (isHiddenLine(begin.line) || !reportsAt(unit, begin) || isWithin(unit.unreadTypes ?? [], begin.line, begin.column) || beginsInside(unit.functionBodies ?? [], begin)) return;
     if (code === UNPLACED_RETURN_CODE && isAtReturn(unit, begin)) return;
     if (code === MISMATCH_CODE && this.isInRefusedTable(unit, found)) return;

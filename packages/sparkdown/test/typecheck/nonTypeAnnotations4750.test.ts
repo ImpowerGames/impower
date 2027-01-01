@@ -74,6 +74,10 @@ describe.each([
     expect(found).toEqual([]);
   });
 
+  it.each(["intro", "item"])("reports only the missing name after the dot of `%s.`", async (name) => {
+    expect(await reports(head + NAMES + ITEM + inFunction(`local value: ${name}. = 5`))).toEqual(["severity 1 =: Expected identifier when parsing field name, got '='"]);
+  });
+
   it("takes the type where a name is a type too", async () => {
     const both = lines("type intro = number", "define gem {", "  size = 1", "}", "define gem.ruby {", "}", "scene gem", "  Hi.", "end", "scene ruby", "  Hi.", "end");
     expect(await reports(head + NAMES + both + inFunction("local a: intro = 5", "local b: gem = gem.ruby", "local c: ruby = gem.ruby"))).not.toContainEqual(expect.stringContaining("as-type"));
