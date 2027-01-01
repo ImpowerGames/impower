@@ -147,16 +147,14 @@ export class ShowingClaims {
 
   showsPicture(target: string): boolean {
     const { navigator, tree } = this._parts;
-    const elements = tree.textElements(target, "all");
-    const pictured = new Set(this.picturedElements());
-    if (elements.some((el) => pictured.has(el))) {
-      return true;
-    }
-    const hidden = this.hiddenPictures();
     const around = [this._hidden, navigator.hiddenRoots];
-    return elements
-      .flatMap((el) => this.picturesIn(el))
-      .some((picture) => this._content.has(picture) && !hidden.has(picture) && !around.some((holders) => tree.inside(picture, holders)));
+    const visible = (el: Element) => !around.some((holders) => tree.inside(el, holders));
+    const elements = tree.textElements(target, "all").filter(visible);
+    const pictured = new Set(this.picturedElements());
+    const hidden = this.hiddenPictures();
+    return elements.some(
+      (el) => pictured.has(el) || this.picturesIn(el).some((picture) => this._content.has(picture) && !hidden.has(picture) && visible(picture)),
+    );
   }
 
   protected picturesIn(el: Element): Element[] {

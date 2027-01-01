@@ -182,6 +182,37 @@ describe("`@showing` stops counting a line's picture once a line hides it by ano
     expect(play(h, NAMES)).toEqual([]);
   });
 
+  test.each(["emblem", "emblem#0"])("a hide of `%s` inside an element that is not showing is no exit", async (hidden) => {
+    const h = await start(
+      reading(
+        "outer #clear {\n    image\n    emblem { image }\n  }",
+        "[[show emblem NIGHT]] Two.",
+        `[[hide ${hidden} with fadeout over 0.5s]] Three.`,
+      ),
+      { holdExits: true } as never,
+    );
+    await next(h);
+    expect(play(h, NAMES)).toEqual([]);
+    await next(h);
+    expect(h.heldExits().length).toBe(0);
+    expect(play(h, NAMES)).toEqual([]);
+  });
+
+  test.each(["emblem", "emblem#0"])("a hide of `%s` inside an element that each line clears and fills is an exit", async (hidden) => {
+    const names = ["action", "emblem"];
+    const layout = "replace layout action {\n  content #clear {\n    text\n    emblem { image }\n  }\n}";
+    const story = scene("One.", "[[show emblem NIGHT]] Two.", `[[hide ${hidden} with fadeout over 0.5s]] Three.`);
+    const h = await start(styled(names, layout, story), { holdExits: true } as never);
+    await next(h);
+    expect(play(h, names)).toEqual(names);
+    await next(h);
+    expect(h.heldExits().length).toBe(1);
+    expect(play(h, names)).toEqual(names);
+    h.releaseExits();
+    await flushMicrotasks(20);
+    expect(play(h, names)).toEqual(["action"]);
+  });
+
   test.each<[string, string, string, string, boolean[], number]>([
     ["a line's picture that a style took away", "none", "[[show box NIGHT]] Two.", "box", [true, true, false, false, false], 0],
     ["a line's picture that a style took away, by another name", "none", "[[show box NIGHT]] Two.", "box#0", [true, true, false, false, false], 0],
