@@ -9,14 +9,14 @@ const PICTURES = ["DAY", "NIGHT"]
   .map((name) => `define image.${name} {\n  src = "https://example.com/${name.toLowerCase()}.png"\n}\n`)
   .join("");
 
-const NAMES = ["emblem", "outer"];
+const NAMES = ["emblem", "outer", "other"];
 
-const story = (hud: string, ...lines: string[]) => `${PICTURES}layout hud {
-  ${hud}
-}
+const reading = (layouts: string, ...lines: string[]) => `${PICTURES}${layouts}
 override style.stage {
 ${NAMES.map((name) => `  (@showing(${name})) { image = "NIGHT" }\n`).join("")}}
-${scene("[[open hud]] One.", ...lines)}`;
+${scene(...(lines as [string, ...string[]]))}`;
+
+const story = (hud: string, ...lines: string[]) => reading(`layout hud {\n  ${hud}\n}`, "[[open hud]] One.", ...lines);
 
 const namesShown = (h: Harness): string[] => {
   const truth: Record<string, boolean> = ui(h).styleImages.styleConditionTruth();
@@ -35,10 +35,10 @@ const told = (h: Harness): number =>
     .filter(({ method }: any) => method === "ui/showing")
     .reduce((count: number, { params }: any) => (params.reset ? 0 : count) + (params.changes.emblem ?? 0), 0);
 
-const read = async (hud: string, ...lines: string[]) => {
-  const h = await start(story(hud, ...lines));
+const readBeats = async (source: string, beats: number) => {
+  const h = await start(source);
   const seen: string[][] = [];
-  for (let beat = 0; beat <= lines.length; beat += 1) {
+  for (let beat = 0; beat < beats; beat += 1) {
     if (beat > 0) {
       await next(h);
     }
@@ -49,6 +49,8 @@ const read = async (hud: string, ...lines: string[]) => {
   }
   return seen;
 };
+
+const read = (hud: string, ...lines: string[]) => readBeats(story(hud, ...lines), lines.length + 1);
 
 const DAY = `emblem { image "DAY" }`;
 
@@ -113,6 +115,53 @@ describe("`@showing` stops counting a picture the layout wrote once a line has h
     expect(
       await read(`${DAY}\n  outer { emblem { image "NIGHT" } }`, "[[hide emblem#1]] Two.", "[[hide emblem#0]] Three.", "[[show emblem#1]] Four."),
     ).toEqual([["emblem", "outer"], ["emblem"], [], ["emblem", "outer"]]);
+  });
+
+  test.each([
+    ["[[open a]] [[open b]]", "outer", "other"],
+    ["[[open b]] [[open a]]", "other", "outer"],
+  ])("after %s an indexed hide reaches the same element in play and in the search", async (opens, first, second) => {
+    const layouts = `layout a {\n  outer { ${DAY} }\n}\nlayout b {\n  other { emblem { image "NIGHT" } }\n}`;
+    expect(await readBeats(reading(layouts, `${opens} One.`, "[[hide emblem#0]] Two.", "[[show emblem#0]] [[hide emblem#1]] Three."), 3)).toEqual([
+      ["emblem", "outer", "other"],
+      ["emblem", second],
+      ["emblem", first],
+    ]);
+  });
+
+  test("an animation leaves the newest show or hide deciding", async () => {
+    expect(
+      await read(
+        DAY,
+        "[[hide emblem]] Two.",
+        "[[show emblem#0]] Three.",
+        "[[animate emblem with bounce]] Four.",
+        "[[show emblem]] Five.",
+        "[[hide emblem#0]] Six.",
+        "[[animate emblem with bounce]] Seven.",
+      ),
+    ).toEqual([["emblem"], [], ["emblem"], ["emblem"], ["emblem"], [], []]);
+  });
+
+  test.each(["[[animate emblem with bounce over 0.5s]]", "[[show emblem with fadein over 0.5s]]"])("%s is no exit", async (line) => {
+    const h = await start(story(DAY, `${line} Two.`), { holdExits: true } as never);
+    await next(h);
+    expect(h.heldExits().length).toBe(0);
+    expect(namesShown(h)).toEqual(["emblem"]);
+  });
+
+  test("a show that interrupts the fade is no exit of its own", async () => {
+    const h = await start(
+      story(DAY, "[[hide emblem with fadeout over 0.5s]] Two.", "[[show emblem with fadein over 0.5s]] Three."),
+      { holdExits: true } as never,
+    );
+    await next(h);
+    expect(h.heldExits().length).toBe(1);
+    await next(h);
+    expect(h.heldExits().length).toBe(1);
+    h.releaseExits();
+    await flushMicrotasks(20);
+    expect(namesShown(h)).toEqual(["emblem"]);
   });
 
   test("the picture counts until its fade has ended", async () => {

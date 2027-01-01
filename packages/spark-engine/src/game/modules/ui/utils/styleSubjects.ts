@@ -118,7 +118,7 @@ export const savedShowingNames = (
     }
   }
   const roots = new Set(layouts.map((name) => `layouts:${name}`));
-  const mounted = holders.filter((entry) => !entry.branch && roots.has(entry.root));
+  const mounted = [...roots].flatMap((root) => holders.filter((entry) => !entry.branch && entry.root === root));
   const always = subjects.filter(({ conditions }) => conditions.always);
   for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
     names.add(name);

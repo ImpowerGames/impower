@@ -231,7 +231,9 @@ export class ImageChannel {
       const existed = Boolean(ownEntry(this._state.image, target));
       const state = this.recorded(ownEntry(this._state.image, target) ?? [], sequence);
       if (existed || state.length > 0) {
-        delete this._state.image?.[target];
+        if (!onlyAnimates(sequence)) {
+          delete this._state.image?.[target];
+        }
         setOwnEntry((this._state.image ??= {}), target, state);
       }
     } else {
@@ -861,11 +863,11 @@ export class ImageChannel {
     if (sequence.length === 0 && events.length > 0) {
       return;
     }
+    const showsPicture = () => pictureShown(ownEntry(this._state.image, target)) || this._port.holdsOwnPicture(target);
     const onScreen =
-      pictureShown(ownEntry(this._state.image, target)) ||
+      showsPicture() ||
       this._parts.timeline.exiting(target) ||
-      sequence.some((e) => e.control === "show" && e.assets?.length) ||
-      this._port.holdsOwnPicture(target);
+      sequence.some((e) => e.control === "show" && e.assets?.length);
     if (!instant) {
       this._sent.noteUndrawn(target, sequence, time != null);
     }
@@ -880,7 +882,7 @@ export class ImageChannel {
     }
     this.refill(target, replaces);
     if (!this.simulating()) {
-      const exits = onScreen && !pictureShown(ownEntry(this._state.image, target));
+      const exits = onScreen && !showsPicture();
       if (replaces || !styled) {
         await this.applyChanges(target, drawn, instant, { time, view, exits, sent });
         return;

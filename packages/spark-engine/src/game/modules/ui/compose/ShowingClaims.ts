@@ -18,7 +18,7 @@ export interface ShowingParts {
   readonly catalog: Pick<LayoutCatalog, "showingWatched">;
   readonly layouts: Pick<MountedLayouts, "values">;
   readonly navigator: Pick<LayoutNavigator, "hiddenRoots" | "shown">;
-  readonly tree: Pick<ElementTree, "contentKind" | "root" | "textElements">;
+  readonly tree: Pick<ElementTree, "contentKind" | "inside" | "root" | "textElements">;
   readonly timeline: Pick<PresenceTimeline, "exitingElements" | "heldBack" | "isLeavingRoot" | "leavingGroup" | "retiringNames">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
 }
@@ -146,10 +146,13 @@ export class ShowingClaims {
   }
 
   holdsOwnPicture(target: string): boolean {
+    const { navigator, tree } = this._parts;
     const hidden = this.hiddenPictures();
-    return this._parts.tree
+    const premounted = navigator.hiddenRoots;
+    return tree
       .textElements(target, "all")
-      .some((el) => !this._hidden.has(el) && this.picturesIn(el).some((picture) => this._content.has(picture) && !hidden.has(picture)));
+      .filter((el) => !this._hidden.has(el) && !premounted.has(el) && !tree.inside(el, premounted))
+      .some((el) => this.picturesIn(el).some((picture) => this._content.has(picture) && !hidden.has(picture)));
   }
 
   protected picturesIn(el: Element): Element[] {
