@@ -71,8 +71,32 @@ describe("a picture of plain filled paths is painted at once (#5111)", () => {
     ["a shape that is not a path", `<rect width="4" height="4"/>`],
     ["the colour of the text around it", `<path d="M0 0Z" fill="currentColor"/>`],
     ["a colour the page does not know", `<path d="M0 0Z" fill="notacolour"/>`],
+    ["a visibility taken from around it", `<g visibility="inherit"><path d="M0 0Z"/></g>`],
+    ["a visibility taken from around it in a style", `<path d="M0 0Z" style="visibility:inherit"/>`],
+    ["a display the painter does not know", `<path d="M0 0Z" display="inherit"/>`],
+    ["a transform in a style", `<path d="M0 0Z" style="transform:rotate(45)"/>`],
+    ["a path in a style", `<path d="M0 0Z" style="d:none"/>`],
+    ["an animated path", `<path d="M0 0Z"><animate attributeName="opacity" to="0" dur="1s"/></path>`],
+    ["an attribute in capitals", `<path d="M0 0Z" FILL="#f00"/>`],
+    ["a path written with a character reference", `<path d="M0 0&#10;Z"/>`],
+    ["a style sheet inside a description", `<metadata><style>path{fill:red}</style></metadata><path d="M0 0Z"/>`],
+    ["a picture inside a moved group", `<g transform="translate(50 0)"><svg x="10" y="4" width="100%" height="100%" viewBox="10 4 160 44" preserveAspectRatio="none"><path d="M0 0Z"/></svg></g>`],
   ])("%s is left to the browser's own drawing", (_what, body) => {
     expect(paint(svg(body))).toBeUndefined();
+  });
+
+  test("hidden and shown paths are told apart in any letter case", () => {
+    const { filled } = paint(
+      svg(
+        `<path d="M0 0Z" display="NONE"/><path d="M1 1Z" style="display:None"/><path d="M2 2Z" visibility="HIDDEN"/><path d="M3 3Z" visibility="collapse"/>` +
+          `<path d="M4 4Z" visibility="VISIBLE"/><g visibility="hidden"><path d="M5 5Z"/><path d="M6 6Z" visibility="visible"/></g><path d="M7 7Z" display="inline"/>`,
+      ),
+    )!;
+    expect(filled.map(({ d }) => d)).toEqual(["M4 4Z", "M6 6Z", "M7 7Z"]);
+  });
+
+  test.each([`transform="translate(10 0)"`, `display="none"`])("a picture with %s on the whole of it is left to the browser's own drawing", (attribute) => {
+    expect(paint(svg(`<path d="M0 0Z"/>`).replace("<svg ", `<svg ${attribute} `))).toBeUndefined();
   });
 
   test("every drawing of such a picture is painted, without waiting for the browser to read a file", async () => {

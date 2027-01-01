@@ -1,7 +1,7 @@
 import { readAlpha, readColor } from "../../../../sparkdown/src/morph/color";
 import { inlineDeclarations, unreadableStyle, type Element } from "../../../../sparkdown/src/morph/svgDocument";
 import { parseTransform, type Affine } from "../../../../sparkdown/src/morph/affine";
-import { parse } from "../../../../sparkdown/src/txml/txml";
+import { parse, type Node } from "../../../../sparkdown/src/txml/txml";
 import type { SvgLayerRaster } from "./svgLayerFile";
 
 export type SvgLayerPainter = (text: string, width: number, height: number, doc: Document) => SvgLayerRaster | undefined;
@@ -29,9 +29,21 @@ const LOOKS = Object.keys(INITIAL) as (keyof Look)[];
 
 const UNPAINTED = new Set(["title", "desc", "metadata"]);
 
-const INERT = /^(?:id|class|role|version|baseprofile|d|xml:.*|xmlns.*|data-.*|aria-.*|clip-rule|stroke-.*)$/;
+const INERT = /^(?:id|class|role|version|baseProfile|d|xml:.*|xmlns.*|data-.*|aria-.*|clip-rule|stroke-.*)$/;
 
-const PLACING = new Set(["x", "y", "width", "height", "viewbox", "preserveaspectratio"]);
+const INERT_STYLE = /^(?:clip-rule|stroke-.*)$/;
+
+const PLACING = new Set(["x", "y", "width", "height", "viewBox", "preserveAspectRatio"]);
+
+const STYLE_SHEET = /<(?:[\w.-]+:)?(?:style|link)[\s/>]|<\?xml-stylesheet/i;
+
+const SHOWN = new Map([
+  ["visible", true],
+  ["hidden", false],
+  ["collapse", false],
+]);
+
+const isElement = (node: Node): node is Element => !!node && typeof node === "object";
 
 function viewBoxOf(svg: Element): ViewBox | undefined {
   if (svg.attributes["preserveAspectRatio"]?.trim() !== "none") return undefined;
@@ -49,15 +61,15 @@ function propertiesOf(element: Element): Map<string, string> | undefined {
   if (unreadableStyle(element) !== undefined) return undefined;
   const declared = inlineDeclarations(element);
   if (!declared) return undefined;
-  const svg = element.tagName.toLowerCase() === "svg";
+  const svg = element.tagName === "svg";
   const properties = new Map<string, string>();
   for (const [name, value] of Object.entries(element.attributes)) {
-    const key = name.toLowerCase();
-    if (key === "style" || INERT.test(key) || (svg && PLACING.has(key))) continue;
-    properties.set(key, String(value).trim());
+    if (name === "style" || INERT.test(name) || (svg && PLACING.has(name))) continue;
+    properties.set(name, String(value).trim());
   }
+  if (declared.some(({ name }) => name === "transform")) return undefined;
   for (const important of [false, true]) {
-    for (const one of declared) if (one.important === important && !INERT.test(one.name)) properties.set(one.name, one.value);
+    for (const one of declared) if (one.important === important && !INERT_STYLE.test(one.name)) properties.set(one.name, one.value);
   }
   return properties;
 }
@@ -71,29 +83,33 @@ function readShapes(element: Element, inherited: Look, outer: Affine[], box: Vie
     if (value !== undefined) look[name] = value;
     properties.delete(name);
   }
-  const display = properties.get("display");
+  const display = (properties.get("display") ?? "inline").toLowerCase();
   const opacity = properties.get("opacity");
   const transform = properties.get("transform");
   const stroke = properties.get("stroke");
   for (const read of ["display", "opacity", "transform", "stroke"]) properties.delete(read);
-  if (display === "none") return true;
+  if (display === "none") return element.tagName !== "svg";
+  const shown = SHOWN.get(look.visibility.toLowerCase());
   const own = parseTransform(transform);
   const alpha = opacity === undefined ? 1 : readAlpha(opacity);
-  if (properties.size > 0 || (stroke !== undefined && stroke !== "none") || !own || alpha === undefined) return false;
+  if (display !== "inline" || shown === undefined || properties.size > 0 || (stroke !== undefined && stroke !== "none") || !own || alpha === undefined) return false;
   const matrices = transform ? [...outer, own] : outer;
-  if (element.tagName.toLowerCase() !== "path") return alpha === 1 && readChildren(element, look, matrices, box, shapes);
-  if (look.fill === "none" || look.visibility !== "visible") return true;
+  if (element.tagName === "svg" && matrices.length > 0) return false;
+  if (element.tagName !== "path") return alpha === 1 && readChildren(element, look, matrices, box, shapes);
+  const d = element.attributes["d"] ?? "";
+  if (d.includes("&") || element.children.some((child) => isElement(child) && !UNPAINTED.has(child.tagName))) return false;
+  if (look.fill === "none" || !shown) return true;
   const filled = readAlpha(look["fill-opacity"]);
   const rule = look["fill-rule"];
   if (filled === undefined || readColor(look.fill)?.kind !== "color" || (rule !== "nonzero" && rule !== "evenodd")) return false;
-  shapes.push({ d: element.attributes["d"] ?? "", matrices, color: look.fill, alpha: alpha * filled, rule });
+  shapes.push({ d, matrices, color: look.fill, alpha: alpha * filled, rule });
   return true;
 }
 
 function readChildren(element: Element, look: Look, matrices: Affine[], box: ViewBox, shapes: Shape[]): boolean {
   return element.children.every((child) => {
-    if (!child || typeof child !== "object") return true;
-    const tag = child.tagName.toLowerCase();
+    if (!isElement(child)) return true;
+    const tag = child.tagName;
     if (UNPAINTED.has(tag)) return true;
     if (tag !== "g" && tag !== "path" && !(tag === "svg" && fills(child, box))) return false;
     return readShapes(child, look, matrices, box, shapes);
@@ -102,9 +118,9 @@ function readChildren(element: Element, look: Look, matrices: Affine[], box: Vie
 
 export const browserSvgLayerPainter: SvgLayerPainter = (text, width, height, doc) => {
   const Path = doc.defaultView?.Path2D;
-  if (!Path) return undefined;
+  if (!Path || STYLE_SHEET.test(text)) return undefined;
   const parsed = parse(text);
-  const root = (Array.isArray(parsed) ? parsed : [parsed]).find((node): node is Element => !!node && typeof node === "object" && node.tagName.toLowerCase() === "svg");
+  const root = (Array.isArray(parsed) ? parsed : [parsed]).find((node): node is Element => isElement(node) && node.tagName === "svg");
   const box = root && viewBoxOf(root);
   const shapes: Shape[] = [];
   if (!root || !box || !readShapes(root, INITIAL, [], box, shapes)) return undefined;
