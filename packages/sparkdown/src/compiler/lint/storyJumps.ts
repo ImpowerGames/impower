@@ -1,13 +1,15 @@
 import type { SyntaxNode } from "@lezer/common";
+import { nodeNameSet } from "../syntax/ruleNames";
 import { lastFrom } from "./luauLintSupport";
 import type { NameRange } from "./luauNames";
 
-const TARGET = "DivertTarget";
-const LABEL = "LabelDeclarationName";
-const FLOW_NAMES: ReadonlySet<string> = new Set(["SceneDeclarationName", "BranchDeclarationName"]);
-const TUNNELS: ReadonlySet<string> = new Set(["Tunnel", "ArmTunnel"]);
+const TARGETS = nodeNameSet(["DivertTarget"]);
+const LABELS = nodeNameSet(["LabelDeclarationName"]);
+const FLOW_NAMES = nodeNameSet(["SceneDeclarationName", "BranchDeclarationName"]);
+const TUNNELS = nodeNameSet(["Tunnel", "ArmTunnel"]);
+const THREADS = nodeNameSet(["Thread"]);
 
-export const JUMP_NODES: ReadonlySet<string> = new Set([TARGET, LABEL, ...FLOW_NAMES]);
+export const JUMP_NODES: ReadonlySet<string> = new Set([...TARGETS, ...LABELS, ...FLOW_NAMES]);
 
 interface Named {
   name: string;
@@ -45,10 +47,10 @@ export function readStoryJumps(nodes: readonly SyntaxNode[], text: string): Stor
   for (const node of nodes) {
     const written = text.slice(node.from, node.to);
     if (FLOW_NAMES.has(node.name)) flowNames.push({ name: written, at: node.from });
-    else if (node.name === LABEL) labels.push({ name: written, at: node.from });
-    else if (node.name === TARGET) {
+    else if (LABELS.has(node.name)) labels.push({ name: written, at: node.from });
+    else if (TARGETS.has(node.name)) {
       const divert = holderOf(node);
-      if (!divert || divert.name === "Thread") continue;
+      if (!divert || THREADS.has(divert.name)) continue;
       const path = written.split("(")[0]!.split(/[.^]/).map((part) => part.trim());
       jumps.push({ path, at: node.from, returnsAt: returnOf(node, divert) });
     }
