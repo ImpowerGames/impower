@@ -15,6 +15,7 @@ describe("Luau text in Sparkdown's spelling", () => {
     ["a division", "local a = b // c", "local a = b \\  c"],
     ["a division with no space", "return a//b//2", "return a\\ b\\ 2"],
     ["a compound division", "x //= 2", "x \\=  2"],
+    ["a division before an equals sign", "x // = 2", "x \\  = 2"],
     ["a division at the end of a line", "return a //\n  b", "return a \\ \n  b"],
     ["a line comment", "x = 1 -- note", "x = 1 // note"],
     ["a documentation comment", "--- note", "/// note"],
@@ -35,7 +36,9 @@ describe("Luau text in Sparkdown's spelling", () => {
     ["a line comment that touches a slash", "a = b /--c\n  d", "a = b / //c\n  d"],
     ["a block comment that touches a slash", "a = b /--[[c]] d", "a = b / /* c*/ d"],
   ])("%s", (_name, luau, sparkdown) => {
-    expect(toSparkdown(luau, "all").text).toBe(sparkdown);
+    const { text, moves } = toSparkdown(luau, "all");
+    expect(text).toBe(sparkdown);
+    expect(moves.length > 0).toBe(text.length !== luau.length);
   });
 
   test("the division half leaves comments", () => {

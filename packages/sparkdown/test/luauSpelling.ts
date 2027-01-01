@@ -206,7 +206,7 @@ class Respeller {
     const { divide, written } = this.spelling;
     const compound = this.source[this.at + divide.length] === "=" ? "=" : "";
     const length = divide.length + compound.length;
-    const joinsEquals = !compound && this.source.startsWith(" =", this.at + length);
+    const joinsEquals = !compound && written.length > divide.length && this.source.startsWith(" =", this.at + length);
     if (!joinsEquals) return this.place(written + compound, length);
     this.out += written;
     this.at += length;
