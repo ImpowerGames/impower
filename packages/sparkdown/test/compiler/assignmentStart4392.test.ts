@@ -208,6 +208,10 @@ describe("an assignment with a comment in its target (I-4504)", () => {
     expectAssignments(`local q = 1 ${targets}= 2, 3`, [`${targets}= 2, 3`], ["function"]);
   });
 
+  test.each(["t:m() ..= 'x'", "t:m() = 2", "t:m():m() ..= 'x'"])("and a method's call is no target in `%s`", (line) => {
+    for (const text of [inFunction(line), onLine(line)]) expect(assignmentsIn(text)).toEqual([]);
+  });
+
   const PLAYED = COMMENTS.slice(0, 2);
   const BODIES = [...PLAYED.flatMap(targetsWith).map((target) => `${target}= 2`), ...PLAYED.flatMap(listsWith).map((targets) => `${targets}= 2, 3`)].flatMap((statement) => [statement, `a = 7 ${statement}`, `local q = 1 ${statement}`]);
 

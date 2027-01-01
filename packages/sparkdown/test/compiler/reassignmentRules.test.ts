@@ -15,11 +15,10 @@ describe("the two reassignment rules", () => {
   test("share their begin and captures, except the Luau rule's target list that ends its line and its spaces and comments around a method's colon", () => {
     const begins = (targets: string, after: string) => callingForm(expanded(`({{WS}}*)({{LUAU_IDENTIFIER}}(?:${targets})*)(?={{LUAU_LINE_TRIVIA_AHEAD}}(?:${after}))`));
     const part = "{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_LISTED_PART}}";
-    const method = "{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_METHOD_CALLS}}";
     const operator = "{{LUAU_ASSIGNMENT_OPERATORS}}";
-    expect(callingForm(narrative.begin!)).toBe(begins(`${part}|[:]${method}`, operator));
+    expect(callingForm(narrative.begin!)).toBe(begins(`${part}|(?:[:]{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_CALLS}})+{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_FIELD}}`, operator));
     expect(callingForm(luau.begin!)).toBe(
-      begins(`{{LUAU_LINE_TRIVIA_AHEAD}}(?:{{LUAU_REASSIGNMENT_LISTED_PART}}|[:]{{LUAU_LINE_TRIVIA_AHEAD}}${method})`, `${operator}|,{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_END_OR_COMMENT_TO_IT}}`),
+      begins(`{{LUAU_LINE_TRIVIA_AHEAD}}(?:{{LUAU_REASSIGNMENT_LISTED_PART}}|(?:[:]{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_CALLS}}{{LUAU_LINE_TRIVIA_AHEAD}})+{{LUAU_REASSIGNMENT_FIELD}})`, `${operator}|,{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_END_OR_COMMENT_TO_IT}}`),
     );
     expect(narrative.beginCaptures).toEqual(luau.beginCaptures);
   });
