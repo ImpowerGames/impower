@@ -727,8 +727,8 @@ mod define {
         for picture in pictures() {
             let held = &picture.held;
             let shown = map(&[("color", number(7))]);
-            let pictured = (descents(&block, held), picture.copy, SurfaceValue::Nil);
-            let blocked = (descents(held, &block), shown, number(7));
+            let pictured = (descents(&block, held), picture.copy, [SurfaceValue::Nil]);
+            let blocked = (descents(held, &block), shown, [number(7)]);
             for (descents, image, color) in [pictured, blocked] {
                 for descent in descents {
                     let declarations = [framed_and_held(), descent].concat();
@@ -738,7 +738,7 @@ mod define {
 
                     for _ in 0..2 {
                         assert_eq!(nearest_image(&vm), image);
-                        assert_eq!(vm.call("color", &[]).unwrap().values, [color.clone()]);
+                        assert_eq!(vm.call("color", &[]).unwrap().values, color);
                         vm.restore(snapshot, Placement::Translated).unwrap();
                     }
                 }
