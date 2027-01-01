@@ -21,7 +21,7 @@ function savedOf(state: UIState = {}) {
   const keysOf = (el: Element) => now.keys.get(el) ?? [];
   const saved = new SavedContent({
     store: { state },
-    catalog: { contentSlots: now.slots, placesOf: () => [] },
+    catalog: { contentSlots: now.slots },
     tree,
     clears: {
       written: (el) => now.written.has(el),

@@ -301,11 +301,15 @@ export class LayoutCatalog {
     return this._nodePaths.get(node);
   }
 
-  placesOf(layout: string, node: ElementNode, calls: readonly ElementNode[]): string[] {
+  pathAt(place: string, node: ElementNode, calls: readonly ElementNode[]): string | undefined {
     const components = this.sparkle?.components ?? {};
-    const inner = calls.reduce((base, call) => callBase(base, this.nodePath(call) ?? "", ownEntry(components, call.tag)?.name ?? call.tag), "");
+    const root = this.rootOf(place);
     const path = this.nodePath(node);
-    return path === undefined ? [] : this.rootsOf(layout).map((place) => `${this.rootOf(place) ?? place}${inner}${path}`);
+    if (root === undefined || path === undefined) {
+      return undefined;
+    }
+    const base = calls.reduce((at, call) => callBase(at, this.nodePath(call) ?? "", ownEntry(components, call.tag)?.name ?? call.tag), root);
+    return `${base}${path}`;
   }
 
   isSlotPath(path: string): boolean {

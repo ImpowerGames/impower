@@ -1,6 +1,5 @@
 import {
   ALWAYS_OPEN_LAYOUTS,
-  CONTENT_TAGS,
   IMAGE_HOLDER_TREE,
   matchesStyleSubject,
   NO_LINE_LABEL,
@@ -10,6 +9,7 @@ import {
   type StyleSubjectTree,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
+import { pathKey } from "../navigation/layoutPaths";
 import type { LineLabels, UIState } from "../state/UIStateStore";
 import { hiddenIn, pictureShown } from "./pictureSequence";
 
@@ -84,14 +84,12 @@ const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string
   entry.written &&
   withParents(entry).every(({ waits, words, kind }) => !waits || [...words, kind].some((name) => name && filled.has(name)));
 
-const reachedBy = (target: string, holders: readonly ImageHolderEntry[]): ImageHolderEntry[] => {
-  const name = targetElementName(target);
-  const named = holders.filter(({ words, kind }) => kind === name || words.includes(name));
-  const exact = named.filter(({ words, kind }) => kind === name || words.join(" ") === name);
-  const reached = exact.length > 0 ? exact : named.filter(({ words }) => !words.some((word) => CONTENT_TAGS.has(word)));
-  const index = targetIndex(target);
-  return index === undefined ? reached : reached.slice(index, index + 1);
-};
+export interface HolderPaths {
+  pathAt(place: string, holder: ImageHolderEntry): string | undefined;
+  reached(target: string): readonly string[];
+}
+
+const NO_PATHS: HolderPaths = { pathAt: () => undefined, reached: () => [] };
 
 const ownPicture = ({ words: [tag] }: ImageHolderEntry): boolean => tag === "image" || tag === "mask";
 
@@ -99,10 +97,13 @@ export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
-  emptied: (holder: ImageHolderEntry) => boolean = () => false,
+  paths: HolderPaths = NO_PATHS,
 ): Set<string> => {
-  const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const names = new Set<string>(layouts);
+  const layouts = new Map([
+    ...ALWAYS_OPEN_LAYOUTS.map((name) => [`layout:${name}`, name] as const),
+    ...(state.layout ?? []).flatMap(({ path }) => path.map((name, index) => [`layout:${pathKey(path.slice(0, index + 1))}`, name] as const)),
+  ]);
+  const names = new Set<string>(layouts.values());
   const filled = new Set<string>();
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
@@ -118,16 +119,23 @@ export const savedShowingNames = (
       filled.add(targetElementName(target));
     }
   }
-  const roots = new Set(layouts.map((name) => `layouts:${name}`));
-  const mounted = [...roots].flatMap((root) => holders.filter((entry) => !entry.branch && entry.root === root));
+  const standing = [...layouts].map(([place, name]) => ({
+    place,
+    entries: holders.filter((entry) => !entry.branch && entry.root === `layouts:${name}`),
+  }));
+  const mounted = standing.flatMap(({ entries }) => entries);
   const always = subjects.filter(({ conditions }) => conditions.always);
   for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
     names.add(name);
     filled.add(name);
   }
-  const hidden = hiddenIn(state.image, (target) => reachedBy(target, mounted).filter((holder) => !emptied(holder)));
-  const hides = (entry: ImageHolderEntry) => ownPicture(entry) && [entry, entry.parent].some((holder) => holder && hidden.has(holder));
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled) && !hides(entry)))) {
+  const hidden = hiddenIn(state.image, (target) => paths.reached(target));
+  const hides = (place: string, entry: ImageHolderEntry) =>
+    ownPicture(entry) && [entry, entry.parent].some((holder) => holder && hidden.has(paths.pathAt(place, holder) ?? ""));
+  const written = standing.flatMap(({ place, entries }) =>
+    entries.filter((entry) => showsWrittenContent(entry, filled) && !hides(place, entry)),
+  );
+  for (const name of elementNames(written)) {
     names.add(name);
   }
   return names;

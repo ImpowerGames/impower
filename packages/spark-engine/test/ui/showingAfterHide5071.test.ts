@@ -153,6 +153,37 @@ describe("`@showing` stops counting a picture the layout wrote once a line has h
     ]);
   });
 
+  test("one layout in the slots of two others is read where it is drawn", async () => {
+    const source = reading(
+      `layout a {\n  slot { inner }\n}\nlayout b {\n  slot { inner }\n}\nlayout inner {\n  ${DAY}\n}`,
+      "[[open a to inner]] One.",
+      "[[hide emblem]] Two.",
+      "[[open b to inner]] Three.",
+      "[[close b]] Four.",
+      "[[open b to inner]] Five.",
+      "[[show emblem]] Six.",
+      "[[hide emblem#0]] Seven.",
+      "[[hide emblem#1]] Eight.",
+    );
+    expect(await readBeats(source, 8)).toEqual([["emblem"], [], ["emblem"], [], ["emblem"], ["emblem"], ["emblem"], []]);
+  });
+
+  test("an indexed hide counts the elements in the order they are drawn", async () => {
+    const source = reading(
+      `layout a {\n  slot { inner }\n  outer { ${DAY} }\n}\nlayout inner {\n  other { emblem { image "NIGHT" } }\n}`,
+      "[[open a to inner]] One.",
+      "[[hide emblem#0]] Two.",
+      "[[show emblem#0]] [[hide emblem#1]] Three.",
+    );
+    expect(await readBeats(source, 3)).toEqual([["emblem", "outer", "other"], ["emblem", "outer"], ["emblem", "other"]]);
+  });
+
+  test("an indexed hide passes over an element whose condition is false", async () => {
+    const hud = `if off then\n    outer { emblem { image "NIGHT" } }\n  end\n  other { ${DAY} }`;
+    const source = `store off = false\n${story(hud, "[[hide emblem#0]] Two.")}`;
+    expect(await readBeats(source, 2)).toEqual([["emblem", "other"], []]);
+  });
+
   test("a component's picture in a layout opened after the hide counts", async () => {
     const source = reading(
       `component medal() {\n  emblem { image "DAY" }\n}\nlayout a {\n  outer { medal }\n}\nlayout b {\n  other { medal }\n}`,
