@@ -58,14 +58,10 @@ function frameOffsets(grid: number, eased: number[], { turnsBack, marks, stops }
   const add = (values: readonly number[], apart: number) => {
     for (const value of values) if (offsets.every((offset) => Math.abs(offset - value) > apart)) offsets.push(value);
   };
-  const reflected = eased.map((value) => 1 - value);
-  const finest = Math.min(FINEST_STEP, evenStep / 2);
-  if (!turnBacks) {
-    add(turned ? reflected : eased, finest);
-    return offsets;
-  }
-  add(marks, SAME_VALUE);
-  add(eased, finest);
-  add([...stops, ...(turnsBack ? reflected : [])], evenStep / 2);
+  const reflected = (values: readonly number[]) => values.map((value) => 1 - value);
+  const played = (values: readonly number[]) => (turned ? reflected(values) : values);
+  if (turnBacks) add(played(marks), SAME_VALUE);
+  add(played(eased), Math.min(FINEST_STEP, evenStep / 2));
+  if (turnBacks) add([...played(stops), ...(turnsBack ? reflected(played(eased)) : [])], evenStep / 2);
   return offsets;
 }

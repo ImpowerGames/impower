@@ -4,8 +4,9 @@ import { parseMorphEasing } from "@impower/sparkdown/src/morph/easing";
 import { createMorphHost, inlineMorphSource, type MorphHost } from "@impower/sparkdown/src/morph/hosts";
 import { buildMorphRecipe } from "@impower/sparkdown/src/morph/recipe";
 import { MorphBakeService } from "@impower/sparkdown/src/morph/service";
-import type { MorphArtifact } from "@impower/sparkdown/src/morph/types";
+import type { MorphArtifact, MorphTiming } from "@impower/sparkdown/src/morph/types";
 import { MorphLayer, MorphPlayback, type PictureBitmap, type PictureCanvasContext } from "../../src/app/morph/MorphPlayback";
+import { planOffsets, posePlan } from "../../src/app/morph/posePlan";
 import { readSvgLayer } from "../../src/app/morph/svgLayerFile";
 import { drawPosesOnCanvases, layOutPictures } from "./canvasPoses";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
@@ -75,8 +76,25 @@ describe("the poses of a bend stand where its easing puts each frame (#5111)", (
     const { offsets } = plan([{ group: "arm", easing }]);
     expect(furthest(offsets("arm"), eased(easing))).toBeLessThanOrEqual(CLOSE);
     expect(furthest(offsets("arm"), eased(easing).map((value) => 1 - value))).toBeLessThanOrEqual(1 / 18 + 1e-6);
-    const back = plan([{ group: "arm", easing }], 10 * 4, true);
+  });
+
+  test.each([
+    [SETTLES, Infinity],
+    [SETTLES, 40],
+    [LEAVES, Infinity],
+    [LEAVES, 40],
+  ])("%s, turned back while it plays, plans a pose close to every frame it then shows, with room for %s bytes", (easing, budget) => {
+    const back = plan([{ group: "arm", easing }], budget, true);
     expect(furthest(back.offsets("arm"), eased(easing).map((value) => 1 - value))).toBeLessThanOrEqual(CLOSE);
+  });
+
+  test("a hold of a replay is planned where the turned play shows it", () => {
+    const ease = parseMorphEasing(SETTLES)!;
+    const timing = { duration: 0.15, trigger: "change" as const, easing: SETTLES, replay: [{ to: 0.3 }] } as unknown as MorphTiming;
+    const drawn = posePlan(timing, false)!;
+    expect(drawn.ease(0.5)).toBe(ease(0.5));
+    expect(planOffsets(FRAMES, drawn, { stops: true, turnBacks: true, turned: false })).toContain(0.3);
+    expect(planOffsets(FRAMES, drawn, { stops: true, turnBacks: true, turned: true })).toContain(0.7);
   });
 
   test("`linear` keeps the poses it had", () => {
