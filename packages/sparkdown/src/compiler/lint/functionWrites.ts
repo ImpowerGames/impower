@@ -72,12 +72,12 @@ function targetsOf(stat: AstStat): readonly AstExpr[] {
   return stat instanceof AstStatFunction ? [stat.name] : [];
 }
 
-class FunctionWrites {
+export class FunctionWrites {
   readonly namesWrittenLater = new Set<string>();
   readonly forgotten: ForgottenAt[] = [];
   readonly assigned: { local: AstLocal; after: Site; offset: number }[] = [];
   readonly writtenLater = new Map<AstLocal, Site[]>();
-  private readonly declared = new Map<AstLocal, { frame: number; loops: number }>();
+  readonly declared = new Map<AstLocal, { frame: number; loops: number }>();
   private readonly frames: Frame[];
   private isInValueArm = false;
 
@@ -190,20 +190,18 @@ class FunctionWrites {
 
 export const inPlaceOrder = (a: Pick<Site, "at" | "offset">, b: Pick<Site, "at" | "offset">): number => a.offset - b.offset || a.at - b.at;
 
-const laterWrites = (written: ReadonlyMap<AstLocal, readonly Site[]>): WrittenLater[] =>
-  [...written].flatMap(([local, sites]) => sites.map(({ offset }) => ({ local, offset })));
+export const laterWrites = ({ writtenLater }: FunctionWrites): WrittenLater[] =>
+  [...writtenLater].flatMap(([local, sites]) => sites.map(({ offset }) => ({ local, offset })));
 
-export function forgottenByFunctions(root: AstStatBlock, offsets: Offsets, writtenElsewhere: readonly WrittenLater[] = []): ForgottenAt[] {
-  const { forgotten, assigned, writtenLater } = new FunctionWrites(root, offsets);
+export const forgottenByFunctions = (root: AstStatBlock, offsets: Offsets): ForgottenAt[] => forgottenBy(new FunctionWrites(root, offsets));
+
+export function forgottenBy(writes: FunctionWrites, writtenElsewhere: readonly WrittenLater[] = []): ForgottenAt[] {
+  const { forgotten, assigned } = writes;
   const first = new Map<AstLocal, number>();
-  const written = [...writtenElsewhere, ...laterWrites(writtenLater)];
+  const written = [...writtenElsewhere, ...laterWrites(writes)];
   for (const { local, offset } of written) first.set(local, Math.min(offset, first.get(local) ?? offset));
   const afterwards = assigned.filter(({ local, offset }) => (first.get(local) ?? Infinity) <= offset);
   return [...forgotten, ...afterwards.map(({ local, after }) => ({ ...after, forgotten: [local] }))];
-}
-
-export function localsWrittenLater(root: AstStatBlock, offsets: Offsets): readonly WrittenLater[] {
-  return laterWrites(new FunctionWrites(root, offsets).writtenLater);
 }
 
 export function namesWrittenLater(expr: AstExpr): ReadonlySet<string> {

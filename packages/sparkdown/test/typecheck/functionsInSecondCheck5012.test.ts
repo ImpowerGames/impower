@@ -121,10 +121,30 @@ describe.each(Object.entries(MODES))("a local that a called function assigns, in
     ["the table of an annotated property", [`declare turns: any = { one = ${TURNS} }`], ["foe.big.turns.one()"]],
     ["an annotated property beside a method that reads the local", [`declare turn: any = ${TURNS}`, "go()", "  return v.size", "end"], ["foe.big:go()"]],
     ["a method beside an annotated property that reads the local", ["go()", "  v = foe.rat", "end", "declare read: any = function() return v.size end"], ["foe.big:go()"]],
+    ["an annotated property, called where it is written,", [`declare turned: any = (${TURNS})()`], []],
+    ["an arm of an annotated property", [`declare turned: any = cycle | (${TURNS})() | 2 end`], []],
+    ["a property, called where it is written,", [`n = (${TURNS})()`], []],
+    ["an arm of a property", [`n = cycle | (${TURNS})() | 2 end`], []],
+    ["a definition in a method", ["go()", "  define foe.small {", `    declare turned: any = (${TURNS})()`, "    go()", "      v = foe.rat", "    end", "  }", "end"], ["v = hero.ann", "foe.big:go()"]],
   ])("is not held to its earlier type after a function in %s of a definition", async (_what, body, after) => {
     const define = ["define foe.big {", ...indented(body), "}", ...after];
     expect(await found(func("", "local v = hero.ann", ...define, "return v.size"))).toEqual([]);
+    expect(await found(box("f()", ...indented(["local v = hero.ann", ...define, "return v.size"]), "end"))).toEqual([]);
     expect(await found(inScene("& local v = hero.ann", "& local g = function()", ...indented(define), "end", "& g()", "There {v.size}."))).toEqual([]);
+  });
+
+  test.each([
+    ["an annotated property", "declare turned: any = cycle | v = foe.rat | 2 end"],
+    ["a property", "n = cycle | v = foe.rat | 2 end"],
+  ])("is not held to its earlier type after an arm of %s of a definition assigns it", async (_what, property) => {
+    const define = ["define foe.big {", `  ${property}`, "}"];
+    expect(await found(func("", "local v = hero.ann", ...define, "return v.size"))).toEqual([]);
+    expect(await found(func("", "local v = hero.ann", "while kept do", "  use(v.size)", ...indented(define), "end"))).toEqual([]);
+  });
+
+  test("keeps the type of a local that only a definition beside it assigns under the same name", async () => {
+    const other = ["local function other()", "  local v = hero.ann", "  define foe.big {", `    declare turned: any = (${TURNS})()`, "    go()", "      v = foe.rat", "    end", "  }", "end"];
+    expect(await found(func("", "local v = hero.ann", ...other, "return v.powr"))).toEqual([ofAnn]);
   });
 
   const BIG = ["define foe.big {", "  go()", "    return v.size", "  end", "}", "foe.big:go()"];

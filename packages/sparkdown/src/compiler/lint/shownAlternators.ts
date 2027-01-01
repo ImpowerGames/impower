@@ -14,7 +14,7 @@ export interface ShownRange extends NameRange {
   assigned: readonly string[];
 }
 
-function ownNamesIn(expr: AstExpr): Pick<ShownParts, "ownUses" | "assigned"> {
+export function ownNamesIn(expr: AstExpr): Pick<ShownParts, "ownUses" | "assigned"> {
   const own: Position[] = [];
   const around: { name: string; at: Position }[] = [];
   const assigned = new Set<string>();
