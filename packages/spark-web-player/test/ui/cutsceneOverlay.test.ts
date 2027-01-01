@@ -87,13 +87,13 @@ function recordCutscenes(h: ReturnType<typeof createDOMHarness>) {
   return { requests, answers };
 }
 
-async function playing(flow: string, opts: { resident?: boolean; layout?: string } = {}) {
+async function playing(flow: string, opts: { resident?: boolean; layout?: string; previewing?: boolean } = {}) {
   const h = createDOMHarness(`${opts.layout ?? ""}${SOURCE}`, 0, { compose: true });
   const media = stubMedia(h.overlay);
   await h.ready;
   h.game.module.ui.sweepReconcile();
   await flushMicrotasks(10);
-  h.game.context.system.previewing = undefined;
+  h.game.context.system.previewing = opts.previewing || undefined;
   if (opts.resident) {
     let n = 0;
     const cache = appOf(h).assetCache;
@@ -112,10 +112,22 @@ async function playing(flow: string, opts: { resident?: boolean; layout?: string
   return { h, media, advanced, ...recorded };
 }
 
-async function runBeat(h: ReturnType<typeof createDOMHarness>) {
+function deliverEventsLater(h: ReturnType<typeof createDOMHarness>) {
+  const app = appOf(h);
+  const emit = app.emit.bind(app);
+  app.emit = (message: any) => {
+    if (EventMessage.type.isNotification(message)) {
+      queueMicrotask(() => emit(message));
+    } else {
+      emit(message);
+    }
+  };
+}
+
+async function runBeat(h: ReturnType<typeof createDOMHarness>, replay?: { playId: number; played: () => void }) {
   const next = h.nextBeat();
   expect(next?.cutscene).toBeTruthy();
-  const coordinator = new Coordinator(h.game, next!);
+  const coordinator = new Coordinator(h.game, next!, replay);
   const send = (e: Event) =>
     coordinator.onMessage(EventMessage.type.notification(getEventData(e)));
   const gameEvents: string[] = [];
@@ -612,33 +624,73 @@ layout total {
     }
   });
 
-  test.each([
+  describe.each([
     ["in play", false],
     ["in a beat played in the stopped preview", true],
-  ])("a press its own `@pointerdown` takes does not end it, even when the control goes: %s", async (_, plays) => {
-    const { h, answers } = await playing("start", {
-      layout: `store held = 0
+  ])("%s", (_, previewing) => {
+    const held = async (controls: string, later: boolean) => {
+      const { h, answers } = await playing("start", {
+        previewing,
+        layout: `store held = 0
+store taps = 0
 replace layout cutscene {
   image
   if held < 2 then
-    button "Hold" @pointerdown={held += 1}
+    ${controls}
   end
   hint { text "Held {held}" }
 }
 `,
-    });
-    const { tick, coordinator } = await runBeat(h);
-    Object.assign(h.game, { _coordinator: coordinator });
-    Object.assign(coordinator, { _plays: plays });
-    for (const held of [1, 2]) {
-      pointerDown(cutsceneOf(h.overlay)!.querySelector(".button")!);
+      });
+      if (later) {
+        deliverEventsLater(h);
+      }
+      const played = vi.fn();
+      const { tick, coordinator } = await runBeat(h, previewing ? { playId: 1, played } : undefined);
+      Object.assign(h.game, { _coordinator: coordinator });
+      const says = () => cutsceneOf(h.overlay)?.querySelector(".hint")?.textContent;
+      const ended = () => answers.length + played.mock.calls.length > 0;
+      const button = () => cutsceneOf(h.overlay)!.querySelector(".button")!;
+      return { h, tick, says, ended, button };
+    };
+    const HOLD = 'button "Hold" @pointerdown={held += 1}';
+
+    test.each([
+      ["in the same call", false],
+      ["later", true],
+    ])("a press its own `@pointerdown` takes does not end it, even when the control goes, answered %s", async (_when, later) => {
+      const { h, tick, says, ended, button } = await held(HOLD, later);
+      for (const count of [1, 2]) {
+        pointerDown(button());
+        await tick();
+        expect(says()).toContain(`Held ${count}`);
+      }
+      expect(ended()).toBe(false);
+      pointerDown(cutsceneOf(h.overlay)!.querySelector(".hint")!);
       await tick();
-      expect(cutsceneOf(h.overlay)?.querySelector(".hint")?.textContent).toContain(`Held ${held}`);
-    }
-    expect(answers).toHaveLength(0);
-    pointerDown(cutsceneOf(h.overlay)!.querySelector(".hint")!);
-    await tick();
-    expect(answers).toHaveLength(1);
+      expect(ended()).toBe(true);
+    });
+
+    test("nor does a press that comes before the page has taken the control away", async () => {
+      const { tick, says, ended, button } = await held(HOLD, true);
+      const pressed = button();
+      for (let i = 0; i < 3; i += 1) {
+        pointerDown(pressed);
+      }
+      await tick();
+      expect(says()).toContain("Held 2");
+      expect(ended()).toBe(false);
+    });
+
+    test("nor does one press that two controls take, when the first takes both away", async () => {
+      const { tick, says, ended, button } = await held(`box @pointerdown={taps += 1} {
+      button "Close" @pointerdown={held = 2}
+    }`, true);
+      pointerDown(button());
+      await tick();
+      expect(says()).toContain("Held 2");
+      expect(ended()).toBe(false);
+    });
   });
 
   test("puts back a custom property its enter transition changed", async () => {

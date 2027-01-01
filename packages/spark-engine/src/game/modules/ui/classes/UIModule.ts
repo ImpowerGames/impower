@@ -3,7 +3,6 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../../core/classes/Game";
 import { EventMessage } from "../../../core/classes/messages/EventMessage";
-import type { Event } from "../../../core/types/Event";
 import { Module } from "../../../core/classes/Module";
 import { layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
 import type { HeldState } from "../../../core/saves/checkpointBody";
@@ -930,14 +929,6 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.parts.events.unobserve(event, target);
   }
 
-  private listenerOf({ type, currentTargetId }: Event) {
-    return currentTargetId ? this.elementTree.listener(type, currentTargetId) : undefined;
-  }
-
-  answersEvent(params: Event): boolean {
-    return this.listenerOf(params) !== undefined;
-  }
-
   override onReceiveNotification(msg: NotificationMessage): void {
     if (MorphNeedMessage.type.isNotification(msg)) {
       this.morphs.redeliver(msg.params.key);
@@ -952,10 +943,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
       return;
     }
     if (EventMessage.type.isNotification(msg)) {
-      const callback = this.listenerOf(msg.params);
-      if (callback) {
-        this.composer.noteOp();
-        callback(msg.params);
+      const params = msg.params;
+      if (params.currentTargetId) {
+        const callback = this.elementTree.listener(params.type, params.currentTargetId);
+        if (callback) {
+          this.composer.noteOp();
+          callback(params);
+        }
       }
     }
   }

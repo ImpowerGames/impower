@@ -2,6 +2,7 @@ import { SKIPPED_AUDIO_CHANNELS } from "../constants/SKIPPED_AUDIO_CHANNELS";
 import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/UIModule";
+import { isScreenElementId } from "../../modules/ui/tree/ScreenElements";
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
@@ -311,13 +312,10 @@ export class Coordinator<G extends Game> {
     }
   }
 
-  leavesToControl(msg: RequestMessage | NotificationMessage): boolean {
-    return (
-      this._instructions.cutscene !== undefined && EventMessage.type.isNotification(msg) && this._game.module.ui.answersEvent(msg.params)
-    );
-  }
-
   onMessage(msg: RequestMessage | NotificationMessage) {
+    if (this._instructions.cutscene && EventMessage.type.isNotification(msg) && isScreenElementId(msg.params.currentTargetId)) {
+      return;
+    }
     if (this._plays) {
       if (EventMessage.type.isNotification(msg) && finishesPlay(msg.params)) {
         this.settle();
