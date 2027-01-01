@@ -1,8 +1,10 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { Game } from "../../src/game/core/classes/Game";
 import { tick } from "./harness/reactiveDrivers";
 import { shownLine, type Harness } from "./harness/storyWays";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+
+afterEach(() => vi.restoreAllMocks());
 
 const LIVE = "#advance={mode} #pause={gap} #replace={page} #carry={keep} #stack={side}";
 
