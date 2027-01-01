@@ -9,6 +9,8 @@ import { promisify } from "node:util";
 import { chromium, type Browser, type Page } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ANALYSIS_ARTIFACT_NAME } from "../../../packages/sparkdown/src/analysis-backend/artifact";
+import { report } from "@impower/sparkdown/src/compiler/diagnostics";
+import entries from "../../../packages/sparkdown/src/typecheck/ProgramTypeChecks.diagnostics";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUTDIR = "out/type-checker-load";
@@ -25,7 +27,7 @@ end
 `;
 
 const TYPE_WARNING = ["warning", "Expected this to be 'number', but got 'string'", ""];
-const UNAVAILABLE = "Types could not be checked, because the type checker did not load: ";
+const UNAVAILABLE = report(entries["unloaded-type-checker"], { failure: "" }).message.value;
 
 const MIME: Record<string, string> = {
   ".css": "text/css",

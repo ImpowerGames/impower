@@ -270,7 +270,6 @@ type CheckedReading = Pick<PlacedReading, "fields" | "annotations" | "openAnnota
 export interface GivenProperties extends ValuePlaces {
   target: DefinedTarget;
   fields: readonly ConfigField[];
-  failureSubject: string;
 }
 
 const movedUp = ({ begin, end }: Location, lines: number): Location => new Location(new Position(begin.line - lines, begin.column), new Position(end.line - lines, end.column));
@@ -763,9 +762,9 @@ function placesOf({ movedBy: { offset, lines } }: PlacedReading, { text, cache }
   };
 }
 
-export function givenValuesUnits({ target, fields, failureSubject, ...places }: GivenProperties, document: CheckedDocument): LuauUnit[] {
+export function givenValuesUnits({ target, fields, ...places }: GivenProperties, document: CheckedDocument): LuauUnit[] {
   const reading: CheckedReading = { fields, annotations: new Map(), openAnnotations: [], amends: true, readsNumbers: false };
-  return new DefinitionValues(reading, target, document, places, { isTopLevel: true, localTypes: new Set(), nilIsNoValue: true }).unit().map((unit) => Object.assign(unit, { failureSubject }));
+  return new DefinitionValues(reading, target, document, places, { isTopLevel: true, localTypes: new Set(), nilIsNoValue: true }).unit().map((unit) => Object.assign(unit, { isGivenToNew: true as const }));
 }
 
 function warningsIn(reading: PlacedReading, target: DefinedTarget, { text, errors, cache, definitions }: CheckedDocument, schemas: Schemas): DefinitionWarning[] {

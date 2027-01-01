@@ -7,6 +7,7 @@ import { checkingUnits, documentPosition, type LuauUnit } from "./LuauDocumentCh
 import { LuauDocumentCache } from "./luauDocumentCache";
 import { luauOffsetPosition, luauPositionOffset, type LuauSyntaxError } from "./readLuauAst";
 import { isCheckedLuau, luauReadingReportsAllAt, storyStoreOf } from "./LuauUnitNodes";
+import { syntaxErrorReport } from "./syntaxErrorReport";
 import { syntaxErrorEnd } from "./syntaxErrorRange";
 import { inDocumentLines, reportsAt } from "./unitDiagnostics";
 
@@ -80,7 +81,7 @@ export function luauSyntaxDiagnostics(
       : { start: documentPosition(unit, location.begin), written: documentPosition(unit, location.end) };
   const isStoreIndependent = (error: LuauSyntaxError) => !!(error.missingDo || error.missingAttributedFunction);
   const reported = new Set<string>();
-  const report = (unit: LuauUnit, pureLuau: boolean) => {
+  const readErrors = (unit: LuauUnit, pureLuau: boolean) => {
     for (const syntaxError of inReportOrder(unit)) {
       if (syntaxError.sparkdown) continue;
       const message = syntaxError.message;
@@ -101,17 +102,17 @@ export function luauSyntaxDiagnostics(
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
       if (reported.has(key)) continue;
       reported.add(key);
-      diagnostics.push({ start, end, message: inDocumentLines(unit, message), ...(syntaxError.ofString ? { ofString: true as const } : {}) });
+      diagnostics.push({ start, end, report: inDocumentLines(unit, syntaxErrorReport(syntaxError)), ...(syntaxError.ofString ? { ofString: true as const } : {}) });
     }
   };
 
   const units = checkingUnits(uri, text, tree, docCache);
   if ("file" in units) {
-    report(units.file, true);
+    readErrors(units.file, true);
     return diagnostics;
   }
-  report(units.prelude, false);
-  for (const flow of units.flows) report(flow, false);
-  for (const definition of units.definitions) report(definition, true);
+  readErrors(units.prelude, false);
+  for (const flow of units.flows) readErrors(flow, false);
+  for (const definition of units.definitions) readErrors(definition, true);
   return diagnostics;
 }

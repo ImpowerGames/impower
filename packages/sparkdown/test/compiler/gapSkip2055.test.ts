@@ -94,7 +94,7 @@ describe("text the grammar cannot read is reported where it is written (I-2055)"
 
   test.each([
     ["scene start\n  Hello {x end}.\n  After.\nend\n", ["1:8-1:10 Malformed interpolated string; did you forget to add a `}`?"]],
-    ["scene start\n  Hello {x.\n  After.\nend\n", ["1:10-1:11 Expected identifier after '.' on the same line", "2:8-3:0 Expected identifier, got <eof>", "1:8-3:0 Malformed interpolated string; did you forget to add a `}`?"]],
+    ["scene start\n  Hello {x.\n  After.\nend\n", [`1:10-1:11 ${coded("member-name-on-later-line")}`, "2:8-3:0 Expected identifier, got <eof>", "1:8-3:0 Malformed interpolated string; did you forget to add a `}`?"]],
   ])("a closer ends an interpolation that does not own it, at the closer: %j", (text, expected) => {
     expect(skippedNodes(text)).toEqual([]);
     expect(errorsOf(text).map((e) => e.split("\n")[0]!)).toEqual(expect.arrayContaining(expected));

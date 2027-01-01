@@ -1,6 +1,7 @@
 import { decodeSVGSource } from "../../src/attributes/svg";
 import { describe, expect, it } from "vitest";
 import { buildAttributeVocabulary, buildSVGAttributeVocabulary, filterSVGAttributes, normalizeSVGAttributeNames, ATTRIBUTE_VOCABULARY_VERSION } from "../../src/attributes";
+import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { SparkdownFileRegistry } from "../../src/compiler/documents/SparkdownFileRegistry";
 import { ImageVocabularyCache } from "../../src/workspace/utils/prepareImageFile";
 
@@ -40,11 +41,11 @@ describe("SVG attribute ingestion contract", () => {
   });
   it("diagnoses contradictory inherited conditions through unlabelled ancestors", () => {
     const vocabulary = buildAttributeVocabulary([{key: "a", name: "eyes.open"}, {key: "b", name: "details", parent: "a"}, {key: "c", name: "eyes.closed", parent: "b"}]);
-    expect(vocabulary.diagnostics).toContainEqual(expect.objectContaining({code: "contradictory-inherited-condition", layer: "eyes.closed", group: "eyes"}));
+    expect(vocabulary.diagnostics.map((d) => ({...d, code: wordedCode(d)}))).toContainEqual(expect.objectContaining({code: "contradictory-inherited-condition", layer: "eyes.closed", group: "eyes"}));
   });
   it("intersects every ancestor OR list, not only adjacent pairs", () => {
     const vocabulary = buildAttributeVocabulary([{key: "a", name: "pose.a.b"}, {key: "b", name: "pose.b.c", parent: "a"}, {key: "c", name: "pose.a.c", parent: "b"}]);
-    expect(vocabulary.diagnostics).toContainEqual(expect.objectContaining({code: "contradictory-inherited-condition", layer: "pose.a.c"}));
+    expect(vocabulary.diagnostics.map((d) => ({...d, code: wordedCode(d)}))).toContainEqual(expect.objectContaining({code: "contradictory-inherited-condition", layer: "pose.a.c"}));
   });
   it("accepts intersecting option lists and independent sibling conditions", () => {
     const vocabulary = buildAttributeVocabulary([{key: "a", name: "arms.phone"}, {key: "b", name: "arms.phone.phone_left", parent: "a"}, {key: "c", name: "arms.down"}]);

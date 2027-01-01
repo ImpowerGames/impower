@@ -1,6 +1,6 @@
 import { RangeSet, RangeValue } from "@codemirror/state";
 import { describe, expect, test } from "vitest";
-import { lineNumber, mapReportedLines, report, reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
+import { inPlainText, isSameReport, lineNumber, mapReportedLines, report, reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 import { fastTierDiagnostics, ruleDiagnostic } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { statementDiagnostics } from "../../src/compiler/diagnostics/loweringDiagnostics";
 import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
@@ -8,6 +8,9 @@ import { ruleMark } from "../../src/compiler/documents/annotators/ValidationAnno
 import { DocumentDiagnostics } from "../../src/compiler/typecheck/bridge/unitDiagnostics";
 import { DiagnosticSeverity, type InkDiagnostic, type Outcome, type SparkDiagnostic, type ValidationMark } from "../../src/compiler/types/diagnosticTypes";
 import { validationDiagnostic } from "../../src/compiler/validators/syntax/validationOutcome";
+import { makeDiagnosticHandler, reportStoryError } from "../../src/compiler/story/storyDiagnostics";
+import { ErrorType } from "../../src/compiler/types/Error";
+import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { morphEditorDiagnostics } from "../../src/morph/diagnostics";
 import diagnostics from "../types/scratch.diagnostics";
 
@@ -140,8 +143,39 @@ describe("each reporting type publishes a report's code, text and values (I-4576
 
 test("plain text keeps the code and severity its producer gives it", () => {
   const [found] = reconcileDiagnostics({}, [
-    { uri: URI, range: range(1, 0, 4), validator: "references", outcome: { kind: "diagnostic", from: 0, to: 4, code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" } },
+    { uri: URI, range: range(1, 0, 4), validator: "references", outcome: { kind: "diagnostic", from: 0, to: 4, code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" } as unknown as Outcome },
   ]).diagnostics[URI]! as SparkDiagnostic[];
   expect(found).toMatchObject({ code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" });
   expect(found).not.toHaveProperty("data");
+});
+
+describe("a report published as a plain string (I-4582)", () => {
+  const plain = inPlainText(reportUpstream("SyntaxError", "error", "Expected 'end' (to close 'do' at line 3), got `x`"));
+
+  test("keeps its marks as written, and stays plain when its line moves", () => {
+    const luauSyntax = [{ ...range(1, 0, 4), report: mapReportedLines(plain, (n) => n + 10) }];
+    const [found] = fastTierDiagnostics(URI, {} as never, RangeSet.empty as RangeSet<Mark>, { luauSyntax }).diagnostics;
+    expect(found).toMatchObject({ code: "SyntaxError", message: "Expected 'end' (to close 'do' at line 13), got `x`" });
+  });
+
+  test("takes the values of an entry, whose line stays the script's", () => {
+    const moved = mapReportedLines(inPlainText(unclosedAt(2)), (n) => n + 10);
+    expect(moved).toMatchObject({ code: "unclosed-mark", plain: true, message: { kind: "plaintext" }, values: { line_first: 12 } });
+  });
+});
+
+test("two of ink's sentences without a code are told apart by their words", () => {
+  const found: SparkDiagnostic[] = [];
+  const program = { uri: URI, diagnostics: { [URI]: found } } as unknown as SparkProgram;
+  const onError = reportStoryError(makeDiagnosticHandler(URI, program));
+  onError("target not found: `a`", ErrorType.Error, null);
+  onError("target not found: `b`", ErrorType.Warning, null);
+  expect(program.diagnostics![URI]).toMatchObject([
+    { severity: DiagnosticSeverity.Error, message: { value: "target not found: `a`" } },
+    { severity: DiagnosticSeverity.Warning, message: { value: "target not found: `b`" } },
+  ]);
+  for (const diagnostic of program.diagnostics![URI]!) expect(diagnostic).not.toHaveProperty("code");
+  const [a, b] = ["a", "b"].map((name) => reportUpstream(undefined, "error", `target not found: \`${name}\``));
+  expect(isSameReport(a, a!)).toBe(true);
+  expect(isSameReport(a, b!)).toBe(false);
 });

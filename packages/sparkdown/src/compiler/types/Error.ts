@@ -1,3 +1,5 @@
+import type { Reported } from "./diagnosticTypes";
+
 export interface SourceMetadata {
   fileName: string | null;
   filePath: string | null;
@@ -10,6 +12,7 @@ export interface SourceMetadata {
 export interface DiagnosticDetail {
   code: string;
   data?: unknown;
+  report?: Reported;
 }
 
 export type ErrorHandler = (

@@ -235,6 +235,7 @@ export interface Reported {
   readonly message: MarkupContent;
   readonly values: BlankValues;
   readonly note?: string;
+  readonly plain?: true;
 }
 
 export type UnconvertedText = string | MarkupContent;
@@ -341,7 +342,8 @@ export type LuauSyntaxDiagnostic = {
   start: Position;
   end: Position;
   ofString?: true;
-} & Worded<{ message: PlainText }>;
+  report: Reported;
+};
 
 export type PassWorkUnit =
   | "statements"

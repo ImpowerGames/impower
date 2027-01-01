@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
 import { parseSource } from "../compiler/grammarSnapshot";
 import { compareEnginesFull, treeScopeStackAt } from "../compiler/scopeEquality";
+import { isCoded } from "../reportText";
 
 const lines = ["return", "return 5", "return 1, 2", "return to the village", "return!", "return 5; -- still prose"];
 const contexts = ["file", "scene", "branch", "conditional", "loop", "choice"] as const;
@@ -44,7 +45,7 @@ describe("unmarked return in story scope is ordinary displayed text", () => {
 
   test.for(runtimeContexts)("%s still diagnoses explicitly marked return", (context, testContext) => {
     const ctx = makeRuntimeStoryFromSource(sourceFor(context, "& return 5"), testContext);
-    expect(ctx.errorMessages.filter((m) => /Return statements can only/.test(m))).toHaveLength(1);
+    expect(ctx.errorMessages.filter((m) => isCoded(m, "return-in-scene", "return-in-branch"))).toHaveLength(1);
   });
 
   test.each(["", "\n", "// between lines\n"])("an unfinished story & do leaves the next line as prose: %s", (between) => {
@@ -93,7 +94,7 @@ describe("unmarked return in story scope is ordinary displayed text", () => {
   });
   test.for(["if true then return 5 end", "if false then return 1 elseif true then return 5 else return 2 end"])("a return inside explicit do/if is still code: %s", (body, context) => {
     const ctx = makeRuntimeStoryFromSource(`scene start\n  & do ${body} end\n  return to the village\nend\n`, context);
-    expect(ctx.errorMessages.filter((m) => /Return statements can only/.test(m)).length).toBeGreaterThan(0);
+    expect(ctx.errorMessages.filter((m) => isCoded(m, "return-in-scene", "return-in-branch")).length).toBeGreaterThan(0);
   });
   test.each(["if true then", "if true then if true then", "if false then else", "while true do", "for i = 1, 2 do", "for _, value in ipairs({2, 3}) do", "repeat"])("unfinished nested explicit %s leaves the next line as prose", (body) => {
     const source = `& do ${body}\nreturn to the village\n`;
