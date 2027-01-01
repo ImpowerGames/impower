@@ -11,7 +11,7 @@ import {
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
 import type { LiveClears } from "./liveClears";
-import { drawnContent, mountedEntries, withParents } from "./placedEntries";
+import { drawnContent, mountedEntries, waitingIn, withParents } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -75,9 +75,13 @@ const showsStylePicture = (entry: ImageHolderEntry, always: readonly StyleImageS
   (entry.inline === "shows" ||
     (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))));
 
-const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string>): boolean =>
+const showsWrittenContent = (
+  entry: ImageHolderEntry,
+  filled: ReadonlySet<string>,
+  waiting: ReturnType<typeof waitingIn>,
+): boolean =>
   entry.written &&
-  withParents(entry).every(({ waits, words, kind }) => !waits || [...words, kind].some((name) => name && filled.has(name)));
+  withParents(entry).every(({ node, words, kind }) => !node || !waiting.has(node) || [...words, kind].some((name) => name && filled.has(name)));
 
 export const savedShowingNames = (
   state: UIState,
@@ -86,9 +90,12 @@ export const savedShowingNames = (
   clears: Pick<LiveClears, "drawnTree" | "placeKeys">,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const content = drawnContent(state, clears);
-  const names = new Set<string>([...layouts, ...content.names]);
-  const filled = new Set<string>();
+  const mounted = mountedEntries(state, holders);
+  const always = subjects.filter(({ conditions }) => conditions.always);
+  const styled = new Set(elementNames(mounted.filter((entry) => showsStylePicture(entry, always))));
+  const content = drawnContent(state, clears, holders, styled);
+  const names = new Set<string>([...layouts, ...styled, ...content.names]);
+  const filled = new Set<string>(styled);
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
       filled.add(targetElementName(target));
@@ -99,13 +106,8 @@ export const savedShowingNames = (
       filled.add(targetElementName(target));
     }
   }
-  const mounted = mountedEntries(state, holders);
-  const always = subjects.filter(({ conditions }) => conditions.always);
-  for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
-    names.add(name);
-    filled.add(name);
-  }
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled) && !content.hides(entry)))) {
+  const waiting = waitingIn(holders);
+  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled, waiting) && !content.hides(entry)))) {
     names.add(name);
   }
   return names;
