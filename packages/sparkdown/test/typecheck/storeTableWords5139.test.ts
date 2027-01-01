@@ -145,6 +145,28 @@ describe("the words of a table that a definition takes from a store of its own f
     expect(await places(text + lines("define bag {", '  stats: { mood: "calm" | "angry", luck: number } = mine', "}") + SCENE)).toEqual(found);
   });
 
+  test.each([
+    ["to an item", "{ { mood = WORD } }", 'mine[1].luck = "x"', "{ { mood: TYPE, luck: number? } }"],
+    ["to an item by a number", "{ { mood = WORD } }", 'mine[at].luck = "x"', "{ { mood: TYPE, luck: number? } }"],
+    ["to one item of two", "{ { mood = WORD, luck = 1 }, { mood = WORD } }", "mine[1].luck = 1", "{ { mood: TYPE, luck: number } }"],
+    ["to each item in a loop", "{ { mood = WORD } }", 'for _, each in ipairs(mine) do each.luck = "x" end', "{ { mood: TYPE, luck: number? } }"],
+    ["to each item in a loop without a call", "{ { mood = WORD } }", 'for _, each in mine do each.luck = "x" end', "{ { mood: TYPE, luck: number? } }"],
+    ["to a table that an `if` chooses", "{ deep = if flag then { mood = WORD } else { mood = WORD } }", "mine.deep.luck = 1", "{ deep: { mood: TYPE, luck: number } }"],
+    ["through a cast", "{ deep = { mood = WORD } }", "(mine.deep :: any).luck = 1", "{ deep: { mood: TYPE, luck: number } }"],
+    ["by a key that another list takes too", "{ mood = WORD }", "local x = numbers[key]\n  mine[key] = 1", "{ mood: TYPE, luck: number }"],
+    ["by a local that is set to a number later", "{ mood = WORD }", 'local k = "a"\n  k = 1\n  mine[k] = 1', "{ mood: TYPE, luck: number }"],
+  ])("beside a word as beside a boolean, what a function adds %s is reported", async (_case, table, body, type) => {
+    const text = (word: string, types: string) =>
+      `store flag = true\nstore numbers = { 1, 2 }\nstore mine = ${table.replaceAll("WORD", word)}\nfunction grow(key, at: number)\n  ${body}\nend\n${kind(type.replace("TYPE", types), "nil :: any")}${AXE}${SCENE}`;
+    expect((await reports(text("true", "boolean"))).map((report) => report.split(": ")[0])).toContain("mine");
+    expect((await reports(text('"angry"', '"calm" | "angry"'))).map((report) => report.split(": ")[0])).toContain("mine");
+  });
+
+  test("a table in a list that a function grows is not said to lack the field", async () => {
+    const text = (body: string) => `store mine = { { mood = "angry" } }\nfunction grow()\n  ${body}\nend\n${kind('{ { mood: "calm" | "angry", luck: number } }', "{}")}${AXE}${SCENE}`;
+    for (const body of ["mine[1].luck = 1", "for _, each in ipairs(mine) do each.luck = 1 end"]) expect(await fullMessages(text(body))).not.toContain("but got `{ mood");
+  });
+
   test("stores that choose between each other again and again end, and the last one goes by its name", async () => {
     const ladder = Array.from({ length: 40 }, (_, at) => `store word_${at + 1} = flag and word_${at} or word_${at}`);
     const text = (at: number) => lines("store flag = true", 'store word_0 = "angry"', ...ladder, `store mine = { mood = word_${at} }`) + MOOD + AXE + SCENE;
