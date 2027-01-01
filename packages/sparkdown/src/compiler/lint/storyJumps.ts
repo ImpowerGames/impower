@@ -30,14 +30,10 @@ export interface StoryJumps {
 
 const holderOf = ({ parent }: SyntaxNode): SyntaxNode | null => (parent?.name.endsWith("_content") ? parent.parent : parent);
 
-function returnOf(target: SyntaxNode, divert: SyntaxNode): number | undefined {
-  for (let after = target.nextSibling; after; after = after.nextSibling) {
-    if (!TUNNELS.has(after.name)) continue;
-    let whole: SyntaxNode = divert;
-    while (TUNNELS.has(whole.name)) whole = holderOf(whole)!;
-    return whole.to - 1;
-  }
-  return undefined;
+function tunnelAfter(target: SyntaxNode): SyntaxNode | null {
+  let after = target.nextSibling;
+  while (after && !TUNNELS.has(after.name)) after = after.nextSibling;
+  return after;
 }
 
 export function readStoryJumps(nodes: readonly SyntaxNode[], text: string): StoryJumps {
@@ -52,7 +48,7 @@ export function readStoryJumps(nodes: readonly SyntaxNode[], text: string): Stor
       const divert = holderOf(node);
       if (!divert || THREADS.has(divert.name)) continue;
       const path = written.split("(")[0]!.split(/[.^]/).map((part) => part.trim());
-      jumps.push({ path, at: node.from, returnsAt: returnOf(node, divert) });
+      jumps.push({ path, at: node.from, returnsAt: tunnelAfter(node)?.from });
     }
   }
   return { flowNames, labels, jumps };
@@ -106,18 +102,23 @@ function flowsOf(ranges: readonly NameRange[], { flowNames, labels, jumps }: Sto
 
 const withLabels = (branches: readonly Flow[], holders: readonly Flow[], labels: readonly Named[]): Targets => ({ flows: [...branches, ...holders], labels });
 
-function targetsOf({ path, at }: Jump, { from, scene: [scene, ...branches] }: Flow, { isScene, isLocal }: JumpScope): Targets {
-  const first = path[0]!;
-  const name = path[path.length - 1];
-  const around = path[path.length - 2];
-  const all = [scene!, ...branches];
-  if (!isLocal(first, from, at)) {
-    const named = branches.filter((branch) => branch.name === name && (around === undefined || around === scene!.name));
-    const holders = all.filter((flow) => (around === undefined || around === flow.name) && flow.labels.some((label) => label.name === name));
-    if (named.length + holders.length > 0) return withLabels(named, holders, holders.flatMap(({ labels }) => labels.filter((label) => label.name === name)));
-    if (isScene(first)) return withLabels([], [], []);
+function namedIn([scene, ...branches]: readonly Flow[], path: readonly string[]): Targets {
+  const inScene = path.length > 1 && path[0] === scene!.name ? path.slice(1) : path;
+  const name = inScene[inScene.length - 1];
+  const around = inScene.length === 1 ? [scene!, ...branches] : inScene.length === 2 ? branches.filter((branch) => branch.name === inScene[0]) : [];
+  const named = inScene.length === 1 ? branches.filter((branch) => branch.name === name) : [];
+  const labelsOf = ({ labels }: Flow) => labels.filter((label) => label.name === name);
+  return withLabels(named, around.filter((flow) => labelsOf(flow).length > 0), around.flatMap(labelsOf));
+}
+
+function targetsOf({ path, at }: Jump, { from, scene }: Flow, { isScene, isLocal }: JumpScope): Targets {
+  const names = path.filter((name) => name !== "");
+  if (names[0] !== path[0] || !isLocal(path[0]!, from, at)) {
+    const named = namedIn(scene, names);
+    if (named.flows.length > 0 || isScene(names[0]!)) return named;
   }
-  return withLabels(branches, scene!.labels.length > 0 ? [scene!] : [], all.flatMap(({ labels }) => labels));
+  const [first, ...branches] = scene;
+  return withLabels(branches, first!.labels.length > 0 ? [first!] : [], scene.flatMap(({ labels }) => labels));
 }
 
 function reachedFrom(start: Flow, targets: ReadonlyMap<Jump, Targets>): ReadonlySet<Flow> {
@@ -129,17 +130,18 @@ function reachedFrom(start: Flow, targets: ReadonlyMap<Jump, Targets>): Readonly
 function pointsIn(scene: readonly Flow[], scope: JumpScope): ReachedPoint[] {
   const targets = new Map(scene.flatMap((flow) => flow.jumps.map((jump) => [jump, targetsOf(jump, flow, scope)] as const)));
   const reached = new Map(scene.map((flow) => [flow, reachedFrom(flow, targets)]));
+  const ranIn = (jump: Jump) => targets.get(jump)!.flows.flatMap((next) => [...reached.get(next)!]);
+  const tunnelled = ({ jumps }: Flow) => jumps.filter(({ returnsAt }) => returnsAt !== undefined).flatMap(ranIn);
   const points: ReachedPoint[] = [];
   const add = (flow: Flow, offset: number, writers: Iterable<Flow>) => points.push({ scene: scene[0]!.from, flow: flow.from, offset, writers: [...writers].map(({ from }) => from) });
   for (const flow of scene) {
     const others = scene.filter((other) => other !== flow);
     if (flow !== scene[0]) add(flow, flow.from, others);
-    for (const jump of flow.jumps) {
-      if (jump.returnsAt !== undefined) add(flow, jump.returnsAt, new Set(targets.get(jump)!.flows.flatMap((next) => [...reached.get(next)!])));
-    }
+    for (const jump of flow.jumps) if (jump.returnsAt !== undefined) add(flow, jump.returnsAt, new Set(ranIn(jump)));
     for (const label of flow.labels) {
-      const sources = others.filter(({ jumps }) => jumps.some((jump) => targets.get(jump)!.labels.includes(label)));
-      add(flow, label.at, others.filter((other) => sources.some((source) => reached.get(other)!.has(source))));
+      const sources = scene.filter(({ jumps }) => jumps.some((jump) => targets.get(jump)!.labels.includes(label)));
+      const before = scene.filter((other) => sources.some((source) => reached.get(other)!.has(source)));
+      add(flow, label.at, new Set([...before.filter((other) => other !== flow), ...before.flatMap(tunnelled)]));
     }
   }
   return points.filter(({ writers }) => writers.length > 0);

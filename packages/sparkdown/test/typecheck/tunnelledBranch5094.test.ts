@@ -44,6 +44,7 @@ const undeclared = (found: readonly string[]) => found.filter((report) => report
 const WAYS: Record<string, string> = {
   "a tunnel": script([TUNNEL, READS], two(ASSIGNS)),
   "a tunnel to `scene.branch`": script(["-> start.two ->", READS], two(ASSIGNS)),
+  "a tunnel to `.branch`": script(["-> .two ->", READS], two(ASSIGNS)),
   "a tunnel that loads": script(["-> load two ->", READS], two(ASSIGNS)),
   "a tunnel at the end of a text line": script([`Hello. ${TUNNEL}`, READS], two(ASSIGNS)),
   "a tunnel on an option": script(["choose", `  * Ask ${TUNNEL}`, `    ${READS}`, "end", READS], two(ASSIGNS)),
@@ -54,6 +55,8 @@ const WAYS: Record<string, string> = {
   "a tunnel on an arm's own line": script(["cycle", `  | ${TUNNEL}`, "  | Hi.", "end", READS], two(ASSIGNS)),
   "the first of two tunnels in a row": script(["-> two -> three ->", READS], two(ASSIGNS), branch("three", "->->")),
   "the second of two tunnels in a row": script(["-> three -> two ->", READS], two(ASSIGNS), branch("three", "->->")),
+  "the first of two tunnels in a row, in what the second is given": script(["-> two -> three(v.size) ->"], two(ASSIGNS), branch("three(x)", "->->")),
+  "a tunnel before a divert, in what the divert is given": script(["-> two -> three(v.size)"], two(ASSIGNS), branch("three(x)", "done")),
   "a tunnel through another branch": script(["-> three ->", READS], two(ASSIGNS), branch("three", TUNNEL, "->->")),
   "a tunnel to a branch that goes on to another": script(["-> three ->", READS], two(ASSIGNS), branch("three", "-> two")),
   "a tunnel to a branch with an option that goes on to another": script(["-> three ->", READS], two(ASSIGNS), branch("three", "choose", "  * Go -> two", "end")),
@@ -67,6 +70,10 @@ const WAYS: Record<string, string> = {
   "a divert back to a label below": script(["if kept then", "  -> two", "end", "label lab", READS], branch("two", ASSIGNS, "-> start.lab")),
   "a divert back to a label in a block": script(["if kept then", "  label lab", `  ${READS}`, "end", "-> two"], branch("two", ASSIGNS, "-> lab")),
   "a divert back through another branch": script(["label lab", READS, "-> two"], branch("two", ASSIGNS, "-> three"), branch("three", "-> lab")),
+  "a divert back after a tunnel to another branch": script(["label lab", READS, "-> two"], branch("two", "-> three ->", "-> lab"), branch("three", ASSIGNS, "->->")),
+  "a divert back through a branch after a tunnel of the scene": script(["label lab", READS, "-> three ->", DECLARED.replace("local ", ""), "-> two"], branch("two", "-> lab"), branch("three", ASSIGNS, "->->")),
+  "a tunnel and the scene's own divert back": script(["label lab", READS, TUNNEL, "-> lab"], two(ASSIGNS)),
+  "a tunnel and the scene's own divert over an assignment": script([TUNNEL, "if kept then", "  -> lab", "end", "& v = hero.ann", "label lab", READS], two(ASSIGNS)),
   "a return that goes on to a label": script([TUNNEL, "done", "label lab", READS], branch("two", ASSIGNS, "->-> lab")),
 };
 
@@ -147,7 +154,10 @@ describe.each(Object.entries(MODES))("a local of a scene that a branch assigns, 
     ["is assigned again below the tunnel", script([TUNNEL, "& v = hero.ann", MISSPELT], two(ASSIGNS)), [powr]],
     ["is read beside the tunnel", script(["if kept then", `  ${TUNNEL}`, "else", `  ${MISSPELT}`, "end"], two(ASSIGNS)), [powr]],
     ["a thread's own copy changes", script(["<- two", READS], branch("two", ASSIGNS, "done")), [size]],
-    ["stands below a label that no branch goes to", script(["label lab", MISSPELT, TUNNEL], two(ASSIGNS)), [powr]],
+    ["no branch assigns that `.branch` names", script(["-> .two ->", MISSPELT, "-> three ->"], two("& kept = 1"), branch("three", ASSIGNS, "->->")), [powr]],
+    ["is assigned by a branch with the name of another scene's", script(["-> other.two ->", "-> other.two.lab ->", MISSPELT], branch("two", "done", "label lab", ASSIGNS, "->->")) + lines("scene other", ...indented(branch("two", "label lab", "->->")), "end"), [powr]],
+    ["only the scene's own lines assign before a divert back", script(["label lab", MISSPELT, "& v = hero.ann", TUNNEL, "-> lab"], two("& kept = 1")), [powr]],
+    ["stands below a label that no jump goes to", script(["label lab", MISSPELT, TUNNEL], two(ASSIGNS)), [powr]],
     ["a branch assigns that only another scene enters", script(["-> other ->", MISSPELT], two(ASSIGNS)) + lines("scene other", "  -> start.two ->", "  ->->", "end"), [powr]],
   ])("keeps the type of a local that %s", async (_what, text, expected) => {
     expect(await found(text)).toEqual(expected);
