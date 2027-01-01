@@ -129,6 +129,68 @@ describe("`@showing` stops counting a picture the layout wrote once a line has h
     ]);
   });
 
+  test("a layout opened after the hide shows and counts its own picture", async () => {
+    const source = reading(
+      `layout a {\n  outer { ${DAY} }\n}\nlayout b {\n  other { emblem { image "NIGHT" } }\n}`,
+      "[[open a]] One.",
+      "[[hide emblem]] Two.",
+      "[[open b]] Three.",
+      "[[close a]] Four.",
+      "[[open a]] Five.",
+      "[[hide emblem]] Six.",
+      "[[close b]] Seven.",
+      "[[open b]] Eight.",
+    );
+    expect(await readBeats(source, 8)).toEqual([
+      ["emblem", "outer"],
+      [],
+      ["emblem", "other"],
+      ["emblem", "other"],
+      ["emblem", "outer", "other"],
+      [],
+      [],
+      ["emblem", "other"],
+    ]);
+  });
+
+  test("a component's picture in a layout opened after the hide counts", async () => {
+    const source = reading(
+      `component medal() {\n  emblem { image "DAY" }\n}\nlayout a {\n  outer { medal }\n}\nlayout b {\n  other { medal }\n}`,
+      "[[open a]] One.",
+      "[[hide emblem]] Two.",
+      "[[open b]] Three.",
+    );
+    expect(await readBeats(source, 3)).toEqual([["emblem", "outer"], [], ["emblem", "other"]]);
+  });
+
+  test("a hide in a layout opened after another hide is an exit", async () => {
+    const h = await start(
+      reading(
+        `layout a {\n  outer { ${DAY} }\n}\nlayout b {\n  other { emblem { image "NIGHT" } }\n}`,
+        "[[open a]] One.",
+        "[[hide emblem]] Two.",
+        "[[open b]] Three.",
+        "[[hide emblem with fadeout over 0.5s]] Four.",
+      ),
+      { holdExits: true } as never,
+    );
+    await next(h);
+    await next(h);
+    await next(h);
+    expect(h.heldExits().length).toBe(1);
+    expect(namesShown(h)).toContain("other");
+    h.releaseExits();
+    await flushMicrotasks(20);
+    expect(namesShown(h)).toEqual([]);
+  });
+
+  test("a hide of a picture inside an element that is not showing is no exit", async () => {
+    const h = await start(story(`outer #clear {\n    image\n    ${DAY}\n  }`, "[[hide emblem with fadeout over 0.5s]] Two."), { holdExits: true } as never);
+    expect(namesShown(h)).toEqual([]);
+    await next(h);
+    expect(h.heldExits().length).toBe(0);
+  });
+
   test("an animation leaves the newest show or hide deciding", async () => {
     expect(
       await read(

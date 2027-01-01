@@ -90,6 +90,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
       moves: () => false,
       ownsPresence: (bend, element) => now.presence === bend && !now.lost.has(element),
       pictureEmptied: () => false,
+      holderEmptied: () => false,
       showingClaims: () => now.showing,
       own: (_beat, motion) => motions.push(motion),
       noteBending: (elements) => now.bending.push(...elements),

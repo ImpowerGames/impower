@@ -1,4 +1,4 @@
-import type { StyleImageConditions } from "@impower/sparkdown/src/compiler/syntax";
+import type { ImageHolderEntry, StyleImageConditions } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { Element } from "../classes/helpers/Element";
@@ -78,6 +78,7 @@ export interface StyleImagePort<B extends LineBeat> extends StyleBendPort<B> {
   keepsLook(element: Element): boolean;
   waitsWith(element: Element): object | undefined;
   pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
+  holderEmptied(holder: ImageHolderEntry): boolean;
   showingClaims(settled: boolean): ReadonlyMap<string, number>;
   noteBending(elements: readonly Element[]): void;
   markHolder(element: Element, marks: boolean): void;

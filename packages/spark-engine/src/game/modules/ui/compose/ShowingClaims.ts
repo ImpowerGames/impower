@@ -148,11 +148,11 @@ export class ShowingClaims {
   holdsOwnPicture(target: string): boolean {
     const { navigator, tree } = this._parts;
     const hidden = this.hiddenPictures();
-    const premounted = navigator.hiddenRoots;
+    const around = [this._hidden, navigator.hiddenRoots];
     return tree
       .textElements(target, "all")
-      .filter((el) => !this._hidden.has(el) && !premounted.has(el) && !tree.inside(el, premounted))
-      .some((el) => this.picturesIn(el).some((picture) => this._content.has(picture) && !hidden.has(picture)));
+      .flatMap((el) => this.picturesIn(el))
+      .some((picture) => this._content.has(picture) && !hidden.has(picture) && !around.some((holders) => tree.inside(picture, holders)));
   }
 
   protected picturesIn(el: Element): Element[] {
@@ -161,7 +161,12 @@ export class ShowingClaims {
 
   protected hiddenPictures(): Set<Element> {
     const { store, tree } = this._parts;
-    return hiddenIn(store.state.image, (target) => tree.textElements(target, "all").flatMap((el) => this.picturesIn(el)));
+    return hiddenIn(store.state.image, (target) =>
+      tree
+        .textElements(target, "all")
+        .filter((el) => !this._port.pictureEmptied(el))
+        .flatMap((el) => this.picturesIn(el)),
+    );
   }
 
   heldNames(root: Element, settled = false): Set<string> {

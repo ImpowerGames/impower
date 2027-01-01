@@ -328,7 +328,7 @@ export class StyleImageController<B extends LineBeat> {
 
   protected styleShowingNames(settled = false): Set<string> {
     return this._port.context()?.system?.simulating
-      ? savedShowingNames(this._store.state, this.styleSubjects(), this.styleHolderEntries())
+      ? savedShowingNames(this._store.state, this.styleSubjects(), this.styleHolderEntries(), (holder) => this._port.holderEmptied(holder))
       : new Set(this._port.showingClaims(settled).keys());
   }
 

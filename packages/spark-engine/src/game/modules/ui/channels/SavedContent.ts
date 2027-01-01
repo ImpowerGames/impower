@@ -1,3 +1,4 @@
+import type { ImageHolderEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import type { Element } from "../classes/helpers/Element";
 import type { BeatWait } from "../compose/Composition";
@@ -11,7 +12,7 @@ import { holdsWords } from "../utils/streamTemplate";
 
 export interface SavedContentParts {
   readonly store: Pick<UIStateStore, "state">;
-  readonly catalog: Pick<LayoutCatalog, "contentSlots">;
+  readonly catalog: Pick<LayoutCatalog, "contentSlots" | "placesOf">;
   readonly tree: Pick<ElementTree, "admits" | "isSlotElement" | "limited" | "lineTargets" | "passedBy" | "textElements">;
   readonly clears: Pick<LiveClears, "emptied" | "emptiedIn" | "keysOf" | "live" | "names" | "written">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "styleImageElements" | "stylePinned">;
@@ -93,6 +94,13 @@ export class SavedContent {
 
   pictureEmptied(el: Element, emptied: readonly string[] | undefined = this._parts.store.state.pictureCleared): boolean {
     return emptied !== undefined && this._parts.clears.emptiedIn(el, new Set(emptied));
+  }
+
+  holderEmptied({ root, node, calls }: ImageHolderEntry): boolean {
+    const { store, catalog } = this._parts;
+    const emptied = store.state.pictureCleared;
+    const [, layout] = root.split(":");
+    return Boolean(emptied && node && layout && catalog.placesOf(layout, node, calls).some((place) => emptied.includes(place)));
   }
 
   withoutEmptiedLive(target: string): Element[] | undefined {

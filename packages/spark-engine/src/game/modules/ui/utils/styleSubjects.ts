@@ -99,6 +99,7 @@ export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
+  emptied: (holder: ImageHolderEntry) => boolean = () => false,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
   const names = new Set<string>(layouts);
@@ -124,7 +125,7 @@ export const savedShowingNames = (
     names.add(name);
     filled.add(name);
   }
-  const hidden = hiddenIn(state.image, (target) => reachedBy(target, mounted));
+  const hidden = hiddenIn(state.image, (target) => reachedBy(target, mounted).filter((holder) => !emptied(holder)));
   const hides = (entry: ImageHolderEntry) => ownPicture(entry) && [entry, entry.parent].some((holder) => holder && hidden.has(holder));
   for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled) && !hides(entry)))) {
     names.add(name);
