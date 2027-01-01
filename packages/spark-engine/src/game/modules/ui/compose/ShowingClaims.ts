@@ -1,3 +1,4 @@
+import { PICTURE_ELEMENT_NAME } from "@impower/sparkdown/src/compiler/syntax";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import { paintNames, paintsWith } from "../../../core/utils/paintStyles";
 import type { Element } from "../classes/helpers/Element";
@@ -8,7 +9,7 @@ import type { MountedLayouts } from "../navigation/MountedLayouts";
 import type { UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
-import { pictureShown } from "../utils/pictureSequence";
+import { hiddenIn, pictureShown } from "../utils/pictureSequence";
 import type { BeatWait } from "./Composition";
 import type { PresenceTimeline } from "./PresenceTimeline";
 
@@ -144,6 +145,22 @@ export class ShowingClaims {
     return claims;
   }
 
+  holdsOwnPicture(target: string): boolean {
+    const hidden = this.hiddenPictures();
+    return this._parts.tree
+      .textElements(target, "all")
+      .some((el) => !this._hidden.has(el) && this.picturesIn(el).some((picture) => this._content.has(picture) && !hidden.has(picture)));
+  }
+
+  protected picturesIn(el: Element): Element[] {
+    return [el, ...el.findChildren("image"), ...el.findChildren("mask")].flatMap((holder) => holder.findChildren(PICTURE_ELEMENT_NAME));
+  }
+
+  protected hiddenPictures(): Set<Element> {
+    const { store, tree } = this._parts;
+    return hiddenIn(store.state.image, (target) => tree.textElements(target, "all").flatMap((el) => this.picturesIn(el)));
+  }
+
   heldNames(root: Element, settled = false): Set<string> {
     const { store, navigator, tree, timeline, styleImages } = this._parts;
     const { state } = store;
@@ -189,6 +206,7 @@ export class ShowingClaims {
         ["image", "mask"],
       );
     }
+    const hiddenPictures = this.hiddenPictures();
     const premounted = navigator.hiddenRoots;
     const visit = (el: Element): boolean => {
       if (premounted.has(el)) {
@@ -200,7 +218,7 @@ export class ShowingClaims {
       if (settled && timeline.isLeavingRoot(el)) {
         return false;
       }
-      let holds = this._content.has(el) || written.has(el);
+      let holds = (this._content.has(el) && !hiddenPictures.has(el)) || written.has(el);
       for (const child of el.children) {
         if (visit(child)) {
           holds = true;

@@ -1,5 +1,6 @@
 import {
   ALWAYS_OPEN_LAYOUTS,
+  CONTENT_TAGS,
   IMAGE_HOLDER_TREE,
   matchesStyleSubject,
   NO_LINE_LABEL,
@@ -10,7 +11,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import { pictureShown } from "./pictureSequence";
+import { hiddenIn, pictureShown } from "./pictureSequence";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -83,6 +84,17 @@ const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string
   entry.written &&
   withParents(entry).every(({ waits, words, kind }) => !waits || [...words, kind].some((name) => name && filled.has(name)));
 
+const reachedBy = (target: string, holders: readonly ImageHolderEntry[]): ImageHolderEntry[] => {
+  const name = targetElementName(target);
+  const named = holders.filter(({ words, kind }) => kind === name || words.includes(name));
+  const exact = named.filter(({ words, kind }) => kind === name || words.join(" ") === name);
+  const reached = exact.length > 0 ? exact : named.filter(({ words }) => !words.some((word) => CONTENT_TAGS.has(word)));
+  const index = targetIndex(target);
+  return index === undefined ? reached : reached.slice(index, index + 1);
+};
+
+const ownPicture = ({ words: [tag] }: ImageHolderEntry): boolean => tag === "image" || tag === "mask";
+
 export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
@@ -112,7 +124,9 @@ export const savedShowingNames = (
     names.add(name);
     filled.add(name);
   }
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled)))) {
+  const hidden = hiddenIn(state.image, (target) => reachedBy(target, mounted));
+  const hides = (entry: ImageHolderEntry) => ownPicture(entry) && [entry, entry.parent].some((holder) => holder && hidden.has(holder));
+  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled) && !hides(entry)))) {
     names.add(name);
   }
   return names;

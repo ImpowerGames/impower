@@ -231,6 +231,7 @@ export class ImageChannel {
       const existed = Boolean(ownEntry(this._state.image, target));
       const state = this.recorded(ownEntry(this._state.image, target) ?? [], sequence);
       if (existed || state.length > 0) {
+        delete this._state.image?.[target];
         setOwnEntry((this._state.image ??= {}), target, state);
       }
     } else {
@@ -863,7 +864,8 @@ export class ImageChannel {
     const onScreen =
       pictureShown(ownEntry(this._state.image, target)) ||
       this._parts.timeline.exiting(target) ||
-      sequence.some((e) => e.control === "show" && e.assets?.length);
+      sequence.some((e) => e.control === "show" && e.assets?.length) ||
+      this._port.holdsOwnPicture(target);
     if (!instant) {
       this._sent.noteUndrawn(target, sequence, time != null);
     }
