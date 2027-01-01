@@ -204,6 +204,22 @@ describe("a cutscene: the UI module", () => {
     });
   });
 
+  test.each([
+    ["play", true],
+    ["the stopped preview", false],
+  ])("the story's own `open` and `close` treat `cutscene` as they treat `loading` in %s (I-5001)", async (_, inPlay) => {
+    const h = await harness({ playing: inPlay });
+    const ui = h.game.module.ui;
+    const after = async (control: "open" | "close", name: string) => {
+      await ui.applyLayoutInstructions([{ control, name }], true);
+      return (ui as any)._mountedLayouts.has(name);
+    };
+    for (const name of ["loading", "cutscene"]) {
+      await after("close", name);
+      expect([name, await after("open", name), await after("close", name)]).toEqual([name, inPlay, false]);
+    }
+  });
+
   test("sends nothing while a route is simulated, and is ready at once", async () => {
     const h = await harness({ playing: true });
     h.game.context.system.simulating = "start";
