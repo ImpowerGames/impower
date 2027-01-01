@@ -10,7 +10,12 @@ export interface CastLine {
   hash?: string;
 }
 
-export interface CastEntry {
+export interface EmptiedContent {
+  emptied?: string[];
+  places?: Record<string, string[]>;
+}
+
+export interface CastEntry extends EmptiedContent {
   id: number;
   speaker: string;
   template?: number;
@@ -19,8 +24,7 @@ export interface CastEntry {
   image?: Record<string, ImageState[]>;
   text?: Record<string, TextInstruction[]>;
   lines?: Record<string, CastLine[]>;
-  emptied?: string[];
-  places?: Record<string, string[]>;
+  left?: EmptiedContent;
 }
 
 export interface CastState {

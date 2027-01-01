@@ -66,6 +66,7 @@ interface CastBeat {
   readonly opened: readonly string[];
   readonly context: AnimationContext;
   readonly created: Set<number>;
+  readonly returned: Set<number>;
   readonly hidden: Set<number>;
   readonly touched: Set<string>;
   readonly framings: Looks<string>;
@@ -105,7 +106,7 @@ export class CastRecorder {
     protected readonly _store: UIStateStore,
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
-    protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "placesOf">,
+    protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "leaveDrawings" | "placesOf">,
     protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
@@ -211,6 +212,7 @@ export class CastRecorder {
       texts: Object.entries(instructions.text ?? {}).filter(([target]) => !instructions.choices?.includes(target)),
       context: this._port.context() as AnimationContext,
       created: new Set(),
+      returned: new Set(),
       hidden: new Set(),
       touched: new Set(),
       framings: structuredClone(cast.framings ?? {}),
@@ -457,7 +459,7 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ key, cast, created, hidden, touched, writes }: CastBeat): void {
+  protected dropEntries({ key, cast, created, returned, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
     const before = cast.entries;
@@ -466,6 +468,11 @@ export class CastRecorder {
         ? this.showsPicture(entry) || spoke(entry)
         : !this.empty(entry) || created.size === 0 || created.has(entry.id),
     );
+    if (created.size > 0 || returned.size > 0) {
+      for (const entry of cast.entries.filter(({ id }) => !created.has(id) && !returned.has(id))) {
+        this._clears.leaveDrawings(entry);
+      }
+    }
     for (const write of writes) {
       const dropped = before.find((entry) => write.key === key && entry.id === write.id && !cast.entries.includes(entry));
       if (dropped) {
@@ -497,8 +504,11 @@ export class CastRecorder {
     return entry;
   }
 
-  protected noteWritten({ showing, touched }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
+  protected noteWritten({ showing, touched, returned }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
     touched.add(`${entry.id}|${kind}|${target}`);
+    if (entry.left && this.holdsContent(entry, kind, target)) {
+      returned.add(entry.id);
+    }
     refillCast(entry, `${kind}|${target}`);
     if (showing.length > 0) {
       setOwnEntry((entry.lines ??= {}), target, showing);

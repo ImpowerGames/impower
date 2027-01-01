@@ -14,7 +14,7 @@ import type { ClearReading, Instructions } from "../../../core/types/Instruction
 import type { Element } from "../classes/helpers/Element";
 import type { ContentKind, LayoutCatalog, PlacesIn } from "../inspect/LayoutCatalog";
 import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
-import type { CastEntry } from "../types/CastState";
+import type { CastEntry, EmptiedContent } from "../types/CastState";
 import { isStoryRef } from "../reactive/storyValues";
 import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
 import { LoopItems, type LoopEntry } from "./loopItems";
@@ -59,16 +59,26 @@ export interface CastMarks {
   drawn: readonly ClearPlace[];
 }
 
-export const refillCast = (entry: CastEntry, written: string): void => {
-  const emptied = entry.emptied?.filter((key) => key !== written);
+const refill = (content: EmptiedContent, written: string): void => {
+  const emptied = content.emptied?.filter((key) => key !== written);
   if (emptied?.length) {
-    entry.emptied = emptied;
+    content.emptied = emptied;
   } else {
-    delete entry.emptied;
+    delete content.emptied;
   }
-  delete entry.places?.[written];
-  if (Object.keys(entry.places ?? {}).length === 0) {
-    delete entry.places;
+  delete content.places?.[written];
+  if (Object.keys(content.places ?? {}).length === 0) {
+    delete content.places;
+  }
+};
+
+export const refillCast = (entry: CastEntry, written: string): void => {
+  refill(entry, written);
+  if (entry.left) {
+    refill(entry.left, written);
+    if (!entry.left.emptied && !entry.left.places) {
+      delete entry.left;
+    }
   }
 };
 
@@ -78,12 +88,16 @@ const EVERY_PASS = "";
 
 const NO_PASSES: ClearReading = { on: [], off: [] };
 
-const passesUpTo = (place: PlaceLink | undefined, ends: (link: PlaceLink) => boolean): { passes: string; entry: boolean } => {
+const passesUpTo = (
+  place: PlaceLink | undefined,
+  through: "entry" | "every",
+  ends: (link: PlaceLink) => boolean = () => false,
+): { passes: string; entry: boolean } => {
   let passes = "";
   for (let at = place; at && !ends(at); at = at.outer) {
-    const inner = at.within ? passesUpTo(at.within, ({ call }) => call !== undefined) : undefined;
+    const inner = at.within ? passesUpTo(at.within, through, ({ call }) => call !== undefined) : undefined;
     passes = `${inner?.passes ?? ""}${at.pass ?? ""}${passes}`;
-    if (at.entry || inner?.entry) {
+    if (through === "entry" && (at.entry || inner?.entry)) {
       return { passes, entry: true };
     }
   }
@@ -259,7 +273,7 @@ export class LiveClears {
       }
     }
     const place = this.places.at(mounted.node, calls, mounted.base);
-    return place && { place, passes: passesUpTo(mounted.place, () => false).passes };
+    return place && { place, passes: passesUpTo(mounted.place, "every").passes };
   }
 
   names(): string[] {
@@ -350,11 +364,24 @@ export class LiveClears {
     return marked || gone.length > before.length ? "some" : "none";
   }
 
-  emptiedCast(entry: CastEntry, written: string, el: Element): boolean {
+  leaveDrawings(entry: CastEntry): void {
+    const { emptied, places } = entry;
+    const keys = Object.values(places ?? {}).flat();
+    if (keys.some((key) => this.places.drawnAgain.some((drawn) => key.startsWith(drawn)))) {
+      entry.left = structuredClone({ ...(emptied ? { emptied } : {}), ...(places ? { places } : {}) });
+    }
+  }
+
+  emptiedCast(entry: EmptiedContent, written: string, el: Element): boolean {
     return (
       (this.written(el) && (entry.emptied?.includes(written) ?? false)) ||
-      (entry.places?.[written]?.includes(this.liveKey(el) ?? "") ?? false)
+      (entry.places?.[written]?.some((key) => key === this.liveKey(el) || key === this.everyDrawingKey(el)) ?? false)
     );
+  }
+
+  protected everyDrawingKey(el: Element): string | undefined {
+    const everyDrawing = this.placeOf(el)?.place.everyDrawing;
+    return everyDrawing && `${everyDrawing}${passesUpTo(this._mounted.get(el)?.place, "entry").passes}`;
   }
 
   noteQueued(beats: readonly Instructions[]): void {

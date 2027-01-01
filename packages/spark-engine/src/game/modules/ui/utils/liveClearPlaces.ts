@@ -24,6 +24,7 @@ export type ClearPlaceKind = "element" | "stream" | "cast";
 
 export interface ClearPlace {
   key: string;
+  everyDrawing?: string;
   reported: string;
   kind: ClearPlaceKind;
   layouts: Set<string>;
@@ -110,6 +111,8 @@ export class ClearPlaces {
 
   protected _looped?: boolean;
 
+  protected _drawnAgain?: readonly string[];
+
   constructor(
     protected _sparkle: Sparkle | undefined,
     protected _catalog: LayoutCatalog,
@@ -132,6 +135,20 @@ export class ClearPlaces {
   get looped(): boolean {
     this._looped ??= [...this._all.values()].some((place) => place.looped);
     return this._looped;
+  }
+
+  get drawnAgain(): readonly string[] {
+    const all = [...this._all.values()];
+    this._drawnAgain ??= all
+      .filter(
+        (place) =>
+          place.kind === "cast" &&
+          place.readsScope &&
+          (all.some((other) => other !== place && other.everyDrawing === place.everyDrawing) ||
+            place.paths.some(({ path, owner }) => path.slice(0, owner).some((step) => step.kind === "loop" && !step.empty))),
+      )
+      .map(({ key }) => key);
+    return this._drawnAgain;
   }
 
   all(): Iterable<ClearPlace> {
@@ -183,9 +200,15 @@ export class ClearPlaces {
     if (template && owner) {
       if (isCast(owner.node)) {
         const cast = layoutCasts(this._sparkle, layout).indexOf(owner.node);
-        const from = this.leaves(path, owner) ? `${standing.base.slice(root?.length)}${this._catalog.nodePath(node) ?? ""}` : "";
-        const key = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}${from}`;
-        this.note({ ...found, key, kind: "cast", owner: streamKey(at, cast), from: owner.length });
+        const leaves = this.leaves(path, owner);
+        const from = leaves ? `${standing.base.slice(root?.length)}${this._catalog.nodePath(node) ?? ""}` : "";
+        const everyDrawing = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}${from}`;
+        const drawnBy =
+          leaves || !readsScope(boundValue(node.props["clear"]!))
+            ? ""
+            : this.standing("", path.slice(0, owner.length)).base;
+        const key = drawnBy === "" ? everyDrawing : `${everyDrawing}@${drawnBy}`;
+        this.note({ ...found, key, everyDrawing, kind: "cast", owner: streamKey(at, cast), from: owner.length });
       }
       return;
     }
@@ -211,19 +234,22 @@ export class ClearPlaces {
     path: LayoutTreePath;
     calls: readonly ElementNode[];
     key: string;
+    everyDrawing?: string;
     kind: ClearPlaceKind;
     owner?: string;
     from: number;
   }): void {
-    const { showing, root, node, around, path, calls, key, kind, owner, from } = found;
+    const { showing, root, node, around, path, calls, key, everyDrawing, kind, owner, from } = found;
     const name = lineName(node, around);
     if (!name) {
       return;
     }
     const prop = boundValue(node.props["clear"]!);
+    const reported = everyDrawing ?? key;
     const place = this._all.get(key) ?? {
       key,
-      reported: root === showing.root ? `${showing.name}${key.slice(root.length)}` : key,
+      ...(everyDrawing === undefined ? {} : { everyDrawing }),
+      reported: root === showing.root ? `${showing.name}${reported.slice(root.length)}` : reported,
       kind,
       layouts: new Set<string>(),
       prop,
@@ -239,7 +265,8 @@ export class ClearPlaces {
     place.layouts.add(showing.key);
     if (!place.paths.some((known) => sameList(known.path, path))) {
       place.paths.push({ path, owner: from });
-      place.looped ||= path.slice(from).some((step) => step.kind === "loop" && !step.empty);
+      const loopsFrom = kind === "cast" && place.readsScope ? 0 : from;
+      place.looped ||= path.slice(loopsFrom).some((step) => step.kind === "loop" && !step.empty);
       place.byPass = place.readsScope && place.looped;
     }
     const spots = this._spots.get(node) ?? [];

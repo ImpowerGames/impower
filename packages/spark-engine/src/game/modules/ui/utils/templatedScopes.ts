@@ -375,9 +375,9 @@ export class TemplatedScopes {
 
   *passesAt(path: LayoutTreePath, owner: number, choice: PathChoice): Generator<Pick<Frame, "env" | "pass">> {
     const outer = path.slice(0, owner);
-    const from = this.firstFrame(outer, "showing") ?? (choice === "every" ? this.firstFrame(outer, choice) : undefined);
-    if (from) {
-      yield* this.frames(path, owner, { ...from, pass: "" }, choice);
+    const around = choice === "every" && !this.showsAt(outer) ? "every" : "showing";
+    for (const frame of this.frames(outer, 0, undefined, around)) {
+      yield* this.frames(path, owner, frame, choice);
     }
   }
 
