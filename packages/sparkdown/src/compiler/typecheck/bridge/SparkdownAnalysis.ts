@@ -34,7 +34,7 @@ import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { trimmedRange } from "./luauLexUtils";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { storyPlace } from "./storyPlace";
-import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, checkerReport, withoutRepeatedFailures } from "./unitDiagnostics";
 import { type UnitText, withWrittenDivision } from "./writtenDivision";
 
 export interface AnalysisDocumentInput {
@@ -341,21 +341,22 @@ export class SparkdownAnalysis {
       for (const { range, kind, message, unknownGlobal, missed } of diagnostics) {
         if (isUnfinished(range)) continue;
         if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
+        const divided = withWrittenDivision(withoutErrorTypes(message), unit, range, unitTextOf(document), () => [...this.documents.values()].map(unitTextOf));
+        const shown = divided.replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
+          const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
+          return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
+        });
         published.add(unit, {
           begin: range.start,
           end: range.end,
-          code: kind,
-          message: withWrittenDivision(withoutErrorTypes(message), unit, range, unitTextOf(document), () => [...this.documents.values()].map(unitTextOf)).replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
-            const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
-            return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
-          }),
+          report: checkerReport(kind, shown),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
           ...(missed === undefined ? {} : { missed }),
         });
       }
       for (const { range, kind, type, path, added, kinds, key } of undeclared) {
         if (isUnfinished(range)) continue;
-        published.add(unit, { begin: range.start, end: range.end, code: kind, message: [type, ...path, key].join("."), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
+        published.add(unit, { begin: range.start, end: range.end, report: checkerReport(kind, [type, ...path, key].join(".")), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

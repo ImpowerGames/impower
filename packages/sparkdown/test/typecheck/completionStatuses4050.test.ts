@@ -4,6 +4,8 @@ import { ProgramTypeChecks, type ProgramTypeChecksOptions } from "../../src/type
 import type { CompletionsAtResult } from "../../src/typecheck/typeQueries";
 import { newCompiler, URI } from "../analysis-backend/analysisSession";
 import { HeldAnalysis } from "./heldAnalysis";
+import entries from "../../src/typecheck/ProgramTypeChecks.diagnostics.ts";
+import { report } from "../../src/compiler/diagnostics/defineDiagnostics.ts";
 
 const LIMIT = 240_000;
 const NEVER = 60_000;
@@ -97,7 +99,7 @@ describe("the statuses of a completion request (I-4050)", () => {
     await checks.check(requestOf(compiler));
     expect(await checks.completionsAt(at(1))).toEqual({
       status: "unavailable",
-      message: "Types could not be checked, because the type checker did not load: gone",
+      message: report(entries["unloaded-type-checker"], { failure: "gone" }).message.value,
     });
     held.refusal = undefined;
     await checks.check(requestOf(compiler));

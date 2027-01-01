@@ -19,6 +19,7 @@ import {
   SET_INITIALIZE,
 } from "../../../../../program/ProgramInstructions";
 import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import constDiagnostics from "./constAssignment.diagnostics.ts";
 import diagnostics from "./startingValues.diagnostics.ts";
 
 export type StartingValueRefusal =
@@ -377,10 +378,7 @@ export class VariableAssignment extends ParsedObject {
       this.story.variableDeclarations.get(this.variableName)
         ?.isConstantDeclaration
     ) {
-      this.Error(
-        `Cannot re-assign the const \`${this.variableName}\`.`,
-        this.identifier,
-      );
+      this.Report(report(constDiagnostics["reassigned-const"], { name: this.variableName }), this.identifier);
     }
 
     if (!this.isNewTemporaryDeclaration) {

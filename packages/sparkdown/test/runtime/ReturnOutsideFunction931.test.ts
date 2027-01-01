@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { testCompiler } from "../engineUnderTest";
 import { makeRuntimeStoryFromSource } from "./runtimeRecordingHarness";
-import { coded, reportText } from "../reportText";
+import { coded, isCoded, reportText } from "../reportText";
 
 const URI = "inmemory:///return.sd";
 function diagnostics(text: string) {
@@ -22,7 +22,7 @@ describe("story text and explicitly marked returns", () => {
       ["scene loop", `scene start\n  while true do\n    ${ret}\n  end\nend\n`, 2, 4],
     ] as const)(`${ret} at %s follows its story or code context`, ([_scope, source, line, column], context) => {
       const ds = diagnostics(source);
-      const misplaced = ds.filter((d) => /Return statements can only/.test(messageOf(d)));
+      const misplaced = ds.filter((d) => isCoded(messageOf(d), "return-at-file-scope", "return-in-scene", "return-in-branch"));
       if (!ret.startsWith("& ")) {
         expect(misplaced.map(messageOf)).toEqual([]);
         expect(ds.filter((d) => d.severity === 1).map(messageOf)).toEqual([]);
@@ -35,7 +35,7 @@ describe("story text and explicitly marked returns", () => {
       }
       expect(misplaced.map(messageOf)).toHaveLength(1);
       expect(ds.filter((d) => d.severity === 1 && !misplaced.includes(d)).map(messageOf)).toEqual([]);
-      const expected = `Return statements can only be used inside a function body — found one in ${_scope === "branch" ? "branch 'b'" : "scene 'start'"}.`;
+      const expected = _scope === "branch" ? coded("return-in-branch", { name: "b" }) : coded("return-in-scene", { name: "start" });
       expect(messageOf(misplaced[0]!)).toBe(expected);
       const start = column + (ret.startsWith("& ") ? 2 : 0);
       expect(misplaced[0]!.range).toEqual({ start: { line, character: start }, end: { line, character: column + ret.length } });

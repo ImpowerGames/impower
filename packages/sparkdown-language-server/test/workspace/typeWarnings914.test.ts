@@ -1,4 +1,6 @@
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import { report } from "@impower/sparkdown/src/compiler/diagnostics";
+import entries from "@impower/sparkdown/src/typecheck/ProgramTypeChecks.diagnostics";
 import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
 import { HeldAnalysis } from "@impower/sparkdown/test/typecheck/heldAnalysis";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -176,7 +178,7 @@ describe("type warnings that follow a compile (I-914)", () => {
     held.refusal = "gone";
     await type(workspace, 2, 4, "  Another line.\n");
     await vi.waitFor(
-      () => expect(workspace.warnings()).toEqual(["0: Types could not be checked, because the type checker did not load: gone"]),
+      () => expect(workspace.warnings()).toEqual([`0: ${report(entries["unloaded-type-checker"], { failure: "gone" }).message.value}`]),
       WAIT,
     );
     held.refusal = undefined;

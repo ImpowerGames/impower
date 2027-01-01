@@ -1,4 +1,6 @@
+import { report } from "@impower/sparkdown/src/compiler/diagnostics";
 import { CompileProgramMessage } from "@impower/sparkdown/src/compiler/messages";
+import constEntries from "@impower/sparkdown/src/inkjs/compiler/Parser/ParsedHierarchy/Variable/constAssignment.diagnostics";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
@@ -162,7 +164,7 @@ describe("the messages of an open .sdm file when another script changes (I-4507)
     expect(shown()).toEqual([
       {
         range: { start: { line: 3, character: 0 }, end: { line: 3, character: 5 } },
-        message: "Cannot re-assign the const 'LIMIT'.",
+        message: report(constEntries["reassigned-const"], { name: "LIMIT" }).message.value.replaceAll("`", "'"),
       },
       {
         range: { start: { line: 0, character: 15 }, end: { line: 0, character: 20 } },

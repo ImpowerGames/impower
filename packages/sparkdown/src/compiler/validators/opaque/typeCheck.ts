@@ -6,7 +6,7 @@ import type { PassWorkCounter } from "../../diagnostics/passWork";
 import { profile } from "../../diagnostics/profile";
 import type { Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { UNRESOLVED_NAME_CODES, UNRESOLVED_PATH_CODES } from "../../diagnostics/unresolvedNames";
-import { publishedDataField, publishedReport, wordedCode, wordedText, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
+import { publishedDataField, publishedReport, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
 import { readDefinitionReads } from "../../lint/definitionReads";
@@ -229,19 +229,19 @@ function documentInput(
 const TABLE_FIT_CODES: ReadonlySet<string> = new Set(["TypeMismatch", "MissingProperties", UNEXPECTED_ITEM_CODE]);
 
 const isItemOf = ({ range }: UnresolvedRead, diagnostic: TypecheckDiagnostic): boolean =>
-  diagnostic.definitionValue === true && wordedCode(diagnostic) === UNEXPECTED_ITEM_CODE && rangesMeet(range, { start: diagnostic.start, end: diagnostic.end });
+  diagnostic.definitionValue === true && diagnostic.report.code === UNEXPECTED_ITEM_CODE && rangesMeet(range, { start: diagnostic.start, end: diagnostic.end });
 
 function isAboutMark({ range, isFunction }: KindValue, diagnostic: TypecheckDiagnostic): boolean {
   const { start, end, undeclared, unknownGlobal } = diagnostic;
   if (isFunction) return !undeclared && unknownGlobal === undefined && rangeContains(range, start) && rangeContains(range, end);
-  return TABLE_FIT_CODES.has(wordedCode(diagnostic)) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
+  return TABLE_FIT_CODES.has(diagnostic.report.code) && rangeContains(range, start) && rangeContains({ start, end }, range.end) && rangeContains({ start, end }, range.start);
 }
 
 function isReportOf({ name, range, isPath }: UnresolvedRead, diagnostic: TypecheckDiagnostic): boolean {
   const { unknownGlobal, start, end } = diagnostic;
   if (isPath && rangeContains(range, start) && rangeContains(range, end)) return true;
   if (unknownGlobal !== undefined) return name === unknownGlobal && rangeContains(range, start);
-  return wordedCode(diagnostic) === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
+  return diagnostic.report.code === "UnknownProperty" && rangesStartTogether(range, { start, end }) && rangeContains(range, end);
 }
 
 function typeDiagnosticsOf(
@@ -263,7 +263,7 @@ function typeDiagnosticsOf(
     )
     .flatMap((diagnostic): SparkDiagnostic[] => {
       const { start, end, undeclared, missed } = diagnostic;
-      const code = wordedCode(diagnostic);
+      const { code } = diagnostic.report;
       if (missed && request.stores.mayHold(missed.owners, missed.key)) return [];
       if (undeclared && isFilePropertyOfKind(undeclared)) return [];
       const written = lines[start.line]?.slice(start.character, start.line === end.line ? end.character : undefined) ?? "";
@@ -278,20 +278,16 @@ function typeDiagnosticsOf(
             : undeclaredProperty(request.definitions, undeclared, use, written));
       const call = COUNT_CODES.has(code) ? definitionCalls.find(({ judged }) => sameRange(judged, { start, end })) : undefined;
       if (call?.isReported) return [];
-      const recounted = call && reworded(call, wordedText(diagnostic));
+      const recounted = call && reworded(call, diagnostic.report.message.value);
       const reported = recounted
         ? publishedReport(recounted, { uri, range: { start, end } })
         : !undeclared
-          ? diagnostic.report
-            ? publishedReport(diagnostic.report, { uri, range: { start, end } })
-            : { message: diagnostic.message }
+          ? publishedReport(diagnostic.report, { uri, range: { start, end } })
           : told && { ...wordingOfReport(told.report), ...publishedDataField(told.data, told.report) };
       if (!reported) return [];
       return [
         {
           range: { start, end },
-          code,
-          severity: DiagnosticSeverity.Warning,
           ...reported,
           source: LANGUAGE_NAME,
           origin: "types",

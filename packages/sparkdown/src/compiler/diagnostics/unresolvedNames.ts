@@ -14,13 +14,13 @@ export const UNRESOLVED_NAME_CODES: ReadonlySet<string> = new Set([...UNRESOLVED
 export interface UnresolvedReport {
   message: string;
   isWarning: boolean;
-  detail: { code: string; data: object };
+  detail: { code: string; data: object; report: Reported };
 }
 
 const unresolved = (name: string, reported: Reported): UnresolvedReport => ({
   message: reported.message.value,
   isWarning: reported.severity === "warning",
-  detail: { code: reported.code, data: publishedData({ unresolved: name } satisfies UnresolvedNameData, reported)! },
+  detail: { code: reported.code, data: publishedData({ unresolved: name } satisfies UnresolvedNameData, reported)!, report: reported },
 });
 
 export const unresolvedVariable = (name: string): UnresolvedReport => unresolved(name, report(UNRESOLVED_VARIABLE, { name }));

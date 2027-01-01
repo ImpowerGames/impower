@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ProgramStory } from "../../src/ts-vm/ProgramStory";
 import { loweredOutsideRebuilt } from "./memoLowering";
 import { describeRoot, MAIN_URI, programCompiler, programSession, storyBeats } from "./programHarness";
+import { isCoded, reportText } from "../reportText";
 
 const quietly = <T>(run: () => T): T => {
   const { warn, error, log } = console;
@@ -52,7 +53,7 @@ const shown = (s: Session): string[] => {
 const messages = (s: Session): string[] =>
   Object.values(s.program.diagnostics ?? {})
     .flat()
-    .map((d) => (typeof d.message === "string" ? d.message : String((d.message as { value?: string }).value)));
+    .map(reportText);
 
 describe("a return in a function's body (I-1423)", () => {
   it.each([
@@ -86,12 +87,12 @@ describe("a return outside a function's body (I-1423)", () => {
     const s = programSession(
       ["scene start", "  & local x = 1", ...padding("  & "), "  if true then", "    & return 5", "  end", "end", ""].join("\n"),
     );
-    const reported = messages(s).filter((m) => /Return statements can only/.test(m));
+    const reported = messages(s).filter((m) => isCoded(m, "return-in-scene"));
     expect(reported).toHaveLength(1);
     s.edit("local p0 = 0", "local p0 = 10");
     for (const value of ["2", "3"]) {
       s.edit(/local x = \d+/.exec(s.text)![0], `local x = ${value}`);
-      expect(messages(s).filter((m) => /Return statements can only/.test(m))).toEqual(reported);
+      expect(messages(s).filter((m) => isCoded(m, "return-in-scene"))).toEqual(reported);
       sameAsCold(s);
     }
   });

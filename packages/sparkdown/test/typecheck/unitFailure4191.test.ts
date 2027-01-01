@@ -3,6 +3,10 @@ import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { ProgramTypeChecks, type TypeCheckOutcome } from "../../src/typecheck/ProgramTypeChecks";
 import { AnalysisSession, disposeAnalyses, newCompiler, URI } from "../analysis-backend/analysisSession";
 import { HeldAnalysis } from "./heldAnalysis";
+import entries from "../../src/typecheck/ProgramTypeChecks.diagnostics.ts";
+import { report } from "../../src/compiler/diagnostics/defineDiagnostics.ts";
+import { isTableCode } from "../compiler/tableCodes";
+import { coded, reportText } from "../reportText";
 
 const LIMIT = 240_000;
 const live: ProgramTypeChecks[] = [];
@@ -15,14 +19,14 @@ afterEach(async () => {
 const nested = (depth: number) => "{ a = ".repeat(depth) + "1" + " }".repeat(depth);
 const TOO_DEEP = `local deep = ${nested(150)}`;
 const LONG_CHAIN = Array.from({ length: 600 }, (_, i) => `type T${i} = { a: ${i ? `T${i - 1}` : "number"} }`).join("\n  ");
-const REASON = "the type checker failed: Internal recursion counter limit exceeded in TypeSimplifier::simplify";
-const SCENE_FAILED = `The types in this scene could not be checked, because ${REASON}`;
-const BRANCH_FAILED = `The types in this branch could not be checked, because ${REASON}`;
-const FILE_FAILED = `The types in this file could not be checked, because the type checker failed on its functions and its code outside scenes and branches: Internal recursion counter limit exceeded in TypeSimplifier::simplify`;
-const DEFINITION_FAILED = `The types in this definition could not be checked, because ${REASON}`;
-const FUNCTION_FAILED = `The types in this function could not be checked, because ${REASON}`;
-const FUNCTIONS_FAILED = `The types in these functions could not be checked, because ${REASON}`;
-const DEFINITIONS_FAILED = `The types in these definitions could not be checked, because ${REASON}`;
+const FAILURE = { failure: "Internal recursion counter limit exceeded in TypeSimplifier::simplify" };
+const SCENE_FAILED = coded("unchecked-scene", FAILURE);
+const BRANCH_FAILED = coded("unchecked-branch", FAILURE);
+const FILE_FAILED = coded("unchecked-functions-and-top-level", FAILURE);
+const DEFINITION_FAILED = coded("unchecked-definition", FAILURE);
+const FUNCTION_FAILED = coded("unchecked-function", FAILURE);
+const FUNCTIONS_FAILED = coded("unchecked-function-group", FAILURE);
+const DEFINITIONS_FAILED = coded("unchecked-definitions", FAILURE);
 const MISTAKE = `local n: number = "x"`;
 const mistakeAt = (line: number) => `${line}:20-${line}:23 TypeMismatch: Expected this to be 'number', but got 'string'`;
 
@@ -55,7 +59,7 @@ const check = (checks: ProgramTypeChecks, compiler: SparkdownCompiler, uri = URI
 const shown = (outcome: TypeCheckOutcome) =>
   outcome.status === "checked"
     ? Object.values(outcome.diagnostics).flatMap((list) =>
-        list.map(({ range: { start, end }, code, message }) => `${start.line}:${start.character}-${end.line}:${end.character} ${code}: ${message}`),
+        list.map((d) => `${d.range.start.line}:${d.range.start.character}-${d.range.end.line}:${d.range.end.character} ${isTableCode(d.code) ? "" : `${d.code}: `}${reportText(d)}`),
       )
     : [outcome.status];
 
@@ -73,20 +77,20 @@ const at = (version: number, line: number, character: number) => ({
 describe("an internal error of the type checker (I-4191)", () => {
   it("costs only the scene it happened in, which says so on its header", async () => {
     const { checks, compiler } = start([...scene("broken", TOO_DEEP, MISTAKE), ...scene("other", MISTAKE)]);
-    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:12 TypecheckUnavailable: ${SCENE_FAILED}`, mistakeAt(8)]);
+    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:12 ${SCENE_FAILED}`, mistakeAt(8)]);
   }, LIMIT);
 
   it("costs only the branch it happened in", async () => {
     const { checks, compiler } = start(["scene start", `  ${MISTAKE}`, "  branch broken", `    ${TOO_DEEP}`, "  end", "end"]);
     expect(shown(await check(checks, compiler))).toEqual([
       mistakeAt(4),
-      `5:2-5:15 TypecheckUnavailable: ${BRANCH_FAILED}`,
+      `5:2-5:15 ${BRANCH_FAILED}`,
     ]);
   }, LIMIT);
 
   it("leaves the checker in order: the same error again, then the text put right, with no reset", async () => {
     const { held, checks, compiler } = start([...scene("broken", TOO_DEEP), ...scene("other", MISTAKE)]);
-    const failed = `3:0-3:12 TypecheckUnavailable: ${SCENE_FAILED}`;
+    const failed = `3:0-3:12 ${SCENE_FAILED}`;
     expect(shown(await check(checks, compiler))).toEqual([failed, mistakeAt(7)]);
 
     edit(compiler, 4, `  local deeper = ${nested(160)}`);
@@ -136,7 +140,7 @@ describe("an internal error of the type checker (I-4191)", () => {
       const { warm, fresh } = await session.edit(find, replacement);
       expect(warm.diagnostics).toEqual(fresh.diagnostics);
       expect(warm.types).toEqual(fresh.types);
-      expect(warm.diagnostics[URI]!.some((shown) => shown.includes("TypecheckUnavailable"))).toBe(replacement !== place);
+      expect(warm.diagnostics[URI]!.some((shown) => / unchecked-/.test(shown))).toBe(replacement !== place);
     }
   }, LIMIT);
 
@@ -146,7 +150,7 @@ describe("an internal error of the type checker (I-4191)", () => {
     expect(shown(await check(checks, compiler))).toEqual(good);
 
     edit(compiler, 4, `  ${TOO_DEEP}`);
-    const failed = [`3:0-3:17 TypecheckUnavailable: ${FILE_FAILED}`];
+    const failed = [`3:0-3:17 ${FILE_FAILED}`];
     const broken = await check(checks, compiler);
     expect(shown(broken)).toEqual(failed);
     expect(counts(broken)).toEqual({ checkedUnits: 1, reusedUnits: 1 });
@@ -175,17 +179,17 @@ describe("an internal error of the type checker (I-4191)", () => {
     expect(shown(await check(checks, compiler))).toEqual([mismatch("9:9-9:14", "number", "boolean")]);
 
     edit(compiler, 6, `  ${TOO_DEEP}`);
-    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:14 TypecheckUnavailable: ${FILE_FAILED}`]);
+    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:14 ${FILE_FAILED}`]);
 
     edit(compiler, 3, "store gold = true");
-    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:17 TypecheckUnavailable: ${FILE_FAILED}`]);
+    expect(shown(await check(checks, compiler))).toEqual([`3:0-3:17 ${FILE_FAILED}`]);
 
     edit(compiler, 6, "  local deep = 1");
     const repaired = [mismatch("10:9-10:10", "boolean", "number")];
     expect(shown(await check(checks, compiler))).toEqual(repaired);
 
     edit(compiler, 11, `  ${TOO_DEEP}`);
-    expect(shown(await check(checks, compiler))).toEqual([`8:0-8:11 TypecheckUnavailable: ${SCENE_FAILED}`]);
+    expect(shown(await check(checks, compiler))).toEqual([`8:0-8:11 ${SCENE_FAILED}`]);
 
     edit(compiler, 11, "  bag.mp = 1");
     expect(shown(await check(checks, compiler))).toEqual(repaired);
@@ -201,7 +205,7 @@ describe("an internal error of the type checker (I-4191)", () => {
     });
     const outcome = await check(checks, compiler);
     const list = (uri: string) => (outcome.status === "checked" ? (outcome.diagnostics[uri] ?? []).map(({ code }) => code) : [outcome.status]);
-    expect(list(URI)).toEqual(["TypecheckUnavailable"]);
+    expect(list(URI)).toEqual(["unchecked-functions-and-top-level"]);
     expect(list(other)).toEqual(["TypeMismatch"]);
   }, LIMIT);
 
@@ -224,7 +228,7 @@ describe("an internal error of the type checker (I-4191)", () => {
     const { held, checks, compiler } = start([...scene("start", MISTAKE), ...scene("other", MISTAKE)]);
     held.nativeSeconds = 0;
     const slow = await check(checks, compiler);
-    expect(slow).toMatchObject({ status: "unavailable", message: "Types could not be checked, because the check took longer than 60 seconds" });
+    expect(slow).toMatchObject({ status: "unavailable", message: report(entries["slow-type-check"], { seconds: 60 }).message.value });
 
     held.nativeSeconds = undefined;
     edit(compiler, 4, "  local n: number = 1");
@@ -245,27 +249,27 @@ describe("an internal error of the type checker (I-4191)", () => {
     [
       "a definition of its own",
       [...failingDefinition("define"), ...scene("start", MISTAKE)],
-      [mistakeAt(10), `3:0-3:13 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+      [mistakeAt(10), `3:0-3:13 ${DEFINITION_FAILED}`],
     ],
     [
       "a definition in a function",
       [...func("make", "local k = 1", ...failingDefinition("define")), ...scene("start", MISTAKE)],
-      [mistakeAt(13), `7:4-7:24 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+      [mistakeAt(13), `7:4-7:24 ${DEFINITION_FAILED}`],
     ],
     [
       "a definition in a scene",
       [...scene("start", ...failingDefinition("& define"), `& ${MISTAKE}`), ...scene("other", MISTAKE)],
-      ["10:22-10:25 TypeMismatch: Expected this to be 'number', but got 'string'", mistakeAt(13), `6:4-6:24 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+      ["10:22-10:25 TypeMismatch: Expected this to be 'number', but got 'string'", mistakeAt(13), `6:4-6:24 ${DEFINITION_FAILED}`],
     ],
     [
       "two definitions in a scene, checked together",
       [...scene("start", ...mistakenDefinition, ...failingDefinition("& define")), ...scene("other", MISTAKE)],
-      [mistakeAt(15), `5:4-5:22 TypecheckUnavailable: ${DEFINITIONS_FAILED}`],
+      [mistakeAt(15), `5:4-5:22 ${DEFINITIONS_FAILED}`],
     ],
     [
       "a definition whose scene failed, which is named once",
       [...scene("start", `& ${TOO_DEEP}`, ...mistakenDefinition), ...scene("other", MISTAKE)],
-      [`3:0-3:11 TypecheckUnavailable: ${SCENE_FAILED}`, mistakeAt(10)],
+      [`3:0-3:11 ${SCENE_FAILED}`, mistakeAt(10)],
     ],
   ])("in the written types of a definition is shown at that definition: %s", async (_place, source, expected) => {
     const { checks, compiler } = start(source);
@@ -276,37 +280,37 @@ describe("an internal error of the type checker (I-4191)", () => {
     [
       "a definition of its own",
       [...failingFunctions("define", "go"), ...scene("start", MISTAKE)],
-      [mistakeAt(9), `4:2-4:15 TypecheckUnavailable: ${FUNCTION_FAILED}`],
+      [mistakeAt(9), `4:2-4:15 ${FUNCTION_FAILED}`],
     ],
     [
       "a definition with another function, which is still checked",
       ["define hero {", "  function go()", `    ${TOO_DEEP}`, "  end", "  function stay()", `  ${MISTAKE}`, "  end", "}", ...scene("start", MISTAKE)],
-      [mistakeAt(12), `4:2-4:15 TypecheckUnavailable: ${FUNCTION_FAILED}`, mistakeAt(8)],
+      [mistakeAt(12), `4:2-4:15 ${FUNCTION_FAILED}`, mistakeAt(8)],
     ],
     [
       "a definition in a function",
       [...func("make", ...failingFunctions("define", "go")), ...scene("start", MISTAKE)],
-      [mistakeAt(11), `5:4-5:17 TypecheckUnavailable: ${FUNCTION_FAILED}`],
+      [mistakeAt(11), `5:4-5:17 ${FUNCTION_FAILED}`],
     ],
     [
       "a definition in a scene, whose functions are checked together",
       [...scene("start", ...failingFunctions("& define", "go", "stay")), ...scene("other", MISTAKE)],
-      [mistakeAt(14), `5:4-5:17 TypecheckUnavailable: ${FUNCTIONS_FAILED}`],
+      [mistakeAt(14), `5:4-5:17 ${FUNCTIONS_FAILED}`],
     ],
     [
       "a definition whose scene failed, which is named once",
       [...scene("start", `& ${TOO_DEEP}`, ...failingFunctions("& define", "go")), ...scene("other", MISTAKE)],
-      [`3:0-3:11 TypecheckUnavailable: ${SCENE_FAILED}`, mistakeAt(12)],
+      [`3:0-3:11 ${SCENE_FAILED}`, mistakeAt(12)],
     ],
     [
       "a definition whose function reads another definition, which is named once",
       [...["define item {", "  uses = 1", "}"], ...["define pack {", "  size = function()", `    local deep = ${nested(150).replace("1", "item.uses")}`, "    return deep", "  end", "}"], ...scene("start", MISTAKE)],
-      [mistakeAt(13), `7:2-7:19 TypecheckUnavailable: ${FUNCTION_FAILED}`],
+      [mistakeAt(13), `7:2-7:19 ${FUNCTION_FAILED}`],
     ],
     [
       "a function whose property has a type, in a definition in a function, which is named once",
       ["define hero {", "  greet()", "    define middle {", "      go: any = function()", `        ${TOO_DEEP}`, "      end", "    }", "  end", "}", ...scene("start", MISTAKE)],
-      [mistakeAt(13), `6:6-6:26 TypecheckUnavailable: ${DEFINITION_FAILED}`],
+      [mistakeAt(13), `6:6-6:26 ${DEFINITION_FAILED}`],
     ],
   ])("in a function of a definition is shown at that function: %s", async (_place, source, expected) => {
     const { checks, compiler } = start(source);
@@ -319,8 +323,8 @@ describe("an internal error of the type checker (I-4191)", () => {
     const npc = ["define npc {", "  greet: () -> string = function()", "    return 'a'", "  end", "  size: number = 1", "}"];
     const property = (head: string, deep: string, tail = "") => [`  ${head}function()`, `    local deep = ${deep}`, "    return 'hi'", `  end${tail}`];
     const size = `  size = tostring(${read})`;
-    const unavailable = (range: string, message: string) => `${range} TypecheckUnavailable: ${message}`;
-    const readFailed = (line: number) => unavailable(`${line}:2-${line}:${size.length}`, `The properties read here could not be checked, because ${REASON}`);
+    const unavailable = (range: string, message: string) => `${range} ${message}`;
+    const readFailed = (line: number) => unavailable(`${line}:2-${line}:${size.length}`, coded("unchecked-property-reads", FAILURE));
 
     it.each<[string, string[], string[]]>([
       [
@@ -403,7 +407,7 @@ describe("an internal error of the type checker (I-4191)", () => {
     ]);
     expect(shown(await check(checks, compiler))).toEqual([
       mistakeAt(10),
-      `7:2-7:${property.length} TypecheckUnavailable: The properties read here could not be checked, because ${REASON}`,
+      `7:2-7:${property.length} ${coded("unchecked-property-reads", FAILURE)}`,
     ]);
   }, LIMIT);
 
@@ -412,7 +416,7 @@ describe("an internal error of the type checker (I-4191)", () => {
     const { checks } = start([]);
     const compiler = newCompiler({ [uri]: ["--!strict", "local a = 1", TOO_DEEP, ""].join("\n") });
     expect(shown(await check(checks, compiler, uri))).toEqual([
-      `0:0-0:9 TypecheckUnavailable: The types in this file could not be checked, because ${REASON}`,
+      `0:0-0:9 ${coded("unchecked-file", FAILURE)}`,
     ]);
   }, LIMIT);
 });

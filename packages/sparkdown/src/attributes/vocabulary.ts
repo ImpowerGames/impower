@@ -1,3 +1,4 @@
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { parseLayerName } from "./parseLayerName";
 import type {
   AttributeDiagnostic,
@@ -5,9 +6,9 @@ import type {
   AttributeLayerInput,
   AttributeVocabulary,
 } from "./types";
-import { CONFLICTING_DEFAULTS_CODE } from "./types";
+import entries from "./vocabulary.diagnostics.ts";
 
-export const ATTRIBUTE_VOCABULARY_VERSION = 4;
+export const ATTRIBUTE_VOCABULARY_VERSION = 5;
 export const ATTRIBUTE_ROOT = "$root";
 
 const folder = (name: string, parent?: string): AttributeFolder => ({
@@ -43,7 +44,7 @@ export const buildAttributeVocabulary = (
     const parent =
       input.parent && keys.has(input.parent) ? input.parent : ATTRIBUTE_ROOT;
     const parsed = input.name
-      ? parseLayerName(input.name)
+      ? parseLayerName(input.name, input.key)
       : { label: "", conditions: [], default: false, diagnostics: [] };
     vocabulary.layers.push({ ...input, parent, parsed });
     vocabulary.folders[input.key] = folder(input.name || input.key, parent);
@@ -73,15 +74,16 @@ export const buildAttributeVocabulary = (
   }
   for (const [path, scope] of Object.entries(vocabulary.folders)) {
     for (const [group, options] of Object.entries(scope.defaults)) {
-      if (options.length > 1)
+      if (options.length > 1) {
+        const written = { folder: scope.name, group, options: options.join(", ") };
         vocabulary.diagnostics.push({
-          code: CONFLICTING_DEFAULTS_CODE,
           path,
-          severity: "warning",
           group,
           folder: scope.name,
-          message: `Folder "${scope.name}" marks multiple defaults for ${group}: ${options.join(", ")}. Choose one resting option.`,
+          report: report(entries["conflicting-folder-defaults"], written),
+          artworkReport: report(entries["conflicting-artwork-folder-defaults"], { ...written, path }),
         });
+      }
     }
   }
   const layers = new Map(vocabulary.layers.map((layer) => [layer.key, layer]));
@@ -100,15 +102,16 @@ export const buildAttributeVocabulary = (
     }
     for (const condition of layer.parsed.conditions) {
       const previous = inherited.get(condition.group);
-      if (previous !== undefined && !previous.some((a) => condition.options.includes(a)))
+      if (previous !== undefined && !previous.some((a) => condition.options.includes(a))) {
+        const written = { layer: layer.name, group: condition.group };
         vocabulary.diagnostics.push({
-          code: "contradictory-inherited-condition",
           path: layer.key,
-          severity: "warning",
           layer: layer.name,
           group: condition.group,
-          message: `Layer "${layer.name}" conflicts with its ancestor conditions for ${condition.group}; no single explicit ${condition.group} selection can show both. Check the nested layer names.`,
+          report: report(entries["contradictory-inherited-condition"], written),
+          artworkReport: report(entries["contradictory-inherited-artwork-condition"], { ...written, path: layer.key }),
         });
+      }
     }
   }
   return vocabulary;
@@ -154,10 +157,13 @@ export const diagnoseRareAttributeOptions = (
       (candidate.option === item.option && close(candidate.group, item.group))
     ));
     if (!neighbor) continue;
+    const written = { option: `${item.group}.${item.option}`, option_similar: `${neighbor.group}.${neighbor.option}`, layer_count: neighbor.count };
     diagnostics.push({
-      code: "rare-attribute-option", severity: "warning", group: item.group,
-      layer: item.layer, path: item.path,
-      message: 'Option "' + item.group + '.' + item.option + '" appears once and resembles "' + neighbor.group + '.' + neighbor.option + '" used in ' + neighbor.count + ' layers; check its spelling.',
+      group: item.group,
+      layer: item.layer,
+      path: item.path,
+      report: report(entries["rare-attribute-option"], written),
+      artworkReport: report(entries["rare-artwork-attribute-option"], { ...written, path: item.path }),
     });
   }
   return diagnostics;
