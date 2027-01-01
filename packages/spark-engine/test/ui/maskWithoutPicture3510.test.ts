@@ -36,10 +36,12 @@ replace layout stage {
   }
 }
 
-define style.shadow {
-  opacity = 0.3
-  (> *) {
-    background_color = "black"
+override style.stage {
+  (>> shadow) {
+    opacity = 0.3
+    (> *) {
+      background_color = "black"
+    }
   }
 }
 

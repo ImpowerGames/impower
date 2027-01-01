@@ -17,17 +17,18 @@ define image.SPRITE {
   src = "https://example.com/hero.png"
 }
 
-define style.said {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
-}
-
-define style.told {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> said) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
+  (>> told) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -314,18 +315,22 @@ define image.OTHER {
   src = "https://example.com/other.png"
 }
 
-define style.portrait {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "500ms" }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.told {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "500ms" }
-  (@hide) { opacity = 0 }
+override style.main {
+  (>> told) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
 replace layout stage {
@@ -351,11 +356,22 @@ layout notes {
   }
 }
 
-define style.panel {
-  opacity = 1
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "500ms" }
-  (@hide) { opacity = 0 }
+define style.menu {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
+}
+
+define style.notes {
+  (>> panel) {
+    opacity = 1
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "500ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
 scene picture
@@ -637,15 +653,17 @@ layout phone {
   }
 }
 
-define style.thread {
-  transition = "layout 400ms"
+define style.phone {
+  (>> thread) {
+    transition = "layout 400ms"
+  }
+  (>> bubble) {
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "400ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.bubble {
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "400ms" }
-  (@hide) { opacity = 0 }
-}
 `;
 
   const said = (text: string, extra: Record<string, unknown> = {}) => ({

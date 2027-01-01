@@ -65,18 +65,18 @@ layout phone {
   }
 }
 
-define style.draft {
-  (@hide) { opacity = 0 }
-}
-
-define style.actor {
-  transition = "opacity 0.3s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.bubble {
-${bubble}
+define style.phone {
+  (>> draft) {
+    (@hide) { opacity = 0 }
+  }
+  (>> actor) {
+    transition = "opacity 0.3s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> bubble) {
+  ${bubble}
+  }
 }
 
 ${extra}

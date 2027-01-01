@@ -35,12 +35,13 @@ define style.box {
   (@hovered) { image = "ui_box:header.on" }
 }
 
-define style.tray {
-  image = "ui_box:header.on"
-}
-
-define style.plain {
-  (@hovered) { image = "ui_box" }
+override style.main {
+  (>> tray) {
+    image = "ui_box:header.on"
+  }
+  (>> plain) {
+    (@hovered) { image = "ui_box" }
+  }
 }
 
 scene start

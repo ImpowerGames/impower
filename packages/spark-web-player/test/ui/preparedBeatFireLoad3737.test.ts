@@ -24,21 +24,21 @@ layout phone {
   }
 }
 
-define style.thread {
-  overflow_y = "auto"
-  pointer_events = "auto"
-}
-
-define style.messages {
-  gap = "6px"
-}
-
-define style.bubble {
-  min_height = "50px"
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }
+define style.phone {
+  (>> thread) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
+  (>> messages) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    min_height = "50px"
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }
+  }
 }
 
 scene start

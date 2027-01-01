@@ -65,11 +65,11 @@ const NEW_LINE = "\n    ";
 
 describe("a comment that spans lines ends a list entry (I-4042)", () => {
   test.each([
-    ["style", "mine", (between: string) => `define style.mine {\n  names {\n    "a"${between}"b"\n  }\n}\n`],
+    ["style", "mine", (between: string) => `define style.box {\n  names {\n    "a"${between}"b"\n  }\n}\n`],
     ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    "a"${between}"b"\n  }\n}\n`],
     ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    upper${between}lower\n  }\n}\n`],
     ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    upper${between}"b"\n  }\n}\n`],
-    ["style", "mine", (between: string) => `define style.mine {\n  names {\n    upper${between}lower\n  }\n}\n`],
+    ["style", "mine", (between: string) => `define style.box {\n  names {\n    upper${between}lower\n  }\n}\n`],
     ["gadget", "lamp", (between: string) => `${GADGET}define gadget.lamp {\n  names {\n    upper${between}{ x = 1 }\n  }\n}\n`],
     ["theme", "t", (between: string) => `define theme.t {\n  names {\n    upper${between}{ x = 1 }\n  }\n}\n`],
     ["morph", "m", (between: string) => `define morph.m {\n  clips {\n    { between { "a"${between}"b" } }\n  }\n}\n`],
@@ -82,7 +82,7 @@ describe("a comment that spans lines ends a list entry (I-4042)", () => {
   });
 
   test.each([
-    ["style", "define style.mine {\n  names {\n    \"a\" --[[ note\n    ]] \"b\"\n  }\n}\n", "mine"],
+    ["style", "define style.box {\n  names {\n    \"a\" --[[ note\n    ]] \"b\"\n  }\n}\n", "box"],
     ["gadget", `${GADGET}define gadget.lamp {\n  declare names {\n    "a" --[[ note\n    ]] "b"\n  }\n}\n`, "lamp"],
     ["character", "define character.x {\n  aliases {\n    \"a\" --[[ note\n    ]] \"b\"\n  }\n}\n", "x"],
   ])("two quoted entries in a %s report nothing", (type, body, name) => {
@@ -93,7 +93,7 @@ describe("a comment that spans lines ends a list entry (I-4042)", () => {
   });
 
   test("a comment on one line still leaves its line's entries unseparated", () => {
-    const { program } = compileScript(`${SCENE}define style.mine {\n  names {\n    "a" --[[ note ]] "b"\n  }\n}\n`);
+    const { program } = compileScript(`${SCENE}define style.box {\n  names {\n    "a" --[[ note ]] "b"\n  }\n}\n`);
     expect(reported(program)).toContain(`6:21-6:24 1 ${coded("unseparated-fields")}`);
   });
 });
@@ -104,7 +104,7 @@ describe("a line that is only `...` opens its level and reports nothing", () => 
     ["a kind on one line", "define gizmo { ... }\n"],
     ["a kind between fields", "define gizmo {\n  n = 1\n  ...\n  m = 2\n}\n"],
     ["a definition", `${GADGET}define gadget.lamp { ... }\n`],
-    ["a style", "define style.s {\n  ...\n}\n"],
+    ["a style", "define style.span {\n  ...\n}\n"],
     ["an `override`", `${GADGET}define gadget.lamp {\n  power = 1\n}\noverride gadget.lamp { ... }\n`],
   ])("%s", (_name, body) => {
     expect(reported(compileScript(SCENE + body).program)).toEqual([]);

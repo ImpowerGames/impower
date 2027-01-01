@@ -62,11 +62,19 @@ const LONG = "Two is on its way, and it says enough to be typing for a good whil
 
 const LETTERS = LONG.replaceAll(" ", "").length;
 
-const FADES = `define style.phone {
-  opacity = 1
+const FADING = `opacity = 1
   transition = "opacity 0.6s linear"
   (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+  (@hide) { opacity = 0 }`;
+
+const FADES = `define style.phone {
+  ${FADING}
+}`;
+
+const ENTRY_FADES = `override style.chat {
+  (>> entry) {
+  ${FADING}
+  }
 }`;
 
 let outDir: string;
@@ -178,7 +186,7 @@ describe("in Chromium, a line with only directives moves on at once and a `wait`
   }, 60_000);
 
   test("before the words that go on in a box whose height moves, it holds them and leaves the words before on screen", async () => {
-    const styles = "define style.narrated {\n  width = 200px\n  transition = \"height 0.2s\"\n}";
+    const styles = "override style.main {\n  (>> narrated) {\n    width = 200px\n    transition = \"height 0.2s\"\n  }\n}";
     await inPage(story(`Abso.. >\n.. [[open phone using fade over 0.6s wait]] lutely. ${LONG}`, { styles }), async (page) => {
       const before = await press(page, ".phone", 500);
       const standing = before.frames.at(-1)!.letters;
@@ -198,7 +206,7 @@ describe("in Chromium, a line with only directives moves on at once and a `wait`
     ["the words after it", "", `[[clear chat wait]] ${LONG}`, true],
     ["nothing without `wait`", "", `[[clear chat]]\n${LONG}`, false],
   ])("a `[[clear]]` of a stream whose entries fade away holds %s", async (_, swap, line, waits) => {
-    await inPage(story(`[[open chat]]\nMIA: <speed=0>Hi.\n${line}`, { swap, styles: FADES.replace("phone", "entry") }), async (page) => {
+    await inPage(story(`[[open chat]]\nMIA: <speed=0>Hi.\n${line}`, { swap, styles: ENTRY_FADES }), async (page) => {
       const before = await press(page, ".entry", 900);
       expect(before.frames.at(-1)!.moving, before.told).toBe(1);
       const { frames, told, firstWords } = await press(page, ".entry", 1200);

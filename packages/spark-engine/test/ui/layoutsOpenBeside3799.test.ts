@@ -21,8 +21,10 @@ const BOX = `override config.ui {
   layouts_initial = { "talkbox" }
 }
 
-define style.frame {
-  transition = "layout 0.2s"
+define style.talkbox {
+  (>> frame) {
+    transition = "layout 0.2s"
+  }
 }
 
 ${fades("speech", "narration")}
