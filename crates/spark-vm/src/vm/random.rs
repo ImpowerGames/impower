@@ -44,12 +44,13 @@ impl Random {
         self.previous
     }
 
-    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the sum of the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. It counts as one draw. A shuffle of no arms deals the arm 0. Dealing takes as many steps as the arm's place in its round.
+    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. The sum of the name and the seed is scattered, and so is that with the round added, so the rounds of one shuffle, and those of two whose names or seeds are close, have nothing to do with each other. It counts as one draw. A shuffle of no arms deals the arm 0. Dealing takes as many steps as the arm's place in its round.
     pub(crate) fn deal(&mut self, name: u64, place: u64, arms: usize) -> usize {
         self.draws = self.draws.saturating_add(1);
         let in_round = (arms as u64).max(1);
         let round = place / in_round;
-        let mut state = i128::from(name) + i128::from(round) + i128::from(self.seed);
+        let first_round = scatter((i128::from(name) + i128::from(self.seed)) as u32);
+        let mut state = i128::from(scatter(first_round.wrapping_add(round as u32)));
         let mut picks = Vec::new();
         for dealt in 0..=place % in_round {
             let step = step_from(state);
@@ -96,6 +97,13 @@ const fn step_from(state: i128) -> u32 {
     };
     let within = if within == 0 { MODULUS - 1 } else { within };
     (within * MULTIPLIER % MODULUS) as u32
+}
+
+/// A number whose bits each follow from all the bits of `value`, and no other value gives it, so values that are one apart give numbers with no pattern between them. It is the last step of the hash MurmurHash3.
+const fn scatter(value: u32) -> u32 {
+    let bits = (value ^ (value >> 16)).wrapping_mul(0x85eb_ca6b);
+    let bits = (bits ^ (bits >> 13)).wrapping_mul(0xc2b2_ae35);
+    bits ^ (bits >> 16)
 }
 
 #[cfg(test)]
@@ -149,7 +157,7 @@ mod tests {
         };
 
         assert_eq!(round(&mut random, 0), [1, 0, 2]);
-        assert_eq!(round(&mut random, 3), [2, 0, 1]);
+        assert_eq!(round(&mut random, 3), [0, 2, 1]);
         assert_eq!(random.draws(), 6);
         assert_eq!(random.draw(), Random::new(1).draw());
         assert_eq!(random.deal(9, 7, 0), 0);
@@ -173,14 +181,45 @@ mod tests {
     }
 
     #[test]
-    fn a_shuffle_whose_sum_comes_to_0_is_dealt_as_one_whose_sum_is_the_range_s_last_number() {
+    fn a_shuffle_of_two_arms_repeats_the_round_before_as_often_as_not() {
+        let mut repeats = 0;
+        for seed in 0..100 {
+            let mut random = Random::new(seed);
+            let opens: Vec<usize> = (0..100).map(|round| random.deal(9, round * 2, 2)).collect();
+            let repeated = opens.windows(2).filter(|pair| pair[0] == pair[1]).count();
+            assert!((25..75).contains(&repeated), "{seed}: {repeated}");
+            repeats += repeated;
+        }
+        assert!((4_750..5_150).contains(&repeats), "{repeats}");
+    }
+
+    #[test]
+    fn a_shuffle_of_three_arms_deals_each_order_after_each_other_about_as_often() {
+        let mut follows = [[0_u32; 3]; 3];
+        for seed in 0..100 {
+            let mut random = Random::new(seed);
+            let mut before = random.deal(9, 0, 3);
+            for round in 1..=90 {
+                let opens = random.deal(9, round * 3, 3);
+                follows[before][opens] += 1;
+                before = opens;
+            }
+        }
+        let counts = follows.as_flattened();
+        assert!(
+            counts.iter().all(|count| (880..1_120).contains(count)),
+            "{counts:?}"
+        );
+    }
+
+    #[test]
+    fn a_shuffle_whose_generator_would_begin_at_0_is_dealt_in_an_order_of_its_own() {
         let round = |seed: i64| {
             let mut random = Random::new(seed);
             [0, 1, 2, 3, 4].map(|place| random.deal(9, place, 5))
         };
 
-        assert_eq!(round(1 - MODULUS - 9), round(MODULUS - 1 - 9));
-        assert_ne!(round(1 - MODULUS - 9), [0, 1, 2, 3, 4]);
+        assert_eq!(round(-9), [1, 2, 3, 0, 4]);
         for seed in [i64::MAX, i64::MIN] {
             let mut dealt = round(seed);
             dealt.sort_unstable();

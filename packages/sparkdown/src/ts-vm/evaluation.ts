@@ -56,7 +56,7 @@ import { callBuiltinMethod } from "./MethodDispatch";
 import { drawStoryRandom } from "./StoryRandom";
 import type { VmContext } from "./VmContext";
 import { luauRuntimeError } from "./StoryException";
-import { PRNG } from "./PRNG";
+import { PRNG, scatter } from "./PRNG";
 import { inheritedFrom, isBlock, isWrittenInPlace, nameFieldOf } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT } from "./storedFields";
 import { StringBuilder } from "./StringBuilder";
@@ -768,15 +768,15 @@ export function sequenceShuffleIndex(
   numElements: number,
   storySeed: number,
 ): number {
-  const loopIndex = seqCount / numElements;
+  const loopIndex = Math.floor(seqCount / numElements);
   const iterationIndex = seqCount % numElements;
 
   let sequenceHash = 0;
   for (let i = 0, l = seedText.length; i < l; i++) {
     sequenceHash += seedText.charCodeAt(i) || 0;
   }
-  const randomSeed = sequenceHash + loopIndex + storySeed;
-  const random = new PRNG(Math.floor(randomSeed));
+  const firstRound = scatter(Math.floor(sequenceHash + storySeed));
+  const random = new PRNG(scatter(firstRound + loopIndex));
   const injected = shuffleDraws.next;
   const draw = injected ?? (() => random.next());
 

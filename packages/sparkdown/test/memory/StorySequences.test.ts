@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
-import { OVER_TYPESCRIPT_VM } from "../vmUnderTest";
 import { choicesOf, lines, memoryStory, playOn, run, shownText } from "./memoryRecordingHarness";
 
 const reset = (story: CorpusStory, seed: number) => story.perform({ op: "reset", seed });
@@ -11,11 +10,15 @@ const ROUNDS = 40;
 
 const SHUFFLE_NAME_SUM = 3174;
 
-const picking = (head: string, passes: number, ...before: string[]): string =>
+const SHORT_ROUNDS = 24;
+
+const SEEDS = [0, 1, 99, 2_000_000_000];
+
+const pickingOf = (arms: string, head: string, passes: number, ...before: string[]): string =>
   lines(
     'store picks = ""',
     "function pick()",
-    `  return ${head} | "a" | "b" | "c" | "d" | "e" end`,
+    `  return ${head} ${[...arms].map((arm) => `| "${arm}"`).join(" ")} end`,
     "end",
     "scene start",
     ...before,
@@ -25,6 +28,9 @@ const picking = (head: string, passes: number, ...before: string[]): string =>
     "  {picks}",
     "end",
   );
+
+const picking = (head: string, passes: number, ...before: string[]): string =>
+  pickingOf("abcde", head, passes, ...before);
 
 const picks = (story: CorpusStory): string => playOn(story).beats.join("");
 
@@ -99,6 +105,34 @@ describe("a shuffle under a seed", () => {
     expect(rounds.slice(1).filter((round, index) => round === rounds[index])).toEqual([]);
   });
 
+  test.for(["shuffle", "shuffle cycle"])(
+    "a %s of two arms repeats the order before in some rounds and turns it round in others, under every seed",
+    (head, context) => {
+      const story = memoryStory(pickingOf("ab", head, SHORT_ROUNDS * 2), context);
+      for (const seed of SEEDS) {
+        reset(story, seed);
+        const rounds = picks(story).match(/.{2}/g) ?? [];
+        expect(rounds).toHaveLength(SHORT_ROUNDS);
+        expect(new Set(rounds)).toEqual(new Set(["ab", "ba"]));
+        const repeats = rounds.slice(1).filter((round, index) => round === rounds[index]).length;
+        expect(repeats, `seed ${seed}: ${rounds.join(" ")}`).toBeGreaterThan(5);
+        expect(repeats, `seed ${seed}: ${rounds.join(" ")}`).toBeLessThan(18);
+      }
+    },
+  );
+
+  test("the arm that opens a round of a shuffle of three arms moves by no fixed step from the round before", (context) => {
+    const story = memoryStory(pickingOf("abc", "shuffle", SHORT_ROUNDS * 3), context);
+    for (const seed of SEEDS) {
+      reset(story, seed);
+      const rounds = picks(story).match(/.{3}/g) ?? [];
+      expect(rounds.map((round) => [...round].sort().join(""))).toEqual(Array.from({ length: SHORT_ROUNDS }, () => "abc"));
+      const opens = rounds.map((round) => "abc".indexOf(round[0]!));
+      const steps = opens.slice(1).map((arm, index) => (arm - opens[index]! + 3) % 3);
+      expect(new Set(steps), `seed ${seed}: ${rounds.join(" ")}`).toEqual(new Set([0, 1, 2]));
+    }
+  });
+
   test(`a story under one seed draws ${ROLLS} numbers and deals ${ROUNDS} rounds of a shuffle, each of a seed it drew`, (context) => {
     const story = memoryStory(
       lines(
@@ -130,18 +164,18 @@ describe("a shuffle under a seed", () => {
     expect([rolls.length, rolls.slice(0, 20), new Set(rolls).size]).toEqual([ROLLS, "29646645059211232625", 10]);
     const rounds = dealt.match(/.{5}/g) ?? [];
     expect(rounds.map((round) => [...round].sort().join(""))).toEqual(rounds.map(() => "abcde"));
-    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["bcaed", "dabec", "bcade", "caedb"], 32]);
+    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["cabed", "ebdac", "cbdea", "ceadb"], 33]);
   });
 
   test("a round whose generator would begin at 0 is dealt in an order of its own", (context) => {
     const story = memoryStory(picking("shuffle", 5), context);
-    reset(story, -2_147_483_646 - SHUFFLE_NAME_SUM);
-    expect(picks(story)).toBe(OVER_TYPESCRIPT_VM ? "abcde" : "bcdae");
+    reset(story, -SHUFFLE_NAME_SUM);
+    expect(picks(story)).toBe("bcdae");
   });
 
   test("each round deals each arm once after a seed with a fraction, whose whole part is the seed", (context) => {
     const story = memoryStory(picking("shuffle", 10, "  & math.randomseed(1.5)"), context);
-    expect(picks(story)).toBe(OVER_TYPESCRIPT_VM ? "aedcabdeeb" : "aedcbbdeca");
+    expect(picks(story)).toBe("edcabdbeca");
   });
 
   test("a story made with no seed takes one from the host's time", (context) => {

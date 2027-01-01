@@ -4,11 +4,14 @@ a-queue-goes-through-its-arms-in-the-order-they-are-written
 a-round-whose-generator-would-begin-at-0-is-dealt-in-an-order-of-its-own
 a-shuffle-chain-picks-the-same-arms-each-time-the-story-is-made-8974eae3
 a-shuffle-cycle-deals-each-round-in-an-order-of-its-own
+a-shuffle-cycle-of-two-arms-repeats-the-order-before-in-some-ro-2aec3cc5
 a-shuffle-cycle-picks-the-same-arms-each-time-the-story-is-made-a233cb3c
 a-shuffle-deals-each-round-in-an-order-of-its-own
+a-shuffle-of-two-arms-repeats-the-order-before-in-some-rounds-a-d1ee12bf
 a-shuffle-picks-the-same-arms-each-time-the-story-is-made-anew-bb6ec79e
 a-shuffle-queue-picks-the-same-arms-each-time-the-story-is-made-9cb83cc9
 a-story-made-with-no-seed-takes-one-from-the-host-s-time
 a-story-under-one-seed-draws-1000-numbers-and-deals-40-rounds-o-f66a3ac7
 each-alternator-counts-for-itself-and-one-in-a-choice-s-text-go-466042cc
 each-round-deals-each-arm-once-after-a-seed-with-a-fraction-who-cb474988
+the-arm-that-opens-a-round-of-a-shuffle-of-three-arms-moves-by-fb3e2b78
