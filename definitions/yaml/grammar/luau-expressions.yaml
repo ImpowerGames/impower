@@ -999,7 +999,7 @@ repository:
     tag: operator
     name: keyword.operator.comma.luau
 
-  # lookaround: LuauCommaSeparator reads a comma that more of the list follows on its line. An `if` that begins the next line is LuauTernaryExpression's after the comma.
+  # lookaround: LuauCommaSeparator reads a comma that more of the list follows on its line. An `if` that begins the next line is LuauTernaryExpression's after the comma. So is a name there that a comma follows at its line's end LuauAccessPath's, which LuauReassignment would read as a target once this rule has ended.
   LuauCommaLineBreak:
     begin: '{{#ExtraWhitespace}}?(?<#LuauCommaMark>[,]){{#OptionalWhitespace}}(?={{LUAU_LINE_END_OR_COMMENT}})'
     patterns: [LuauCommaLineBreakGap, LuauTernaryExpression, LuauAccessPath]
