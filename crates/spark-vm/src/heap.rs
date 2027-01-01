@@ -44,8 +44,8 @@ use alloc::vec::Vec;
 #[cfg(test)]
 pub(crate) use form::Notes;
 pub(crate) use form::{
-    Beside, BlockPlace, Compared, Defined, HoldsTables, MOST_ABOVE, MOST_LEVELS, Role, found_in,
-    put_in,
+    Beside, BlockPlace, Compared, Defined, HoldsTables, KIND_FIELD, MOST_ABOVE, MOST_LEVELS,
+    NAME_FIELD, Role, found_in, put_in,
 };
 
 use changes::{Changes, Noted};

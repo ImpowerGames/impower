@@ -1,12 +1,15 @@
 //! Making a table that was read from a save what it was to the story's definitions.
 //!
-//! The definitions of a program stay the tables they are when a save is loaded: the declarations made them, and what leads to one of them, in the save or outside it, leads to it still. So a save gives a definition the fields it stores and leaves the others alone, and any other table that the declarations made is given everything the save says, in the place of what it held. A table that the declarations did not make is made anew, and reads from the program's definition that the save names. [`super::definitions`] is what writes all of it.
+//! The definitions of a program stay the tables they are when a save is loaded: the declarations made them, and what leads to one of them, in the save or outside it, leads to it still. So a save gives a definition the fields it stores and leaves the others alone, and any other table that the declarations made is given everything the save says, in the place of what it held. A table that the declarations did not make is made anew, and reads from the program's definition that the save names. A definition that the program does not have is a table like any other, which keeps its names as the fields `$type` and `$name`, and so does a changed one. [`super::definitions`] is what writes all of it.
 
 use alloc::vec::Vec;
 
 use super::anchors::{Anchors, Reached};
 use super::definitions::{origin_of, stated_in};
-use crate::heap::{Beside, BlockPlace, Heap, HoldsTables, MOST_ABOVE, Role, Table, TableId};
+use crate::heap::{
+    Beside, BlockPlace, Heap, HoldsTables, KIND_FIELD, MOST_ABOVE, NAME_FIELD, NoMemory, Role,
+    Table, TableId,
+};
 use crate::value::Value;
 
 /// What a save says that a table reads the fields from which it does not hold, where that is no metatable of its own.
@@ -85,6 +88,29 @@ pub(super) fn give_stored(
     held.set_frozen(is_frozen);
 }
 
+/// Gives `table` the fields `$type` and `$name`, as a definition `name` of the kind `kind` reads. It is for one that the program does not have.
+pub(super) fn name_gone(
+    heap: &mut Heap,
+    table: TableId,
+    kind: &[u8],
+    name: &[u8],
+) -> Result<(), NoMemory> {
+    for (field, value) in [(KIND_FIELD, kind), (NAME_FIELD, name)] {
+        let field = Value::String(heap.try_intern(field)?);
+        let value = Value::String(heap.try_intern(value)?);
+        if let Some(mut held) = heap.loaded_table_mut(table) {
+            held.hold(field, value);
+        }
+    }
+    Ok(())
+}
+
+/// The kind and the name of the definition that a save calls `name`.
+pub(super) fn names_of(name: &[u8]) -> Option<(&[u8], &[u8])> {
+    let mut names = name.split(|byte| *byte == b'.');
+    Some((names.next()?, names.next()?))
+}
+
 /// Makes `table` read from `definition` what it does not hold.
 fn derive(heap: &mut Heap, table: TableId, definition: TableId) {
     let index = Value::String(heap.intern(b"__index"));
@@ -123,47 +149,45 @@ pub(super) fn put(heap: &mut Heap, table: TableId, mut held: Table, without: Wit
     heap.replace_table(table, held);
 }
 
-/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance of the program's, a definition with the very changes that the save says, and a block that stands where it says one, do so already.
-pub(super) fn link(heap: &mut Heap, anchors: &Anchors, table: TableId, above: &Above) {
+/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance of the program's, a definition with the very changes that the save says, and a block that stands where it says one, do so already. Where the program does not have the definition, an instance and a changed definition read from nothing, and a block of the program's stays the block it is. Returns whether the program has it.
+pub(super) fn link(heap: &mut Heap, anchors: &Anchors, table: TableId, above: &Above) -> bool {
     let is_programs = anchors.path_of(Reached::Table(table)).is_some();
-    let metatable = match above {
-        Above::Instance(name) => {
-            if let Some(definition) = named(anchors, heap, name).filter(|_| !is_programs) {
+    let (Above::Instance(name) | Above::Changed(name, _) | Above::Block(name, _)) = above;
+    let from = named(anchors, heap, name);
+    let metatable = match (above, from) {
+        (Above::Instance(_), from) => {
+            if let Some(definition) = from.filter(|_| !is_programs) {
                 derive(heap, table, definition);
             }
-            return;
+            return from.is_some();
         }
-        Above::Changed(name, stated) if is_changed_so(heap, anchors, table, name, stated) => return,
-        Above::Changed(name, stated) => named(anchors, heap, name).map(|definition| {
-            let changes = changes_at(heap, stated);
-            heap.role_table(Role::Changed { changes }, Some(definition))
-        }),
-        Above::Block(name, path) => {
-            let from = named(anchors, heap, name);
-            let origin = origin_of(heap, table);
-            if origin.is_some_and(|(own, way)| Some(own) == from && way == *path) {
-                return;
+        (Above::Changed(_, stated), Some(definition)) => {
+            if is_changed_so(heap, table, definition, stated) {
+                return true;
             }
-            from.and_then(|from| block_metatable(heap, from, path))
+            let changes = changes_at(heap, stated);
+            Some(heap.role_table(Role::Changed { changes }, Some(definition)))
         }
+        (Above::Block(_, path), Some(from)) => {
+            let origin = origin_of(heap, table);
+            if origin.is_some_and(|(own, way)| own == from && way == *path) {
+                return true;
+            }
+            block_metatable(heap, from, path)
+        }
+        (Above::Block(..), None) if heap.is_block(table) => return false,
+        (Above::Changed(..) | Above::Block(..), None) => None,
     };
     if let Some(mut held) = heap.loaded_table_mut(table) {
         held.set_metatable(metatable);
     }
+    from.is_some()
 }
 
-/// Whether `table` is the definition that a save calls `name` with the changes at `stated`, and no others.
-fn is_changed_so(
-    heap: &Heap,
-    anchors: &Anchors,
-    table: TableId,
-    name: &[u8],
-    stated: &[Vec<Value>],
-) -> bool {
+/// Whether `table` is the definition `definition` with the changes at `stated`, and no others.
+fn is_changed_so(heap: &Heap, table: TableId, definition: TableId, stated: &[Vec<Value>]) -> bool {
     let own = heap.changed(table);
-    own.is_some_and(|(definition, changes)| {
-        named(anchors, heap, name) == Some(definition) && stated_in(heap, changes) == stated
-    })
+    own.is_some_and(|(own, changes)| own == definition && stated_in(heap, changes) == stated)
 }
 
 /// Whether `table` lists a definition under `key`.

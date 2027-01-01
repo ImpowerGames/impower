@@ -374,8 +374,12 @@ impl<'save> Reader<'save> {
         let access = self.access(beat)?;
         self.fill(heap)?;
         for (table, above) in core::mem::take(&mut self.links) {
-            if !self.to.is_trial {
-                linking::link(heap, self.to.anchors, table, &above);
+            let is_linked =
+                !self.to.is_trial && linking::link(heap, self.to.anchors, table, &above);
+            if let Above::Changed(name, _) = &above
+                && let Some((kind, name)) = linking::names_of(name).filter(|_| !is_linked)
+            {
+                linking::name_gone(heap, table, kind, name)?;
             }
         }
         if let Some(standing) = standing.as_mut().filter(|_| !self.is_typed) {
@@ -1421,6 +1425,9 @@ impl<'save> Reader<'save> {
             let is_frozen = token.member("frz").is_some();
             let all = is_later || self.is_typed;
             linking::give_stored(heap, table, &fields, all, is_frozen);
+            if let Some((kind, name)) = self.gone_definition(token) {
+                linking::name_gone(heap, table, &kind, name)?;
+            }
             if let Some(of) = of {
                 add(&mut self.links, (table, Above::Instance(of.to_vec())))?;
             }
@@ -1450,6 +1457,22 @@ impl<'save> Reader<'save> {
         }
         linking::put(heap, table, held, without);
         Ok(())
+    }
+
+    /// The kind and the name of the definition that `token` says, where the program has none there. The global that holds a definition is called by both.
+    fn gone_definition(&self, token: Json<'save>) -> Option<(Vec<u8>, &'save [u8])> {
+        let name = token.member("defself")?.text()?;
+        let anchor = token.member("anchor")?.text()?;
+        if self.anchors.contains_key(anchor) {
+            return None;
+        }
+        let path = path_in(anchor)?;
+        let [global] = path.as_slice() else {
+            return None;
+        };
+        let kind = global.strip_prefix(b"$")?.strip_suffix(name)?;
+        let kind = kind.strip_suffix(b"_").filter(|kind| !kind.is_empty())?;
+        Some((kind.to_vec(), name))
     }
 
     /// The keys that the names `names` of members are.

@@ -160,6 +160,32 @@ const SPENDS = [
   '',
 ].join("\n");
 
+const HOLDS_BOW = [
+  'define weapon { store power = 1, stats { reach = 3, deep { one = 1 } } }',
+  'define weapon.axe { power = 4, wood = "oak", stats { reach = 5 }, quiver { size = 1 } }',
+  'define weapon.bow { power = 2, wood = "yew", stats { reach = 9 }, quiver { size = 3 } }',
+  'define soldier { store held = weapon.axe }',
+  'define soldier.max { held = weapon.bow }',
+  'override soldier.max { held { wood = "elm" } }',
+  'store mine = weapon.bow',
+  'store made = new weapon.bow()',
+  'store part = weapon.bow.stats',
+  'store own = new weapon.bow { quiver = { size = 4 } }',
+  'store sheath = own.quiver',
+  'scene start',
+  '  One.',
+  '  & soldier.max.held.power = 7',
+  '  & mine.power = 8',
+  '  & part.reach = 12',
+  '  Two.',
+  '  Held {soldier.max.held.power} {soldier.max.held.wood} {soldier.max.held["$type"]} {soldier.max.held["$name"]}.',
+  '  Mine {mine.power} {mine["$type"]} {mine["$name"]} {mine == weapon.axe}.',
+  '  Made {made.power} {made["$name"]}.',
+  '  Part {part.reach} {part.deep.one} {part.extra} {sheath.size} {sheath.fresh}.',
+  'end',
+  '',
+].join("\n");
+
 type Operation = (...args: unknown[]) => unknown;
 
 interface Saving {
@@ -443,6 +469,30 @@ describe.skipIf(!WASM_DIR)(
       expect(playedOn(createRustVm, written[1]!, 6)).toEqual(expected);
       expect(playedOn(createVmUnderTest, written[0]!, 6)).toEqual(expected);
       expect(playedOn(createRustVm, written[0]!, 6)).toEqual(expected);
+    });
+
+    test("what a story holds of a definition goes on alike in both VMs once an edit removed the definition", () => {
+      const edited = HOLDS_BOW.replace(/define weapon\.bow .*\n/, "")
+        .replaceAll("weapon.bow", "weapon.axe")
+        .replace("reach = 3,", "reach = 3, extra = 6,")
+        .replace("size = 1", "size = 1, fresh = 5");
+      const source = new CaseProgram(new Map([[MAIN_FILE, HOLDS_BOW]]), new Map([["edit", new Map([[MAIN_FILE, edited]])]]));
+      const before = source.whole;
+      source.update(0, "edit");
+      const after = source.whole;
+      const saves = [createRustVm, createVmUnderTest].map((create) => {
+        const vm = vmOf(create(before, CORPUS_HOST));
+        vm.run();
+        vm.run();
+        return saveOf(vm)!;
+      });
+      const written = saves.map((save): WrittenSave => ({ program: after, options: undefined, save }));
+      const expected = playedOn(createVmUnderTest, written[1]!, 4);
+
+      expect(expected.loaded).toMatchObject({ ok: true, report: { beat: 2, beats: 3, exact: true, warnings: [] } });
+      expect(playedOn(createRustVm, written[1]!, 4)).toEqual(expected);
+      expect(playedOn(createVmUnderTest, written[0]!, 4)).toEqual(expected);
+      expect(playedOn(createRustVm, written[0]!, 4)).toEqual(expected);
     });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {

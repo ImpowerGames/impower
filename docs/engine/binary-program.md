@@ -505,6 +505,8 @@ Everything a program's declarations made has an `anchor`: the way to it from a g
 
 What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it.
 
+A program can lack a definition that a save names, where an edit removed it. The definition and a changed one of it then load as plain tables of the saved fields, with the kind and the name as the fields `$type` and `$name`. An instance and a block that the program's own declarations made at that place go on reading from what they read from there, and any other reads from nothing.
+
 #### Where the two texts differ
 
 - The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both. Minus zero keeps its sign in the Rust VM's text and is 0 in the other.

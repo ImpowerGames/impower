@@ -27,10 +27,10 @@ const MOST_ANCESTORS: usize = 10_000;
 pub(crate) const MOST_ABOVE: usize = 64;
 
 /// The key of a definition's kind, as a field that no table holds.
-const KIND_FIELD: &[u8] = b"$type";
+pub(crate) const KIND_FIELD: &[u8] = b"$type";
 
 /// The key of a definition's name.
-const NAME_FIELD: &[u8] = b"$name";
+pub(crate) const NAME_FIELD: &[u8] = b"$name";
 
 /// The key under which a definition lists the names of the fields that an instance gets a copy of.
 const STORED_FIELDS: &[u8] = b"__storeProps";

@@ -9,6 +9,7 @@ into-the-script-with-another-definition-in-the-property-and-a-block
 into-the-script-with-another-definition-in-the-property-and-a-block-2
 into-the-script-with-another-definition-in-the-property-and-no-block
 into-the-script-with-another-definition-in-the-property-and-no-block-2
+into-the-script-without-its-definition-by-the-name-it-had
 into-the-script-without-the-block
 into-the-script-without-the-block-2
 loads-into-the-script-with-a-definition-that-holds-the-same-one-9f602e12
