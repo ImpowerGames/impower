@@ -82,12 +82,12 @@ beforeAll(async () => {
   await page.waitForFunction(() => "heldRoomProbe" in window);
   const css = readFileSync(resolve(__dirname, "../../src/spark-web-player.css"), "utf8");
   await page.evaluate(
-    async ({ story, css }) => {
+    async ({ source, css }) => {
       const probe = (window as any).heldRoomProbe;
-      await probe.start(story, css, "position: relative; width: 640px; height: 480px;");
+      await probe.start(source, css, "position: relative; width: 640px; height: 480px;");
       await probe.finish();
     },
-    { story: STORY, css },
+    { source: STORY, css },
   );
 }, 180_000);
 
