@@ -12,6 +12,7 @@ import {
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { tagsWrittenBy } from "../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -923,6 +924,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
     );
     this.withRange(choice.ownDebugMetadata as DebugMetadata | null, () => {
       let flags = 0;
+      for (const content of [choice.startContent, choice.choiceOnlyContent]) {
+        for (const tag of tagsWrittenBy(content)) tag.offered = true;
+      }
       if (choice.startContent.content.length > 0) {
         this.emit(Op.BeginString);
         this.emitObjects(choice.startContent.content);
