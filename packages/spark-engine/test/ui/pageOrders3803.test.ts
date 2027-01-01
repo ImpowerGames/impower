@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
 import { PAGE_EVENTS, PageOrder, type PageEvent } from "./harness/pageOrders";
-import { coordinator } from "./harness/reactiveDrivers";
 import { LINES } from "./harness/swapOrders";
 
 const SEEDS = 24;
@@ -27,7 +26,7 @@ class LastLineOrder extends PageOrder {
     return Array.from({ length: LINES }, (_, n) => (n < LINES - 1 ? `MIA [receive]: W${n}w one` : `W${n}w the end.`));
   }
 
-  async clickedAfter(ms: number): Promise<{ typed: boolean; finished: boolean; problem: string | undefined }> {
+  async clickedAfter(ms: number): Promise<{ typed: boolean; finished: boolean; whole: boolean; problem: string | undefined }> {
     const last = LINES - 1;
     await this.open();
     for (let turn = 0; turn < 1_000 && !(this.current() === last && this.lines[last]!.starts.length > 0); turn += 1) {
@@ -37,20 +36,21 @@ class LastLineOrder extends PageOrder {
       await this.step(16);
     }
     await this.step(ms);
-    const typed = this.now - this.lines[last]!.starts[0]! >= coordinator(this.h)._instructions.end * 1000;
+    const typed = this.lastTyped;
     const finished = this.finished;
     await this.clickLast();
+    const whole = this.lines[last]!.wholes === 1;
     for (let i = 0; i < 40; i += 1) {
       await this.step(100);
     }
-    return { typed, finished, problem: this.wrong() };
+    return { typed, finished, whole, problem: this.wrong() };
   }
 }
 
 test("a click on the last line while it types shows it whole, and the story stays on it", async () => {
-  expect(await new LastLineOrder(0, () => {}).clickedAfter(50)).toEqual({ typed: false, finished: false, problem: undefined });
+  expect(await new LastLineOrder(0, () => {}).clickedAfter(50)).toEqual({ typed: false, finished: false, whole: true, problem: undefined });
 });
 
 test("the last line is not clicked once it has typed, before the game has marked it finished", async () => {
-  expect(await new LastLineOrder(0, () => {}).clickedAfter(1_000)).toEqual({ typed: true, finished: false, problem: undefined });
+  expect(await new LastLineOrder(0, () => {}).clickedAfter(1_000)).toEqual({ typed: true, finished: false, whole: false, problem: undefined });
 });

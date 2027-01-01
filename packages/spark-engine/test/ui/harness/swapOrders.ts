@@ -116,6 +116,8 @@ ${lines.map((line) => `  ${line}`).join("\n")}
 end
 `;
 
+const FRAME_MS = 16;
+
 const randomOf = (seed: number) => {
   let state = seed;
   return () => {
@@ -215,10 +217,16 @@ export class SwapOrder<Event extends string = SwapEvent> {
     return Boolean(coordinator(this.h)?._finishedExecution);
   }
 
+  protected get lastTyped(): boolean {
+    const { starts, wholes } = this.lines[LINES - 1]!;
+    const typed = this.now - (starts.at(-1) ?? Infinity);
+    return wholes > 0 || typed >= coordinator(this.h)._instructions.end * 1000 - FRAME_MS;
+  }
+
   protected async clickLast(): Promise<void> {
     this.h.game.update({ deltaMS: 0 } as never);
     await this.hear();
-    if (!this.finished) {
+    if (!this.finished || !this.lastTyped) {
       await this.click(LINES - 1, false);
     }
   }
