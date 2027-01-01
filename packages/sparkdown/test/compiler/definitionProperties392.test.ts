@@ -668,7 +668,7 @@ describe("the built-in types", () => {
   });
 
   test("a type marked `$recursive` is skipped", () => {
-    expect(problems("define style.mine {\n  zzqx = 1\n  inner {\n    zzqy = 2\n  }\n}\n").filter((text) => text.includes("unknown-property"))).toEqual([]);
+    expect(problems("define style.box {\n  zzqx = 1\n  inner {\n    zzqy = 2\n  }\n}\n").filter((text) => text.includes("unknown-property"))).toEqual([]);
     expect(
       problems("define tree {\n  [\"$recursive\"] = true\n  one = 1\n}\n\ndefine tree.mine {\n  zzqx = 1\n}\n"),
     ).toEqual([]);

@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { withChapterLayouts } from "./guideExamples";
 import { streamPropsOf } from "./streamPropsOf";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -49,6 +50,8 @@ const diagnosticsOf = (program: ReturnType<typeof compile>) =>
     .flat()
     .map((d: any) => `${d.range?.start?.line + 1}: ${typeof d.message === "string" ? d.message : d.message?.value}`);
 
+const inChapter = (block: string) => withChapterLayouts(block, sparkdownBlocks(CHAPTER));
+
 const withStory = (block: string) => (block.includes("scene start") ? block : `${block}\nscene start\n  MIA [receive]: Hello.\nend\n`);
 
 const slug = (heading: string) =>
@@ -74,14 +77,16 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     expect(streamPropsOf(program, "phone")).toEqual({ advance: "auto", pause: "0.4s", replace: "run", swap: "wait", stack: "bottom" });
     expect(program.context?.["typewriter"]?.["receive"]?.["letter_pause"]).toBe(0);
     const style = program.context?.["style"] ?? {};
-    expect(style["incoming"]).toMatchObject({
+    const part = (name: string) => style["phone"]?.[`>> ${name}`];
+    expect(part("incoming")).toMatchObject({
       "@show": { "> dots": { display: "flex", animation: "typing" }, "> text": { opacity: "0" } },
       "+ incoming": { "margin_top": "-0.2em" },
     });
-    expect(style["draft"]).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
-    expect(style["outgoing"]?.["@initial"]).toBeUndefined();
-    expect(style["handset"]?.["height"]).toBeUndefined();
-    expect(String(style["handset"]?.["transition_property"])).toContain("layout");
+    expect(part("draft")).toMatchObject({ "@initial": { opacity: "0" }, "@hide": { opacity: "0" } });
+    expect(part("outgoing")?.["@initial"]).toBeUndefined();
+    expect(part("handset")).toMatchObject({ width: "95%" });
+    expect(part("handset")?.["height"]).toBeUndefined();
+    expect(String(part("handset")?.["transition_property"])).toContain("layout");
     expect(program.context?.["animation"]?.["typing"]?.["timing"]).toMatchObject({ duration: 0.5, iterations: 2 });
     expect(SAMPLE).toContain("template.bubble.outgoing #kind=dialogue #variant=send #add=after #from=draft { text }");
     expect(SAMPLE).toContain("content.draft #kind=dialogue #variant=send #clear {");
@@ -90,12 +95,14 @@ describe("the phone thread sample and its guide section (#3172)", () => {
   test("no style in the sample hides an entry by its position or its opacity", () => {
     const style = compile(SAMPLE).context?.["style"] ?? {};
     for (const name of ["bubble", "incoming", "outgoing"]) {
-      for (const path of opacityZeroPaths(style[name])) {
+      const part = style["phone"]?.[`>> ${name}`];
+      expect(part, name).toBeDefined();
+      for (const path of opacityZeroPaths(part)) {
         const allowed = path[0] === "@initial" || path[0] === "@hide" || (path[0] === "@show" && path[1] === "> text");
         expect(allowed, `${name}: ${path.join(" ")}`).toBe(true);
       }
-      expect(style[name]?.["position"] ?? "relative", name).toBe("relative");
-      expect(style[name]?.["visibility"], name).toBeUndefined();
+      expect(part?.["position"] ?? "relative", name).toBe("relative");
+      expect(part?.["visibility"], name).toBeUndefined();
     }
   });
 
@@ -110,7 +117,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     const blocks = sparkdownBlocks(SECTION);
     expect(blocks).toHaveLength(9);
     for (const block of blocks) {
-      expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(block)}`)), block).toEqual([]);
+      expect(diagnosticsOf(compile(`${CHARACTERS}\n${withStory(inChapter(block))}`)), block).toEqual([]);
     }
   });
 
@@ -119,19 +126,17 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     const section = compile(`${CHARACTERS}\n${blocks.join("\n")}`);
     expect(diagnosticsOf(section)).toEqual([]);
     const sample = compile(SAMPLE);
-    const header = new Set(["contact", "contact_name", "spade", "header_rule"]);
-    const sampleStyles = Object.keys(sample.context?.["style"] ?? {}).filter((name) => !header.has(name) && new RegExp(`\\b(?:define|override) style\\.${name} \\{`).test(SAMPLE));
-    expect(sampleStyles).toEqual(expect.arrayContaining(["phone", "handset", "thread", "bubble", "incoming", "dots", "outgoing", "compose", "draft", "rule", "continuemark"]));
-    for (const name of sampleStyles) {
-      expect(section.context?.["style"]?.[name], name).toEqual(sample.context?.["style"]?.[name]);
-    }
+    const header = new Set(["contact", "contact_name", "spade", "header_rule"].map((name) => `>> ${name}`));
+    const phone = Object.fromEntries(Object.entries(sample.context?.["style"]?.["phone"] ?? {}).filter(([key]) => !header.has(key)));
+    expect(Object.keys(phone)).toEqual(expect.arrayContaining(["handset", "thread", "bubble", "incoming", "dots", "outgoing", "compose", "draft", "rule", "continuemark"].map((name) => `>> ${name}`)));
+    expect(section.context?.["style"]?.["phone"]).toEqual(phone);
     expect(section.context?.["animation"]?.["typing"]).toEqual(sample.context?.["animation"]?.["typing"]);
     expect(streamPropsOf(section, "phone")).toEqual(streamPropsOf(sample, "phone"));
     expect(SECTION).toContain("The header, `contact` with its `contact_name`, `spade` and `header_rule`, is plain styling");
   });
 
   test("every line of the section's examples is the sample's own text", () => {
-    const sampleLines = new Set(SAMPLE.split("\n").map((line) => line.trim()));
+    const sampleLines = new Set(["override style.phone {", ...SAMPLE.split("\n").map((line) => line.trim())]);
     for (const block of sparkdownBlocks(SECTION)) {
       for (const line of block.split("\n").map((l) => l.trim()).filter(Boolean)) {
         expect(sampleLines.has(line), `${line}\n--- in ---\n${block}`).toBe(true);
@@ -162,7 +167,7 @@ describe("the phone thread sample and its guide section (#3172)", () => {
     expect(example).toContain('(+ incoming) { margin_top = "-0.2em" }');
     const program = compile(`${CHARACTERS}\n${withStory(example!)}`);
     expect(diagnosticsOf(program)).toEqual([]);
-    expect(program.context?.["style"]?.["incoming"]).toMatchObject({ "+ incoming": { "margin_top": "-0.2em" } });
+    expect(program.context?.["style"]?.["phone"]?.[">> incoming"]).toMatchObject({ "+ incoming": { "margin_top": "-0.2em" } });
     expect(PLUS).toContain("](./TextBoxes.md#2213-a-phone-thread-that-stacks-from-the-bottom)");
     expect(CHAPTER).toMatch(/^## 22\.13 A phone thread that stacks from the bottom$/m);
   });

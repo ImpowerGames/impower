@@ -88,7 +88,7 @@ describe("builtin UI element, color, framing, easing and animation names", () =>
   test("compiles renamed colors, easings, framings, animations and styles from builtins.sd", () => {
     const { program } = compileScript(
       [
-        "define style.panel {",
+        "define style.box {",
         "  text_color = \"sky40\"",
         "  background_color = \"var(__theme_color_sky40)\"",
         "  border_color = \"slate80\"",

@@ -105,6 +105,7 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       holdsRoom: (element) => ui.heldRooms.holds(element),
       keptHidden: (element) => ui.showing.keptHidden(element),
       noteHidden: (element, hidden) => ui.showing.noteHidden(element, hidden),
+      holdsOwnPicture: (target) => ui.showing.holdsOwnPicture(target),
       noteTaken: (elements) => ui.showing.noteTaken(elements),
       updateElementUncounted: (element, state) => ui.elements.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => ui.writeTargets.namesElements(target, elements),

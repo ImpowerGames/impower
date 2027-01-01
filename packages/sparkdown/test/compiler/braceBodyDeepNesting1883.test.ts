@@ -91,7 +91,7 @@ describe("a struct brace body closes at its own } however deep an inner value ne
   }
 
   test.each(DEPTHS)("define: a property holding a depth-%i table", (depth) => {
-    const source = `define style.first {\n  t = ${nestedTable(depth)}\n}\n\ndefine style.second {\n  x = 1\n}\n`;
+    const source = `define style.box {\n  t = ${nestedTable(depth)}\n}\n\ndefine style.span {\n  x = 1\n}\n`;
     expect(topLevelNames(source)).toEqual(["LuauDefine", "LuauDefine"]);
   });
 

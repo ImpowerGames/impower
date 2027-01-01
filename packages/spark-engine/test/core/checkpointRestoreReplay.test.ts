@@ -26,11 +26,13 @@ function countedStore() {
       releaseSnapshot: () => {},
       snapshotNeeds: () => [],
       snapshotsSize: () => 0,
-      saveWithoutStory: () =>
-        JSON.stringify({
+      saveWithoutStory: () => ({
+        json: JSON.stringify({
           modules: {},
           runtime: live.state.toJSONWithoutCollections(),
         }),
+        parts: [],
+      }),
       saveOf: () => null,
       durableExecuted: (executed) => executed,
       snapshotRuntime: () => live.state.snapshotFull(),

@@ -10,3 +10,7 @@ define style.after {
 define theme.bare {
   color = "red"
 }
+
+layout after {
+  text "Hi"
+}

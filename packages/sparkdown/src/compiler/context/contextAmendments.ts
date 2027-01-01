@@ -1,6 +1,6 @@
 import { setStructField } from "../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { getContextEntry, ResolvedContextValue, setContextEntry } from "../syntax/contextEntries";
+import { getContextEntry, GIVEN_TABLE, ResolvedContextValue, setContextEntry } from "../syntax/contextEntries";
 import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
 import type { ClearedKeys, DefinitionAmendment } from "../types/definitionTypes";
 import { inheritDefaults, isStructMap, withoutCleared } from "../syntax/inheritDefaults";
@@ -46,8 +46,29 @@ function asList(value: unknown, cleared: ClearedKeys | true = {}): unknown {
   return items.length > 0 && !items.includes(VARIABLE) ? items.map((item, i) => asList(item, within[String(i + 1)])) : withLists(value, within);
 }
 
-export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined): Struct =>
-  unread ? withoutMarks(inheritDefaults(parent, withVariables(own, unread))) : inheritDefaults(parent, own);
+export function withoutGivenTables(parent: Struct, variables: Struct = {}): Struct {
+  const kept = { ...parent };
+  for (const [key, variable] of Object.entries(variables)) {
+    const block = Object.hasOwn(parent, key) ? parent[key] : undefined;
+    if (!isStructMap(block)) continue;
+    if (!isStructMap(variable) || Object.hasOwn(variable, GIVEN_TABLE)) delete kept[key];
+    else setStructField(kept, key, withoutGivenTables(block, variable));
+  }
+  return kept;
+}
+
+export function withoutGivenLists(struct: Struct, variables: Struct = {}): Struct {
+  const kept = { ...struct };
+  for (const [key, variable] of Object.entries(variables)) {
+    if (!Object.hasOwn(struct, key)) continue;
+    if (variable === GIVEN_TABLE) delete kept[key];
+    else if (isStructMap(variable) && isStructMap(struct[key])) setStructField(kept, key, withoutGivenLists(struct[key], variable));
+  }
+  return kept;
+}
+
+export const inheritParent = (parent: Struct, own: Struct, unread: Struct | undefined, styled = false): Struct =>
+  unread ? withoutMarks(inheritDefaults(withoutGivenTables(parent, unread), withVariables(own, unread), styled)) : inheritDefaults(parent, own, styled);
 
 export function unreadFields(contributed: readonly Definitions[], amendments: readonly DefinitionAmendment[]): Definitions {
   const unread: Definitions = {};

@@ -4,6 +4,7 @@ import { DIAGNOSTIC_ORIGINS, FAST_TIER_ORIGIN } from "../../src/compiler/types/d
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { File } from "../../src/compiler/types/programTypes";
+import { GROUP_VALIDATORS } from "../../src/compiler/validators/registry";
 import { Conditional } from "../../src/inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import { wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { reportText } from "../reportText";
@@ -105,6 +106,10 @@ describe("every diagnostic of a compiled program names what produced it (I-3385)
     expect(new Set(originOf(program, /never used/))).toEqual(new Set([FAST_TIER_ORIGIN, "lints"]));
     expect(originOf(program, /nowhere/).every((origin) => origin !== undefined && origin !== FAST_TIER_ORIGIN)).toBe(true);
     expect(originOf(program, /nowhere/).length).toBeGreaterThan(0);
+  });
+
+  it("knows the origin each check of a whole project names (I-4651)", () => {
+    expect(GROUP_VALIDATORS.map(({ name }) => name).filter((name) => !(DIAGNOSTIC_ORIGINS as readonly string[]).includes(name))).toEqual([]);
   });
 
   it("names the asset collision check for a name no script references, and the references for one a script does", () => {

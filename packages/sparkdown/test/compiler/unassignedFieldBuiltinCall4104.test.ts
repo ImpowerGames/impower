@@ -29,19 +29,19 @@ const OR_LIST = "unassigned-field-or-entries";
 
 describe("a definition line that is missing its `=` calls nothing (I-4104)", () => {
   test.each<[string, string, string[]]>([
-    ["a config kind", define("style.mine", 'color "red"'), [unassigned(1, "1:2-1:13", "color")]],
+    ["a config kind", define("style.box", 'color "red"'), [unassigned(1, "1:2-1:13", "color")]],
     ["a plain define", define("hero", 'color "red"'), [unassigned(2, "1:2-1:13", "color")]],
     ["a typed define", define("character.hero", 'color "red"'), [unassigned(2, "1:2-1:13", "color")]],
-    ["another builtin type", define("style.mine", 'image "x"'), [unassigned(1, "1:2-1:11", "image")]],
+    ["another builtin type", define("style.box", 'image "x"'), [unassigned(1, "1:2-1:11", "image")]],
     ["single quotes", define("hero", "color 'red'"), [unassigned(2, "1:2-1:13", "color")]],
-    ["a long string in a config kind", define("style.mine", "color [[red]]"), [unassigned(1, "1:2-1:15", "color")]],
+    ["a long string in a config kind", define("style.box", "color [[red]]"), [unassigned(1, "1:2-1:15", "color")]],
     ["a long string in a plain define", define("hero", "color [[red]]"), [unassigned(2, "1:2-1:15", "color")]],
     ["a comment after the string", define("hero", 'color "red" -- note'), [unassigned(2, "1:2-1:13", "color")]],
-    ["another string after the string", define("style.mine", 'color "red" "blue"'), [unassigned(1, "1:2-1:20", "color")]],
-    ["an operator after the string", define("style.mine", 'color "red" .. "x"'), [unassigned(1, "1:2-1:20", "color")]],
-    ["a type after the string", define("style.mine", 'color "red" :: string'), [unassigned(1, "1:2-1:23", "color")]],
+    ["another string after the string", define("style.box", 'color "red" "blue"'), [unassigned(1, "1:2-1:20", "color")]],
+    ["an operator after the string", define("style.box", 'color "red" .. "x"'), [unassigned(1, "1:2-1:20", "color")]],
+    ["a type after the string", define("style.box", 'color "red" :: string'), [unassigned(1, "1:2-1:23", "color")]],
     ["two on one line", define("hero", 'color "red"; font "x"'), [unassigned(2, "1:2-1:13", "color"), unassigned(2, "1:15-1:23", "font")]],
-    ["a nested block", define("style.mine", "states {", '  color "red"', "}"), [unassigned(1, "2:4-2:15", "color", OR_LIST)]],
+    ["a nested block", define("style.box", "states {", '  color "red"', "}"), [unassigned(1, "2:4-2:15", "color", OR_LIST)]],
     ["a keyframe", define("animation.mine", "keyframes {", "  from {", '    color "red"', "  }", "}"), [unassigned(1, "3:6-3:17", "color")]],
     ["a keyframe in a list", define("animation.mine", "keyframes {", '  { color "red" }', "}"), [unassigned(1, "2:6-2:17", "color")]],
     ["an override", `define hero { a = 1 }\noverride hero {\n  color "red"\n}\n${SCENE}`, [unassigned(2, "2:2-2:13", "color")]],
@@ -65,10 +65,10 @@ describe("a definition line that is missing its `=` calls nothing (I-4104)", () 
     ["a function", `function paint()\n  color("red")\nend\n${SCENE}`, refused("color", "1:2-1:7")],
     ["a scene", `scene start\n  & color "red"\nend\n`, refused("color", "1:4-1:9")],
     ["a field's value", define("hero", 'x = color("red")'), refused("color", "1:6-1:11")],
-    ["a field's value in a config kind", define("style.mine", 'x = color "red"'), refused("color", "1:6-1:11")],
+    ["a field's value in a config kind", define("style.box", 'x = color "red"'), refused("color", "1:6-1:11")],
     ["a value that goes on below", define("hero", "x = 1 +", '  color "red"'), refused("color", "2:4-2:9")],
     ["a list entry of a plain define", define("hero", "x = {", '  color "red"', "}"), refused("color", "2:4-2:9")],
-    ["what follows a line's string", define("style.mine", 'color "red" + game("x")'), refused("game", "1:16-1:20")],
+    ["what follows a line's string", define("style.box", 'color "red" + game("x")'), refused("game", "1:16-1:20")],
   ])("and a call keeps its error in %s", (_, text, expected) => {
     expect(problems(compilerOf(text)).filter((problem) => problem.includes("builtin-type-call"))).toEqual([expected]);
   });
@@ -82,12 +82,12 @@ describe("a definition line that is missing its `=` calls nothing (I-4104)", () 
     ["the key does not use a local", 'mood "red"', ["2 1:8-1:12 Variable 'mood' is never used; prefix with '_' to silence"]],
     ["what follows the string does", 'color "red" .. mood', []],
   ])("and in a function %s", (_, line, expected) => {
-    const text = `function make()\n  local mood = 1\n  define style.mine {\n    ${line}\n  }\nend\n${SCENE}`;
+    const text = `function make()\n  local mood = 1\n  define style.box {\n    ${line}\n  }\nend\n${SCENE}`;
     expect(problems(compilerOf(text)).filter((problem) => problem.includes("never used") && problem.includes("mood"))).toEqual(expected);
   });
 
   test.each([
-    ["style.mine", 1],
+    ["style.box", 1],
     ["hero", 2],
   ])("and an edit that adds or removes the `=` in `%s` reports what a cold compile does", (head, severity) => {
     const without = define(head, 'color "red"');

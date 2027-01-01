@@ -727,7 +727,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
           loop.objects.every((part, k) => objects[i + k] === part),
           "a loop",
         );
-        this.emitLoop(loop);
+        this.withRange(
+          this._choose ? (obj.ownDebugMetadata as DebugMetadata | null) : null,
+          () => this.emitLoop(loop),
+        );
         i += loop.objects.length - 1;
         afterClick = false;
         continue;
