@@ -178,7 +178,7 @@ Values are the engine's value classes, and a pushed constant is a value object c
 | `GetCount` | arg: symbol | pushes its visits | | | reads |
 | `CountOf` | flags: turns since, visited | pops a symbol value, pushes its visits or the turns since it | | | reads |
 | `VisitIndex` | arg: symbol | pushes its visits less one | | | reads |
-| `ShuffleIndex` | arg: symbol | pops the element count, pushes the next shuffled index, seeded from the symbol's name and the story seed | | | reads |
+| `ShuffleIndex` | arg: symbol | pops the element count and the place beneath it, pushes the arm dealt at that place, seeded from the symbol's name, the round the place is in and the story seed | | | reads |
 | `Visit` | arg: symbol | | | | raises the symbol's visits and records the turn |
 | `BeginScope`, `EndScope` | | | | pushes or pops a scope of temporaries on the current frame; popping closes the upvalues bound in it | |
 | `Native` | arg: operator name; aux: arguments; flags: call arguments, and receiver last, on a builtin method whose receiver the site pushed after its other arguments | pops the native's parameters, the last of which the receiver-last flag moves before the others, or with the call arguments flag the call's `aux` arguments, which a replaced namespace's member takes as a call passes them and the native takes padded with void or cut to its parameters; pushes the result, through `NativeFunctionCall` with its metamethod and namespace-override dispatch | | | |
@@ -242,7 +242,7 @@ The writer gives each class that generates runtime objects an emit path beside i
 | `Weave` | no code of its own: it is the structure of a `choose` chunk's blocks (section 4) |
 | `Conditional` | one chunk: per branch its condition, a `JumpIfFalse` with the decision-site flag, the branch's `Newline` and scope markers, `EnterBlock`, and a `Jump` to the end |
 | `ConditionalSingleBranch` | one branch of that chunk; a `match` form compares with `Dup`, the value and `Native ==`, and pops the duplicate on entry |
-| `Sequence` | one chunk: `VisitIndex` or `ShuffleIndex` on its own count symbol, the clamp (`Native MIN` or `%`), a run of `Dup`, `Int`, `Native ==`, `JumpIfFalse` per arm but the last, each arm's content inline or as a block, and its `Visit` |
+| `Sequence` | one chunk: `VisitIndex` or `ShuffleIndex` on its own count symbol, the clamp (`Native MIN` or `%`, and none for a shuffled cycle, whose count `ShuffleIndex` takes whole), a run of `Dup`, `Int`, `Native ==`, `JumpIfFalse` per arm but the last, each arm's content inline or as a block, and its `Visit` |
 
 ### What replaces the runtime objects
 
@@ -931,7 +931,7 @@ A `choose` block is one statement too (#697), laid out as section 4 lays it out:
 | `Divert` | `Done` or `End` for the two built-in targets; `Leave`, with the continue flag for a `continue`, for the generated label of an enclosing loop; `JumpSym` of its target's symbol, or `JumpVar` of the variable that holds one; for a tunnel, `Call` or `CallVar` with the tunnel flag; for a thread, `Thread` around the jump |
 | `TunnelOnwards` | `Const` void, or the `Sym` or `GetVar` of the target it goes on to, then `TunnelReturn` |
 | `Gather` | for a `label`, a chunk that exports the label's symbol at its `Visit`; an unnamed gather outside a `choose` block emits only what it holds |
-| `Sequence` | `Visit` and `VisitIndex` of its anonymous symbol, the clamp (`Native MIN` for a chain or a queue, `Native %` for a cycle), for a shuffle `ShuffleIndex` (past a test of the last index for a chain or a queue), and per arm `Dup`, `Int`, `Native ==`, a `JumpIfFalse` with the decision flag (without it inside a condition), `Pop`, the arm's content inline and a `Jump` to the end. The last arm is only its `Pop` and what follows, with no test, since the clamp leaves no other index; for a queue it is the empty arm of a visit past the others |
+| `Sequence` | `Visit` and `VisitIndex` of its anonymous symbol, the clamp (`Native MIN` for a chain or a queue, `Native %` for a cycle that is not shuffled), for a shuffle `ShuffleIndex` (past a test of the last index for a chain or a queue), and per arm `Dup`, `Int`, `Native ==`, a `JumpIfFalse` with the decision flag (without it inside a condition), `Pop`, the arm's content inline and a `Jump` to the end. The last arm is only its `Pop` and what follows, with no test, since the clamp or the shuffle leaves no other index; for a queue it is the empty arm of a visit past the others |
 | `ContentList` | its content's code |
 | `Weave` that is a `choose` block | the block's chunk, as above |
 | `Choice` | in its block's presentation, its start text and its choice-only text, each captured between `BeginString` and `EndString` when it has any, and `Choice`; at its entry, `Visit` of its count symbol, its chosen line and `EnterBlock` of its body |
