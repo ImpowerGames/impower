@@ -1,17 +1,17 @@
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { ImageState } from "../types/ImageState";
+import { startsLast, travelStart } from "./pictureTravels";
 
 export const recordPictures = (previous: ImageState[], sequence: readonly ImageInstruction[]): ImageState[] => {
   let state = previous;
-  let travelStart = -Infinity;
+  let latest: number | undefined;
   for (const event of sequence) {
     const targetingContent = Boolean(event.assets?.length);
     if (!targetingContent && event.control === "animate" && event.to) {
       const shown = state.findLast((e) => e.control === "show" && e.assets?.length);
-      const start = event.after ?? 0;
-      if (shown && start >= travelStart) {
+      if (shown && startsLast(event, latest)) {
         shown.at = event.to;
-        travelStart = start;
+        latest = travelStart(event);
       }
       if (!event.with) {
         continue;
@@ -19,7 +19,7 @@ export const recordPictures = (previous: ImageState[], sequence: readonly ImageI
     }
     if (targetingContent) {
       if (event.control === "show") {
-        travelStart = -Infinity;
+        latest = undefined;
         state = state.filter(
           (e) => !(e.control === "hide" && !e.assets?.length),
         );
@@ -39,7 +39,7 @@ export const recordPictures = (previous: ImageState[], sequence: readonly ImageI
       });
     } else {
       if (event.control === "hide") {
-        travelStart = -Infinity;
+        latest = undefined;
         for (const e of state) {
           delete e.at;
         }

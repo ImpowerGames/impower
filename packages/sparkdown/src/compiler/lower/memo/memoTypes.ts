@@ -100,8 +100,6 @@ export interface MemoHolder {
   readonly kind: "label" | "choice" | "local" | "assign";
   readonly name: { readonly before: string; readonly shift: number | null; readonly after: string };
   readonly depth: number;
-  readonly endsChooseBlock: boolean;
-  readonly endLinesAfterBody: number;
   readonly onceOnly: boolean;
   readonly anchor:
     | { readonly kind: "before" | "in"; readonly at: number }

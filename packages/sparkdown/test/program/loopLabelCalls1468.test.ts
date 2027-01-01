@@ -35,13 +35,13 @@ const BELOW: Loop[] = [
   },
   {
     name: "a label on a choice",
-    lines: twice(READ, "choose", "  + (skip) [Labeled]", "    Tail.", "end"),
+    lines: twice(READ, "choose", "  + label skip", "    [Labeled]", "    Tail.", "end"),
     jumped: ["Tail.", "Got 1.", "Tail.", "Got 1.", "Tail."],
     ran: ["Got 5.", "Tail.", "Got 5.", "Tail."],
   },
   {
     name: "a label on a `then`",
-    lines: twice(READ, "choose", "  + [Plain]", "    Plain.", "then (skip)", "  Tail.", "end"),
+    lines: twice(READ, "choose", "  + [Plain]", "    Plain.", "then", "  label skip", "  Tail.", "end"),
     jumped: ["Tail.", "Got 1.", "Plain.", "Tail.", "Got 1.", "Plain.", "Tail."],
     ran: ["Got 5.", "Plain.", "Tail.", "Got 5.", "Plain.", "Tail."],
   },

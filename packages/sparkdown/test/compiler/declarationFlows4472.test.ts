@@ -66,8 +66,8 @@ const CASES: [what: string, text: string, flows: ReturnType<typeof flowsOf>][] =
   ],
   [
     "typed stores below the label of a `choose` outside every scene and below the next scene",
-    lines("choose", "  * Go", "    Went.", "then (top)", "  Night.", "end", "store x: number = 1", "scene a", "  A.", "end", "store y: number = 1"),
-    { spans: [[7, 9]], ends: [[7, 9]], paths: ["a", "top"], stores: ["x", "y"] },
+    lines("choose", "  * Go", "    Went.", "then", "  label top", "  Night.", "end", "store x: number = 1", "scene a", "  A.", "end", "store y: number = 1"),
+    { spans: [[8, 10]], ends: [[8, 10]], paths: ["a", "top"], stores: ["x", "y"] },
   ],
   [
     "a typed store below a `label` line above the first scene",

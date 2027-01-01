@@ -1091,6 +1091,15 @@ describe("placement inside the construct at the caret", () => {
     expect(dialogue.inside).toBe("option");
   });
 
+  it.each(["* label horse", "Horse"])("adds a story block under the text of an option with a label, from %s", (marker) => {
+    const option = lines("    * label horse", "      Horse");
+    const source = lines("scene start", "  choose", option, "      It neighs.", "    * Leave", "  end", "end", "");
+    expect(diagnosticsOf(source)).toEqual([]);
+    const dialogue = apply(source, caretAt(source, marker), "dialogue")!;
+    expect(dialogue.inside).toBe("option");
+    expect(dialogue.text).toBe(source.replace(option, lines(option, "      CHARACTER:", "        What do they say?")));
+  });
+
   it.each([
     ["an if", "    if true then", "      * Horse", "        It neighs.", "        "],
     ["a cycle", "    cycle", "      | * Horse", "          It neighs.", "          "],

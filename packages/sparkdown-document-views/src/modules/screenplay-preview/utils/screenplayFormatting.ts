@@ -976,14 +976,15 @@ export const decorate = (
           );
         }
       } else if (name === "Choice") {
-        const optionLine = doc.lineAt(from);
-        decorations.push(
-          Decoration.line({
-            class: picks?.has(optionLine.number - 1)
-              ? "sp-option sp-chosen"
-              : "sp-option",
-          }).range(optionLine.from),
-        );
+        const { number: first } = doc.lineAt(from);
+        const last = doc.lineAt(Math.max(from, to - 1)).number;
+        const decoration = Decoration.line({
+          class: picks?.has(first - 1) ? "sp-option sp-chosen" : "sp-option",
+        });
+        for (let number = first; number <= last; number++) {
+          const line = doc.line(number);
+          if (line.text.trim()) decorations.push(decoration.range(line.from));
+        }
       } else if (name === "BlockDialogue" || name === "InlineDialogue") {
         if (inDualDialogue) {
           const isOdd = dialoguePosition % 2 !== 0;

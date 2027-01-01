@@ -162,6 +162,15 @@ scene crossed
   Moving.
 end
 
+scene jump_then_move
+  [[show backdrop BG at right]]
+  Placed.
+  [[animate backdrop to left]][[animate backdrop to sofa over 2s ease linear]]
+  Jumped, then moving.
+  [[animate backdrop to right after 1s]][[animate backdrop to left over 2s after 1s ease linear]]
+  Jumping and moving later.
+end
+
 scene immediate_after_scheduled
   [[show backdrop BG at right]]
   Placed.
@@ -501,6 +510,24 @@ describe("a layer's picture travels to a framing (I-2481)", () => {
     expect(running).toHaveLength(1);
     expect(keyframesOf(running[0]!).at(-1)).toEqual(LEFT);
     await advance(4000);
+    expect(placed(backdrop!)).toEqual(LEFT);
+  });
+
+  test("a to with no over jumps to its framing, and one that starts with it travels from there (I-2568)", async () => {
+    const h = await start("jump_then_move");
+    await play(h, true);
+    await play(h, false);
+    const [backdrop] = pictureEls(h.overlay, "backdrop");
+    await advance(1000);
+    expect(viewOf(backdrop!)).toEqual({ progress: 0.5, from: LEFT, to: SOFA });
+    await advance(1000);
+    await play(h, false);
+    await advance(500);
+    expect(placed(backdrop!)).toEqual(SOFA);
+    await advance(500);
+    await advance(1000);
+    expect(viewOf(backdrop!)).toEqual({ progress: 0.5, from: RIGHT, to: LEFT });
+    await advance(1000);
     expect(placed(backdrop!)).toEqual(LEFT);
   });
 

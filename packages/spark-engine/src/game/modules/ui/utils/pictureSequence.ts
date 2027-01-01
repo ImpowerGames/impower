@@ -1,6 +1,7 @@
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { PictureFraming } from "../classes/messages/WriteImageMessage";
 import type { ImageState } from "../types/ImageState";
+import { startsLast, travelStart } from "./pictureTravels";
 
 const lastControls = (events: readonly ImageState[] | undefined) => ({
   picture: events?.findLast((e) => e.assets?.length)?.control,
@@ -97,9 +98,8 @@ export const nextPictureView = (
     return { picture: view.picture };
   }
   if (e.control === "animate" && e.to && view.picture) {
-    const start = e.after ?? 0;
-    return start >= (view.travelStart ?? -Infinity)
-      ? { picture: true, framing: framingOf(e.to), travelStart: start, ...(view.show ? { show: view.show } : {}) }
+    return startsLast(e, view.travelStart)
+      ? { picture: true, framing: framingOf(e.to), travelStart: travelStart(e), ...(view.show ? { show: view.show } : {}) }
       : view;
   }
   return view;

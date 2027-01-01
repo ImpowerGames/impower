@@ -205,7 +205,9 @@ function castOf(entries: CastEntry[] = []) {
 
 const drawn = (asset: string | null, at = "portrait0,portrait1") => ["image", "portrait", at, asset, true, undefined, undefined, undefined];
 
-const spoken = (words: string | null) => ["text", true, "dialogue2", words, true, undefined, 0];
+const emptied = ["text", true, "dialogue2", null, true, undefined, undefined];
+
+const spoken = (words: string) => [emptied, ["text", true, "dialogue2", words, true, undefined, 0]];
 
 describe("a card that leaves the cast", () => {
   test("releases every value its scope holds once its exit has ended, and not before", () => {
@@ -488,7 +490,7 @@ describe("a card whose picture a timed hide takes away (I-4090)", () => {
     const { t, mount } = hiding();
     t.took();
     t.channel.rewrite(mount, 0, mount.views.get(0)!);
-    expect(t.took("image", "text")).toEqual([spoken("Hello.")]);
+    expect(t.took("image", "text")).toEqual(spoken("Hello."));
   });
 });
 
@@ -501,7 +503,7 @@ describe("what a cast draws", () => {
     expect(t.took()).toEqual([
       ["mark", card!.id, { "data-speaker": "mia", "data-variant": "left", "data-latest": "" }],
       drawn("mia@happy"),
-      spoken("Hello."),
+      ...spoken("Hello."),
     ]);
     expect(mount.views.get(0)!.scope.place).toEqual({ outer: undefined, entry: true });
     t.channel.show(false);
@@ -521,13 +523,14 @@ describe("what a cast draws", () => {
     expect(t.took()).toEqual([
       ["hold", "portrait0,portrait1", [show("mia@happy")]],
       ["image", "portrait", "portrait0,portrait1", "mia@sad", false, 40, view, false],
+      emptied,
       ["text", true, "dialogue2", "Hello.", false, 40, 3],
     ]);
     t.channel.show(false, 41);
     expect(t.took()).toEqual([]);
     t.queue({ kind: "text", target: "dialogue", text: says("Hello."), shown: 3 });
     t.channel.show(true);
-    expect(t.took()).toEqual([spoken("Hello.")]);
+    expect(t.took()).toEqual(spoken("Hello."));
   });
 
   test("a later write of one element replaces the queued one, and each cast and card takes its own", () => {
@@ -565,7 +568,7 @@ describe("what a cast draws", () => {
     delete t.state.entries[0]!.image;
     delete t.state.entries[0]!.text;
     t.channel.show(false);
-    expect(t.took()).toEqual([drawn(null), spoken(null)]);
+    expect(t.took()).toEqual([drawn(null), ["text", true, "dialogue2", null, true, undefined, 0]]);
     t.channel.show(false);
     expect(t.took()).toEqual([]);
   });
@@ -637,7 +640,7 @@ describe("when a cast draws", () => {
     t.state.entries.push(cardOf(1, "sam"));
     t.queue({ image: [show("mia@sad")] }, { kind: "text", target: "dialogue", text: says("Hello."), shown: 3 });
     t.channel.showText();
-    expect(t.took()).toEqual([spoken("Hello.")]);
+    expect(t.took()).toEqual(spoken("Hello."));
     t.channel.show(false);
     expect(t.took("image", "text")).toEqual([drawn("sam@happy")]);
   });
@@ -648,7 +651,7 @@ describe("when a cast draws", () => {
     t.took();
     t.queue({ image: [show("mia@sad")] });
     t.channel.restore();
-    expect(t.took()).toEqual([drawn("mia@happy"), spoken("Hello.")]);
+    expect(t.took()).toEqual([drawn("mia@happy"), ...spoken("Hello.")]);
     t.channel.show(false);
     expect(t.took()).toEqual([]);
   });
