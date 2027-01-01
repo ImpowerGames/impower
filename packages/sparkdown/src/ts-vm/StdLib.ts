@@ -2328,7 +2328,7 @@ function inheritBlocks(
     }
     const change = definitions.changeAt(holder, key, value);
     const stated = change?.stated ?? value;
-    if (!isJoinedTable(stated)) continue;
+    if (!isJoinedTable(stated) || (isInStyle(holder) && namesDefinition(stated))) continue;
     const field = above && fieldOf(above, key);
     const held = isMergeableIn(holder, field) && field !== stated ? field : null;
     if (change && change.held === held && isDefinition(held) && isStored(key)) continue;

@@ -650,7 +650,7 @@ impl Story {
         }
     }
 
-    /// Brings the table that `holder` states in one field, whose key and value are `field`, together with what `above` has there.
+    /// Brings the table that `holder` states in one field, whose key and value are `field`, together with what `above` has there. In a style, a table that names a definition is a value, so it stays as it is.
     fn inherit_field(
         &mut self,
         holder: TableId,
@@ -665,6 +665,9 @@ impl Story {
         let Some(stated) = self.heap.as_joined(stated) else {
             return;
         };
+        if self.heap.is_in_style(holder) && self.heap.names_definition(stated) {
+            return;
+        }
         let held = above.and_then(|above| self.heap.field(above, key));
         let held = held.and_then(|held| self.heap.as_mergeable_in(holder, held));
         let held = held.filter(|held| *held != stated);

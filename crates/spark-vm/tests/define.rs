@@ -718,6 +718,64 @@ mod define {
         }
     }
 
+    /// The tables that a script writes in a style with the names of a picture and a field beside them.
+    fn named_tables() -> [Written; 2] {
+        let named = |kind, name| {
+            Table(vec![
+                ("$type", Text(kind)),
+                ("$name", Text(name)),
+                ("color", Number(7)),
+            ])
+        };
+        [
+            named("image", "framed"),
+            named("filteredimage", "ui_box:shape.action"),
+        ]
+    }
+
+    #[test]
+    fn a_block_over_a_named_table_joins_the_block_of_every_style_alone() {
+        let image = |fields: &[(&'static str, Written)]| [("image", Table(fields.to_vec()))];
+        let border = image(&[("border", Number(2))]);
+        let stored = amend("card", "style", &border);
+        let listed = amend_listed("card", "style", &image(&[]), &border);
+        let bordered = map(&[("border", number(2))]);
+        let blocks = [(stored, bordered), (listed, map(&[]))];
+        let every = map(&[("image", map(&[("opacity", number(5))]))]);
+        for table in named_tables() {
+            for (block, own) in &blocks {
+                let mut declarations = framed_and_held();
+                declarations.push(amend("style", "", &image(&[("opacity", Number(5))])));
+                declarations.push(define("card", "style", "", &[("image", table.clone())]));
+                declarations.push(block.clone());
+                let mut vm = vm(declarations, vec![]);
+                let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+                let own = map(&[("image", own.clone())]);
+                for _ in 0..2 {
+                    assert_eq!(levels(&vm, "card"), [own.clone(), every.clone()]);
+                    vm.restore(snapshot, Placement::Translated).unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_named_table_reads_nothing_of_the_block_of_every_style() {
+        let every = [("image", Table(vec![("opacity", Number(5))]))];
+        for table in named_tables() {
+            let mut code = read(&["style", "card", "image", "opacity"]);
+            code.push(Code::Return);
+            let mut declarations = framed_and_held();
+            declarations.push(amend("style", "", &every));
+            declarations.push(define("card", "style", "", &[("image", table)]));
+            let mut vm = vm(declarations, vec![Function::named("faded").body(&code)]);
+
+            let faded = vm.call("faded", &[]).unwrap();
+            assert_eq!(faded.values, [SurfaceValue::Nil]);
+        }
+    }
+
     #[test]
     fn a_table_that_new_made_gives_its_own_fields_alone_outside_a_style() {
         let art = New(&["image", "framed"], vec![("src", Text("other.png"))]);
