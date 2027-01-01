@@ -131,20 +131,13 @@ function isInsignificant(n: { name: string }): boolean {
 
 const ARM_SEPARATOR = "LuauAlternatorSeparator";
 
-function isSpacedArmSeparator(separator: SyntaxNode, read: (from: number, to: number) => string): boolean {
-  return (
-    !isInOneLineValueSet(separator, read) ||
-    isExplicitRuleName(significantBefore(separator.prevSibling)?.name, "LuauReturnStatement")
-  );
-}
-
 function spacesArm(
   gap: SyntaxNode,
   next: SyntaxNode,
   read: (from: number, to: number) => string,
 ): boolean {
   const separator = next.name === ARM_SEPARATOR ? next : ancestorNamed(next, ARM_SEPARATOR);
-  return separator !== null && separator.from >= gap.from && isSpacedArmSeparator(separator, read);
+  return separator !== null && separator.from >= gap.from && !isInOneLineValueSet(separator, read);
 }
 
 function isBeforeMidLineTag(
@@ -449,7 +442,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     if (nodeRef.name !== ARM_SEPARATOR || !/^\S\|$/.test(this.read(nodeRef.from - 1, nodeRef.from + 1))) return;
     const before = this.nodeAt(nodeRef.from - 1);
     if (before && isUnread(before)) return;
-    if (isInsideInlineAlternator(nodeRef, this.readText) || !isSpacedArmSeparator(nodeRef.node, this.readText)) return;
+    if (isInsideInlineAlternator(nodeRef, this.readText) || isInOneLineValueSet(nodeRef.node, this.readText)) return;
     this.markSpaceAt(annotations, nodeRef.from);
   }
 
