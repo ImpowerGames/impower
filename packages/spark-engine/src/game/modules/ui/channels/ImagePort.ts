@@ -15,6 +15,7 @@ export interface ImagePort {
   holdsRoom(element: Element): boolean;
   keptHidden(element: Element): boolean;
   noteHidden(element: Element, hidden: boolean): void;
+  noteTaken(elements: readonly Element[]): void;
   updateElementUncounted(element: Element, state: ElementState): void;
   namesWriteElements(target: string, elements: Element[]): boolean;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;

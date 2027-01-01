@@ -402,6 +402,7 @@ export class BeatComposer {
       realizing: [],
       afterSent: [],
       starts: new LineStart(),
+      created: new WeakSet(),
       expected: [],
     };
     if (kind === "beat") {
@@ -636,6 +637,10 @@ export class BeatComposer {
         }
       }
     }
+  }
+
+  get newElements(): WeakSet<Element> | undefined {
+    return this._compose?.created;
   }
 
   noteUpdated(element: Element): void {
