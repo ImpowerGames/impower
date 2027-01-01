@@ -142,9 +142,10 @@ const surfaceOf =
       return created;
     }
     const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
-    type Operations = "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables";
+    type Operations = "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables";
     const vm: Pick<Vm, Operations> = {
       ...groups,
+      setProgram: (update) => created.vm.setProgram(update),
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),
