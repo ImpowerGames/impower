@@ -21,6 +21,7 @@ export {
   costsNothing,
   extendSeq,
   routeChargeAt,
+  stepsBeforeAnyDecision,
   stepsBeforeDeparture,
   stepsBeforePinMet,
   stepsBeforeTargetDecision,

@@ -3315,7 +3315,7 @@ export async function placeCaret(page, position, { present = scriptEditorPresent
     return { placed: false, reason: "position is outside the open document; choose a line and column within its text" };
   }
   const point = { line: position.line - 1, character: position.col - 1 };
-  await protocolNotify(page, "editor/select", { textDocument: { uri: snapshot.textDocument.uri }, range: { start: point, end: point }, takeFocus: true, scrollIntoView: "center" });
+  await protocolNotify(page, "editor/select", { textDocument: { uri: snapshot.textDocument.uri }, range: { start: point, end: point }, takeFocus: true, scrollIntoView: "center", userEvent: true });
   const readBack = await protocolRequest(page, "editor/read");
   const cursor = { line: readBack.selection.start.line + 1, col: readBack.selection.start.character + 1 };
   const placed = cursor.line === position.line && cursor.col === position.col;
