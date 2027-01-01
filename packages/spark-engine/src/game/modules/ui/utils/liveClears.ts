@@ -277,6 +277,15 @@ export class LiveClears {
     return live.length > 0 ? [...written, ...live] : written;
   }
 
+  elementPaths(kind: ContentKind, target: string): readonly string[] {
+    const catalog = this._reads.catalog();
+    const names = kind === "image" ? "all" : "line";
+    const numbered = target.includes("#") ? catalog.indexedPlace(target, this._reads.layouts(), names) : undefined;
+    return numbered === undefined
+      ? [...catalog.contentPlaces(target, names).values()].flat()
+      : numbered === null ? [] : [numbered];
+  }
+
   livePaths(kind: ContentKind, target: string): string[] {
     return this.elements().flatMap((place) =>
       covers(place.name, target) && !(kind === "text" && place.limited) ? this.onKeys(place) : [],

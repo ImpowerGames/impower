@@ -5,7 +5,7 @@ import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from ".
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody, lineName } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
-import { clearMarkOf } from "./streamProps";
+import { clearMarkOf, type ClearMark } from "./streamProps";
 import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
@@ -208,7 +208,7 @@ export interface ImageHolderEntry {
   written: boolean;
   waits: boolean;
   line: string;
-  clears: boolean;
+  clears: ClearMark;
   limits?: LineLimits;
 }
 
@@ -349,7 +349,7 @@ export const imageHoldersIn = (
             written: writesContent(node),
             waits: waitsForContent(node),
             line: lineName(node, at.layouts.at(-1)),
-            clears: clearMarkOf(node) === true,
+            clears: clearMarkOf(node),
             ...(limits ? { limits } : {}),
           };
           holders.push(entry);

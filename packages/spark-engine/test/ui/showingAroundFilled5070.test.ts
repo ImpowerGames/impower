@@ -93,6 +93,26 @@ describe("`@showing` of an element around one that a line fills answers while a 
     ]);
   });
 
+  test("only the numbered element shown last, of two whose `#clear` reads a value", async () => {
+    const boxes = `store on = true\n${hud("left { box #clear={on} { image } }\n  right { box #clear={on} { image } }")}`;
+    expect(own(await read(boxes, [OPEN, "[[show box#0 NIGHT]] Two.", "[[show box#1 NIGHT]] Three."]))).toEqual([
+      [],
+      ["left", "box"],
+      ["right", "box"],
+    ]);
+  });
+
+  test.each(["text", "image"])("only the element without `#clear`, of two with the same name, when the `#clear` reads a value (%s)", async (leaf) => {
+    const boxes = `store on = true\n${hud(`left { box #clear={on} { ${leaf} } }\n  right { box { ${leaf} } }`)}`;
+    const fill = leaf === "text" ? "@box: Two." : "[[show box NIGHT]] Two.";
+    expect(own(await read(boxes, [OPEN, fill, "Three.", "& on = false\n  Four."]))).toEqual([
+      [],
+      ["left", "right", "box"],
+      ["right", "box"],
+      ["right", "box"],
+    ]);
+  });
+
   test("only the elements whose `#speaker` the line has", async () => {
     const boxes = hud("left { box #speaker=KIM { text } }\n  right { box #speaker=none { text } }");
     expect(own(await read(boxes, [OPEN, "@box: Two."]))).toEqual([[], []]);

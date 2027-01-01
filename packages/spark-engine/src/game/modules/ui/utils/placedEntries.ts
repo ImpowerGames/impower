@@ -110,29 +110,35 @@ const holdsText = (state: UIState, target: string, { entry, layout }: PlacedEntr
   const { limits, clears } = entry;
   if (limits) {
     return (ownEntry(state.lineText, target) ?? []).some(
-      (line) => line.text.some(({ text }) => text) && fits(limits, line) && (!clears || sameLabels(line, state.line)),
+      (line) =>
+        line.text.some(({ text }) => text) &&
+        fits(limits, line) &&
+        (clears !== true || sameLabels(line, state.line)) &&
+        !(clears === "live" && line.emptied?.length),
     );
   }
   return target.split(" ")[0] === "choice" || !ownEntry(state.textPassed, target)?.includes(layout);
 };
 
-const withoutIndex = (target: string): string => target.split("#")[0] ?? target;
+const elementPath = (key: string): string => key.split("|")[0] ?? key;
 
-const pictureCleared = (state: UIState, target: string, clears: Pick<LiveClears, "paths">): boolean => {
-  const paths = clears.paths("image", withoutIndex(target));
-  const emptied = paths.filter((path) => state.pictureCleared?.includes(path));
-  return target.includes("#") ? emptied.length > 0 && emptied.length === paths.length : emptied.length > 0;
+const pictureCleared = (state: UIState, target: string, clears: Pick<LiveClears, "elementPaths">): boolean => {
+  const emptied = new Set(state.pictureCleared?.map(elementPath));
+  return emptied.size > 0 && clears.elementPaths("image", target).some((path) => emptied.has(path));
 };
 
-const textCleared = (state: UIState, target: string, paths: readonly string[]): boolean => {
+const textCleared = (state: UIState, target: string, clears: Pick<LiveClears, "elementPaths">): boolean => {
   const written = ownEntry(state.textWritten, target) ?? 0;
-  return paths.some((path) => (ownEntry(state.textCleared, path) ?? 0) > written);
+  const emptied = new Set(
+    Object.entries(state.textCleared ?? {}).flatMap(([key, at]) => (at > written ? [elementPath(key)] : [])),
+  );
+  return emptied.size > 0 && clears.elementPaths("text", target).some((path) => emptied.has(path));
 };
 
 export const filledEntries = (
   state: UIState,
   open: readonly PlacedEntry[],
-  clears: Pick<LiveClears, "paths">,
+  clears: Pick<LiveClears, "elementPaths">,
 ): ImageHolderEntry[] => {
   const withContent = (kind: ContentKind, { entry, content }: PlacedEntry): ImageHolderEntry[] => [
     entry,
@@ -142,7 +148,7 @@ export const filledEntries = (
     if (!written?.some(({ text }) => text)) {
       return [];
     }
-    const cleared = textCleared(state, target, clears.paths("text", withoutIndex(target)));
+    const cleared = textCleared(state, target, clears);
     return reachedBy(target, "text", open).filter((placed) => !(cleared && placed.entry.clears) && holdsText(state, target, placed));
   });
   const pictures = Object.entries(state.image ?? {}).flatMap(([target, events]) => {

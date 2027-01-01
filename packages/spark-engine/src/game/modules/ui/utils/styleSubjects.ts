@@ -83,7 +83,7 @@ export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
-  clears: Pick<LiveClears, "paths">,
+  clears: Pick<LiveClears, "elementPaths">,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
   const open = openEntries(state, holders);

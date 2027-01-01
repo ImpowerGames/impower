@@ -52,7 +52,7 @@ export class StyleImageController<B extends LineBeat> {
   constructor(
     protected readonly _store: UIStateStore,
     protected readonly _tree: ElementTree,
-    protected readonly _clears: Pick<LiveClears, "paths" | "refilledElement">,
+    protected readonly _clears: Pick<LiveClears, "elementPaths" | "refilledElement">,
     protected readonly _port: StyleImagePort<B>,
   ) {
     this.bends = new StyleBends(this, _port);
