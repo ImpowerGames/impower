@@ -26,6 +26,7 @@ type RouteLocations = Pick<
   ProgramView,
   | "program"
   | "scriptLocationOf"
+  | "statementLineOf"
   | "documentLocationOf"
   | "flowDocumentLocationOf"
   | "scriptUri"
@@ -42,7 +43,7 @@ const lineLocation = (uri: string, line: number): DocumentLocation => ({
 });
 
 export const forcedLinesOf = (
-  view: Pick<RouteLocations, "scriptLocationOf" | "scriptUri">,
+  view: Pick<RouteLocations, "scriptLocationOf" | "statementLineOf" | "scriptUri">,
   route: Pick<RoutePlan, "decisions" | "steps">,
   override: number | undefined,
 ): Record<string, number[]> | undefined => {
@@ -59,6 +60,10 @@ export const forcedLinesOf = (
     return keys;
   };
   const before = new Set<string>(lineKeys(decision.site));
+  const statement = view.statementLineOf(decision.site);
+  if (statement) {
+    before.add(`${statement.script}:${statement.line}`);
+  }
   const after = new Set<string>();
   for (const step of route.steps) {
     for (const key of lineKeys(step.address)) {

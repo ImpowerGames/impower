@@ -9,11 +9,13 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { Frame } from "./harness/pictureOpacityPage";
 import { VM_IN_PAGE } from "./harness/vmInPage";
 
-const FADES = `define style.portrait {
-  opacity = 1
-  transition = "opacity 0.3s linear"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+const FADES = `override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 0.3s linear"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }`;
 
 const BARE_HIDE = `override animation.hide {

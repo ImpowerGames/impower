@@ -73,15 +73,17 @@ replace layout stage {
   end` : GUEST(box)}
 }
 
-define style.guest {
-  position = "absolute"
-  left = 0
-  top = 0
-  width = "100px"
-  height = "100px"
-  background_color = "#ffffff"
-  opacity = 1
-  ${lines.some((line) => line.includes(" with ")) ? "" : comesBack(lines) ? SLOW_FADES : box === "everything" ? FADES.replace("opacity 0.3s", "all 0.3s") : FADES}
+override style.stage {
+  (>> guest) {
+    position = "absolute"
+    left = 0
+    top = 0
+    width = "100px"
+    height = "100px"
+    background_color = "#ffffff"
+    opacity = 1
+    ${lines.some((line) => line.includes(" with ")) ? "" : comesBack(lines) ? SLOW_FADES : box === "everything" ? FADES.replace("opacity 0.3s", "all 0.3s") : FADES}
+  }
 }
 
 define style.box {

@@ -77,6 +77,16 @@ export async function untilDrawn(playback: MorphPlayback, what = "the drawn pose
   throw new Error(`Timed out waiting for ${what}`);
 }
 
+export async function untilDisplayEnds(h: { game: { module: { ui: { sweepReconcile(): void } } }; ui: unknown }) {
+  h.game.module.ui.sweepReconcile();
+  const ahead = (h.ui as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
+  for (let i = 0; i < 2000; i++) {
+    if (!ahead.current && ahead.queue.length === 0 && !ahead.unlisten) return;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error("Timed out waiting for the pictures drawn ahead");
+}
+
 function decodeDataUrl(src: string): string | undefined {
   const match = /^data:([^,]*?)(;base64)?,(.*)$/s.exec(src);
   if (!match) return undefined;

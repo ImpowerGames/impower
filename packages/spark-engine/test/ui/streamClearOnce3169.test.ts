@@ -22,10 +22,12 @@ layout phone {
   }
 }
 
-define style.bubble {
-  transition = "layout 0.38s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+define style.phone {
+  (>> bubble) {
+    transition = "layout 0.38s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 `;
 
@@ -418,7 +420,7 @@ layout phone {
   }
 }
 
-define style.bubble {
+define style.incoming {
   transition = "layout 0.38s"
   (@hide) { opacity = 0, transition_duration = "0.22s" }
 }

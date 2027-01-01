@@ -39,6 +39,7 @@ import { SLOT_CYCLES, SLOT_KINDS } from "./statement/slotLists";
 import { START_SCENE, SCENE_DECLARED } from "./statement/startScene";
 import { STORY_TAGS } from "./statement/storyTags";
 import { STYLE_IMAGE_HOLDERS } from "./statement/styleImageHolders";
+import { PART_STYLES, STYLE_USES } from "./statement/styleNames";
 import { TYPEWRITER_EFFECTS } from "./statement/typewriterEffects";
 import { NAME_USES, UNIQUE_NAMES } from "./statement/uniqueNames";
 import { UNSEEN_HIDES } from "./statement/unseenHides";
@@ -70,6 +71,7 @@ import { KNOWN_PROPERTIES, PROPERTY_PATHS, RECURSIVE_TYPES } from "./tables/defi
 import { CONTENT_NAMED, ELEMENT_CLOSE_MATCH, ELEMENT_LABEL, ELEMENT_NAMED, ELEMENT_OF_CLASS, LAYOUT_KINDS, LAYOUT_NAMED, LINE_ELEMENT_NAMED, LINE_NAMES, REACHED_COMPONENTS, SHOWING_NAMED, SPARKLE_ELEMENTS, STRUCT_ELEMENTS, UNUSED_BUILTIN_COMPONENTS } from "./tables/layoutElements";
 import { CLEARS_NO_STREAM, IMAGE_HOLDERS, LINE_LAYOUT_HOLDS_ELEMENT, SUBJECT_HOLDS_IMAGE, TEXT_FALLBACK } from "./tables/layoutTrees";
 import { NAME_KINDS } from "./tables/nameKinds";
+import { PART_HOLDERS } from "./tables/partHolders";
 import { PICTURE_SPEECH, SPEECH_MORPH } from "./tables/pictureSpeech";
 import {
   LAYOUT_LIST,
@@ -144,6 +146,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
   START_SCENE,
   STORY_TAGS,
   STYLE_IMAGE_HOLDERS,
+  STYLE_USES,
   TYPEWRITER_EFFECTS,
   UNSEEN_HIDES,
   USING_LINES,
@@ -152,7 +155,7 @@ export const STATEMENT_VALIDATORS: readonly StatementValidator<any, any>[] = [
 
 export const PROJECT_CHECKS: readonly ProjectCheck<any>[] = [PICTURE_VOCABULARY, VARIANT_LAYOUTS, SPEAKER_NAMES, ENTRY_TEMPLATES, COMPONENT_USES, KIND_NAMES, KIND_PROPS, MAIN_DOUBLES, SWAP_PLACES, UNREFERENCED_COLLISIONS];
 
-export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PICTURE_CYCLES, REDEFINITIONS, SLOT_KINDS, UNIQUE_NAMES];
+export const GROUP_VALIDATORS: readonly GroupValidator<any>[] = [PART_STYLES, PICTURE_CYCLES, REDEFINITIONS, SLOT_KINDS, UNIQUE_NAMES];
 
 export const PASS_SUPPRESSES: Readonly<Record<string, readonly string[]>> = {
   validateMorphs: [...PROJECT_DECIDED_CODES],
@@ -192,6 +195,7 @@ export const DERIVED_TABLES: readonly DerivedTable<any, any>[] = [
   LINE_LAYOUT_HOLDS_ELEMENT,
   LINE_NAMES,
   NAME_KINDS,
+  PART_HOLDERS,
   PICTURED_CHARACTER,
   PICTURE_LOOK,
   PICTURE_LOOK_FINDINGS,

@@ -42,24 +42,23 @@ ${
 }
 }
 
-define style.thread {
-  overflow_y = "auto"
-  pointer_events = "auto"
-}
-
-define style.messages {
-  gap = "6px"
-}
-
-define style.bubble {
-  flex_shrink = 0
-  ${room}
-  ${inside ? 'transition = "layout 0.38s linear"' : RISES}
-}
-
-define style.card {
-  ${room}
-  ${inside ? RISES : ""}
+define style.phone {
+  (>> thread) {
+    overflow_y = "auto"
+    pointer_events = "auto"
+  }
+  (>> messages) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    flex_shrink = 0
+    ${room}
+    ${inside ? 'transition = "layout 0.38s linear"' : RISES}
+  }
+  (>> card) {
+    ${room}
+    ${inside ? RISES : ""}
+  }
 }
 
 scene start

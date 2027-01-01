@@ -45,8 +45,10 @@ layout notification {
   }
 }
 
-define style.notification_slab {
-  font_family = "Fancy"
+define style.notification {
+  (>> notification_slab) {
+    font_family = "Fancy"
+  }
 }
 
 scene start

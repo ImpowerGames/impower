@@ -52,11 +52,13 @@ describe("builtin UI element, color and animation DOM output", () => {
   });
 
   test("emits --theme-color-sky40, resolves var(__theme_color_sky40), and emits renamed animation keyframes", async () => {
-    const h = await render(`define style.swatch {
-  text_color = "var(__theme_color_sky40)"
-  border_color = "slate80"
-  background_color = "neutral100"
-  animation = "progresssweep 1s inoutcubic"
+    const h = await render(`override style.main {
+  (>> swatch) {
+    text_color = "var(__theme_color_sky40)"
+    border_color = "slate80"
+    background_color = "neutral100"
+    animation = "progresssweep 1s inoutcubic"
+  }
 }
 replace layout main {
   block.swatch "Sample"

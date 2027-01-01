@@ -67,28 +67,30 @@ define style.box {
   transition = "layout 300ms"
 }
 
-define style.portrait {
-  opacity = 1
-  transition = "opacity 600ms"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
+override style.stage {
+  (>> portrait) {
+    opacity = 1
+    transition = "opacity 600ms"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
 }
 
-define style.said {
-  opacity = 1
-  transition = "opacity 300ms, layout 300ms"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-}
-
-define style.told {
-  opacity = 1
-  transition = "opacity 300ms, width 300ms"
-  (@hide) { opacity = 0 }
-}
-
-define style.panel {
-  transition = "layout 300ms"
+override style.main {
+  (>> said) {
+    opacity = 1
+    transition = "opacity 300ms, layout 300ms"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+  (>> told) {
+    opacity = 1
+    transition = "opacity 300ms, width 300ms"
+    (@hide) { opacity = 0 }
+  }
+  (>> panel) {
+    transition = "layout 300ms"
+  }
 }
 
 define typewriter.note {
