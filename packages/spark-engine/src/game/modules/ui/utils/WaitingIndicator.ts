@@ -33,6 +33,8 @@ export class WaitingIndicator {
 
   protected _turns = 0;
 
+  protected _goes = new WeakMap<Element, boolean>();
+
   constructor(protected readonly _host: WaitingIndicatorHost) {}
 
   set(target: string, mode: IndicatorMode, waiting: boolean, animate: boolean): void {
@@ -46,15 +48,19 @@ export class WaitingIndicator {
     const hiding: Turn[] = [];
     const showing: Turn[] = [];
     for (const el of this._host.elements(target, waiting)) {
+      const before = this._state.get(el);
+      this._goes.set(el, hidden);
+      if (unseen && moving && before === "hiding") {
+        continue;
+      }
       const turn = ++this._turns;
       this._turn.set(el, turn);
-      const before = this._state.get(el);
-      const hides = mode === "initial" && before === "shown" && moving && this.hides(target, el);
+      const hides = unseen && before === "shown" && moving && this.hides(target, el);
       const shows = mode === "show" && moving;
       this._state.set(el, hides ? "hiding" : unseen ? "initial" : "shown");
       const keeps = hides || (shows && (before === "shown" || before === "initial"));
       this._host.update(el, {
-        style: { display: hidden ? "none" : null },
+        style: { display: hidden && !hides ? "none" : null },
         ...(keeps ? {} : { attributes: { [PRESENCE_ATTRIBUTE]: unseen || shows ? "initial" : null } }),
       });
       if (hides) {
@@ -80,20 +86,32 @@ export class WaitingIndicator {
     return hasFiniteHideMotion(this._host.styles(), [...new Set([target, ...namesOf(el)])], namesAround(el.parent));
   }
 
+  protected latest(turns: Turn[]): Turn[] {
+    return turns.filter(({ el, turn }) => this._turn.get(el) === turn);
+  }
+
   protected current(turns: Turn[]): Turn[] {
-    return turns.filter(({ el, turn }) => this._turn.get(el) === turn && this._host.attached(el));
+    return this.latest(turns).filter(({ el }) => this._host.attached(el));
   }
 
   protected hide(turns: Turn[]): void {
     const hidden = this.current(turns);
     if (hidden.length === 0) {
+      this.gone(turns);
       return;
     }
-    void this._host.play(hidden.map(({ el }) => el), "hide").then(() => {
-      for (const { el } of this.current(hidden)) {
-        this._state.set(el, "initial");
-        this._host.update(el, { attributes: { [PRESENCE_ATTRIBUTE]: "initial" } });
+    void this._host.play(hidden.map(({ el }) => el), "hide").then(() => this.gone(turns));
+  }
+
+  protected gone(turns: Turn[]): void {
+    for (const { el } of this.latest(turns)) {
+      this._state.set(el, "initial");
+      if (this._host.attached(el)) {
+        this._host.update(el, {
+          ...(this._goes.get(el) ? { style: { display: "none" } } : {}),
+          attributes: { [PRESENCE_ATTRIBUTE]: "initial" },
+        });
       }
-    });
+    }
   }
 }
