@@ -62,6 +62,10 @@ describe("a divert that a choice's text would show is one error, on the divert (
     ["before an `or`", 'Pick {-> go or "b"}', "go"],
     ["after an `and`", 'Pick {true and -> go or "b"}', "go"],
     ["after an `or` in an option", 'Pick {cycle | nil or -> go | "b" end}', "go"],
+    ["after a comparison and an `and`", 'Pick {1 == 1 and -> go or "b"}', "go"],
+    ["in story text", "Pick {@`a *b {nil or -> go}*`}", "go"],
+    ["in bold text of a set between `..` marks", "Pick .. cycle | *a {-> go}* | b ..", "go"],
+    ["before a cast", "Pick {-> go :: any}", "go"],
     ["in an option in a string", 'Pick {"x {cycle | -> go | 2 end}"}', "go"],
   ])("%s", (_, written, ...targets) => {
     const text = choice(written);

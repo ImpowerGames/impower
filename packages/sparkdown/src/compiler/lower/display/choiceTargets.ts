@@ -78,7 +78,9 @@ export function refusingShownTargets<T>(interpolations: readonly SyntaxNode[], c
   }
   const around = ctx.refusedTargets;
   ctx.refusedTargets = refused;
-  const lowered = lower();
-  ctx.refusedTargets = around;
-  return lowered;
+  try {
+    return lower();
+  } finally {
+    ctx.refusedTargets = around;
+  }
 }

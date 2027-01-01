@@ -1964,10 +1964,13 @@ const SHOWN_VALUE_HOLDERS: SparkdownNodeName[] = [
   "LuauDoubleQuotedString",
   "LuauBacktickStringInterpolation",
   "LuauInterpolatedString",
+  "LuauStoryTextInterpolation",
   "LuauStoryTextLiteral",
 ];
 
-const LUAU_LOGICAL_OPERATION = "LuauLogicalOperation";
+const SHOWN_TEXT_PREFIXES = ["StoryText", "Arm", "GluedArm", "Nested"];
+
+const isLogicalOperation = (node: GrammarSyntaxNode<SparkdownNodeName>) => isExplicitRuleName(node.name, "LuauLogicalOperation");
 
 const significantSibling = (node: GrammarSyntaxNode<SparkdownNodeName>, side: "nextSibling" | "prevSibling") => {
   let sibling = node[side];
@@ -1976,14 +1979,22 @@ const significantSibling = (node: GrammarSyntaxNode<SparkdownNodeName>, side: "n
 };
 
 const logicalOperatorOf = (operation: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
-  const operator = getDescendent("LuauLogicalOperator", operation);
+  const operator = getDescendent(["LuauLogicalOperator", "LuauSparkdownExplicitLogicalOperator"], operation);
   return operator ? read(operator.from, operator.to).trim() : "";
 };
 
+const isNegated = (operand: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
+  const before = significantSibling(operand, "prevSibling");
+  return !!before && isExplicitRuleName(before.name, "LuauLogicalOperator") && read(before.from, before.to).trim() === "not";
+};
+
 const isLostFirstOperand = (node: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
-  const next = significantSibling(node, "nextSibling") as GrammarSyntaxNode<SparkdownNodeName> | null;
-  if (!next?.name.endsWith("Operation") || next.name === "LuauTypeCastOperation") return false;
-  return next.name !== LUAU_LOGICAL_OPERATION || logicalOperatorOf(next, read) !== "or";
+  let next = significantSibling(node, "nextSibling") as GrammarSyntaxNode<SparkdownNodeName> | null;
+  while (next && isExplicitRuleName(next.name, "LuauTypeCastOperation")) {
+    next = significantSibling(next, "nextSibling") as GrammarSyntaxNode<SparkdownNodeName> | null;
+  }
+  if (!next?.name.endsWith("Operation")) return false;
+  return !isLogicalOperation(next) || logicalOperatorOf(next, read) !== "or";
 };
 
 const holdsArguments = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
@@ -1992,10 +2003,17 @@ const holdsArguments = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
   return before !== undefined && !before.endsWith("Operator") && !isExplicitRuleName(before, "LuauAlternatorSeparator");
 };
 
-const showsItsValue = (holder: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) =>
-  holder.name === LUAU_LOGICAL_OPERATION
-    ? logicalOperatorOf(holder, read) !== "not"
-    : SHOWN_VALUE_HOLDERS.some((name) => isExplicitRuleName(holder.name, name));
+const showsOperand = (
+  holder: GrammarSyntaxNode<SparkdownNodeName>,
+  operand: GrammarSyntaxNode<SparkdownNodeName>,
+  read: (from: number, to: number) => string,
+) => {
+  if (isLogicalOperation(holder)) return !isNegated(operand, read);
+  return (
+    SHOWN_TEXT_PREFIXES.some((prefix) => holder.name.startsWith(prefix)) ||
+    SHOWN_VALUE_HOLDERS.some((name) => isExplicitRuleName(holder.name, name))
+  );
+};
 
 const isShownInChoiceText = (stack: GrammarSyntaxNode<SparkdownNodeName>[], read: (from: number, to: number) => string) => {
   const choice = stack.find((n) => n.name === "Choice");
@@ -2006,13 +2024,16 @@ const isShownInChoiceText = (stack: GrammarSyntaxNode<SparkdownNodeName>[], read
     const divert = stack.find((n) => n.name === "Divert");
     return !!divert && isGluedOptionDivert(choice, divert);
   }
-  while (rule?.name.startsWith("Luau")) {
+  let bindsLoosest = false;
+  while (rule && !rule.name.startsWith("Choice")) {
     if (isLostFirstOperand(rule, read) || holdsArguments(rule)) return false;
     const holder = enclosingRule(rule);
-    if (holder?.name.startsWith("Luau") && !showsItsValue(holder, read)) return false;
+    const inOperation = holder?.name.endsWith("Operation") ?? false;
+    bindsLoosest = inOperation && (bindsLoosest || (isLogicalOperation(rule) && logicalOperatorOf(rule, read) !== "not"));
+    if (holder && !bindsLoosest && !holder.name.startsWith("Choice") && !showsOperand(holder, rule, read)) return false;
     rule = holder;
   }
-  return !!rule?.name.startsWith("Choice");
+  return rule !== null;
 };
 
 const isStoryArms = (arms: GrammarSyntaxNode<SparkdownNodeName> | null): boolean => {
