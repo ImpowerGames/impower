@@ -41,6 +41,8 @@ describe("a closer that closes nothing gets one error at its own place (I-1474)"
     ["return cycle | 1) | 3 end", 18, ")"],
     ["return tostring(cycle | 1] | 3 end)", 27, "]"],
     ["return ({ cycle | 1) | 3 end })[1]", 21, ")"],
+    ["return tostring(cycle | 1] | 3)", 27, "]"],
+    ["return cycle | [[(]] | 1) | 3 end", 26, ")"],
     ["cycle | tostring(1)) | tostring(2) end", 21, ")"],
     ["cycle | tostring(1) | tostring(2)) end", 35, ")"],
   ])("in a function: %s", (line, column, closer) => {

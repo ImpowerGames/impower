@@ -44,11 +44,31 @@ describe("an `if` expression is an option's value, and the options after it stay
     ["cycle | if true then --[[ | ]] tostring(1) --[[ end ]] else tostring(2) | 4 end", "1", "4"],
     ["cycle | 3 | if true then tostring(1) else tostring(2) end --[[ | ]]", "3", "1"],
     ["cycle | if true --[[ | ]] then 1 else 2 | 4 end", "1", "4"],
+    ["cycle | 3 | local n = 2; if n == 2 then tostring(1) else tostring(2) end", "3", "1"],
+    ["cycle | 3 | local n = 2 if n == 2 then tostring(1) else tostring(2) end", "3", "1"],
+    ["(cycle | cycle | 1 | 2 end | if true then tostring(1) else tostring(2) end)", "1", "1"],
     ["match 1 | 1 => local n = 7 if n > 1 then n \\ 2 else n end", "3", "3"],
   ]);
 
-  test.for(["; return v", " return v", " local w = v return w"])("before the next statement on the line: %s", (rest, context) => {
+  test.for([
+    "; return v",
+    " return v",
+    " local w = v return w",
+    "; v = v .. ''; return v",
+    " v = tostring(v) return v",
+    " tostring(v) return v",
+    "; local w = cycle | 8 | 9 end; if v then v = v end return v",
+    "; local w = if v then v else 9 local g = function() return w end; return g()",
+  ])("before the next statement on the line: %s", (rest, context) => {
     expect(run(inFunction(`local v = cycle | 3 | if true then tostring(1) else tostring(2) end${rest}`), context)).toEqual(shows("Value 3 1.\n"));
+  });
+
+  test.for<Read>([
+    ["return cycle | 'a' | if true then tostring(1) else tostring(2) end .. '!'", "a!", "1!"],
+    ["return 0 + cycle | 5 | if true then math.abs(1) else math.abs(2) end * 2 == 10", "true", "false"],
+    ["return tostring(cycle | 5 | if true then math.abs(1) else math.abs(2) end + 2)", "7", "3"],
+  ])("before an operator: %s", ([statement, first, second], context) => {
+    expect(run(inFunction(statement), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
 
   test("with each option on a line of its own", (context) => {
@@ -104,6 +124,24 @@ describe("an `if` with its own `end` stays a statement of an alternator that beg
     ["as the alternator's first line", ["cycle | if n == 1 then add() else add() end", "  | n = 9", "end"], "2", "9"],
     ["as the last option of that line", ["shuffle cycle | n = 1 | if n == 1 then n = 1 else add() end", "  | n = 1", "end"], "1", "1"],
     ["after another option of that line", ["cycle | n = 9 | if n == 1 then add() else add() end", "  | n = 7", "end"], "9", "2"],
+    [
+      "after an alternator that has ended on an option's line",
+      ["cycle", "  | local v = cycle | 1 | 4 end if v == 1 then add() else add() end", "  | n = cycle | 5 | 4 end | if n == 1 then add() else add() end", "end"],
+      "2",
+      "5",
+    ],
+    [
+      "before a value, in an alternator that is a value",
+      ["n = cycle | if n == 1 then add() else add() end 7", "  | 8", "end"],
+      "7",
+      "8",
+    ],
+    [
+      "before other statements and the alternator's `end`",
+      ["local v = cycle | if n == 1 then add() else add() end add() n += 1 if n then add() end 7 | 8 end"],
+      "5",
+      "1",
+    ],
     [
       "with a comment to the line's end that holds a `|` or an `else`",
       ["cycle", "  | if n == 1 then -- add | add", "      n = 5", "    end", "  | if n == 1 then add() -- else 1", "      add()", "    end", "end"],
@@ -185,6 +223,11 @@ describe("a closer that closes the bracket around an alternator ends it, with or
     ["return (cycle | ':)' | (3))", ":)", "3"],
     ["return ({ a = cycle | 1 | 3 }).a", "1", "3"],
     ["return ({ 4, 5 })[cycle | 1 | 2 end]", "4", "5"],
+    ["return tostring(cycle | [[)]] | 2)", ")", "2"],
+    ["return tostring(cycle | [=[)]]=] | ({ 2 })[1])", ")]", "2"],
+    ["return tostring(cycle | --[[ ) ]] 1 | 2)", "1", "2"],
+    ["return ({ cycle | [[}]] | '}' })[1]", "}", "}"],
+    ["return ({ 4, 5 })[cycle | #[[x]] | 2]", "4", "5"],
     ["return tostring(\n    cycle | 1 | 3)", "1", "3"],
     ["return tostring(\n    cycle\n      | 1\n      | 3\n  )", "1", "3"],
   ])("%s", ([statement, first, second], context) => {
