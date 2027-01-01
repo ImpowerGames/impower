@@ -202,6 +202,8 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
   );
   const rooms = {
     hold: (el?: Element) => void log.push(["hold", el?.id]),
+    holdOnce: () => void log.push(["hold once"]),
+    holdEachLine: () => void log.push(["hold each line"]),
     keeps: (el: Element) => el === draft,
     rewriteNext: (affected?: (el: Element) => boolean) => void log.push(["rewrite rooms", affected?.(draft)]),
   };
