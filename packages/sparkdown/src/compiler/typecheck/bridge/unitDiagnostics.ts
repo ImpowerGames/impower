@@ -75,7 +75,7 @@ function failureReport({ kind, header, reportedIn, isGivenToNew }: LuauUnit, fai
 }
 
 export function reportsAt({ reportedIn }: Pick<LuauUnit, "reportedIn">, { line, column }: Pick<Position, "line" | "column">): boolean {
-  return !reportedIn || isWithin(reportedIn, line, column);
+  return !reportedIn || isStoryLine(line) || isWithin(reportedIn, line, column);
 }
 
 function isWithin(spans: readonly Location[], line: number, column: number): boolean {

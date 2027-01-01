@@ -73,6 +73,7 @@ type ReadStatements = Pick<LuauAstUnit, "statements" | "errors" | "lines">;
 
 export interface DisplayedExpression extends ShownRange {
   expr: AstExpr;
+  writtenLater: ReadonlySet<string>;
   line: number;
 }
 
@@ -397,7 +398,7 @@ function displayedExpressions(nodes: SyntaxNode[], text: string, cache: LuauDocu
     const reading = cache.displayed.get(key)?.[same.length] ?? readDisplayed(content, text, cache, starts);
     same.push(reading);
     const offsets = new Offsets(starts, undefined);
-    if (reading.expr) displayed.push({ expr: reading.expr, line, ...shownRange(reading.expr, reading.parts, offsets) });
+    if (reading.expr) displayed.push({ expr: reading.expr, line, writtenLater: reading.parts?.writtenLater ?? new Set(), ...shownRange(reading.expr, reading.parts, offsets) });
     if (reading.unfinished) unfinished.push({ unfinished: reading.unfinished, members: reading.members, line, ...offsets.range(reading.unfinished.location) });
   }
   cache.displayed = kept;
