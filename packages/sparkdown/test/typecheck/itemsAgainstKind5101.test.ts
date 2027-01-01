@@ -64,6 +64,19 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
     expect(await inBothModes(kind + block("tool.probe", "b", ['["0"] = 11', '["1"] = "q"']))).toEqual([]);
   });
 
+  it.each<[string, string, string[], string[]]>([
+    ["numbers with a written type", "b: { [number]: number } = { [0] = 10, [1] = 20 }", ['[1] = "x"'], [NUMBER]],
+    ["tables with a written type", "b: { [number]: { c: number } } = { [0] = { c = 1 } }", ['[1] = { c = "x" }'], [NUMBER]],
+    ["a name 0 that the definition declares", "b { a = 1, { c = 1 } }", ['declare ["0"] = "zero"', '{ c = "x" }'], [NUMBER]],
+    ["a table under a name 0 that the definition declares", "b { a = 1, { c = 1 } }", ['declare ["0"] = { c = "q" }', "{ c = 2 }"], []],
+    ["a written type of 0", 'b { ["0"]: number | string = 1 }', ['["0"] = true'], [wrong("true", "number | string", "boolean")]],
+    ["a written type of a table under 0", 'b { ["0"]: { c: number } = { c = 1 } }', ['["0"] = { c = "x" }'], [NUMBER]],
+    ["a written type of an item beside 0", 'b { [0] = 5, [1]: string = "t" }', ['[0] = "x"', '[1] = "y"'], [NUMBER]],
+    ["an item of another type beside 0", 'b { [0] = { c = 1 }, { c = "t" } }', ['{ c = "q" }', "{ c = 5 }"], []],
+  ])("keeps an item and the value under 0 apart: %s", async (_, kind, items, found) => {
+    expect(await inBothModes(body("tool", kind) + block("tool.probe", "b", items))).toEqual(found);
+  });
+
   it("is held to its type where a call or a store gives the value", async () => {
     const found = await inBothModes(
       lines('store name = "bob"', "store hp = 5", "function text()", '  return "t"', "end") +

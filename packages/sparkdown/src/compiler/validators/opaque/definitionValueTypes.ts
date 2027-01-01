@@ -316,6 +316,7 @@ interface ValueSurroundings {
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
   private readonly tablesGiven: Location[] = [];
+  private zeros: readonly boolean[] = [];
   private readonly textsGiven: { whole: Location; texts: readonly Location[] }[] = [];
 
   constructor(
@@ -362,8 +363,9 @@ class DefinitionValues {
     const open = this.openAt(path);
     const makesList = isList(table);
     for (const field of table.fields) {
-      if (field.kind === "pending" || (field.kind === "item" && (field.misread || this.isBesideZero(field, path)))) continue;
+      if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
       const key = field.kind === "field" ? field.key : ITEM;
+      this.zeros = [...this.zeros.slice(0, path.length), field.kind === "field" ? key === ITEM : field.number === 0];
       const at = [...path, key];
       const value = listedKeyframes(this.target.type, at, field.value);
       if (field.kind === "field" && field.typeTo !== undefined) this.annotatedField(field, value, at);
@@ -436,7 +438,7 @@ class DefinitionValues {
 
   private expected(path: readonly string[]): ExpectedType | undefined {
     const { type, name } = this.target;
-    const expected = this.document.definitions.expectedType(type, name, path);
+    const expected = this.document.definitions.expectedType(type, name, path, this.zeros);
     if (expected && path.at(-1) !== OPEN_KEY && !this.isNamedElsewhere(expected.namedIn, path) && expected.path.at(-1) === OPEN_KEY && this.openAt(expected.path.slice(0, -1))) return undefined;
     const isOwn = expected?.declaredIn === name && expected.amended === this.reading.amends && !isWrittenElsewhere(expected, this.document.uri);
     return isOwn && this.declares(expected.path) && !this.isNamedElsewhere(expected.namedIn, path) ? undefined : expected;
@@ -706,15 +708,11 @@ class DefinitionValues {
     return this.document.definitions.held.isReplaced(this.around.statement, this.target, path);
   }
 
-  private isBesideZero({ number }: ConfigField & { kind: "item" }, path: readonly string[]): boolean {
-    const { type, name } = this.target;
-    return number !== 0 && knownDefinitionProperties(this.document.definitions.view, type, name, path, true).properties.some(({ key }) => key === ITEM);
-  }
-
   private hasItemsBesideNames(path: readonly string[]): boolean {
     const { type, name } = this.target;
     const { view } = this.document.definitions;
-    return !knownDefinitionProperties(view, type, name, path, true).open && knownDefinitionProperties(view, type, name, [...path, ITEM], true).described;
+    const { open, properties } = knownDefinitionProperties(view, type, name, path, true);
+    return !open && !properties.some(({ key }) => key === ITEM) && knownDefinitionProperties(view, type, name, [...path, ITEM], true).described;
   }
 
   private hasNamedFields(path: readonly string[]): boolean {

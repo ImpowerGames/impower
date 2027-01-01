@@ -67,6 +67,8 @@ export const ITEM = "0";
 
 export const OPEN_KEY = "...";
 
+export const ITEM_TYPE = "[]";
+
 const NOTHING_KNOWN: KnownDefinitionProperties = Object.freeze({
   described: false,
   open: false,
@@ -419,7 +421,7 @@ const typeOfUnset = (type: string, nested: boolean, optional: boolean): string =
 const isItem = (path: readonly string[], depth: number): boolean => depth > 0 && path[depth] === ITEM;
 
 const hasTypedItem = ({ annotationOf }: PropertyTypes, type: string, { name, amended }: NamedIn, path: readonly string[], depth: number): boolean =>
-  isItem(path, depth) && annotationOf(type, name, path.slice(0, depth + 1), amended) !== undefined;
+  isItem(path, depth) && annotationOf(type, name, [...path.slice(0, depth + 1), ITEM_TYPE], amended) !== undefined;
 
 const typeWritten = (
   types: PropertyTypes,
@@ -434,7 +436,7 @@ const typeWritten = (
   const declaredIn = owner.name ?? KIND_DEFAULTS;
   const annotation = annotationOf(type, declaredIn, path, amended);
   if (annotation !== undefined) return `a${annotation}`;
-  if (path.some((_, depth) => hasTypedItem(types, type, { name: declaredIn, amended }, path, depth))) return ANY_TYPE;
+  if (path.slice(0, -1).some((_, depth) => hasTypedItem(types, type, { name: declaredIn, amended }, path, depth))) return ANY_TYPE;
   if (openType) return openType;
   const written = valueWritten(read, type, declaredIn, amended);
   let declared = valuesAt(written, path);
@@ -603,18 +605,40 @@ const scalarItemType = ({ read }: PropertyTypes, type: string, block: NamedIn, p
 const isInTableItem = (types: PropertyTypes, type: string, block: NamedIn, path: readonly string[], depth: number): boolean =>
   depth > 0 && isIndex(path[depth]!) && !(depth === path.length - 1 && mayBeScalarItem(types, type, block, path));
 
-export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[]): ExpectedType | undefined => {
+const placedIn = ({ owner, amended = false }: KnownProperty): NamedIn => ({ name: owner.name ?? KIND_DEFAULTS, amended });
+
+const isOfItems = (read: ProjectReadView, type: string, name: string, property: KnownProperty, zero: KnownProperty): boolean => {
+  const chain = chainNames(read, type, name);
+  return chain.indexOf(placedIn(property).name) < chain.indexOf(placedIn(zero).name);
+};
+
+interface Place {
+  block: NamedIn;
+  path: readonly string[];
+  depth: number;
+  isItem: boolean;
+  zero: KnownProperty | undefined;
+}
+
+const propertyAt = (types: PropertyTypes, type: string, name: string, { properties }: KnownDefinitionProperties, { block, path, depth, isItem, zero }: Place): KnownProperty | "unsure" | undefined => {
+  const property = properties.find(({ key }) => key === path[depth]);
+  if (property && !isItem) return zero && isOfItems(types.read, type, name, property, zero) ? "unsure" : property;
+  return (property && property.owner.name !== name) || hasTypedItem(types, type, block, path, depth) ? "unsure" : undefined;
+};
+
+export const expectedType = (types: PropertyTypes, type: string, name: string, path: readonly string[], zeros: readonly boolean[] = []): ExpectedType | undefined => {
   const { read } = types;
   const at = itemPath(type, path);
   let declaredIn = KIND_DEFAULTS;
   let amended = false;
   let written = "";
   let lastNamedIn: NamedIn | undefined;
+  let zero: KnownProperty | undefined;
   for (let depth = 0; depth < at.length; depth++) {
     const block = { name: declaredIn, amended };
-    if (hasTypedItem(types, type, block, at, depth)) return undefined;
     const known = knownDefinitionProperties(read, type, name, at.slice(0, depth), true);
-    const property = known.properties.find(({ key }) => key === at[depth]);
+    const property = propertyAt(types, type, name, known, { block, path: at, depth, isItem: isItem(at, depth) && zeros[depth] === false, zero });
+    if (property === "unsure") return undefined;
     const open = openTypeOf(types, type, known.openMarks, at.slice(0, depth));
     const place = at.slice(0, depth + 1);
     const nested = knownDefinitionProperties(read, type, name, place, true).described;
@@ -622,13 +646,13 @@ export const expectedType = (types: PropertyTypes, type: string, name: string, p
       if (nested && isInTableItem(types, type, block, at, depth)) continue;
       return depth === at.length - 1 ? scalarItemType(types, type, block, at, lastNamedIn) : undefined;
     }
-    const namedIn = property && { name: property.owner.name ?? KIND_DEFAULTS, amended: property.amended ?? false };
+    const namedIn = property && placedIn(property);
+    if (isItem(at, depth)) zero = property;
     written = property ? propertyType(types, type, name, property, place, nested, open) : open!.written;
     if (holdsFor(open, property) && written === open.written) {
       return { declaredIn: open.declaredIn, amended: open.amended, written, path: [...at.slice(0, depth), OPEN_KEY], inner: at.slice(depth + 1), namedIn };
     }
-    declaredIn = property!.owner.name ?? KIND_DEFAULTS;
-    amended = property!.amended ?? false;
+    ({ name: declaredIn, amended } = namedIn!);
     const isList = !nested && written.startsWith("l");
     if (isList && hasTypedItem(types, type, { name: declaredIn, amended }, at, depth + 1)) return undefined;
     if (written.startsWith("a") || isInferredKind(written) || isList) return { declaredIn, amended, written, path: place, inner: at.slice(depth + 1), namedIn };

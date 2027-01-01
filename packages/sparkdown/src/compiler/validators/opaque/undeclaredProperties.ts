@@ -40,7 +40,7 @@ import diagnostics from "./undeclaredProperties.diagnostics.ts";
 export interface ProgramDefinitions extends DefinitionShapes {
   view: ProjectReadView;
   typeNames: readonly string[];
-  expectedType(type: string, name: string, path: readonly string[]): ExpectedType | undefined;
+  expectedType(type: string, name: string, path: readonly string[], zeros: readonly boolean[]): ExpectedType | undefined;
   functionCounts(type: string, name: string, path: readonly string[]): ArgumentCounts | undefined;
   makerCounts(type: string, name: string): ArgumentCounts | undefined;
   countsNamed(name: string): readonly ArgumentCounts[];
@@ -106,7 +106,7 @@ export function programDefinitions(
     typeNames: Object.keys(context).filter((name) => isLuauName(name) && !RESERVED.has(name) && isType(name)),
     isType,
     shapeOf: (type, kept) => keptShapeOf(type, sources, kept),
-    expectedType: (type, name, path) => (hasTypes(type) ? expectedType(types, type, name, path) : undefined),
+    expectedType: (type, name, path, zeros) => (hasTypes(type) ? expectedType(types, type, name, path, zeros) : undefined),
     functionCounts: (type, name, path) => (hasTypes(type) ? functionCounts(types, type, name, path) : undefined),
     makerCounts: (type, name) => (hasTypes(type) ? makerCounts(types, type, name) : undefined),
     countsNamed: written.countsNamed,

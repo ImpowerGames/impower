@@ -307,7 +307,7 @@ Syntax has one owner: the converter reads the Luau, the validator and the checke
 - Where a map stands beside another type than `nil`, such as `{ [string]: T } | string`, a wrong value under a number or a name that the map does not take is reported only where it is a literal under a number, and not where it is a text and `T` is a table whose fields may all be left out.
 - An item whose number is not a constant (`[n] = { … }`) is not checked, nor is one of a list whose number is written as text (`["1"] = { … }`).
 - A number in a definition's own body is not checked where the kind has no value under it, nor are the names in the block it holds there.
-- An item is not checked where the kind's block has a value under 0, which is checked by itself.
+- An item is not checked where the kind's block has a value under 0 and no written type. The value under 0 is checked by itself.
 - A plain item (`6`, `"x"`) is not checked where the kind's items of that block are plain values and tables both, and no item is where the kind writes a type for a numbered one in a block or a list (`b { [1]: number | string = 1 }`).
 - A list that takes the place of a block with names and tables as its items (`b { { c = 3 } }` over `b { a = 1, { c = 1 } }`) is not reported for the names it lacks, since Luau takes a list without them wherever the wanted type has items too. Its items are checked.
 - A table that a definition takes from a `store` is not checked for the names that only an open level (`...: number`) admits; one written in the definition is.
