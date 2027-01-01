@@ -220,11 +220,17 @@ function strayTextNodes(link: DivertLink, takesTunnel: boolean): SyntaxNode[] {
   return stray;
 }
 
-export function divertBeforeText(divertNode: SyntaxNode): { from: number; to: number; target: SyntaxNode } | null {
+export function hasTextAfterDivert(divertNode: SyntaxNode): boolean {
   const link = linkOf(divertNode);
-  const { nameNode, pathNode, extra } = link.target ? readDivertTarget(link.target) : { extra: [] };
+  const extra = link.target ? readDivertTarget(link.target).extra : [];
+  return extra.length + strayTextNodes(link, true).length > 0;
+}
+
+export function writtenDivert(divertNode: SyntaxNode): { from: number; to: number; target: SyntaxNode } | null {
+  const { target: written } = linkOf(divertNode);
+  const { nameNode, pathNode } = written ? readDivertTarget(written) : {};
   const target = nameNode ?? pathNode;
-  if (!target || extra.length + strayTextNodes(link, true).length === 0) return null;
+  if (!target) return null;
   return { from: getDescendent("DivertMark", divertNode)?.from ?? divertNode.from, to: target.to, target };
 }
 

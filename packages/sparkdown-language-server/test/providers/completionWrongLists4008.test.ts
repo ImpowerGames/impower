@@ -76,6 +76,7 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in a call in a divert's arguments", "-> go(save(-> @1))"],
     ["in a tunnel's arguments", "->-> go(-> @1)"],
     ["in a thread's arguments", "<- go(-> @1)"],
+    ["in the arguments of a choice's divert after a glued set", "choose\n    * Pick .. cycle | a | b .. -> go(-> @1)\n  end"],
     ["in the arguments of a choice's divert", "choose\n    * Pick -> go(-> @1)\n  end"],
     ["in the arguments of an arm's divert", 'cycle | -> go(-> @1) | "b" end'],
     ["in a loop's condition", "while count.visited(-> @1) do\n  end"],
@@ -86,6 +87,7 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in a call in a choice's text", "choose\n    * Pick {count.visited(-> @1)}\n  end"],
     ["in the arm of an argument in a choice's text", "choose\n    * Pick {save(cycle | -> @1 | 2 end)}\n  end"],
     ["in a call in an arm in a choice's text", 'choose\n    * Pick {cycle | count.visited(-> @1) | "b" end}\n  end'],
+    ["after a `not` in a choice's text", "choose\n    * Pick {not -> @1}\n  end"],
     ["after a comparison in a choice's text", "choose\n    * Pick {gold == -> @1}\n  end"],
     ["in a comparison's first value in a choice's text", "choose\n    * Pick {-> @1 == gold}\n  end"],
     ["in the value a choice's `match` compares", 'choose\n    * Pick {match -> @1 | 1 => "a" | other => "b" end}\n  end'],
@@ -113,6 +115,10 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in an `else` value in a choice's text", "choose\n    * Pick {if gold == 5 then 2 else -> @1}\n  end"],
     ["in an arm in a string in a choice's text", 'choose\n    * Pick {"x {cycle | -> @1 | 2 end}"}\n  end'],
     ["in braces in a glued arm in a choice's text", "choose\n    * Pick .. cycle | {-> @1} | b ..\n  end"],
+    ["in a glued arm in a choice's text", "choose\n    * Pick .. cycle | -> @1 | b ..\n  end"],
+    ["in the last glued arm in a choice's text", "choose\n    * Pick .. cycle | b | -> @1 ..\n  end"],
+    ["after an `or` in a choice's text", "choose\n    * Pick {gold or -> @1}\n  end"],
+    ["after an `and` in an arm in a choice's text", 'choose\n    * Pick {cycle | gold and -> @1 | "b" end}\n  end'],
   ])("where the compiler refuses a divert, nothing is offered (I-4204): %s", (_, line) => {
     expect(storyTargets(line), "empty").toEqual([]);
     expect(storyTargets(withLetter(line)), "a letter typed").toEqual([]);

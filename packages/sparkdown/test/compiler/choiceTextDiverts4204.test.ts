@@ -58,6 +58,10 @@ describe("a divert that a choice's text would show is one error, on the divert (
     ["as an option of a set between `..` marks that only the menu shows", "[Pick .. cycle | -> go | b ..]", "go"],
     ["alone in braces", "Pick {-> go}", "go"],
     ["in an `if` value", 'Pick {if true then -> go elseif false then -> start else "b"}', "go", "start"],
+    ["after an `or`", "Pick {nil or -> go}", "go"],
+    ["before an `or`", 'Pick {-> go or "b"}', "go"],
+    ["after an `and`", 'Pick {true and -> go or "b"}', "go"],
+    ["after an `or` in an option", 'Pick {cycle | nil or -> go | "b" end}', "go"],
     ["in an option in a string", 'Pick {"x {cycle | -> go | 2 end}"}', "go"],
   ])("%s", (_, written, ...targets) => {
     const text = choice(written);

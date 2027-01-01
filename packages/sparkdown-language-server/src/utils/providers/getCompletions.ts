@@ -7,6 +7,7 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
+import { isGluedOptionDivert } from "@impower/sparkdown/src/compiler/lower";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
@@ -1966,37 +1967,52 @@ const SHOWN_VALUE_HOLDERS: SparkdownNodeName[] = [
   "LuauStoryTextLiteral",
 ];
 
+const LUAU_LOGICAL_OPERATION = "LuauLogicalOperation";
+
 const significantSibling = (node: GrammarSyntaxNode<SparkdownNodeName>, side: "nextSibling" | "prevSibling") => {
   let sibling = node[side];
   while (sibling && isWhitespaceNode(sibling.name as SparkdownNodeName)) sibling = sibling[side];
-  return sibling?.name ?? "";
+  return sibling;
 };
 
-const isFirstOperand = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
-  const next = significantSibling(node, "nextSibling");
-  return next.endsWith("Operation") && next !== "LuauTypeCastOperation";
+const logicalOperatorOf = (operation: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
+  const operator = getDescendent("LuauLogicalOperator", operation);
+  return operator ? read(operator.from, operator.to).trim() : "";
+};
+
+const isLostFirstOperand = (node: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
+  const next = significantSibling(node, "nextSibling") as GrammarSyntaxNode<SparkdownNodeName> | null;
+  if (!next?.name.endsWith("Operation") || next.name === "LuauTypeCastOperation") return false;
+  return next.name !== LUAU_LOGICAL_OPERATION || logicalOperatorOf(next, read) !== "or";
 };
 
 const holdsArguments = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
   if (!isExplicitRuleName(node.name, "LuauParenthetical")) return false;
-  const before = significantSibling(node, "prevSibling");
-  return before !== "" && !before.endsWith("Operator") && !isExplicitRuleName(before, "LuauAlternatorSeparator");
+  const before = significantSibling(node, "prevSibling")?.name;
+  return before !== undefined && !before.endsWith("Operator") && !isExplicitRuleName(before, "LuauAlternatorSeparator");
 };
 
-const isShownInChoiceText = (stack: GrammarSyntaxNode<SparkdownNodeName>[]) => {
+const showsItsValue = (holder: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) =>
+  holder.name === LUAU_LOGICAL_OPERATION
+    ? logicalOperatorOf(holder, read) !== "not"
+    : SHOWN_VALUE_HOLDERS.some((name) => isExplicitRuleName(holder.name, name));
+
+const isShownInChoiceText = (stack: GrammarSyntaxNode<SparkdownNodeName>[], read: (from: number, to: number) => string) => {
+  const choice = stack.find((n) => n.name === "Choice");
+  if (!choice) return false;
   let rule: GrammarSyntaxNode<SparkdownNodeName> | null =
     stack.find((n) => LUAU_DIVERT_PLACES.some((place) => isExplicitRuleName(n.name, place))) ?? null;
-  if (!rule) return false;
+  if (!rule) {
+    const divert = stack.find((n) => n.name === "Divert");
+    return !!divert && isGluedOptionDivert(choice, divert);
+  }
   while (rule?.name.startsWith("Luau")) {
-    if (isFirstOperand(rule) || holdsArguments(rule)) return false;
+    if (isLostFirstOperand(rule, read) || holdsArguments(rule)) return false;
     const holder = enclosingRule(rule);
-    if (holder?.name.startsWith("Luau") && !SHOWN_VALUE_HOLDERS.some((name) => isExplicitRuleName(holder.name, name))) return false;
+    if (holder?.name.startsWith("Luau") && !showsItsValue(holder, read)) return false;
     rule = holder;
   }
-  for (; rule; rule = enclosingRule(rule)) {
-    if (rule.name.startsWith("Choice")) return true;
-  }
-  return false;
+  return !!rule?.name.startsWith("Choice");
 };
 
 const isStoryArms = (arms: GrammarSyntaxNode<SparkdownNodeName> | null): boolean => {
@@ -3857,7 +3873,7 @@ const completionsAt = (
   }
 
   const divertPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "DivertPath"));
-  if ((inLuauDivert || divertMark === "DivertMark" || divertPathNode) && isShownInChoiceText(leftStack)) {
+  if ((inLuauDivert || divertMark === "DivertMark" || divertPathNode) && isShownInChoiceText(leftStack, read)) {
     return buildCompletions();
   }
   if (

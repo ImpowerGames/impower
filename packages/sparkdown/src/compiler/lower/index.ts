@@ -15,6 +15,7 @@ export {
   constantNumber,
   GLOBAL_NUMBERS,
 } from "./define/configDefineEval";
+export { isGluedOptionDivert } from "./display/choiceTargets";
 export { displayCaptionText } from "./display/displayCalls";
 export {
   collectStoryParts,
