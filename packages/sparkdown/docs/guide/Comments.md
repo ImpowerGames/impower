@@ -72,13 +72,13 @@ print(fare)
 
 `//!strict`, `//!nonstrict` or `//!nocheck` on a `.sdm` file's first line sets how strictly its types are checked.
 
-Inside `{…}` in a line of text, a `//` comment takes the closing brace with it. Write `/* */` there, or put the comment after the line.
+Inside `{…}` in a line of text, a `//` comment takes the closing brace with it. Write `/* */` there, or put the comment after the line. In the same way, a `//` in an alternator written on one line takes its other arms and its close, so use `/* */` there too.
 
 A `/*` with no `*/` after it takes the rest of the script, and the editor reports it.
 
 ## 27.2 Showing two slashes
 
-`//` and `/*` are text inside quotes, in a long string such as `[[ … ]]`, in a pattern such as `@/a\//` and between backticks. In a line of story text, in a tag and on the title page, a `\` before the slashes shows them too:
+`//` and `/*` are text inside quotes, in a long string such as `[[ … ]]`, in a pattern such as `@/a\//` and between backticks. In a line of story text, in a tag and on the title page, a `\` before the slashes shows them too, and a tag keeps the backticks in its text:
 
 ```sparkdown
 scene start
@@ -96,7 +96,7 @@ This shows both links whole. `--` in story text is a dash, and the player sees i
 
 ## 27.4 Slashes that are easy to miss
 
-Each of these is a comment, and nothing reports it:
+Each of these is a comment, and nothing says so:
 
 - `n // 2` in code is `n` and a comment. Luau code that divides with `//` needs `\` instead.
 - `//note`, with no space, is a comment in a line of story text.
@@ -106,3 +106,4 @@ Each of these is a comment, and nothing reports it:
 - On the title page, a `//` ends the value.
 - In `f(a // b)` the comment takes the `)`, so the editor reports a missing `)`.
 - After `until`, `match` or `plural`, `gold//2` is the value `gold` and a comment.
+- In a menu option such as `* Take .. cycle |a // note|b .. now`, the comment takes the arm `b` and the `now`, and the option reads `Take a`.

@@ -15,21 +15,13 @@ variables:
   # places, but no stop is tried inside a child's match.
   ARM_CHARACTER: (?!{{ARM_TEXT_END}})[^\r\n]
 
-  # lookaround: ArmBlockComment stops before the alternator block's own `|`,
-  # `end` and glue for the reason ARM_CHARACTER gives.
-  ARM_BLOCK_COMMENT_CHARACTER: (?!{{ARM_TEXT_END}}){{BLOCK_COMMENT_CHARACTER}}
-
   ARM_COMMENT_START: '{{WS}}*{{LUAU_COMMENT_START}}'
 
-  # lookaround: ArmLineComment and ArmBlockComment read a comment after an arm's
-  # stray text, so ArmUnknown stops at its opener. Ordering cannot do this:
+  # lookaround: SparkdownBlockComment, SparkdownInlineComment and ArmLineComment read a
+  # comment after an arm's stray text, so ArmUnknown stops at its opener. Ordering cannot do this:
   # stray text read one character at a time would let ArmDivert's own
   # DivertTarget and ArmTunnel read a word or an arrow inside it as a target.
   ARM_STRAY_CHARACTER: (?!{{ARM_COMMENT_START}}){{ARM_CHARACTER}}
-
-  ARM_DIVERT_COMMENT_MARK:
-    - '{{LUAU_DASH_COMMENT_START}}'
-    - '{{LINE_COMMENT_MARK}}'
 
   ARM_END_ON_LINE:
     - '[|]'
@@ -362,14 +354,16 @@ repository:
     name: meta.divert
     begin: '{{#OptionalWhitespace}}(?<#TunnelMark|#DivertMark>{{DIVERT_OPEN_MARK}})'
     patterns: [
-      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmDivertLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
+      ArmTag, ArmTunnel, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, ArmLineComment,
+      ExtraWhitespace, ArmUnknown
     ]
     stopBefore: '{{ARM_DIVERT_END}}'
 
   ArmTunnel:
     begin: '{{#OptionalWhitespace}}{{#DivertMark}}'
     patterns: [
-      ArmTag, ArmTunnel, DivertLoad, DivertTarget, ArmDivertLineComment, ArmBlockComment, ExtraWhitespace, ArmUnknown
+      ArmTag, ArmTunnel, DivertLoad, DivertTarget, SparkdownBlockComment, SparkdownInlineComment, ArmLineComment,
+      ExtraWhitespace, ArmUnknown
     ]
     stopBefore: '{{ARM_DIVERT_END}}'
 
@@ -381,13 +375,7 @@ repository:
   ArmLineComment:
     tag: lineComment
     name: comment.line.sd
-    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{LINE_COMMENT_MARK}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
-
-  ArmDivertLineComment:
-    node: ArmLineComment
-    tag: lineComment
-    name: comment.line.sd
-    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{ARM_DIVERT_COMMENT_MARK}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
+    match: '{{#OptionalWhitespace}}(?<#ArmLineCommentMark>{{LUAU_DASH_COMMENT_START}})(?<#ArmLineCommentText>{{ARM_CHARACTER}}*)'
 
   ArmLineCommentMark:
     tag: lineComment
@@ -396,11 +384,6 @@ repository:
   ArmLineCommentText:
     tag: lineComment
     name: comment.line.content.sd
-
-  ArmBlockComment:
-    tag: blockComment
-    name: comment.block.sd
-    match: '{{#OptionalWhitespace}}{{#BlockCommentOpen}}(?<#SparkdownBlockCommentContent>{{ARM_BLOCK_COMMENT_CHARACTER}}*){{#BlockCommentClose}}?'
 
   # lookaround: the arm's rule reads the bar, the `end`, the glue or the line's
   # end after the tag, where the arm stops (ArmDivert, LuauSparkdownAlternatorArm,
@@ -468,8 +451,8 @@ repository:
   LuauSparkdownInlineGluedAlternatorArm:
     begin: (?=\S)(?![|])
     patterns: [
-      Escape, ArmLineComment, ArmBlockComment, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression,
-      ArmTag, GluedArmInlineText
+      Escape, SparkdownBlockComment, SparkdownInlineComment, ArmDivert, LuauFunctionCallShorthand,
+      LuauInterpolatedStringExpression, ArmTag, GluedArmInlineText
     ]
     # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
     stopBefore:
@@ -481,8 +464,8 @@ repository:
   LuauSparkdownAlternatorArm:
     begin: (?=\S)(?![|])
     patterns: [
-      Escape, ArmLineComment, ArmBlockComment, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression,
-      ArmTag, ArmInlineText
+      Escape, SparkdownBlockComment, SparkdownInlineComment, ArmDivert, LuauFunctionCallShorthand,
+      LuauInterpolatedStringExpression, ArmTag, ArmInlineText
     ]
     stopBefore:
       - '{{ARM_END_ON_LINE}}'

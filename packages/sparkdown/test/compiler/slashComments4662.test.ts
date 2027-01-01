@@ -179,12 +179,42 @@ describe("two slashes in story text", () => {
     expect(play(`store coins = 2\n${scene("You have {coins /* } */}.")}`).shown).toEqual(["You have 2."]);
   });
 
-  test("an arm between two glue marks leaves its comments out", () => {
-    expect(play(scene("A .. queue | red /* note */ one | blue .. door.", "A .. queue | red // note | blue .. door.")).shown).toEqual(["A red one door.", "A red door."]);
-  });
-
   test("options leave their comments out", () => {
     expect(play(scene("choose", "  * One//note", "    A.", "  * Two /* note */ doors // note", "    B.", "end")).choices).toEqual(["One", "Two doors"]);
+  });
+});
+
+describe("a comment in an alternator's arm", () => {
+  test.each([
+    ["A .. queue | red /* note */ one | blue .. door.", "A red one door."],
+    ["A .. queue | red /* a | b .. c end */ one | blue .. door.", "A red one door."],
+    ["A .. queue |red/* note */|blue .. door.", "A red door."],
+    ["A .. queue | red | blue .. door. // note | green", "A red door."],
+  ])("`%s` shows `%s`", (line, shown) => {
+    expect(play(scene(line)).shown).toEqual([shown]);
+  });
+
+  test("a `/* */` in an option's arm holds its bars and its glue", () => {
+    expect(play(scene("choose", "  * Take .. cycle |a /* x | y .. z */ cup|b .. now", "    Took.", "end")).choices).toEqual(["Take a cup now"]);
+  });
+
+  test("arms on lines of their own", () => {
+    expect(play(scene("queue", "  | One. // note | x", "  | Two. /* note | y */", "end")).shown).toEqual(["One."]);
+  });
+
+  test.each([
+    ["a story line", ["A .. queue | red // note | blue .. door.", "Next."]],
+    ["a story line's tag", ["A .. queue | red # lamp // note | blue .. door.", "Next."]],
+    ["a divert", ["queue | -> start // note | b end", "Next."]],
+    ["text on the alternator's own line", ["queue | a // note | b end", "Next."]],
+  ])("a `//` takes the other arms and the close with it, which is reported: %s", (_place, lines) => {
+    expect(compile(scene(...lines)).diagnostics).toHaveLength(1);
+    expect(compile(scene(...lines)).diagnostics).toEqual(compile(scene(lines[0]!.slice(0, lines[0]!.indexOf(" //")), ...lines.slice(1))).diagnostics);
+  });
+
+  test("a `//` in an option's arm leaves the option its first arm, and the lines after it are read", () => {
+    const { shown, choices } = play(scene("Before.", "choose", "  * Take .. cycle |a // x|b .. now", "    Took.", "  * Other", "    Left.", "end"));
+    expect({ shown, choices }).toEqual({ shown: ["Before."], choices: ["Take a", "Other"] });
   });
 });
 
@@ -212,7 +242,8 @@ describe("a comment after a tag", () => {
   });
 
   test("an arm's tag ends at its comment", () => {
-    expect(play(scene("A .. queue | red # lamp // note | blue .. door.")).tags).toEqual(["lamp"]);
+    expect(play(scene("queue", "  | Red. # lamp // note", "  | Blue.", "end")).tags).toEqual(["lamp"]);
+    expect(play(scene("A .. queue | red # lamp /* note */ | blue .. door.")).tags).toEqual(["lamp"]);
   });
 });
 
@@ -226,7 +257,8 @@ describe("the title page", () => {
     ["The Fare/* working title */", "The Fare", "The Fare"],
     ["See http://example.com", "See http:", "See http:"],
     ["See `http://example.com`", "See `http://example.com`", "See `http://example.com`"],
-    ["See http:\\//example.com", "See http:\\//example.com", "See http:\\//example.com"],
+    ["See http:\\//example.com", "See http://example.com", "See http:\\//example.com"],
+    ["Left \\/* and \\*right\\*", "Left /* and \\*right\\*", "Left \\/* and \\*right\\*"],
     ["The Fare -- working title", "The Fare", "The Fare"],
   ])("`%s` is the title `%s`", (title, value, text) => {
     const { program, diagnostics } = compile(PAGE(title));
@@ -295,12 +327,18 @@ describe("a `/*` that is never closed", () => {
     ["a define body", 'define character.X {\n  name = "X" /* open\n}\n'],
     ["a layout body", 'layout hud {\n  text "Hi" /* open\n}\n'],
     ["a story line", "scene start\n  Hi. /* open\nend\n"],
+    ["an arm", "scene start\n  A .. queue | red /* open | blue .. door.\nend\n"],
+    ["an arm after a divert", "scene start\n  queue\n    | -> start /* open\n  end\nend\n"],
     ["an `&` line", "store a = 1\nscene start\n  & a = 2 /* open\nend\n"],
   ])("is reported at its opener in %s", (_place, text) => {
     const { diagnostics } = compile(text);
     const line = text.split("\n").findIndex((l) => l.includes("/*"));
     expect(diagnostics.filter((d) => d.includes(OPENER))).toEqual([expect.stringMatching(new RegExp(`^${line + 1}:${text.split("\n")[line]!.indexOf("/*")} `))]);
     expect(diagnostics.join("\n")).not.toContain("unfinished comment");
+  });
+
+  test("is reported at its opener in a module", () => {
+    expect(compile("local a = 1 /* open\nreturn a\n", MODULE).diagnostics).toEqual([expect.stringContaining(`1:12 ${OPENER}`)]);
   });
 
   test("a `--[[` in code keeps Luau's error", () => {

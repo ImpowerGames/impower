@@ -1,5 +1,6 @@
 import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { startsComment } from "./codeComments";
 import { topLevelNodes } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 
@@ -177,14 +178,16 @@ const collect = (node: SyntaxNode, names: ReadonlySet<string>, found: SyntaxNode
 const FIELD = new Set(["FrontMatterField"]);
 const PARTS = new Set(["FrontMatterFieldKeyword", "FrontMatterString"]);
 
-const COMMENTS = nodeNameSet(["SparkdownBlockComment", "SparkdownInlineComment", "LuauBlockComment", "LuauLineComment", "LuauDocLineComment"]);
+const ESCAPE_MARK = "EscapeMark";
+const UNWRITTEN = nodeNameSet(["SparkdownBlockComment", "SparkdownInlineComment", "LuauBlockComment", "LuauLineComment", "LuauDocLineComment", ESCAPE_MARK]);
 
-const textWithoutComments = (node: SyntaxNode, read: Read): string => {
+const valueText = (node: SyntaxNode, read: Read): string => {
   let text = "";
   let from = node.from;
-  for (const comment of collect(node, COMMENTS)) {
-    text += read(from, comment.from);
-    from = comment.to;
+  for (const unwritten of collect(node, UNWRITTEN)) {
+    if (unwritten.name === ESCAPE_MARK && !startsComment(read(unwritten.to, unwritten.to + 2))) continue;
+    text += read(from, unwritten.from);
+    from = unwritten.to;
   }
   return text + read(from, node.to);
 };
@@ -203,7 +206,7 @@ export const frontMatterFields = (tree: Tree, read: Read): Record<string, string
           keyword ??= read(part.from, part.to).trim().toLowerCase();
           continue;
         }
-        const text = textWithoutComments(part, read).trim();
+        const text = valueText(part, read).trim();
         if (text) lines.push(text);
       }
       if (keyword) {

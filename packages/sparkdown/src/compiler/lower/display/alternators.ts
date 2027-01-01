@@ -871,7 +871,7 @@ function lowerArmContent(
     if (child.name === "ArmTag") {
       flushText(true);
       pushTag(child);
-    } else if (child.name === "ArmLineComment" || child.name === "ArmBlockComment") {
+    } else if (child.name === "SparkdownInlineComment" || child.name === "SparkdownBlockComment") {
       child = child.nextSibling;
       continue;
     } else if (child.name === "ArmDivert") {

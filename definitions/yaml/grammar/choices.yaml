@@ -420,10 +420,14 @@ variables:
 
   CHOICE_START_IMAGE_COMMAND: \[\[{{CHOICE_START_IMAGE_CHARACTER}}*({{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_IMAGE_REST}}*)?{{WS}}*\]\]
 
+  CHOICE_START_GLUED_ARMS_PART:
+    - '{{WS}}*{{BLOCK_COMMENT_CLOSED}}'
+    - '{{CHOICE_START_TEXT_RUN}}'
+
   # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
   # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
-  # marks, so ChoiceStartTextContent takes the block whole.
-  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_TEXT_RUN}})*'
+  # marks and block comments, so ChoiceStartTextContent takes the block whole.
+  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_GLUED_ARMS_PART}})*'
 
   CHOICE_START_PAST_OPEN_BRACE_PART:
     - '{{CHOICE_START_TEXT_END}}'
