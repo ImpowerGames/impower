@@ -65,6 +65,7 @@ describe("the lines after an option's divert inside a line", () => {
     ["a match in braces", 'Line {match 1 | 1 => -> away | other => "b" end} rest', ["Line Away.", ...REACHED]],
     ["a cycle in braces alone on its line", '{cycle | -> away | "b" end}', ["Away.", ...REACHED]],
     ["a set inside an option", 'Line .. cycle | a {cycle | -> away | "x" end} c | b .. rest', ["Line a Away.", ...REACHED]],
+    ["a set in braces in a parenthetical", 'Line (hi {cycle | -> away | "b" end} x) y', ["Line (hi)Away.", ...REACHED]],
     ["a target with a parameter", "Line .. cycle | a -> passed(3) | b .. rest", ["Line a Passed 3.", "Far."]],
     ["a line with a break after the set", "One > Line .. cycle | a -> away | b .. rest > Two", ["One", "Line a Away.", ...REACHED]],
     ["a chain of a tunnel and a scene", "Line .. cycle | a -> tunnel -> away | b .. rest", ["Line a In tunnel.", "Still in tunnel.", "Away.", ...REACHED]],

@@ -7,6 +7,7 @@ a-glued-match-keeps-the-space
 a-glued-match-plays-each-as-a-beat-of-its-own
 a-line-with-a-break-after-the-set-plays-each-as-a-beat-of-its-own
 a-match-in-braces-plays-each-as-a-beat-of-its-own
+a-set-in-braces-in-a-parenthetical-plays-each-as-a-beat-of-its-own
 a-set-inside-an-option-plays-each-as-a-beat-of-its-own
 a-target-with-a-parameter-plays-each-as-a-beat-of-its-own
 a-tunnel-returns-to-the-rest-of-the-line
