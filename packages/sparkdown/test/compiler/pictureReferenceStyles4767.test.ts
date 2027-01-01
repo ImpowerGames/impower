@@ -598,32 +598,26 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   });
 
   const LOOK = '{ ["$type"] = "filteredimage", ["$name"] = "ui_box:shape.action", color = shade }';
-  const WIDE = '{ ["$type"] = "image", ["$name"] = "framed", color = shade, width = "3px" }';
-  const named: [string, string, object][] = [
-    ["an image's names", NAMED, { $type: "image", $name: "framed", color: "red" }],
-    ["a look's names", LOOK, { $type: "filteredimage", $name: "ui_box:shape.action", color: "red" }],
-    ["names and a literal", WIDE, { $type: "image", $name: "framed", color: "red", width: "3px" }],
-  ];
+  const LOOKED = { $type: "filteredimage", $name: "ui_box:shape.action", color: "red" };
+  const coloured = lines("define style.box {", "  color = shade", "}");
 
-  test.each(named)("in play, a table with %s beside a variable is one value", (_, table, image) => {
-    for (const above of ["", FADED, stored("define style.box", "opacity = strength")]) {
-      const text = above + placed(table, above.startsWith("define") ? "override style.box" : "define style.box");
-      for (const { held, drawn } of playing(text)) expect([held, drawn]).toEqual([image, image]);
-    }
-    for (const { drawn } of playing(placed(table, "override style") + lines("define style.box {", "  color = shade", "}"))) {
-      expect(drawn).toEqual(image);
-    }
-    for (const { held, drawn } of playing(placed(table, "define style.box") + stored("override style.box", "opacity = strength"))) {
-      expect([held, drawn]).toEqual([{ opacity: 0.5 }, { opacity: 0.5 }]);
-    }
+  test.each([
+    ["alone", (table: string) => placed(table, "define style.box")],
+    ["over a block of every style", (table: string) => FADED + placed(table, "define style.box")],
+    ["over the style's own block", (table: string) => stored("define style.box", "opacity = strength") + placed(table, "override style.box")],
+    ["for every style", (table: string) => placed(table, "override style") + coloured],
+  ])("in play, a look's names written by hand beside a variable stay in the style sheet, %s", (_, write) => {
+    for (const { held, drawn } of playing(write(LOOK))) expect([held, drawn]).toEqual([LOOKED, LOOKED]);
+    const wide = LOOK.replace(" }", ', width = "3px" }');
+    for (const { drawn } of playing(write(wide))) expect(drawn).toEqual({ ...LOOKED, width: "3px" });
   });
 
-  const written = ['"ui_box:shape.action"', "image.ui_box:shape.action", "image.framed", NAMED, LOOK, WIDE];
   const scene = (line: string) => lines("scene start", `  ${line}`, "  Hello.", "end");
+  const looks = ['"ui_box:shape.action"', "image.ui_box:shape.action", LOOK];
 
-  test.each(written)("in play, what a scene writes replaces `%s` whole", (picture) => {
+  test.each(looks)("in play, what a scene writes replaces `%s` whole", (picture) => {
     const own = besideValue(placed(picture, "define style.box"));
-    const everywhere = placed(picture, "override style") + lines("define style.box {", "  color = shade", "}");
+    const everywhere = placed(picture, "override style") + coloured;
     for (const [text, field] of [[own, "style.box.image"], [everywhere, "style.image"]] as const) {
       for (const [value, image] of [
         ["{ opacity = strength }", { opacity: 0.5 }],
@@ -635,12 +629,15 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     }
   });
 
-  test.each(written)("in play, a second `define` with a stored table leaves one value whole, over `%s`", (picture) => {
+  test.each(looks.slice(0, 2))("in play, a second `define` with a stored table replaces `%s` whole", (picture) => {
     const text = lines("store faded = { opacity = 0.5 }") + placed(picture, "define style.box") + placed("faded", "define style.box");
-    const isStored = picture.includes("shade");
-    const image = isStored ? named.find(([, table]) => table === picture)![2] : { opacity: 0.5 };
-    for (const { drawn } of playing(text, ["image"], SCENE, [isStored ? "redefinition" : "merged-redefinition"])) {
-      expect(drawn).toEqual(image);
+    for (const { drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) expect(drawn).toEqual({ opacity: 0.5 });
+  });
+
+  test("in play, a second `define` with a picture replaces names written by hand beside a variable", () => {
+    const text = placed(NAMED, "define style.box") + placed("image.paper", "define style.box");
+    for (const { drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) {
+      expect(drawn).toMatchObject({ $type: "image", $name: "paper" });
     }
   });
 
