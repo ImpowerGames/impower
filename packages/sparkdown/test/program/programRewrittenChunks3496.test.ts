@@ -116,9 +116,11 @@ store b = false
 
 scene start
   choose
-    * (one) The first option
+    * label one
+      The first option
       HERO: One.
-    * (two) The second option
+    * label two
+      The second option
       HERO: Two.
   end
   repeat
@@ -140,7 +142,7 @@ end
   };
 
   it("ends at a once-only choice that counts another label", () => {
-    const { after, changes } = edited([["* (two)", "* (other)"]], PICKING);
+    const { after, changes } = edited([["* label two", "* label other"]], PICKING);
     expect(changes.rewritten).toHaveLength(1);
     const [{ to, sharedWords }] = changes.rewritten as [RewrittenChunk];
     const [first, second] = offsetsOf(after, to, Op.Choice) as [number, number];

@@ -1,4 +1,4 @@
-text.source.sparkdown [0..1033]
+text.source.sparkdown [0..1043]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
@@ -146,450 +146,452 @@ text.source.sparkdown [0..1033]
  │                           └─ punctuation.definition.comment.content.sd [255..261]
  │                               └─ punctuation.definition.comment.content.sd [255..261]: " quiet"
  ├─ Newline [261..262]: "\n"
- ├─ entity.choice.sd [262..290]
+ ├─ entity.choice.sd [262..278]
  │   ├─ punctuation.whitespace.optional.sd [262..266]: "    "
  │   ├─ keyword.operator.expression.list.sd [266..268]: "* "
- │   ├─ keyword.flow.label.sd [268..269]: "("
- │   ├─ keyword.control.section.sd [269..273]: "lock"
- │   ├─ keyword.flow.label.sd [273..274]: ")"
- │   ├─ punctuation.whitespace.optional.sd [274..275]: " "
- │   ├─ entity.name.type.dialogue.character.name.sd [275..280]
- │   │   └─ markup.raw.text.sd [275..280]: "BUNNY"
- │   ├─ meta.template.expression.operator.colon.sd [280..281]: ":"
- │   ├─ punctuation.whitespace.required.sd [281..282]: " "
- │   └─ string.choice.sd [282..290]
- │       └─ markup.raw.text.sd [282..290]: "Labelled"
- ├─ Newline [290..291]: "\n"
- ├─ entity.choice.sd [291..310]
- │   ├─ punctuation.whitespace.optional.sd [291..295]: "    "
- │   ├─ keyword.operator.expression.list.sd [295..297]: "* "
- │   └─ string.choice.sd [297..310]
- │       ├─ markup.raw.text.sd [297..301]: "Pick"
- │       ├─ markup.raw.space.sd [301..302]: " "
- │       ├─ markup.raw.text.sd [302..305]: "the"
- │       ├─ markup.raw.space.sd [305..306]: " "
- │       └─ markup.raw.text.sd [306..310]: "lock"
- ├─ Newline [310..311]: "\n"
- ├─ entity.choice.sd [311..330]
- │   ├─ punctuation.whitespace.optional.sd [311..315]: "    "
- │   ├─ keyword.operator.expression.list.sd [315..317]: "* "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [317..318]: "["
- │   ├─ string.choice.sd [318..329]
- │   │   ├─ markup.raw.text.sd [318..321]: "Say"
- │   │   ├─ markup.raw.space.sd [321..322]: " "
- │   │   └─ markup.raw.text.sd [322..329]: "nothing"
- │   └─ punctuation.definition.template-expression.end.choice.suppression.sd [329..330]: "]"
- ├─ Newline [330..331]: "\n"
- ├─ entity.choice.sd [331..355]
- │   ├─ punctuation.whitespace.optional.sd [331..335]: "    "
- │   ├─ keyword.operator.expression.list.sd [335..337]: "* "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [337..338]: "["
- │   ├─ string.choice.sd [338..342]
- │   │   └─ markup.raw.text.sd [338..342]: "Wait"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [342..343]: "]"
- │   └─ string.display.text.chunk.sd [343..355]
- │       ├─ markup.raw.space.sd [343..344]: " "
- │       ├─ markup.raw.text.sd [344..347]: "Let"
- │       ├─ markup.raw.punctuation.sd [347..348]: "'"
- │       ├─ markup.raw.text.sd [348..349]: "s"
- │       ├─ markup.raw.space.sd [349..350]: " "
- │       ├─ markup.raw.text.sd [350..354]: "wait"
- │       └─ markup.raw.punctuation.sd [354..355]: "."
- ├─ Newline [355..356]: "\n"
- ├─ entity.choice.sd [356..384]
- │   ├─ punctuation.whitespace.optional.sd [356..360]: "    "
- │   ├─ keyword.operator.expression.list.sd [360..362]: "* "
- │   ├─ entity.name.type.dialogue.character.name.sd [362..366]
- │   │   └─ markup.raw.text.sd [362..366]: "Note"
- │   ├─ meta.template.expression.operator.colon.sd [366..367]: ":"
- │   ├─ punctuation.whitespace.required.sd [367..368]: " "
- │   └─ string.choice.sd [368..384]
- │       ├─ markup.raw.text.sd [368..371]: "the"
- │       ├─ markup.raw.space.sd [371..372]: " "
- │       ├─ markup.raw.text.sd [372..376]: "door"
- │       ├─ markup.raw.space.sd [376..377]: " "
- │       ├─ markup.raw.text.sd [377..379]: "is"
- │       ├─ markup.raw.space.sd [379..380]: " "
- │       └─ markup.raw.text.sd [380..384]: "open"
- ├─ Newline [384..385]: "\n"
- ├─ entity.choice.sd [385..414]
- │   ├─ punctuation.whitespace.optional.sd [385..389]: "    "
- │   ├─ keyword.operator.expression.list.sd [389..391]: "* "
- │   └─ string.choice.sd [391..414]
- │       ├─ markup.raw.text.sd [391..395]: "Note"
- │       ├─ constant.character.escape.sd [395..396]: "\\"
- │       ├─ markup.raw.text.sd [396..397]: ":"
- │       ├─ markup.raw.space.sd [397..398]: " "
- │       ├─ markup.raw.text.sd [398..401]: "the"
- │       ├─ markup.raw.space.sd [401..402]: " "
- │       ├─ markup.raw.text.sd [402..406]: "door"
- │       ├─ markup.raw.space.sd [406..407]: " "
- │       ├─ markup.raw.text.sd [407..409]: "is"
- │       ├─ markup.raw.space.sd [409..410]: " "
- │       └─ markup.raw.text.sd [410..414]: "open"
- ├─ Newline [414..415]: "\n"
- ├─ entity.choice.sd [415..434]
- │   ├─ punctuation.whitespace.optional.sd [415..419]: "    "
- │   ├─ keyword.operator.expression.list.sd [419..421]: "* "
- │   └─ string.choice.sd [421..434]
- │       ├─ markup.raw.text.sd [421..425]: "Meet"
- │       ├─ markup.raw.space.sd [425..426]: " "
- │       ├─ markup.raw.text.sd [426..428]: "at"
- │       ├─ markup.raw.space.sd [428..429]: " "
- │       ├─ markup.raw.text.sd [429..431]: "10"
- │       ├─ markup.raw.punctuation.sd [431..432]: ":"
- │       └─ markup.raw.text.sd [432..434]: "30"
- ├─ Newline [434..435]: "\n"
- ├─ entity.choice.sd [435..454]
- │   ├─ punctuation.whitespace.optional.sd [435..439]: "    "
- │   ├─ keyword.operator.expression.list.sd [439..441]: "* "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [441..442]: "["
- │   ├─ string.choice.sd [442..446]
- │   │   └─ markup.raw.text.sd [442..446]: "Wait"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [446..447]: "]"
- │   └─ string.display.text.chunk.sd [447..454]
- │       ├─ markup.raw.punctuation.sd [447..448]: ":"
- │       ├─ markup.raw.space.sd [448..449]: " "
- │       └─ markup.raw.text.sd [449..454]: "Hello"
- ├─ Newline [454..455]: "\n"
- ├─ entity.choice.sd [455..476]
- │   ├─ punctuation.whitespace.optional.sd [455..459]: "    "
- │   ├─ keyword.operator.expression.list.sd [459..461]: "* "
- │   ├─ keyword.control.divert.mark.sd [461..463]: "->"
- │   ├─ keyword.control.divert.path.sd [463..468]
- │   │   ├─ punctuation.whitespace.optional.sd [463..464]: " "
- │   │   └─ keyword.control.divert.path.sd [464..468]
- │   │       └─ keyword.control.divert.path.sd [464..468]: "next"
- │   ├─ punctuation.whitespace.sd [468..469]: " "
- │   └─ invalid.illegal.unknown-statement.sd [469..476]: ": later"
- ├─ Newline [476..477]: "\n"
- ├─ entity.choice.sd [477..521]
- │   ├─ punctuation.whitespace.optional.sd [477..481]: "    "
- │   ├─ keyword.operator.expression.list.sd [481..483]: "* "
- │   ├─ string.choice.sd [483..493]
- │   │   ├─ markup.raw.text.sd [483..486]: "Ask"
- │   │   ├─ markup.raw.space.sd [486..487]: " "
- │   │   ├─ markup.raw.text.sd [487..492]: "about"
- │   │   └─ markup.raw.space.sd [492..493]: " "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [493..494]: "["
- │   ├─ string.choice.sd [494..512]
- │   │   ├─ markup.raw.text.sd [494..501]: "Chapter"
- │   │   ├─ markup.raw.space.sd [501..502]: " "
- │   │   ├─ markup.raw.text.sd [502..503]: "1"
- │   │   ├─ markup.raw.punctuation.sd [503..504]: ":"
- │   │   ├─ markup.raw.space.sd [504..505]: " "
- │   │   ├─ markup.raw.text.sd [505..508]: "The"
- │   │   ├─ markup.raw.space.sd [508..509]: " "
- │   │   └─ markup.raw.text.sd [509..512]: "Key"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [512..513]: "]"
- │   └─ string.display.text.chunk.sd [513..521]
- │       ├─ markup.raw.space.sd [513..514]: " "
- │       ├─ markup.raw.text.sd [514..517]: "the"
- │       ├─ markup.raw.space.sd [517..518]: " "
- │       └─ markup.raw.text.sd [518..521]: "key"
- ├─ Newline [521..522]: "\n"
- ├─ entity.choice.sd [522..554]
- │   ├─ punctuation.whitespace.optional.sd [522..526]: "    "
- │   ├─ keyword.operator.expression.list.sd [526..528]: "* "
- │   └─ string.choice.sd [528..554]
- │       ├─ markup.raw.text.sd [528..532]: "Pick"
- │       ├─ markup.raw.space.sd [532..533]: " "
- │       ├─ markup.raw.text.sd [533..536]: "the"
- │       ├─ markup.raw.space.sd [536..537]: " "
- │       ├─ markup.raw.text.sd [537..541]: "lock"
- │       └─ comment.line.sd [541..554]
- │           └─ entity.tag.sd [541..554]
- │               ├─ punctuation.whitespace.required.sd [541..542]: " "
- │               └─ comment.line.sd [542..554]
- │                   └─ entity.tag.sd [542..554]
- │                       ├─ punctuation.definition.comment.sd [542..543]
- │                       │   └─ comment.line.sd [542..543]
- │                       │       └─ entity.tag.begin.sd [542..543]: "#"
- │                       └─ punctuation.definition.comment.content.sd [543..554]
- │                           └─ punctuation.definition.comment.content.sd [543..554]: " sfx: click"
- ├─ Newline [554..555]: "\n"
- ├─ entity.choice.sd [555..596]
- │   ├─ punctuation.whitespace.optional.sd [555..559]: "    "
- │   ├─ keyword.operator.expression.list.sd [559..561]: "* "
- │   ├─ string.choice.sd [561..574]
- │   │   ├─ markup.raw.text.sd [561..565]: "Pick"
- │   │   ├─ markup.raw.space.sd [565..566]: " "
- │   │   ├─ markup.raw.text.sd [566..569]: "the"
- │   │   ├─ markup.raw.space.sd [569..570]: " "
- │   │   └─ markup.raw.text.sd [570..574]: "lock"
- │   ├─ punctuation.whitespace.required.sd [574..575]: " "
- │   ├─ keyword.control.divert.mark.sd [575..577]: "->"
- │   ├─ keyword.control.divert.path.sd [577..582]
- │   │   ├─ punctuation.whitespace.optional.sd [577..578]: " "
- │   │   └─ keyword.control.divert.path.sd [578..582]
- │   │       └─ keyword.control.divert.path.sd [578..582]: "next"
- │   └─ comment.line.sd [582..596]
- │       └─ entity.tag.sd [582..596]
- │           ├─ punctuation.whitespace.required.sd [582..583]: " "
- │           └─ comment.line.sd [583..596]
- │               └─ entity.tag.sd [583..596]
- │                   ├─ punctuation.definition.comment.sd [583..584]
- │                   │   └─ comment.line.sd [583..584]
- │                   │       └─ entity.tag.begin.sd [583..584]: "#"
- │                   └─ punctuation.definition.comment.content.sd [584..596]
- │                       └─ punctuation.definition.comment.content.sd [584..596]: " note: later"
- ├─ Newline [596..597]: "\n"
- ├─ entity.choice.sd [597..616]
- │   ├─ punctuation.whitespace.optional.sd [597..601]: "    "
- │   ├─ keyword.operator.expression.list.sd [601..603]: "* "
- │   └─ string.choice.sd [603..616]
- │       ├─ markup.raw.text.sd [603..605]: "Go"
- │       ├─ markup.raw.space.sd [605..606]: " "
- │       ├─ meta.text.sd [606..612]
- │       │   ├─ keyword.operator.expression.begin.tag.sd [606..607]: "<"
- │       │   ├─ keyword.style.control.keyword.sd [607..609]: "b:"
- │       │   ├─ punctuation.whitespace.extra.sd [609..610]: " "
- │       │   ├─ keyword.style.control.keyword.sd [610..611]: "x"
- │       │   └─ keyword.operator.expression.end.tag.sd [611..612]: ">"
- │       ├─ markup.raw.space.sd [612..613]: " "
- │       └─ markup.raw.text.sd [613..616]: "now"
- ├─ Newline [616..617]: "\n"
- ├─ entity.choice.sd [617..658]
- │   ├─ punctuation.whitespace.optional.sd [617..621]: "    "
- │   ├─ keyword.operator.expression.list.sd [621..623]: "* "
- │   └─ string.choice.sd [623..658]
- │       ├─ meta.audio.sd [623..638]
- │       │   ├─ keyword.operator.expression.begin.audio.sd [623..625]: "(("
- │       │   ├─ keyword.control.asset.control.sd [625..629]: "play"
- │       │   ├─ punctuation.whitespace.required.sd [629..630]: " "
- │       │   ├─ entity.name.type.asset.target.sd [630..635]: "chime"
- │       │   ├─ keyword.operator.expression.end.audio.sd [635..637]: "))"
- │       │   └─ punctuation.whitespace.optional.sd [637..638]: " "
- │       ├─ markup.raw.text.sd [638..643]: "BUNNY"
- │       ├─ markup.raw.punctuation.sd [643..644]: ":"
- │       ├─ markup.raw.space.sd [644..645]: " "
- │       ├─ markup.raw.text.sd [645..649]: "Pick"
- │       ├─ markup.raw.space.sd [649..650]: " "
- │       ├─ markup.raw.text.sd [650..653]: "the"
- │       ├─ markup.raw.space.sd [653..654]: " "
- │       └─ markup.raw.text.sd [654..658]: "lock"
- ├─ Newline [658..659]: "\n"
- ├─ entity.choice.sd [659..689]
- │   ├─ punctuation.whitespace.optional.sd [659..663]: "    "
- │   ├─ keyword.operator.expression.list.sd [663..665]: "* "
- │   ├─ entity.name.type.dialogue.character.name.sd [665..670]
- │   │   └─ markup.raw.text.sd [665..670]: "BUNNY"
- │   ├─ constant.character.escape.dialogue.character.position.sd [670..674]
- │   │   ├─ punctuation.whitespace.sd [670..671]: " "
- │   │   ├─ punctuation.definition.position.sd [671..672]: "["
- │   │   ├─ entity.name.label.dialogue.character.variant.sd [672..673]: "<"
- │   │   └─ punctuation.definition.position.sd [673..674]: "]"
- │   ├─ meta.template.expression.operator.colon.sd [674..675]: ":"
- │   ├─ punctuation.whitespace.required.sd [675..676]: " "
- │   └─ string.choice.sd [676..689]
- │       ├─ markup.raw.text.sd [676..680]: "Pick"
- │       ├─ markup.raw.space.sd [680..681]: " "
- │       ├─ markup.raw.text.sd [681..684]: "the"
- │       ├─ markup.raw.space.sd [684..685]: " "
- │       └─ markup.raw.text.sd [685..689]: "lock"
- ├─ Newline [689..690]: "\n"
- ├─ entity.choice.sd [690..721]
- │   ├─ punctuation.whitespace.optional.sd [690..694]: "    "
- │   ├─ keyword.operator.expression.list.sd [694..696]: "* "
- │   └─ string.choice.sd [696..721]
- │       ├─ markup.raw.text.sd [696..700]: "Pick"
- │       ├─ markup.raw.space.sd [700..701]: " "
- │       ├─ markup.raw.punctuation.sd [701..702]: "["
- │       ├─ markup.raw.text.sd [702..705]: "one"
- │       └─ comment.line.double-slash.sd [705..721]
- │           ├─ punctuation.whitespace.optional.sd [705..706]: " "
- │           ├─ punctuation.definition.comment.sd [706..708]: "//"
- │           └─ comment.line.double-slash.content.sd [708..721]: " todo]: check"
- ├─ Newline [721..722]: "\n"
- ├─ entity.choice.sd [722..753]
- │   ├─ punctuation.whitespace.optional.sd [722..726]: "    "
- │   ├─ keyword.operator.expression.list.sd [726..728]: "* "
- │   ├─ string.choice.sd [728..737]
- │   │   ├─ markup.raw.text.sd [728..732]: "Pick"
- │   │   ├─ markup.raw.space.sd [732..733]: " "
- │   │   ├─ markup.raw.punctuation.sd [733..734]: "["
- │   │   └─ markup.raw.text.sd [734..737]: "one"
- │   ├─ punctuation.whitespace.required.sd [737..738]: " "
- │   ├─ keyword.control.divert.mark.sd [738..740]: "->"
- │   ├─ keyword.control.divert.path.sd [740..745]
- │   │   ├─ punctuation.whitespace.optional.sd [740..741]: " "
- │   │   └─ keyword.control.divert.path.sd [741..745]
- │   │       └─ keyword.control.divert.path.sd [741..745]: "next"
- │   ├─ invalid.illegal.unknown-statement.sd [745..746]: "]"
- │   └─ invalid.illegal.unknown-statement.sd [746..753]: ": later"
- ├─ Newline [753..754]: "\n"
- ├─ entity.choice.sd [754..783]
- │   ├─ punctuation.whitespace.optional.sd [754..758]: "    "
- │   ├─ keyword.operator.expression.list.sd [758..760]: "* "
- │   ├─ string.choice.sd [760..765]
- │   │   ├─ markup.raw.text.sd [760..764]: "Pick"
- │   │   └─ markup.raw.space.sd [764..765]: " "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [765..766]: "["
- │   ├─ string.choice.sd [766..775]
- │   │   ├─ markup.raw.text.sd [766..769]: "one"
- │   │   └─ comment.line.sd [769..775]
- │   │       └─ entity.tag.sd [769..775]
- │   │           ├─ punctuation.whitespace.required.sd [769..770]: " "
- │   │           └─ comment.line.sd [770..775]
- │   │               └─ entity.tag.sd [770..775]
- │   │                   ├─ punctuation.definition.comment.sd [770..771]
- │   │                   │   └─ comment.line.sd [770..771]
- │   │                   │       └─ entity.tag.begin.sd [770..771]: "#"
- │   │                   └─ punctuation.definition.comment.content.sd [771..775]
- │   │                       └─ punctuation.definition.comment.content.sd [771..775]: " tag"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [775..776]: "]"
- │   └─ string.display.text.chunk.sd [776..783]
- │       ├─ markup.raw.punctuation.sd [776..777]: ":"
- │       ├─ markup.raw.space.sd [777..778]: " "
- │       └─ markup.raw.text.sd [778..783]: "later"
- ├─ Newline [783..784]: "\n"
- ├─ entity.choice.sd [784..811]
- │   ├─ punctuation.whitespace.optional.sd [784..788]: "    "
- │   ├─ keyword.operator.expression.list.sd [788..790]: "* "
- │   ├─ string.choice.sd [790..795]
- │   │   ├─ markup.raw.text.sd [790..794]: "Pick"
- │   │   └─ markup.raw.space.sd [794..795]: " "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [795..796]: "["
- │   ├─ string.choice.sd [796..803]
- │   │   ├─ markup.raw.text.sd [796..799]: "one"
- │   │   ├─ markup.raw.space.sd [799..800]: " "
- │   │   └─ meta.template.expression.luau [800..803]
- │   │       ├─ punctuation.definition.template-expression.begin.sd [800..801]: "{"
- │   │       ├─ meta.embedded.line.luau [801..802]
- │   │       │   └─ variable.other.readwrite.luau [801..802]: "x"
- │   │       └─ punctuation.definition.template-expression.end.sd [802..803]: "}"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [803..804]: "]"
- │   └─ string.display.text.chunk.sd [804..811]
- │       ├─ markup.raw.punctuation.sd [804..805]: ":"
- │       ├─ markup.raw.space.sd [805..806]: " "
- │       └─ markup.raw.text.sd [806..811]: "later"
- ├─ Newline [811..812]: "\n"
- ├─ entity.choice.sd [812..847]
- │   ├─ punctuation.whitespace.optional.sd [812..816]: "    "
- │   ├─ keyword.operator.expression.list.sd [816..818]: "* "
- │   ├─ entity.name.type.dialogue.character.name.sd [818..823]
- │   │   └─ markup.raw.text.sd [818..823]: "BUNNY"
- │   ├─ constant.character.escape.dialogue.character.position.sd [823..832]
- │   │   ├─ punctuation.whitespace.sd [823..824]: " "
- │   │   ├─ punctuation.definition.position.sd [824..825]: "["
- │   │   ├─ entity.name.label.dialogue.character.variant.sd [825..831]: "send-1"
- │   │   └─ punctuation.definition.position.sd [831..832]: "]"
- │   ├─ meta.template.expression.operator.colon.sd [832..833]: ":"
- │   ├─ punctuation.whitespace.required.sd [833..834]: " "
- │   └─ string.choice.sd [834..847]
- │       ├─ markup.raw.text.sd [834..838]: "Pick"
- │       ├─ markup.raw.space.sd [838..839]: " "
- │       ├─ markup.raw.text.sd [839..842]: "the"
- │       ├─ markup.raw.space.sd [842..843]: " "
- │       └─ markup.raw.text.sd [843..847]: "lock"
- ├─ Newline [847..848]: "\n"
- ├─ entity.choice.sd [848..879]
- │   ├─ punctuation.whitespace.optional.sd [848..852]: "    "
- │   ├─ keyword.operator.expression.list.sd [852..854]: "* "
- │   ├─ string.choice.sd [854..859]
- │   │   ├─ markup.raw.text.sd [854..858]: "Pick"
- │   │   └─ markup.raw.space.sd [858..859]: " "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [859..860]: "["
- │   ├─ string.choice.sd [860..872]
- │   │   ├─ meta.text.sd [860..868]
- │   │   │   ├─ keyword.operator.expression.begin.tag.sd [860..861]: "<"
- │   │   │   ├─ keyword.style.control.keyword.sd [861..865]: "wait"
- │   │   │   ├─ keyword.operator.assignment.sd [865..866]: "="
- │   │   │   ├─ meta.argument.sd [866..867]
- │   │   │   │   └─ constant.numeric.decimal.sd [866..867]: "1"
- │   │   │   └─ keyword.operator.expression.end.tag.sd [867..868]: ">"
- │   │   └─ markup.raw.text.sd [868..872]: "Wait"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [872..873]: "]"
- │   └─ string.display.text.chunk.sd [873..879]
- │       ├─ markup.raw.punctuation.sd [873..874]: ":"
- │       ├─ markup.raw.space.sd [874..875]: " "
- │       └─ markup.raw.text.sd [875..879]: "next"
- ├─ Newline [879..880]: "\n"
- ├─ entity.choice.sd [880..923]
- │   ├─ punctuation.whitespace.optional.sd [880..884]: "    "
- │   ├─ keyword.operator.expression.list.sd [884..886]: "* "
- │   ├─ string.choice.sd [886..892]
- │   │   ├─ markup.raw.text.sd [886..891]: "BUNNY"
- │   │   └─ markup.raw.space.sd [891..892]: " "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [892..893]: "["
- │   ├─ string.choice.sd [893..897]
- │   │   └─ markup.raw.text.sd [893..897]: "send"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [897..898]: "]"
- │   └─ string.display.text.chunk.sd [898..923]
- │       ├─ markup.raw.space.sd [898..899]: " "
- │       ├─ markup.raw.punctuation.sd [899..900]: "("
- │       ├─ markup.raw.text.sd [900..907]: "quietly"
- │       ├─ markup.raw.punctuation.sd [907..908]: ")"
- │       ├─ markup.raw.punctuation.sd [908..909]: ":"
- │       ├─ markup.raw.space.sd [909..910]: " "
- │       ├─ markup.raw.text.sd [910..914]: "Pick"
- │       ├─ markup.raw.space.sd [914..915]: " "
- │       ├─ markup.raw.text.sd [915..918]: "the"
- │       ├─ markup.raw.space.sd [918..919]: " "
- │       └─ markup.raw.text.sd [919..923]: "lock"
- ├─ Newline [923..924]: "\n"
- ├─ entity.choice.sd [924..955]
- │   ├─ punctuation.whitespace.optional.sd [924..928]: "    "
- │   ├─ keyword.operator.expression.list.sd [928..930]: "* "
- │   ├─ entity.name.type.dialogue.character.name.sd [930..935]
- │   │   └─ markup.raw.text.sd [930..935]: "BUNNY"
- │   ├─ constant.character.escape.dialogue.character.position.sd [935..941]
- │   │   ├─ punctuation.whitespace.sd [935..936]: " "
- │   │   ├─ punctuation.definition.position.sd [936..937]: "["
- │   │   ├─ punctuation.whitespace.extra.sd [937..938]: " "
- │   │   ├─ entity.name.label.dialogue.character.variant.sd [938..939]: "<"
- │   │   ├─ punctuation.whitespace.extra.sd [939..940]: " "
- │   │   └─ punctuation.definition.position.sd [940..941]: "]"
- │   ├─ meta.template.expression.operator.colon.sd [941..942]: ":"
- │   ├─ punctuation.whitespace.required.sd [942..943]: " "
- │   └─ string.choice.sd [943..955]
- │       ├─ markup.raw.punctuation.sd [943..944]: "."
- │       ├─ markup.raw.punctuation.sd [944..945]: "."
- │       ├─ markup.raw.text.sd [945..950]: "never"
- │       ├─ markup.raw.space.sd [950..951]: " "
- │       └─ markup.raw.text.sd [951..955]: "mind"
- ├─ Newline [955..956]: "\n"
- ├─ entity.choice.sd [956..989]
- │   ├─ punctuation.whitespace.optional.sd [956..960]: "    "
- │   ├─ keyword.operator.expression.list.sd [960..962]: "* "
- │   ├─ string.choice.sd [962..968]
- │   │   ├─ markup.raw.text.sd [962..967]: "BUNNY"
- │   │   └─ markup.raw.space.sd [967..968]: " "
- │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [968..969]: "["
- │   ├─ string.choice.sd [969..973]
- │   │   ├─ markup.raw.text.sd [969..970]: "a"
- │   │   ├─ constant.character.escape.sd [970..971]: "\\"
- │   │   ├─ markup.raw.text.sd [971..972]: "]"
- │   │   └─ markup.raw.text.sd [972..973]: "b"
- │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [973..974]: "]"
- │   └─ string.display.text.chunk.sd [974..989]
- │       ├─ markup.raw.punctuation.sd [974..975]: ":"
- │       ├─ markup.raw.space.sd [975..976]: " "
- │       ├─ markup.raw.text.sd [976..980]: "Pick"
- │       ├─ markup.raw.space.sd [980..981]: " "
- │       ├─ markup.raw.text.sd [981..984]: "the"
- │       ├─ markup.raw.space.sd [984..985]: " "
- │       └─ markup.raw.text.sd [985..989]: "lock"
- ├─ Newline [989..990]: "\n"
- ├─ entity.choice.sd [990..995]
- │   ├─ punctuation.whitespace.optional.sd [990..994]: "    "
- │   └─ keyword.operator.expression.list.sd [994..995]: "*"
- ├─ Newline [995..996]: "\n"
- ├─ entity.choice.sd [996..1022]
- │   ├─ punctuation.whitespace.optional.sd [996..1002]: "      "
- │   ├─ entity.name.type.dialogue.character.name.sd [1002..1007]
- │   │   └─ markup.raw.text.sd [1002..1007]: "BUNNY"
- │   ├─ meta.template.expression.operator.colon.sd [1007..1008]: ":"
- │   ├─ punctuation.whitespace.required.sd [1008..1009]: " "
- │   └─ string.choice.sd [1009..1022]
- │       ├─ markup.raw.text.sd [1009..1013]: "Pick"
- │       ├─ markup.raw.space.sd [1013..1014]: " "
- │       ├─ markup.raw.text.sd [1014..1017]: "the"
- │       ├─ markup.raw.space.sd [1017..1018]: " "
- │       └─ markup.raw.text.sd [1018..1022]: "lock"
- ├─ Newline [1022..1023]: "\n"
- ├─ punctuation.whitespace.optional.sd [1023..1025]: "  "
- ├─ keyword.control.end.luau [1025..1028]: "end"
- ├─ Newline [1028..1029]: "\n"
- ├─ keyword.control.end.luau [1029..1032]: "end"
- └─ Newline [1032..1033]: "\n"
+ │   ├─ keyword.control.label.luau [268..273]: "label"
+ │   ├─ punctuation.whitespace.required.sd [273..274]: " "
+ │   └─ keyword.control.section.sd [274..278]: "lock"
+ ├─ Newline [278..279]: "\n"
+ ├─ entity.choice.sd [279..300]
+ │   ├─ punctuation.whitespace.optional.sd [279..285]: "      "
+ │   ├─ entity.name.type.dialogue.character.name.sd [285..290]
+ │   │   └─ markup.raw.text.sd [285..290]: "BUNNY"
+ │   ├─ meta.template.expression.operator.colon.sd [290..291]: ":"
+ │   ├─ punctuation.whitespace.required.sd [291..292]: " "
+ │   └─ string.choice.sd [292..300]
+ │       └─ markup.raw.text.sd [292..300]: "Labelled"
+ ├─ Newline [300..301]: "\n"
+ ├─ entity.choice.sd [301..320]
+ │   ├─ punctuation.whitespace.optional.sd [301..305]: "    "
+ │   ├─ keyword.operator.expression.list.sd [305..307]: "* "
+ │   └─ string.choice.sd [307..320]
+ │       ├─ markup.raw.text.sd [307..311]: "Pick"
+ │       ├─ markup.raw.space.sd [311..312]: " "
+ │       ├─ markup.raw.text.sd [312..315]: "the"
+ │       ├─ markup.raw.space.sd [315..316]: " "
+ │       └─ markup.raw.text.sd [316..320]: "lock"
+ ├─ Newline [320..321]: "\n"
+ ├─ entity.choice.sd [321..340]
+ │   ├─ punctuation.whitespace.optional.sd [321..325]: "    "
+ │   ├─ keyword.operator.expression.list.sd [325..327]: "* "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [327..328]: "["
+ │   ├─ string.choice.sd [328..339]
+ │   │   ├─ markup.raw.text.sd [328..331]: "Say"
+ │   │   ├─ markup.raw.space.sd [331..332]: " "
+ │   │   └─ markup.raw.text.sd [332..339]: "nothing"
+ │   └─ punctuation.definition.template-expression.end.choice.suppression.sd [339..340]: "]"
+ ├─ Newline [340..341]: "\n"
+ ├─ entity.choice.sd [341..365]
+ │   ├─ punctuation.whitespace.optional.sd [341..345]: "    "
+ │   ├─ keyword.operator.expression.list.sd [345..347]: "* "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [347..348]: "["
+ │   ├─ string.choice.sd [348..352]
+ │   │   └─ markup.raw.text.sd [348..352]: "Wait"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [352..353]: "]"
+ │   └─ string.display.text.chunk.sd [353..365]
+ │       ├─ markup.raw.space.sd [353..354]: " "
+ │       ├─ markup.raw.text.sd [354..357]: "Let"
+ │       ├─ markup.raw.punctuation.sd [357..358]: "'"
+ │       ├─ markup.raw.text.sd [358..359]: "s"
+ │       ├─ markup.raw.space.sd [359..360]: " "
+ │       ├─ markup.raw.text.sd [360..364]: "wait"
+ │       └─ markup.raw.punctuation.sd [364..365]: "."
+ ├─ Newline [365..366]: "\n"
+ ├─ entity.choice.sd [366..394]
+ │   ├─ punctuation.whitespace.optional.sd [366..370]: "    "
+ │   ├─ keyword.operator.expression.list.sd [370..372]: "* "
+ │   ├─ entity.name.type.dialogue.character.name.sd [372..376]
+ │   │   └─ markup.raw.text.sd [372..376]: "Note"
+ │   ├─ meta.template.expression.operator.colon.sd [376..377]: ":"
+ │   ├─ punctuation.whitespace.required.sd [377..378]: " "
+ │   └─ string.choice.sd [378..394]
+ │       ├─ markup.raw.text.sd [378..381]: "the"
+ │       ├─ markup.raw.space.sd [381..382]: " "
+ │       ├─ markup.raw.text.sd [382..386]: "door"
+ │       ├─ markup.raw.space.sd [386..387]: " "
+ │       ├─ markup.raw.text.sd [387..389]: "is"
+ │       ├─ markup.raw.space.sd [389..390]: " "
+ │       └─ markup.raw.text.sd [390..394]: "open"
+ ├─ Newline [394..395]: "\n"
+ ├─ entity.choice.sd [395..424]
+ │   ├─ punctuation.whitespace.optional.sd [395..399]: "    "
+ │   ├─ keyword.operator.expression.list.sd [399..401]: "* "
+ │   └─ string.choice.sd [401..424]
+ │       ├─ markup.raw.text.sd [401..405]: "Note"
+ │       ├─ constant.character.escape.sd [405..406]: "\\"
+ │       ├─ markup.raw.text.sd [406..407]: ":"
+ │       ├─ markup.raw.space.sd [407..408]: " "
+ │       ├─ markup.raw.text.sd [408..411]: "the"
+ │       ├─ markup.raw.space.sd [411..412]: " "
+ │       ├─ markup.raw.text.sd [412..416]: "door"
+ │       ├─ markup.raw.space.sd [416..417]: " "
+ │       ├─ markup.raw.text.sd [417..419]: "is"
+ │       ├─ markup.raw.space.sd [419..420]: " "
+ │       └─ markup.raw.text.sd [420..424]: "open"
+ ├─ Newline [424..425]: "\n"
+ ├─ entity.choice.sd [425..444]
+ │   ├─ punctuation.whitespace.optional.sd [425..429]: "    "
+ │   ├─ keyword.operator.expression.list.sd [429..431]: "* "
+ │   └─ string.choice.sd [431..444]
+ │       ├─ markup.raw.text.sd [431..435]: "Meet"
+ │       ├─ markup.raw.space.sd [435..436]: " "
+ │       ├─ markup.raw.text.sd [436..438]: "at"
+ │       ├─ markup.raw.space.sd [438..439]: " "
+ │       ├─ markup.raw.text.sd [439..441]: "10"
+ │       ├─ markup.raw.punctuation.sd [441..442]: ":"
+ │       └─ markup.raw.text.sd [442..444]: "30"
+ ├─ Newline [444..445]: "\n"
+ ├─ entity.choice.sd [445..464]
+ │   ├─ punctuation.whitespace.optional.sd [445..449]: "    "
+ │   ├─ keyword.operator.expression.list.sd [449..451]: "* "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [451..452]: "["
+ │   ├─ string.choice.sd [452..456]
+ │   │   └─ markup.raw.text.sd [452..456]: "Wait"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [456..457]: "]"
+ │   └─ string.display.text.chunk.sd [457..464]
+ │       ├─ markup.raw.punctuation.sd [457..458]: ":"
+ │       ├─ markup.raw.space.sd [458..459]: " "
+ │       └─ markup.raw.text.sd [459..464]: "Hello"
+ ├─ Newline [464..465]: "\n"
+ ├─ entity.choice.sd [465..486]
+ │   ├─ punctuation.whitespace.optional.sd [465..469]: "    "
+ │   ├─ keyword.operator.expression.list.sd [469..471]: "* "
+ │   ├─ keyword.control.divert.mark.sd [471..473]: "->"
+ │   ├─ keyword.control.divert.path.sd [473..478]
+ │   │   ├─ punctuation.whitespace.optional.sd [473..474]: " "
+ │   │   └─ keyword.control.divert.path.sd [474..478]
+ │   │       └─ keyword.control.divert.path.sd [474..478]: "next"
+ │   ├─ punctuation.whitespace.sd [478..479]: " "
+ │   └─ invalid.illegal.unknown-statement.sd [479..486]: ": later"
+ ├─ Newline [486..487]: "\n"
+ ├─ entity.choice.sd [487..531]
+ │   ├─ punctuation.whitespace.optional.sd [487..491]: "    "
+ │   ├─ keyword.operator.expression.list.sd [491..493]: "* "
+ │   ├─ string.choice.sd [493..503]
+ │   │   ├─ markup.raw.text.sd [493..496]: "Ask"
+ │   │   ├─ markup.raw.space.sd [496..497]: " "
+ │   │   ├─ markup.raw.text.sd [497..502]: "about"
+ │   │   └─ markup.raw.space.sd [502..503]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [503..504]: "["
+ │   ├─ string.choice.sd [504..522]
+ │   │   ├─ markup.raw.text.sd [504..511]: "Chapter"
+ │   │   ├─ markup.raw.space.sd [511..512]: " "
+ │   │   ├─ markup.raw.text.sd [512..513]: "1"
+ │   │   ├─ markup.raw.punctuation.sd [513..514]: ":"
+ │   │   ├─ markup.raw.space.sd [514..515]: " "
+ │   │   ├─ markup.raw.text.sd [515..518]: "The"
+ │   │   ├─ markup.raw.space.sd [518..519]: " "
+ │   │   └─ markup.raw.text.sd [519..522]: "Key"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [522..523]: "]"
+ │   └─ string.display.text.chunk.sd [523..531]
+ │       ├─ markup.raw.space.sd [523..524]: " "
+ │       ├─ markup.raw.text.sd [524..527]: "the"
+ │       ├─ markup.raw.space.sd [527..528]: " "
+ │       └─ markup.raw.text.sd [528..531]: "key"
+ ├─ Newline [531..532]: "\n"
+ ├─ entity.choice.sd [532..564]
+ │   ├─ punctuation.whitespace.optional.sd [532..536]: "    "
+ │   ├─ keyword.operator.expression.list.sd [536..538]: "* "
+ │   └─ string.choice.sd [538..564]
+ │       ├─ markup.raw.text.sd [538..542]: "Pick"
+ │       ├─ markup.raw.space.sd [542..543]: " "
+ │       ├─ markup.raw.text.sd [543..546]: "the"
+ │       ├─ markup.raw.space.sd [546..547]: " "
+ │       ├─ markup.raw.text.sd [547..551]: "lock"
+ │       └─ comment.line.sd [551..564]
+ │           └─ entity.tag.sd [551..564]
+ │               ├─ punctuation.whitespace.required.sd [551..552]: " "
+ │               └─ comment.line.sd [552..564]
+ │                   └─ entity.tag.sd [552..564]
+ │                       ├─ punctuation.definition.comment.sd [552..553]
+ │                       │   └─ comment.line.sd [552..553]
+ │                       │       └─ entity.tag.begin.sd [552..553]: "#"
+ │                       └─ punctuation.definition.comment.content.sd [553..564]
+ │                           └─ punctuation.definition.comment.content.sd [553..564]: " sfx: click"
+ ├─ Newline [564..565]: "\n"
+ ├─ entity.choice.sd [565..606]
+ │   ├─ punctuation.whitespace.optional.sd [565..569]: "    "
+ │   ├─ keyword.operator.expression.list.sd [569..571]: "* "
+ │   ├─ string.choice.sd [571..584]
+ │   │   ├─ markup.raw.text.sd [571..575]: "Pick"
+ │   │   ├─ markup.raw.space.sd [575..576]: " "
+ │   │   ├─ markup.raw.text.sd [576..579]: "the"
+ │   │   ├─ markup.raw.space.sd [579..580]: " "
+ │   │   └─ markup.raw.text.sd [580..584]: "lock"
+ │   ├─ punctuation.whitespace.required.sd [584..585]: " "
+ │   ├─ keyword.control.divert.mark.sd [585..587]: "->"
+ │   ├─ keyword.control.divert.path.sd [587..592]
+ │   │   ├─ punctuation.whitespace.optional.sd [587..588]: " "
+ │   │   └─ keyword.control.divert.path.sd [588..592]
+ │   │       └─ keyword.control.divert.path.sd [588..592]: "next"
+ │   └─ comment.line.sd [592..606]
+ │       └─ entity.tag.sd [592..606]
+ │           ├─ punctuation.whitespace.required.sd [592..593]: " "
+ │           └─ comment.line.sd [593..606]
+ │               └─ entity.tag.sd [593..606]
+ │                   ├─ punctuation.definition.comment.sd [593..594]
+ │                   │   └─ comment.line.sd [593..594]
+ │                   │       └─ entity.tag.begin.sd [593..594]: "#"
+ │                   └─ punctuation.definition.comment.content.sd [594..606]
+ │                       └─ punctuation.definition.comment.content.sd [594..606]: " note: later"
+ ├─ Newline [606..607]: "\n"
+ ├─ entity.choice.sd [607..626]
+ │   ├─ punctuation.whitespace.optional.sd [607..611]: "    "
+ │   ├─ keyword.operator.expression.list.sd [611..613]: "* "
+ │   └─ string.choice.sd [613..626]
+ │       ├─ markup.raw.text.sd [613..615]: "Go"
+ │       ├─ markup.raw.space.sd [615..616]: " "
+ │       ├─ meta.text.sd [616..622]
+ │       │   ├─ keyword.operator.expression.begin.tag.sd [616..617]: "<"
+ │       │   ├─ keyword.style.control.keyword.sd [617..619]: "b:"
+ │       │   ├─ punctuation.whitespace.extra.sd [619..620]: " "
+ │       │   ├─ keyword.style.control.keyword.sd [620..621]: "x"
+ │       │   └─ keyword.operator.expression.end.tag.sd [621..622]: ">"
+ │       ├─ markup.raw.space.sd [622..623]: " "
+ │       └─ markup.raw.text.sd [623..626]: "now"
+ ├─ Newline [626..627]: "\n"
+ ├─ entity.choice.sd [627..668]
+ │   ├─ punctuation.whitespace.optional.sd [627..631]: "    "
+ │   ├─ keyword.operator.expression.list.sd [631..633]: "* "
+ │   └─ string.choice.sd [633..668]
+ │       ├─ meta.audio.sd [633..648]
+ │       │   ├─ keyword.operator.expression.begin.audio.sd [633..635]: "(("
+ │       │   ├─ keyword.control.asset.control.sd [635..639]: "play"
+ │       │   ├─ punctuation.whitespace.required.sd [639..640]: " "
+ │       │   ├─ entity.name.type.asset.target.sd [640..645]: "chime"
+ │       │   ├─ keyword.operator.expression.end.audio.sd [645..647]: "))"
+ │       │   └─ punctuation.whitespace.optional.sd [647..648]: " "
+ │       ├─ markup.raw.text.sd [648..653]: "BUNNY"
+ │       ├─ markup.raw.punctuation.sd [653..654]: ":"
+ │       ├─ markup.raw.space.sd [654..655]: " "
+ │       ├─ markup.raw.text.sd [655..659]: "Pick"
+ │       ├─ markup.raw.space.sd [659..660]: " "
+ │       ├─ markup.raw.text.sd [660..663]: "the"
+ │       ├─ markup.raw.space.sd [663..664]: " "
+ │       └─ markup.raw.text.sd [664..668]: "lock"
+ ├─ Newline [668..669]: "\n"
+ ├─ entity.choice.sd [669..699]
+ │   ├─ punctuation.whitespace.optional.sd [669..673]: "    "
+ │   ├─ keyword.operator.expression.list.sd [673..675]: "* "
+ │   ├─ entity.name.type.dialogue.character.name.sd [675..680]
+ │   │   └─ markup.raw.text.sd [675..680]: "BUNNY"
+ │   ├─ constant.character.escape.dialogue.character.position.sd [680..684]
+ │   │   ├─ punctuation.whitespace.sd [680..681]: " "
+ │   │   ├─ punctuation.definition.position.sd [681..682]: "["
+ │   │   ├─ entity.name.label.dialogue.character.variant.sd [682..683]: "<"
+ │   │   └─ punctuation.definition.position.sd [683..684]: "]"
+ │   ├─ meta.template.expression.operator.colon.sd [684..685]: ":"
+ │   ├─ punctuation.whitespace.required.sd [685..686]: " "
+ │   └─ string.choice.sd [686..699]
+ │       ├─ markup.raw.text.sd [686..690]: "Pick"
+ │       ├─ markup.raw.space.sd [690..691]: " "
+ │       ├─ markup.raw.text.sd [691..694]: "the"
+ │       ├─ markup.raw.space.sd [694..695]: " "
+ │       └─ markup.raw.text.sd [695..699]: "lock"
+ ├─ Newline [699..700]: "\n"
+ ├─ entity.choice.sd [700..731]
+ │   ├─ punctuation.whitespace.optional.sd [700..704]: "    "
+ │   ├─ keyword.operator.expression.list.sd [704..706]: "* "
+ │   └─ string.choice.sd [706..731]
+ │       ├─ markup.raw.text.sd [706..710]: "Pick"
+ │       ├─ markup.raw.space.sd [710..711]: " "
+ │       ├─ markup.raw.punctuation.sd [711..712]: "["
+ │       ├─ markup.raw.text.sd [712..715]: "one"
+ │       └─ comment.line.double-slash.sd [715..731]
+ │           ├─ punctuation.whitespace.optional.sd [715..716]: " "
+ │           ├─ punctuation.definition.comment.sd [716..718]: "//"
+ │           └─ comment.line.double-slash.content.sd [718..731]: " todo]: check"
+ ├─ Newline [731..732]: "\n"
+ ├─ entity.choice.sd [732..763]
+ │   ├─ punctuation.whitespace.optional.sd [732..736]: "    "
+ │   ├─ keyword.operator.expression.list.sd [736..738]: "* "
+ │   ├─ string.choice.sd [738..747]
+ │   │   ├─ markup.raw.text.sd [738..742]: "Pick"
+ │   │   ├─ markup.raw.space.sd [742..743]: " "
+ │   │   ├─ markup.raw.punctuation.sd [743..744]: "["
+ │   │   └─ markup.raw.text.sd [744..747]: "one"
+ │   ├─ punctuation.whitespace.required.sd [747..748]: " "
+ │   ├─ keyword.control.divert.mark.sd [748..750]: "->"
+ │   ├─ keyword.control.divert.path.sd [750..755]
+ │   │   ├─ punctuation.whitespace.optional.sd [750..751]: " "
+ │   │   └─ keyword.control.divert.path.sd [751..755]
+ │   │       └─ keyword.control.divert.path.sd [751..755]: "next"
+ │   ├─ invalid.illegal.unknown-statement.sd [755..756]: "]"
+ │   └─ invalid.illegal.unknown-statement.sd [756..763]: ": later"
+ ├─ Newline [763..764]: "\n"
+ ├─ entity.choice.sd [764..793]
+ │   ├─ punctuation.whitespace.optional.sd [764..768]: "    "
+ │   ├─ keyword.operator.expression.list.sd [768..770]: "* "
+ │   ├─ string.choice.sd [770..775]
+ │   │   ├─ markup.raw.text.sd [770..774]: "Pick"
+ │   │   └─ markup.raw.space.sd [774..775]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [775..776]: "["
+ │   ├─ string.choice.sd [776..785]
+ │   │   ├─ markup.raw.text.sd [776..779]: "one"
+ │   │   └─ comment.line.sd [779..785]
+ │   │       └─ entity.tag.sd [779..785]
+ │   │           ├─ punctuation.whitespace.required.sd [779..780]: " "
+ │   │           └─ comment.line.sd [780..785]
+ │   │               └─ entity.tag.sd [780..785]
+ │   │                   ├─ punctuation.definition.comment.sd [780..781]
+ │   │                   │   └─ comment.line.sd [780..781]
+ │   │                   │       └─ entity.tag.begin.sd [780..781]: "#"
+ │   │                   └─ punctuation.definition.comment.content.sd [781..785]
+ │   │                       └─ punctuation.definition.comment.content.sd [781..785]: " tag"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [785..786]: "]"
+ │   └─ string.display.text.chunk.sd [786..793]
+ │       ├─ markup.raw.punctuation.sd [786..787]: ":"
+ │       ├─ markup.raw.space.sd [787..788]: " "
+ │       └─ markup.raw.text.sd [788..793]: "later"
+ ├─ Newline [793..794]: "\n"
+ ├─ entity.choice.sd [794..821]
+ │   ├─ punctuation.whitespace.optional.sd [794..798]: "    "
+ │   ├─ keyword.operator.expression.list.sd [798..800]: "* "
+ │   ├─ string.choice.sd [800..805]
+ │   │   ├─ markup.raw.text.sd [800..804]: "Pick"
+ │   │   └─ markup.raw.space.sd [804..805]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [805..806]: "["
+ │   ├─ string.choice.sd [806..813]
+ │   │   ├─ markup.raw.text.sd [806..809]: "one"
+ │   │   ├─ markup.raw.space.sd [809..810]: " "
+ │   │   └─ meta.template.expression.luau [810..813]
+ │   │       ├─ punctuation.definition.template-expression.begin.sd [810..811]: "{"
+ │   │       ├─ meta.embedded.line.luau [811..812]
+ │   │       │   └─ variable.other.readwrite.luau [811..812]: "x"
+ │   │       └─ punctuation.definition.template-expression.end.sd [812..813]: "}"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [813..814]: "]"
+ │   └─ string.display.text.chunk.sd [814..821]
+ │       ├─ markup.raw.punctuation.sd [814..815]: ":"
+ │       ├─ markup.raw.space.sd [815..816]: " "
+ │       └─ markup.raw.text.sd [816..821]: "later"
+ ├─ Newline [821..822]: "\n"
+ ├─ entity.choice.sd [822..857]
+ │   ├─ punctuation.whitespace.optional.sd [822..826]: "    "
+ │   ├─ keyword.operator.expression.list.sd [826..828]: "* "
+ │   ├─ entity.name.type.dialogue.character.name.sd [828..833]
+ │   │   └─ markup.raw.text.sd [828..833]: "BUNNY"
+ │   ├─ constant.character.escape.dialogue.character.position.sd [833..842]
+ │   │   ├─ punctuation.whitespace.sd [833..834]: " "
+ │   │   ├─ punctuation.definition.position.sd [834..835]: "["
+ │   │   ├─ entity.name.label.dialogue.character.variant.sd [835..841]: "send-1"
+ │   │   └─ punctuation.definition.position.sd [841..842]: "]"
+ │   ├─ meta.template.expression.operator.colon.sd [842..843]: ":"
+ │   ├─ punctuation.whitespace.required.sd [843..844]: " "
+ │   └─ string.choice.sd [844..857]
+ │       ├─ markup.raw.text.sd [844..848]: "Pick"
+ │       ├─ markup.raw.space.sd [848..849]: " "
+ │       ├─ markup.raw.text.sd [849..852]: "the"
+ │       ├─ markup.raw.space.sd [852..853]: " "
+ │       └─ markup.raw.text.sd [853..857]: "lock"
+ ├─ Newline [857..858]: "\n"
+ ├─ entity.choice.sd [858..889]
+ │   ├─ punctuation.whitespace.optional.sd [858..862]: "    "
+ │   ├─ keyword.operator.expression.list.sd [862..864]: "* "
+ │   ├─ string.choice.sd [864..869]
+ │   │   ├─ markup.raw.text.sd [864..868]: "Pick"
+ │   │   └─ markup.raw.space.sd [868..869]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [869..870]: "["
+ │   ├─ string.choice.sd [870..882]
+ │   │   ├─ meta.text.sd [870..878]
+ │   │   │   ├─ keyword.operator.expression.begin.tag.sd [870..871]: "<"
+ │   │   │   ├─ keyword.style.control.keyword.sd [871..875]: "wait"
+ │   │   │   ├─ keyword.operator.assignment.sd [875..876]: "="
+ │   │   │   ├─ meta.argument.sd [876..877]
+ │   │   │   │   └─ constant.numeric.decimal.sd [876..877]: "1"
+ │   │   │   └─ keyword.operator.expression.end.tag.sd [877..878]: ">"
+ │   │   └─ markup.raw.text.sd [878..882]: "Wait"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [882..883]: "]"
+ │   └─ string.display.text.chunk.sd [883..889]
+ │       ├─ markup.raw.punctuation.sd [883..884]: ":"
+ │       ├─ markup.raw.space.sd [884..885]: " "
+ │       └─ markup.raw.text.sd [885..889]: "next"
+ ├─ Newline [889..890]: "\n"
+ ├─ entity.choice.sd [890..933]
+ │   ├─ punctuation.whitespace.optional.sd [890..894]: "    "
+ │   ├─ keyword.operator.expression.list.sd [894..896]: "* "
+ │   ├─ string.choice.sd [896..902]
+ │   │   ├─ markup.raw.text.sd [896..901]: "BUNNY"
+ │   │   └─ markup.raw.space.sd [901..902]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [902..903]: "["
+ │   ├─ string.choice.sd [903..907]
+ │   │   └─ markup.raw.text.sd [903..907]: "send"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [907..908]: "]"
+ │   └─ string.display.text.chunk.sd [908..933]
+ │       ├─ markup.raw.space.sd [908..909]: " "
+ │       ├─ markup.raw.punctuation.sd [909..910]: "("
+ │       ├─ markup.raw.text.sd [910..917]: "quietly"
+ │       ├─ markup.raw.punctuation.sd [917..918]: ")"
+ │       ├─ markup.raw.punctuation.sd [918..919]: ":"
+ │       ├─ markup.raw.space.sd [919..920]: " "
+ │       ├─ markup.raw.text.sd [920..924]: "Pick"
+ │       ├─ markup.raw.space.sd [924..925]: " "
+ │       ├─ markup.raw.text.sd [925..928]: "the"
+ │       ├─ markup.raw.space.sd [928..929]: " "
+ │       └─ markup.raw.text.sd [929..933]: "lock"
+ ├─ Newline [933..934]: "\n"
+ ├─ entity.choice.sd [934..965]
+ │   ├─ punctuation.whitespace.optional.sd [934..938]: "    "
+ │   ├─ keyword.operator.expression.list.sd [938..940]: "* "
+ │   ├─ entity.name.type.dialogue.character.name.sd [940..945]
+ │   │   └─ markup.raw.text.sd [940..945]: "BUNNY"
+ │   ├─ constant.character.escape.dialogue.character.position.sd [945..951]
+ │   │   ├─ punctuation.whitespace.sd [945..946]: " "
+ │   │   ├─ punctuation.definition.position.sd [946..947]: "["
+ │   │   ├─ punctuation.whitespace.extra.sd [947..948]: " "
+ │   │   ├─ entity.name.label.dialogue.character.variant.sd [948..949]: "<"
+ │   │   ├─ punctuation.whitespace.extra.sd [949..950]: " "
+ │   │   └─ punctuation.definition.position.sd [950..951]: "]"
+ │   ├─ meta.template.expression.operator.colon.sd [951..952]: ":"
+ │   ├─ punctuation.whitespace.required.sd [952..953]: " "
+ │   └─ string.choice.sd [953..965]
+ │       ├─ markup.raw.punctuation.sd [953..954]: "."
+ │       ├─ markup.raw.punctuation.sd [954..955]: "."
+ │       ├─ markup.raw.text.sd [955..960]: "never"
+ │       ├─ markup.raw.space.sd [960..961]: " "
+ │       └─ markup.raw.text.sd [961..965]: "mind"
+ ├─ Newline [965..966]: "\n"
+ ├─ entity.choice.sd [966..999]
+ │   ├─ punctuation.whitespace.optional.sd [966..970]: "    "
+ │   ├─ keyword.operator.expression.list.sd [970..972]: "* "
+ │   ├─ string.choice.sd [972..978]
+ │   │   ├─ markup.raw.text.sd [972..977]: "BUNNY"
+ │   │   └─ markup.raw.space.sd [977..978]: " "
+ │   ├─ punctuation.definition.template-expression.begin.choice.suppression.sd [978..979]: "["
+ │   ├─ string.choice.sd [979..983]
+ │   │   ├─ markup.raw.text.sd [979..980]: "a"
+ │   │   ├─ constant.character.escape.sd [980..981]: "\\"
+ │   │   ├─ markup.raw.text.sd [981..982]: "]"
+ │   │   └─ markup.raw.text.sd [982..983]: "b"
+ │   ├─ punctuation.definition.template-expression.end.choice.suppression.sd [983..984]: "]"
+ │   └─ string.display.text.chunk.sd [984..999]
+ │       ├─ markup.raw.punctuation.sd [984..985]: ":"
+ │       ├─ markup.raw.space.sd [985..986]: " "
+ │       ├─ markup.raw.text.sd [986..990]: "Pick"
+ │       ├─ markup.raw.space.sd [990..991]: " "
+ │       ├─ markup.raw.text.sd [991..994]: "the"
+ │       ├─ markup.raw.space.sd [994..995]: " "
+ │       └─ markup.raw.text.sd [995..999]: "lock"
+ ├─ Newline [999..1000]: "\n"
+ ├─ entity.choice.sd [1000..1005]
+ │   ├─ punctuation.whitespace.optional.sd [1000..1004]: "    "
+ │   └─ keyword.operator.expression.list.sd [1004..1005]: "*"
+ ├─ Newline [1005..1006]: "\n"
+ ├─ entity.choice.sd [1006..1032]
+ │   ├─ punctuation.whitespace.optional.sd [1006..1012]: "      "
+ │   ├─ entity.name.type.dialogue.character.name.sd [1012..1017]
+ │   │   └─ markup.raw.text.sd [1012..1017]: "BUNNY"
+ │   ├─ meta.template.expression.operator.colon.sd [1017..1018]: ":"
+ │   ├─ punctuation.whitespace.required.sd [1018..1019]: " "
+ │   └─ string.choice.sd [1019..1032]
+ │       ├─ markup.raw.text.sd [1019..1023]: "Pick"
+ │       ├─ markup.raw.space.sd [1023..1024]: " "
+ │       ├─ markup.raw.text.sd [1024..1027]: "the"
+ │       ├─ markup.raw.space.sd [1027..1028]: " "
+ │       └─ markup.raw.text.sd [1028..1032]: "lock"
+ ├─ Newline [1032..1033]: "\n"
+ ├─ punctuation.whitespace.optional.sd [1033..1035]: "  "
+ ├─ keyword.control.end.luau [1035..1038]: "end"
+ ├─ Newline [1038..1039]: "\n"
+ ├─ keyword.control.end.luau [1039..1042]: "end"
+ └─ Newline [1042..1043]: "\n"

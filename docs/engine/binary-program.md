@@ -296,7 +296,8 @@ choose
   end
   * Knock
     Nobody answers.
-then (hallway)
+then
+  label hallway
   You step back.
 end
 ```
@@ -325,11 +326,10 @@ B:    Visit #2
       Newline
       EnterBlock 1
       Jump T
-T:    Visit ACT_TWO.hallway
-      EnterBlock 2
+T:    EnterBlock 2
 ```
 
-The chunk exports `ACT_TWO.hallway` at `T`. A `Choice` holds its target in its 32-bit operand, so a `choose` of any size reaches its entry code, and it holds no symbol: the count a once-only choice reads is the symbol of the `Visit` its target opens with (`#1` and `#2` above are the two choices' anonymous symbols). Blocks 0 and 1 are the choices' bodies and block 2 is the `then` clause. Their statements are chunks of their own in the three sequences, so a plain line inside the clause does not depend on the choices before it, and a line after the `choose` block is the next entry of the parent sequence.
+A `Choice` holds its target in its 32-bit operand, so a `choose` of any size reaches its entry code, and it holds no symbol: the count a once-only choice reads is the symbol of the `Visit` its target opens with (`#1` and `#2` above are the two choices' anonymous symbols). Blocks 0 and 1 are the choices' bodies and block 2 is the `then` clause, whose first statement, the label, exports `ACT_TWO.hallway`. Their statements are chunks of their own in the three sequences, so a plain line inside the clause does not depend on the choices before it, and a line after the `choose` block is the next entry of the parent sequence.
 
 What the current weave computes as a fold over siblings falls out of the structure. A loose end is the end of a block: a choice's body ends, its owner resumes at `Jump T`, and with no `then` clause the owner's code ends and the parent sequence continues. A nested `choose` passes its loose ends to its ancestors the same way, by running out. A gather replaces no container, because a statement is never inside one. An `if` that gates a choice inside a `choose` block is a relative jump around that choice's code in the same chunk, and so is each arm's test in an alternator whose arms offer choices.
 

@@ -18,7 +18,8 @@ scene intro
       * Go
         Went.
       + Stay {trust > 1}
-    then (after)
+    then
+      label after
       -> intro
     end
   end

@@ -847,12 +847,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
 
   protected emitThenClause(gather: Gather): void {
     this.withRange(this.clauseRangeOf(gather), () => {
-      if (gather.name) {
-        this.recordResolution(gather.programResolutionKey);
-        const symbol = this.labelSymbol(gather);
-        this.exportHere(symbol);
-        this.emit(Op.Visit, symbol);
-      }
       this.emitWithBody(
         gather.content,
         choiceBodyOf.get(gather),

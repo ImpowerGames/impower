@@ -383,7 +383,7 @@ describe("a choice option that starts with a speaker cue (I-3327)", () => {
 
   test("a label comes before the cue", (context) => {
     const { menus, shown } = play(context, 
-      chooseScript(["* (lock) BUNNY [send]: Pick the lock"]),
+      chooseScript(["* label lock", "  BUNNY [send]: Pick the lock"]),
     );
     expect(menus).toEqual([["Pick the lock"]]);
     expect(shown[0]!.tables).toEqual([

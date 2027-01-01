@@ -108,6 +108,12 @@
       }
     },
     {
+      "beforeText": "^\\s*(?:[|].*?)?(?:[*+]\\s+)+label\\s+\\S+\\s*(?:\\/\\/.*)?$",
+      "action": {
+        "indent": "indent"
+      }
+    },
+    {
       "beforeText": "^\\s*([+]\\s+)+.*?$",
       "action": {
         "indent": "none"

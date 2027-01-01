@@ -2,7 +2,8 @@ scene main
   choose
     * Hi
     * Hey
-  then (greeting)
+  then
+    label greeting
     She nods.
   end
   done
