@@ -1,5 +1,5 @@
 import type { StoryCue } from "../../../display/storyParts";
-import { ChoiceStartEcho } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { ChoiceStartValueRead } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import {
@@ -130,7 +130,7 @@ export function displayText(body: ParsedObject[]): ParsedObject[] {
     obj instanceof PartObject ||
     obj instanceof Tag ||
     obj instanceof LegacyTag ||
-    obj instanceof ChoiceStartEcho
+    obj instanceof ChoiceStartValueRead
       ? [obj]
       : valueObjects(obj),
   );

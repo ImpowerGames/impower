@@ -367,11 +367,11 @@ describe("producers outside display statements", () => {
       `store x = 0\nscene start\n  choose\n    * Take # {{bump}}[ label] {x}\n      Taken.\n  end\n  done\nend\n\nfunction bump()\nx += 1\nreturn x\nend\n`,
       [
         ["", []],
-        ["Take 2\n", ["2"]],
+        ["Take 1\n", ["1"]],
         ["Taken.\n", []],
       ],
     );
-    expect(run[1]!.text).toBe("Take 2\n");
+    expect(run[1]!.text).toBe("Take 1\n");
     expect(run[1]!.tables).toHaveLength(1);
   });
 
@@ -380,11 +380,11 @@ describe("producers outside display statements", () => {
       `store x = 0\nscene start\n  choose\n    * {bump()} # {x}[ label] {bump()} # {x}\n      Taken.\n  end\n  done\nend\n\nfunction bump()\nx += 1\nreturn x\nend\n`,
       [
         ["", []],
-        ["2 3\n", ["2", "3"]],
+        ["1 2\n", ["1", "2"]],
         ["Taken.\n", []],
       ],
     );
-    expect(run[1]!.tags).toEqual(["2", "3"]);
+    expect(run[1]!.tags).toEqual(["1", "2"]);
   });
 
   test("a string constant holding private use characters compiles, and its value shows them as text", (context) => {
