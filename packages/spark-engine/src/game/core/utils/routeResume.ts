@@ -75,10 +75,9 @@ export const validAddressPrefixLength = (
   return steps.length;
 };
 
-const readsCountsOf = (
+const readCountsOrJump = (
   emitted: readonly number[],
   after: ProgramRoot,
-  searched: ReadonlySet<number>,
 ): boolean =>
   emitted.some((id) => {
     const at = after.position(id);
@@ -88,14 +87,7 @@ const readsCountsOf = (
     const { reads, jumps, unknown } = countReadsOf(
       at.sequence.arrays.chunks[at.entry]!,
     );
-    return (
-      jumps.length > 0 ||
-      unknown.length > 0 ||
-      reads.some(({ symbol }) => {
-        const chunk = after.definitionArrays.chunk[symbol] ?? -1;
-        return chunk < 0 || searched.has(chunk);
-      })
-    );
+    return reads.length > 0 || jumps.length > 0 || unknown.length > 0;
   });
 
 export const levelZeroHolds = (
@@ -117,7 +109,7 @@ export const levelZeroHolds = (
   }
   if (
     work.forkSitesSkipped > 0 &&
-    (readsCountsOf(chunks.emitted, after, work.chunks) ||
+    (readCountsOrJump(chunks.emitted, after) ||
       relocatesChunks(before, after))
   ) {
     return false;

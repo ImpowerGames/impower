@@ -290,6 +290,60 @@ describe("a route search after an earlier one's level zero", () => {
     ).toHaveLength(1);
   }, 120_000);
 
+  test("runs level zero again after an edit asks about a label an earlier pick passed over", () => {
+    const lines = [
+      "store flag = false",
+      "store total = 0",
+      "",
+      "scene start",
+      "  choose",
+      "    * First pick",
+      "      -> second_label",
+      "    * Second pick",
+      "      -> after_labels",
+      "  end",
+      "  label first_label",
+      "  label second_label",
+      "  & total = 0",
+      "  label after_labels",
+      "  choose",
+      "    * Go on",
+      "  end",
+      "  if flag then",
+      "    First target.",
+      "    Second target.",
+      "  end",
+      "end",
+      "",
+    ];
+    const compiler = configure(lines);
+    const game = gameOf(compile(compiler));
+    scrub(game, lines, "First target");
+
+    const line = lines.indexOf("    Second target.");
+    const asking = ["    if first_label == 0 then", "      Second target.", "    end"];
+    compiler.updateDocument({
+      textDocument: { uri: URI, version: 2 },
+      contentChanges: [
+        {
+          range: {
+            start: { line, character: 0 },
+            end: { line, character: lines[line]!.length },
+          },
+          text: asking.join("\n"),
+        },
+      ],
+    } as never);
+    const program = compile(compiler);
+    game.updateProgram(program);
+    const after = [...lines.slice(0, line), ...asking, ...lines.slice(line + 1)];
+    const searched = scrub(game, after, "Second target");
+    expect(searched).toEqual(fresh(program, after, "Second target"));
+    expect(
+      searched.decisions.filter((d) => d.kind === "condition" && d.departs),
+    ).toHaveLength(1);
+  }, 120_000);
+
   test("runs level zero again after an edit moves a line that asks about an earlier pick below its menu", () => {
     const asking = ["    if b > 0 then", "      Second target.", "    end"];
     const above = ["  if flag then", "    Never."];

@@ -185,6 +185,27 @@ describe("an earlier pick that something later asks about", () => {
     });
   }, 240_000);
 
+  test("is kept where a tunnel goes on to a branch in a variable", () => {
+    const lines = scene(
+      "  local held = -> asks",
+      "  -> sub(held) ->",
+      "  Done.",
+      "  branch sub(target)",
+      ...repeated(2, lettered).map((line) => "  " + line),
+      "    ->-> target",
+      "  end",
+      "  branch asks",
+      "    if b0 > 0 then",
+      "      Target.",
+      "    end",
+      "  end",
+    );
+    expect(search(lines, "Target.")).toMatchObject({
+      forced: 0,
+      picks: ["Pick b0", "Pick a1"],
+    });
+  }, 240_000);
+
   test("is kept where the story comes back to its menu", () => {
     const lines = scene(
       "  & n = n + 1",

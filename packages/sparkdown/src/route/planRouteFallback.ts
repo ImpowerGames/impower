@@ -201,7 +201,7 @@ const claimForkSite = (
   const key = `${site}|${stateKey}|${pendingOverrideSignature(
     node.overrides,
     search.vm.decisionCursors(),
-  )}${costKey(search, node)}`;
+  )}|${costKey(search, node)}`;
   if (search.budget.visited.has(key)) {
     lastSearchStats.forkSitesSkipped += 1;
     return false;

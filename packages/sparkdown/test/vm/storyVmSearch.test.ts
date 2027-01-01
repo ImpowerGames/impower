@@ -234,6 +234,40 @@ describe("the story VM's search operations over ProgramStory", () => {
     expect(first!(AHEAD)).not.toBe(second!(AHEAD));
   });
 
+  test("a digest of the counts ahead keeps a pick where a tunnel goes on to a place in a variable", () => {
+    const { vm } = vmOf(
+      script(
+        "scene start",
+        "  local dest = -> asks",
+        "  -> sub(dest) ->",
+        "  Done.",
+        "  branch sub(target)",
+        "    choose",
+        "      * (a) First",
+        "      * (b) Second",
+        "    end",
+        "    Settled.",
+        "    ->-> target",
+        "  end",
+        "  branch asks",
+        "    if b > 0 then",
+        "      Asked.",
+        "    end",
+        "  end",
+        "end",
+      ),
+    );
+    runToStop(vm);
+    const menu = vm.capture("keyframe");
+    const [first, second] = [0, 1].map((option) => {
+      vm.restore(menu);
+      vm.choose(option);
+      runToLine(vm, "Settled.");
+      return vm.snapshotDigest(vm.capture("delta"), AHEAD);
+    });
+    expect(first).not.toBe(second);
+  });
+
   test("a digest of the counts ahead follows a jump to another scene unless the run stays within one", () => {
     const [first, second] = picksOf(["  -> other"]);
     expect(first!(AHEAD)).toBe(second!(AHEAD));

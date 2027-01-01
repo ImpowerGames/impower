@@ -18,8 +18,12 @@ const heldBefore = (before: ProgramRoot, chunk: ProgramChunk): ChunkPosition[] =
 };
 
 export const relocatesChunks = (before: ProgramRoot, after: ProgramRoot): boolean => {
-  for (const { id, arrays } of after.sequences()) {
-    if (before.sequence(id)?.arrays === arrays) {
+  for (const { id, arrays, kind, flow } of after.sequences()) {
+    const was = before.sequence(id);
+    if (was && (was.kind !== kind || was.flow !== flow)) {
+      return true;
+    }
+    if (was?.arrays === arrays) {
       continue;
     }
     let last = -1;

@@ -123,6 +123,11 @@ const countReadsIn = (chunk: ProgramChunk): CountReads => {
       case Op.JumpVar:
         unknown.push(offset);
         break;
+      case Op.TunnelReturn:
+        if ((before !== Op.Sym && before !== Op.Const) || landings.has(offset)) {
+          unknown.push(offset);
+        }
+        break;
       case Op.EnterBlock:
         if (symbol < blockCount(chunk) && !enters.has(symbol)) {
           enters.set(symbol, offset);
