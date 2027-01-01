@@ -6,6 +6,7 @@ import {
   functionShapeOf,
   inlineExitOf,
   inlinedBodies,
+  loopExitOf,
   loopExitUnwind,
   loopOf,
   type LoopShape,
@@ -21,6 +22,7 @@ import type { FlowBase } from "../inkjs/compiler/Parser/ParsedHierarchy/Flow/Flo
 import { FunctionCall } from "../inkjs/compiler/Parser/ParsedHierarchy/FunctionCall";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Object";
+import { TunnelOnwards } from "../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { MultiVariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/MultiVariableAssignment";
 import type { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
@@ -29,6 +31,7 @@ import type { CompiledDirective, CompiledTag } from "../display/storyParts";
 import { displayTableFlag } from "./displayCallFlags";
 import { hash64 } from "./hash64";
 import { heldObjectsOf } from "./programFlows";
+import { openLineOf, resumeLineText, showOpenLine } from "./openLine";
 import { closureLayoutWords } from "./writtenOffsets";
 import { lineRowOf, placeOf, type LineRowPlace } from "./lineRow";
 import type {
@@ -749,6 +752,18 @@ export class BinaryProgramWriter implements ProgramEmitter {
           this.enterBlock(body);
         }
         i += objectsOfBody.length;
+        afterClick = false;
+        continue;
+      }
+      const line = leavesLine(obj) ? openLineOf(obj) : null;
+      if (line) {
+        showOpenLine(line, this);
+        this.emitObject(obj);
+        while (i + 1 < objects.length && leavesLine(objects[i + 1]!)) {
+          i += 1;
+          this.emitObject(objects[i]!);
+        }
+        resumeLineText(line, this);
         afterClick = false;
         continue;
       }
@@ -1505,6 +1520,9 @@ const isEndScope = (obj: ParsedObject): boolean =>
   obj instanceof Wrap && obj.marker.kind === "endScope";
 
 const isDivert = (obj: ParsedObject): boolean => obj instanceof Divert;
+
+const leavesLine = (obj: ParsedObject): boolean =>
+  obj instanceof TunnelOnwards || (obj instanceof Divert && !loopExitOf.has(obj));
 
 const isConditionalOf = (
   obj: ParsedObject | undefined,

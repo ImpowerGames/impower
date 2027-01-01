@@ -177,10 +177,11 @@ class DisplayCallReader {
       case Op.CallStd:
         if (text === "display") {
           this.result = this.displays(this.stack.at(-1));
-          return false;
+          return !this.result;
         }
         break;
     }
+    if (this.result !== undefined) return true;
     this.unknown = true;
     return false;
   }
