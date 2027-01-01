@@ -993,14 +993,20 @@ export interface SparkleSelectorReading {
   atRules: string[];
   afterCombinator: boolean;
   refused: boolean;
+  refusals: SelectorRefusal[];
 }
 
-export const readSparkleSelector = (selector: string, afterCombinator = false): SparkleSelectorReading => {
-  const writer = new SparkleSelectorWriter(selector, { breakpoints: {}, colorScheme: "attribute", afterCombinator });
+export type SparkleSelectorReadingOptions = Partial<Pick<SparkleSelectorOptions, "breakpoints" | "colorScheme" | "afterCombinator">>;
+
+export const readSparkleSelector = (
+  selector: string,
+  { breakpoints = {}, colorScheme = "attribute", afterCombinator = false }: SparkleSelectorReadingOptions = {},
+): SparkleSelectorReading => {
+  const writer = new SparkleSelectorWriter(selector, { breakpoints, colorScheme, afterCombinator });
   const written = writer.write();
   const after = afterCombinator || writer.leftFirstCompound;
   return writer.refusals.length > 0
-    ? { items: [], gameWideStates: [], presenceStates: [], atRules: [], afterCombinator: after, refused: true }
+    ? { items: [], gameWideStates: [], presenceStates: [], atRules: [], afterCombinator: after, refused: true, refusals: writer.refusals }
     : {
         items: splitTopLevelCommas(written),
         gameWideStates: writer.gameWideStates,
@@ -1008,6 +1014,7 @@ export const readSparkleSelector = (selector: string, afterCombinator = false): 
         atRules: writer.atRules,
         afterCombinator: after,
         refused: false,
+        refusals: [],
       };
 };
 

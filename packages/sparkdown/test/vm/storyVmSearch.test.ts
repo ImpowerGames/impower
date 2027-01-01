@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 import { plainText } from "../../src/display/storyParts";
+import type { Vm } from "../../src/vm/Vm";
+import type { DigestOptions } from "../../src/vm/VmSearch";
 
 const STORY = script(
   "store open = true",
@@ -165,5 +167,110 @@ describe("the story VM's search operations over ProgramStory", () => {
     vm.setGlobal("n", -0);
     const negative = vm.capture("delta");
     expect(vm.snapshotDigest(zero)).not.toBe(vm.snapshotDigest(negative));
+  });
+
+  const runToLine = (vm: Vm, line: string) => {
+    let { stop } = vm.run();
+    while (stop.kind !== "beat" || plainText(stop.beat.parts).trim() !== line) {
+      expect(["choices", "ended", "faulted"]).not.toContain(stop.kind);
+      stop = vm.run().stop;
+    }
+  };
+
+  const picksOf = (after: readonly string[], captures = 0) => {
+    const { vm } = vmOf(
+      script(
+        "store n = 0",
+        "scene start",
+        "  choose",
+        "    * (a) First",
+        "    * (b) Second",
+        "  end",
+        "  Settled.",
+        ...after,
+        "end",
+        "scene other",
+        "  -> start",
+        "end",
+      ),
+    );
+    runToStop(vm);
+    const menu = vm.capture("keyframe");
+    return [0, 1].map((option) => {
+      vm.restore(menu);
+      vm.choose(option);
+      runToLine(vm, "Settled.");
+      for (let i = 0; i < captures * option; i += 1) {
+        vm.snapshotDigest(vm.capture("delta"));
+      }
+      const taken = vm.capture("delta");
+      return (options?: DigestOptions) => vm.snapshotDigest(taken, options);
+    });
+  };
+  const AHEAD: DigestOptions = { counts: "ahead", within: "start" };
+
+  test.each([
+    ["nothing more", ["  Done."]],
+    ["another menu", ["  choose", "    * Go", "  end"]],
+    ["a jump to another scene", ["  -> other"]],
+  ])("a digest of the counts ahead leaves out a pick before %s", (_, after) => {
+    const [first, second] = picksOf(after);
+    expect(first!()).not.toBe(second!());
+    expect(first!(AHEAD)).toBe(second!(AHEAD));
+  });
+
+  test("a digest of the counts ahead is equal however many snapshots lie between", () => {
+    const [first, second] = picksOf(["  Done."], 150);
+    expect(first!()).not.toBe(second!());
+    expect(first!(AHEAD)).toBe(second!(AHEAD));
+  });
+
+  test.each([
+    ["a line that shows its count", ["  Count {b}."]],
+    ["a condition on its count", ["  if b > 0 then", "    Asked.", "  end"]],
+    ["a jump back to its menu", ["  if n > 0 then", "    -> start", "  end"]],
+  ])("a digest of the counts ahead keeps a pick before %s", (_, after) => {
+    const [first, second] = picksOf(after);
+    expect(first!(AHEAD)).not.toBe(second!(AHEAD));
+  });
+
+  test("a digest of the counts ahead keeps a pick where a tunnel goes on to a place in a variable", () => {
+    const { vm } = vmOf(
+      script(
+        "scene start",
+        "  local dest = -> asks",
+        "  -> sub(dest) ->",
+        "  Done.",
+        "  branch sub(target)",
+        "    choose",
+        "      * (a) First",
+        "      * (b) Second",
+        "    end",
+        "    Settled.",
+        "    ->-> target",
+        "  end",
+        "  branch asks",
+        "    if b > 0 then",
+        "      Asked.",
+        "    end",
+        "  end",
+        "end",
+      ),
+    );
+    runToStop(vm);
+    const menu = vm.capture("keyframe");
+    const [first, second] = [0, 1].map((option) => {
+      vm.restore(menu);
+      vm.choose(option);
+      runToLine(vm, "Settled.");
+      return vm.snapshotDigest(vm.capture("delta"), AHEAD);
+    });
+    expect(first).not.toBe(second);
+  });
+
+  test("a digest of the counts ahead follows a jump to another scene unless the run stays within one", () => {
+    const [first, second] = picksOf(["  -> other"]);
+    expect(first!(AHEAD)).toBe(second!(AHEAD));
+    expect(first!({ counts: "ahead" })).not.toBe(second!({ counts: "ahead" }));
   });
 });
