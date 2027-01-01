@@ -5,7 +5,6 @@ import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from ".
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
-import { clearMarkOf } from "./streamProps";
 import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
@@ -173,13 +172,10 @@ export const isEmptyContent = (node: BodyNode): boolean =>
   !node.children.length &&
   Object.keys(node.props).length === 0;
 
-const writesContent = ({ tag, content }: ElementNode): boolean =>
+export const writesContent = ({ tag, content }: ElementNode): boolean =>
   PICTURE_TAGS.has(tag)
     ? Boolean(content?.length)
     : (content ?? []).some((part) => part.kind === "literal" && part.text !== "");
-
-const waitsForContent = (node: ElementNode): boolean =>
-  clearMarkOf(node) !== false || node.children.some(isEmptyContent);
 
 export interface ImageHolderEntry {
   words: string[];
@@ -191,9 +187,6 @@ export interface ImageHolderEntry {
   branch: boolean;
   inline?: "shows" | "none";
   kind?: string;
-  written: boolean;
-  waits: boolean;
-  node?: ElementNode;
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -263,8 +256,6 @@ const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry)
   holds: false,
   root: `layouts:${layout}`,
   branch,
-  written: false,
-  waits: false,
 });
 
 export const imageHoldersIn = (
@@ -327,9 +318,6 @@ export const imageHoldersIn = (
             branch: inBranch,
             ...(inline ? { inline } : {}),
             ...(kind ? { kind } : {}),
-            written: writesContent(node),
-            waits: waitsForContent(node),
-            node,
           };
           holders.push(entry);
           siblings.push(entry);

@@ -2,9 +2,9 @@ import {
   ALWAYS_OPEN_LAYOUTS,
   clearMarkOf,
   CONTENT_TAGS,
-  isEmptyContent,
   kindOf,
   matchesSelector,
+  writesContent,
   type ImageHolderEntry,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
@@ -16,7 +16,7 @@ import { isPagePlace } from "../types/PageState";
 import type { TextState } from "../types/TextState";
 import type { LiveClears } from "./liveClears";
 import { pageNames } from "./pageNames";
-import { reachedPictures } from "./pictureSequence";
+import { onlyAnimates, reachedPictures } from "./pictureSequence";
 import { holdsWords } from "./streamTemplate";
 
 interface DrawnPlace {
@@ -43,41 +43,6 @@ export const mountedEntries = (state: UIState, holders: readonly ImageHolderEntr
   const paths = [...ALWAYS_OPEN_LAYOUTS.map((name) => [name]), ...(state.layout ?? []).map(({ path }) => path)];
   const open = new Set(paths.flatMap((path) => path.map((_, index) => pathKey(path.slice(0, index + 1)))));
   return holders.filter((entry, index) => !entry.branch && open.has(keys[index]!));
-};
-
-const nodesOf = (entry: ImageHolderEntry): ElementNode[] => withParents(entry).flatMap(({ node }) => node ?? []);
-
-const drawnNodesOf = ({ place: { node }, around }: DrawnPlace): ElementNode[] => [
-  ...(node ? [node] : []),
-  ...(around ? drawnNodesOf(around) : []),
-];
-
-const draws = (one: DrawnPlace, entry: ImageHolderEntry): boolean => {
-  if (one.place.node !== entry.node || pathKey(one.layouts) !== layoutKeyOf(entry)) {
-    return false;
-  }
-  const nodes = nodesOf(entry);
-  const drawn = drawnNodesOf(one);
-  return nodes.length === drawn.length && nodes.every((node, index) => node === drawn[index]);
-};
-
-const waitingNodes = new WeakMap<readonly ImageHolderEntry[], ReadonlySet<ElementNode>>();
-
-const hasSlot = (node: ElementNode): boolean => node.children.some(isEmptyContent);
-
-export const waitingIn = (holders: readonly ImageHolderEntry[]): ReadonlySet<ElementNode> => {
-  const known = waitingNodes.get(holders);
-  if (known) {
-    return known;
-  }
-  const placed = holders.flatMap(({ root, words, node }) => (node ? [{ root, name: words.join(" "), node }] : []));
-  const inComponents = new Set(placed.flatMap(({ root, node }) => (root.startsWith("components:") ? [node] : [])));
-  const slots = [...new Set(placed.flatMap(({ name, node }) => (hasSlot(node) && !inComponents.has(node) ? [name] : [])))];
-  const waiting = new Set(
-    placed.flatMap(({ name, node }) => (clearMarkOf(node) !== false || (hasSlot(node) && slots.some((slot) => matchesSelector(name, slot))) ? [node] : [])),
-  );
-  waitingNodes.set(holders, waiting);
-  return waiting;
 };
 
 const withChildren = (
@@ -178,21 +143,10 @@ const filledByText = (state: UIState, drawn: readonly DrawnPlace[], isIn: IsIn):
   });
 };
 
-export interface DrawnContent {
-  readonly names: readonly string[];
-  hides(entry: ImageHolderEntry): boolean;
-}
+export type DrawnReads = Pick<LiveClears, "drawnTree" | "placeKeys" | "waits">;
 
-export const drawnContent = (
-  state: UIState,
-  clears: Pick<LiveClears, "drawnTree" | "placeKeys">,
-  holders: readonly ImageHolderEntry[],
-  styled: ReadonlySet<string>,
-): DrawnContent => {
+export const contentNames = (state: UIState, clears: DrawnReads, styled: ReadonlySet<string>): string[] => {
   const onPage = pageNames(state.page);
-  if (onPage.length === 0 && !state.image && !Object.values(state.text ?? {}).some((written) => written?.length)) {
-    return { names: [], hides: () => false };
-  }
   const drawn = withChildren(clears.drawnTree(state.layout ?? []));
   const keys = clears.placeKeys(drawn.map(({ place }) => place));
   const isIn: IsIn = ({ place }, cleared) => Boolean(cleared?.length && keys.get(place)?.some((key) => cleared.includes(key)));
@@ -207,24 +161,23 @@ export const drawnContent = (
   const { hidden } = reachedPictures(state.image, (target) => pictured(target).flatMap(picturesIn));
   const page = onPage.length > 0 ? drawn.find(({ place: { name = "" }, layouts }) => isPagePlace(layouts.at(-1) ?? "", name)) : undefined;
   const texts = filledByText(state, drawn, isIn);
-  const filled = new Set([...texts, ...Object.keys(state.image ?? {}).flatMap(pictured)]);
-  const waiting = waitingIn(holders);
+  const filled = new Set([
+    ...texts,
+    ...Object.entries(state.image ?? {}).flatMap(([target, events]) => (onlyAnimates(events) ? [] : pictured(target))),
+  ]);
+  const cleared = [...(state.pictureCleared ?? []), ...Object.keys(state.textCleared ?? {})];
+  const waits = (one: DrawnPlace): boolean => clears.waits(one.place) || (one.place.node !== undefined && clearMarkOf(one.place.node) === "live" && isIn(one, cleared));
+  const isStyled = (node: ElementNode, layout: string | undefined): boolean =>
+    [node.tag, kindOf(node, layout)].some((name) => name !== undefined && styled.has(name));
   const isOpen = (one: DrawnPlace): boolean => {
-    const { place: { node }, around } = one;
-    return (!node || !waiting.has(node) || filled.has(one) || styled.has(node.tag)) && (!around || isOpen(around));
+    const { place: { node }, around, layouts } = one;
+    return (!node || !waits(one) || filled.has(one) || isStyled(node, layouts.at(-1))) && (!around || isOpen(around));
   };
-  return {
-    names: [
-      ...texts.filter(isOpen).flatMap((one) => withContent("text", one)),
-      ...[...reachedPictures(state.image, pictured).shown].filter(isOpen).flatMap((one) => withContent("image", one)),
-      ...(page ? [...onPage, ...namesOf(page)] : []),
-    ],
-    hides: (entry) => {
-      if (hidden.size === 0 || !holds(entry.node, "image")) {
-        return false;
-      }
-      const places = drawn.filter((one) => draws(one, entry));
-      return places.length > 0 && places.every((one) => hidden.has(one));
-    },
-  };
+  const written = drawn.filter((one) => one.place.node && writesContent(one.place.node) && !hidden.has(one));
+  return [
+    ...texts.filter(isOpen).flatMap((one) => withContent("text", one)),
+    ...[...reachedPictures(state.image, pictured).shown].filter(isOpen).flatMap((one) => withContent("image", one)),
+    ...written.filter(isOpen).flatMap(namesOf),
+    ...(page ? [...onPage, ...namesOf(page)] : []),
+  ];
 };

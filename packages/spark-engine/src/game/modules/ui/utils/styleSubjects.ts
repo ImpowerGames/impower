@@ -10,8 +10,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import type { LiveClears } from "./liveClears";
-import { drawnContent, mountedEntries, waitingIn, withParents } from "./placedEntries";
+import { contentNames, mountedEntries, withParents, type DrawnReads } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -57,11 +56,6 @@ export const styleConditionTruth = (
   return truth;
 };
 
-const targetElementName = (target: string): string => {
-  const word = target.split(" ")[0] ?? target;
-  return word.split("#")[0] ?? word;
-};
-
 export const targetIndex = (target: string): number | undefined => {
   const index = target.includes("#") ? Number(target.split("#")[1]) : NaN;
   return Number.isInteger(index) ? index : undefined;
@@ -75,40 +69,15 @@ const showsStylePicture = (entry: ImageHolderEntry, always: readonly StyleImageS
   (entry.inline === "shows" ||
     (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))));
 
-const showsWrittenContent = (
-  entry: ImageHolderEntry,
-  filled: ReadonlySet<string>,
-  waiting: ReturnType<typeof waitingIn>,
-): boolean =>
-  entry.written &&
-  withParents(entry).every(({ node, words, kind }) => !node || !waiting.has(node) || [...words, kind].some((name) => name && filled.has(name)));
-
 export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
-  clears: Pick<LiveClears, "drawnTree" | "placeKeys">,
+  clears: DrawnReads,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
   const mounted = mountedEntries(state, holders);
   const always = subjects.filter(({ conditions }) => conditions.always);
   const styled = new Set(elementNames(mounted.filter((entry) => showsStylePicture(entry, always))));
-  const content = drawnContent(state, clears, holders, styled);
-  const names = new Set<string>([...layouts, ...styled, ...content.names]);
-  const filled = new Set<string>(styled);
-  for (const [target, written] of Object.entries(state.text ?? {})) {
-    if (written?.some((text) => text.text)) {
-      filled.add(targetElementName(target));
-    }
-  }
-  for (const [target, events] of Object.entries(state.image ?? {})) {
-    if (events?.some((event) => event.assets?.length)) {
-      filled.add(targetElementName(target));
-    }
-  }
-  const waiting = waitingIn(holders);
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled, waiting) && !content.hides(entry)))) {
-    names.add(name);
-  }
-  return names;
+  return new Set([...layouts, ...styled, ...contentNames(state, clears, styled)]);
 };

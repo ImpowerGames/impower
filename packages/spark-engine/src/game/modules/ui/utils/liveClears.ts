@@ -245,6 +245,15 @@ export class LiveClears {
     return new Map(placed.map((place, index) => [place, entriesOf(drawn[index]!)]));
   }
 
+  waits({ name, path }: ElementPlace): boolean {
+    const catalog = this._reads.catalog();
+    return (
+      path !== undefined &&
+      (catalog.isMarked(path) ||
+        (catalog.isSlotPath(path) && [...catalog.contentSlots].some((slot) => name !== undefined && covers(name, slot))))
+    );
+  }
+
   protected drawnElements(places: readonly ElementPlace[]): DrawnElement[] {
     return numbered(places.map(({ path = "", pass = "" }) => ({ key: path, pass: this.places.get(path) ? pass : "" })));
   }

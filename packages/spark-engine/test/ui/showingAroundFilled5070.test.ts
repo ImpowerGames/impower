@@ -324,8 +324,23 @@ ${scene("[[open a to inner]] One.")}`);
     ["a picture for one line", hud(wrapped("outer #clear", "image")), [OPEN, "[[show emblem NIGHT]] [[show outer NIGHT]] Two.", "Three.", "[[show outer NIGHT]] Four."], [[], ["emblem", "outer"], [], ["emblem", "outer"]]],
     ["a text for one line", hud(wrapped("outer #clear", "text")), [...SHOWN, "@outer: Four.", "Five."], [...NEVER, ["emblem", "outer"], []]],
     ["a picture that a line hides again", hud(wrapped("outer", "image")), [...SHOWN, "[[show outer NIGHT]] Four.", "[[hide outer]] Five."], [...NEVER, ["emblem", "outer"], ["emblem", "outer"]]],
+    ["a slot that a line only animates", hud(wrapped("outer", "image")), [OPEN, "[[show emblem NIGHT]] [[animate outer with bounce]] Two."], [[], []]],
+    ["a slot that a line hides before it is filled", hud(wrapped("outer", "image")), [OPEN, "[[show emblem NIGHT]] [[hide outer]] Two.", "Three."], [[], ["emblem", "outer"], ["emblem", "outer"]]],
+    ["a `#clear` that is off, and no slot", `store on = false\n${hud("outer #clear={on} { emblem { image } }")}`, [...SHOWN, "& on = true\n  Four.", "[[show emblem NIGHT]] Five."], [[], ["emblem", "outer"], ["emblem", "outer"], [], []]],
+    ["a `#clear` that is on, and no slot", `store on = true\n${hud("outer #clear={on} { emblem { image } }")}`, [...SHOWN, "& on = false\n  Four."], [[], [], [], []]],
     ["a picture in the other of two", hud(`left {\n  ${wrapped("outer", "image")}\n  }\n  right { outer { image } }`), [OPEN, "[[show emblem NIGHT]] [[show outer#1 NIGHT]] Two."], [[], ["outer", "right"]]],
   ])("a filled element inside one that waits for content: %s", async (_, layouts, lines, names) => {
+    expect(own(await read(layouts, lines))).toEqual(names);
+  });
+
+  test.each<[string, string, string[], string[][]]>([
+    ["one of two", hud('left {\n    outer {\n      image\n      emblem { image "NIGHT" }\n    }\n  }\n  right { outer { image } }'), [OPEN, "[[show outer#1 NIGHT]] Two.", "[[show outer#0 NIGHT]] Three."], [[], ["outer", "right"], ["emblem", "outer", "left", "right"]]],
+    ["for one line", hud('outer #clear {\n    image\n    emblem { text "Hi" }\n  }'), [OPEN, "[[show outer NIGHT]] Two.", "Three."], [[], ["emblem", "outer"], []]],
+    ["by an animation only", hud('outer {\n    image\n    emblem { image "NIGHT" }\n  }'), [OPEN, "[[animate outer with bounce]] Two."], [[], []]],
+    ["under a `#clear` that is off", `store off = false\n${hud('outer #clear={off} { emblem { image "NIGHT" } }')}`, [OPEN, "Two."], [["emblem", "outer"], ["emblem", "outer"]]],
+    ["under a `#clear` that is on", `store on = true\n${hud('outer #clear={on} { emblem { image "NIGHT" } }')}`, [OPEN, "Two."], [[], []]],
+    ["inside an `if`", `store on = false\n${hud('if on then\n  outer {\n    image\n    emblem { image "NIGHT" }\n  }\n  end')}`, [OPEN, "[[show outer NIGHT]] Two.", "& on = true\n  Three."], [[], [], ["emblem", "outer"]]],
+  ])("content that a layout writes in an element that waits, filled %s", async (_, layouts, lines, names) => {
     expect(own(await read(layouts, lines))).toEqual(names);
   });
 
