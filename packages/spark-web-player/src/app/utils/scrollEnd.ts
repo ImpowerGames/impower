@@ -1,5 +1,10 @@
 const NEWEST = 2;
 
+interface Reach {
+  laid: number;
+  drawn: number;
+}
+
 const laidTop = (node: HTMLElement, within: HTMLElement): number => {
   let top = node.offsetTop;
   let at = node.offsetParent as HTMLElement | null;
@@ -10,10 +15,12 @@ const laidTop = (node: HTMLElement, within: HTMLElement): number => {
   return at === within ? top : top - within.offsetTop - within.clientTop;
 };
 
-const boxesIn = (node: HTMLElement, passes: (child: Element) => boolean): HTMLElement[] =>
-  Array.from(node.children as HTMLCollectionOf<HTMLElement>)
-    .filter((child) => "offsetTop" in child && !passes(child))
-    .flatMap((child) => (child.childElementCount > 0 && child.getClientRects().length === 0 ? boxesIn(child, passes) : [child]));
+const hasOffsets = (node: Node): node is HTMLElement => "offsetTop" in node;
+
+const holdsOwnContent = (node: HTMLElement): boolean =>
+  Array.from(node.childNodes).some((child) =>
+    child.nodeType === child.TEXT_NODE ? Boolean(child.nodeValue?.trim()) : child.nodeType === child.ELEMENT_NODE && !hasOffsets(child),
+  );
 
 export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], passes: (child: Element) => boolean): number => {
   const end = el.scrollHeight - el.clientHeight;
@@ -21,38 +28,44 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
   if (!view || end <= 0) {
     return end;
   }
-  const frame = el.getBoundingClientRect();
-  const scale = el.offsetHeight > 0 && frame.height > 0 ? frame.height / el.offsetHeight : 1;
-  const laid = (node: HTMLElement) => laidTop(node, el) + node.offsetHeight;
-  const marginOf = (node: HTMLElement) => Number.parseFloat(view.getComputedStyle(node).marginBottom) || 0;
+  const scrolls = (node: HTMLElement) => {
+    const { display, position } = view.getComputedStyle(node);
+    return display !== "none" && position !== "fixed" && (position !== "absolute" || el.contains(node.offsetParent));
+  };
+  const childrenOf = (node: HTMLElement) => Array.from(node.children).filter((child): child is HTMLElement => hasOffsets(child) && !passes(child));
+  const boxesIn = (node: HTMLElement): HTMLElement[] =>
+    childrenOf(node)
+      .filter(scrolls)
+      .flatMap((child) => (view.getComputedStyle(child).display === "contents" ? boxesIn(child) : [child]));
   const padding = Number.parseFloat(view.getComputedStyle(el).paddingBottom) || 0;
-  const children = boxesIn(el, passes);
-  const newest = [...entries.slice(-NEWEST), ...children.slice(-NEWEST)];
-  if (newest.some((node) => laid(node) + marginOf(node) + padding >= el.scrollHeight - 1)) {
+  const laid = (node: HTMLElement) => laidTop(node, el) + node.offsetHeight;
+  const laidWithRoom = (node: HTMLElement) => laid(node) + (Number.parseFloat(view.getComputedStyle(node).marginBottom) || 0) + padding;
+  const newest = [...entries.slice(-NEWEST), ...childrenOf(el).slice(-NEWEST)];
+  if (newest.some((node) => scrolls(node) && laidWithRoom(node) >= el.scrollHeight - 1)) {
     return end;
   }
-  const reachOf = (node: HTMLElement): { laid: number; drawn: number } => {
-    const reach = {
+  const frame = el.getBoundingClientRect();
+  const scale = el.offsetHeight > 0 && frame.height > 0 ? frame.height / el.offsetHeight : 1;
+  const reachOf = (node: HTMLElement): Reach => {
+    const own = {
       laid: laid(node),
       drawn: (node.getBoundingClientRect().bottom - frame.top) / scale - el.clientTop + el.scrollTop,
     };
-    if (node.scrollHeight <= node.clientHeight || node.clientHeight === 0 || view.getComputedStyle(node).overflowY !== "visible") {
-      return reach;
+    if (node.scrollHeight <= node.clientHeight || view.getComputedStyle(node).overflowY !== "visible") {
+      return own;
     }
-    if (node.childElementCount === 0) {
-      const spilled = Math.max(0, node.clientTop + node.scrollHeight - node.offsetHeight);
-      return { laid: reach.laid + spilled, drawn: reach.drawn + spilled };
+    const reaches = [own, ...boxesIn(node).map(reachOf)];
+    const spilled = node.clientTop + node.scrollHeight - node.offsetHeight;
+    if (holdsOwnContent(node) && !reaches.some(({ drawn }) => drawn >= own.drawn + spilled - 1)) {
+      reaches.push({ laid: own.laid + spilled, drawn: own.drawn + spilled });
     }
-    const inside = boxesIn(node, passes).map(reachOf);
-    return {
-      laid: Math.max(reach.laid, ...inside.map((box) => box.laid)),
-      drawn: Math.max(reach.drawn, ...inside.map((box) => box.drawn)),
-    };
+    return { laid: Math.max(...reaches.map((reach) => reach.laid)), drawn: Math.max(...reaches.map((reach) => reach.drawn)) };
   };
-  const reaches = children.map(reachOf);
+  const boxes = boxesIn(el);
+  const reaches = boxes.map(reachOf);
   if (!reaches.some(({ drawn }) => drawn >= el.scrollHeight - 1)) {
     return end;
   }
-  const lowest = Math.max(...reaches.map((reach) => reach.laid), ...children.map((child) => laid(child) + marginOf(child) + padding));
+  const lowest = Math.max(...reaches.map((reach) => reach.laid), ...boxes.map(laidWithRoom));
   return Math.max(0, Math.min(end, lowest - el.clientHeight));
 };
