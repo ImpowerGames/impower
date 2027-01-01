@@ -15,6 +15,9 @@ const story = (layouts: string, lines: readonly string[]) => `define image.NIGHT
 define character.KIM {
   name = "Kim"
 }
+define character.SAM {
+  name = "Sam"
+}
 ${layouts}
 override style.stage {
 ${NAMES.map((name) => `  (@showing(${name})) { image = "NIGHT" }\n`).join("")}}
@@ -83,22 +86,13 @@ describe("`@showing` of an element around one that a line fills answers while a 
     expect(own(await read(both("text"), [OPEN, "@box: Two.", "Three."]))).toEqual(shown);
   });
 
-  test("a numbered element whose `#clear` reads a value, once it is emptied again", async () => {
+  test.each(["box", "box#0"])("a numbered element whose `#clear` reads a value, shown after `%s`, until a line shows none", async (first) => {
     const boxes = `store on = true\n${hud("left { box #clear={on} { image } }\n  right { box #clear={on} { image } }")}`;
-    expect(own(await read(boxes, [OPEN, "[[show box NIGHT]] Two.", "[[show box#1 NIGHT]] Three.", "Four."]))).toEqual([
+    expect(own(await read(boxes, [OPEN, `[[show ${first} NIGHT]] Two.`, "[[show box#1 NIGHT]] Three.", "Four."]))).toEqual([
       [],
+      first === "box" ? ["left", "right", "box"] : ["left", "box"],
       ["left", "right", "box"],
-      ["right", "box"],
       [],
-    ]);
-  });
-
-  test("only the numbered element shown last, of two whose `#clear` reads a value", async () => {
-    const boxes = `store on = true\n${hud("left { box #clear={on} { image } }\n  right { box #clear={on} { image } }")}`;
-    expect(own(await read(boxes, [OPEN, "[[show box#0 NIGHT]] Two.", "[[show box#1 NIGHT]] Three."]))).toEqual([
-      [],
-      ["left", "box"],
-      ["right", "box"],
     ]);
   });
 
@@ -128,8 +122,8 @@ describe("`@showing` of an element around one that a line fills answers while a 
   });
 
   test("only the element whose own `#clear` is on, of two that `#speaker` limits to the same line", async () => {
-    const boxes = `store on = true\nstore off = false\n${hud("left { dialogue #speaker=KIM #clear={on} { text } }\n  right { dialogue #speaker=KIM #clear={off} { text } }")}`;
-    expect(own(await read(boxes, [OPEN, "KIM: Two.", "Three."]))).toEqual([[], ["left", "right"], ["right"]]);
+    const boxes = `store on = true\nstore off = false\n${hud("left { content #kind=dialogue #speaker=KIM #clear={on} { text } }\n  right { content #kind=dialogue #speaker=KIM #clear={off} { text } }")}`;
+    expect(own(await read(boxes, [OPEN, "KIM: Two.", "SAM: Three."]))).toEqual([[], ["left", "right"], ["right"]]);
   });
 
   test("only the elements whose `#speaker` the line has", async () => {
