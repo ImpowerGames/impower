@@ -231,12 +231,14 @@ export class LiveClears {
     return new Map(elements.map((other, index) => [other, drawn[index]!]));
   }
 
-  drawnPaths(target: string, emptied: readonly string[] = []): string[] {
+  drawnEntries(target: string, emptied: readonly string[] = []): string[] | undefined {
     const drawn = this.drawnInReplay(target);
-    const index = target.split("#")[1];
-    return (index === undefined ? drawn : drawn.slice(Number(index), Number(index) + 1))
-      .filter((element) => element.key && !entriesOf(element).some((entry) => emptied.includes(entry)))
-      .map(({ key }) => key);
+    const [name, index] = target.split("#");
+    return drawn.length === 0
+      ? undefined
+      : (index === undefined ? drawn : drawn.slice(Number(index), Number(index) + 1))
+          .filter((element) => !entriesOf(element).some((entry) => emptied.includes(entry)))
+          .map((element) => (element.key ? entryOf(element) : `${name}${entryOf(element)}`));
   }
 
   protected drawnInReplay(target: string): DrawnElement[] {

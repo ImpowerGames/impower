@@ -859,7 +859,7 @@ export class ImageChannel {
     if (sequence.length === 0 && events.length > 0) {
       return;
     }
-    const showsPicture = () => pictureShown(ownEntry(this._state.image, target)) || this._port.holdsOwnPicture(target);
+    const showsPicture = () => this._port.showsPicture(target);
     const onScreen =
       showsPicture() ||
       this._parts.timeline.exiting(target) ||

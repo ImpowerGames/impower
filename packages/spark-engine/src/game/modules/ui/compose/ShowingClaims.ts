@@ -9,7 +9,7 @@ import type { MountedLayouts } from "../navigation/MountedLayouts";
 import type { UIStateStore } from "../state/UIStateStore";
 import type { ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
-import { hiddenIn, pictureShown } from "../utils/pictureSequence";
+import { pictureShown, reachedPictures, type ReachedPictures } from "../utils/pictureSequence";
 import type { BeatWait } from "./Composition";
 import type { PresenceTimeline } from "./PresenceTimeline";
 
@@ -145,12 +145,16 @@ export class ShowingClaims {
     return claims;
   }
 
-  holdsOwnPicture(target: string): boolean {
+  showsPicture(target: string): boolean {
     const { navigator, tree } = this._parts;
+    const elements = tree.textElements(target, "all");
+    const { shown } = this.linePictures((el) => [el]);
+    if (elements.some((el) => shown.has(el))) {
+      return true;
+    }
     const hidden = this.hiddenPictures();
     const around = [this._hidden, navigator.hiddenRoots];
-    return tree
-      .textElements(target, "all")
+    return elements
       .flatMap((el) => this.picturesIn(el))
       .some((picture) => this._content.has(picture) && !hidden.has(picture) && !around.some((holders) => tree.inside(picture, holders)));
   }
@@ -159,14 +163,18 @@ export class ShowingClaims {
     return [el, ...el.findChildren("image"), ...el.findChildren("mask")].flatMap((holder) => holder.findChildren(PICTURE_ELEMENT_NAME));
   }
 
-  protected hiddenPictures(): Set<Element> {
+  protected linePictures(holdersOf: (el: Element) => readonly Element[]): ReachedPictures<Element> {
     const { store, tree } = this._parts;
-    return hiddenIn(store.state.image, (target) =>
+    return reachedPictures(store.state.image, (target) =>
       tree
         .textElements(target, "all")
         .filter((el) => !this._port.pictureEmptied(el))
-        .flatMap((el) => this.picturesIn(el)),
+        .flatMap(holdersOf),
     );
+  }
+
+  protected hiddenPictures(): ReadonlySet<Element> {
+    return this.linePictures((el) => this.picturesIn(el)).hidden;
   }
 
   heldNames(root: Element, settled = false): Set<string> {
@@ -196,16 +204,10 @@ export class ShowingClaims {
         write(elements, ["text", "stroke"]);
       }
     }
-    for (const [target, events] of Object.entries(state.image ?? {})) {
-      if (pictureShown(events)) {
-        write(
-          tree
-            .textElements(target, "all")
-            .filter((el) => !this._port.pictureEmptied(el) && !styleImages.stylePinned(el)),
-          ["image", "mask"],
-        );
-      }
-    }
+    write(
+      [...this.linePictures((el) => [el]).shown].filter((el) => !styleImages.stylePinned(el)),
+      ["image", "mask"],
+    );
     if (state.styleImage) {
       write(
         styleImages
