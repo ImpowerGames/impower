@@ -94,6 +94,7 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["after a `not` in a choice's text", "choose\n    * Pick {not -> @1}\n  end"],
     ["after a comparison in a choice's text", "choose\n    * Pick {gold == -> @1}\n  end"],
     ["in a comparison's first value in a choice's text", "choose\n    * Pick {-> @1 == gold}\n  end"],
+    ["before a comparison in an arm in a choice's text", 'choose\n    * Pick {cycle | -> @1 == gold | "b" end}\n  end'],
     ["in the value a choice's `match` compares", 'choose\n    * Pick {match -> @1 | 1 => "a" | other => "b" end}\n  end'],
     ["in the arm of an alternator that is a value", "& local a = cycle | -> @1 | 2 end"],
     ["in the arm of an alternator in a string", '& local a = "x {cycle | -> @1 | 2 end}"'],
