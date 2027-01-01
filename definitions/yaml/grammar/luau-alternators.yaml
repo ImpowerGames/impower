@@ -336,17 +336,26 @@ variables:
     - <=
     - '>='
 
-  LUAU_ARM_IF_BRACKETED_PIECE:
+  LUAU_ARM_IF_TEXT_IN_BRACKETS:
     - '[^()\[\]{}"''`\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_PLAIN_LONG_BRACKET}}'
-    - '{{LUAU_ARM_IF_BRACKETED}}'
+    - '{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
 
   LUAU_ARM_IF_BRACKET_OPENER:
     - '[({]'
     - '{{LUAU_INDEXER_START}}'
 
-  LUAU_ARM_IF_BRACKETED: '{{LUAU_ARM_IF_BRACKET_OPENER}}{{LUAU_ARM_IF_BRACKETED_PIECE}}*[)\]}]'
+  LUAU_ARM_IF_INNER_BRACKETS_TEXT:
+    - '{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}'
+    - '{{LUAU_ARM_IF_BRACKET_OPENER}}{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}*[)\]}]'
+
+  LUAU_ARM_IF_OUTER_BRACKETS_TEXT:
+    - '{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}'
+    - '{{LUAU_ARM_IF_BRACKET_OPENER}}{{LUAU_ARM_IF_INNER_BRACKETS_TEXT}}*[)\]}]'
+
+  LUAU_ARM_IF_BRACKETED: '{{LUAU_ARM_IF_BRACKET_OPENER}}{{LUAU_ARM_IF_OUTER_BRACKETS_TEXT}}*[)\]}]'
+
+  LUAU_LONG_STRING_OR_COMMENT_ON_LINE: '{{LUAU_COMMENT_START}}?{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
 
   LUAU_ARM_IF_PIECE_STOP:
     - '{{LUAU_ARM_IF_STATEMENT_WORDS}}'
@@ -358,10 +367,9 @@ variables:
   # `end` of its own, and a comment to the line's end may hold anything.
   LUAU_ARM_IF_PIECE:
     - '{{LUAU_COMPARISON_WITH_EQUALS}}'
-    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
     - (?!{{LUAU_ARM_IF_PIECE_STOP}})[^=;|()\[\]{}"'`\n]
     - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_PLAIN_LONG_BRACKET}}'
+    - '{{LUAU_LONG_STRING_OR_COMMENT_ON_LINE}}'
     - '{{LUAU_ARM_IF_BRACKETED}}'
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`, up to the condition's own `then`.
@@ -369,7 +377,12 @@ variables:
 
   LUAU_ARM_IF_SPACE:
     - '{{WS}}'
-    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
+    - '{{LUAU_COMMENT_START}}{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
+
+  # lookaround: `LuauBlockComment` reads a `--[[`, which code may follow.
+  LUAU_ARM_IF_LINE_CLOSE:
+    - $
+    - '{{LUAU_COMMENT_START}}(?![\[])'
 
   LUAU_ARM_IF_HEADER: '{{WS}}*if{{LUAU_NAME_END}}{{LUAU_ARM_IF_CONDITION_PIECE}}*{{LUAU_ARM_IF_THEN}}{{LUAU_ARM_IF_SPACE}}*'
 
@@ -409,7 +422,7 @@ variables:
   # lookaround: as for `LUAU_ARM_IF_PIECE`. A clause's word at the end of its
   # line leaves its text to the next line, which only a statement's `end`
   # closes there.
-  LUAU_ARM_IF_LINE_END: (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}{{WS}}*)(?={{LUAU_LINE_END_OR_COMMENT_TO_IT}})
+  LUAU_ARM_IF_LINE_END: (?<!{{LUAU_NAME_START_BEHIND}}{{LUAU_TERNARY_CLAUSE_WORD}}{{WS}}*)(?={{LUAU_ARM_IF_LINE_CLOSE}})
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`. An `end` right after the closer is
   # a statement's, whose own line holds a closer too many.
@@ -433,7 +446,18 @@ variables:
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`. An `if` after a token that only a
   # value follows is an expression, with no `end`.
-  LUAU_LINE_REST_IF_STATEMENT: (?!{{AFTER_LUAU_TERNARY_PRECEDING_TOKEN}}){{LUAU_LINE_REST_IF}}
+  LUAU_LINE_REST_IF_STATEMENT: (?<!{{LUAU_LINE_REST_VALUE_BEFORE}}{{WS}}*){{LUAU_LINE_REST_IF}}
+
+  LUAU_LINE_REST_VALUE_BEFORE:
+    - '[-+*/%^<>=~(\[{,.]'
+    - '{{WS}}{{LUAU_LINE_REST_VALUE_WORD_BEFORE}}'
+
+  LUAU_LINE_REST_VALUE_WORD_BEFORE:
+    # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
+    - return
+    - and
+    - or
+    - not
 
   LUAU_LINE_REST_BLOCK_START:
     - '{{LUAU_LINE_REST_BLOCK_WORDS}}'
@@ -446,46 +470,48 @@ variables:
     - '{{LUAU_COMMENT_START}}'
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`, for any statement.
-  LUAU_LINE_REST_PIECE:
-    - '{{LUAU_PLAIN_BLOCK_COMMENT}}'
+  LUAU_LINE_REST_TEXT:
     - (?!{{LUAU_LINE_REST_STOP}})[^|()\[\]{}"'`\n]
     - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_PLAIN_LONG_BRACKET}}'
+    - '{{LUAU_LONG_STRING_OR_COMMENT_ON_LINE}}'
     - '{{LUAU_ARM_IF_BRACKETED}}'
-    - '{{LUAU_LINE_REST_BLOCK}}'
 
-  LUAU_LINE_REST_BLOCK_PIECE:
-    - '{{LUAU_LINE_REST_PIECE}}'
+  LUAU_LINE_REST_BLOCK_TEXT:
+    - '{{LUAU_LINE_REST_TEXT}}'
     - '[|]'
 
-  LUAU_LINE_REST_BLOCK: '{{LUAU_LINE_REST_BLOCK_START}}{{LUAU_LINE_REST_BLOCK_PIECE}}*{{LUAU_LINE_REST_END}}'
-
-  # lookaround: as for `LUAU_ARM_IF_PIECE`. With no `;` before it, an `if`
-  # statement goes on with the arm.
-  LUAU_LINE_REST_PIECE_BUT_IF: (?!{{LUAU_LINE_REST_IF_STATEMENT}}){{LUAU_LINE_REST_PIECE}}
+  LUAU_LINE_REST_PIECE:
+    - '{{LUAU_LINE_REST_TEXT}}'
+    - '{{LUAU_LINE_REST_BLOCK_START}}{{LUAU_LINE_REST_BLOCK_TEXT}}*{{LUAU_LINE_REST_END}}'
 
   LUAU_LINE_REST_CLOSE:
-    - '{{LUAU_LINE_END_OR_COMMENT_TO_IT}}'
+    - '{{LUAU_ARM_IF_LINE_CLOSE}}'
     - '[)\]}]'
 
   LUAU_LINE_REST_STATEMENT_WORDS:
-    words: [break, continue, do, for, function, local, repeat, return, while]
+    words: [break, continue, local, repeat, return]
+
+  LUAU_LINE_REST_TARGET_END:
+    - '{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - '{{LUAU_CALL_OPENER}}'
+    - ','
 
   LUAU_LINE_REST_STATEMENT_START:
-    - '{{LUAU_LINE_END_OR_COMMENT_TO_IT}}'
+    - '{{LUAU_ARM_IF_LINE_CLOSE}}'
     - '{{LUAU_LINE_REST_STATEMENT_WORDS}}'
-    - '{{LUAU_REASSIGNMENT_START}}'
-    - '{{LUAU_CALL_START}}'
+    - '{{LUAU_ARM_IF_NAME}}{{WS}}*{{LUAU_LINE_REST_TARGET_END}}'
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`. With the `end` taken for the
   # alternator's, the rest of the line is whole: the closer of the bracket
   # around the alternator, an operator and its value, or statements, with no
-  # `|` or `end` left over that would be the arm's or the alternator's own.
+  # `|` or `end` left over that would be the arm's or the alternator's own. Only
+  # after a `;` may they hold blocks, since with none a block goes on with the
+  # arm.
   LUAU_ARM_IF_AFTER_LAST_END:
     - '[,)\]}]'
-    - (?={{LUAU_VALUE_BINARY_OPERATORS}}){{LUAU_LINE_REST_PIECE_BUT_IF}}*{{LUAU_LINE_REST_CLOSE}}
-    - (?={{LUAU_LINE_REST_STATEMENT_START}}){{LUAU_LINE_REST_PIECE_BUT_IF}}*{{LUAU_LINE_END_OR_COMMENT_TO_IT}}
-    - ;{{LUAU_LINE_REST_PIECE}}*{{LUAU_LINE_END_OR_COMMENT_TO_IT}}
+    - (?={{LUAU_VALUE_BINARY_OPERATORS}}){{LUAU_LINE_REST_TEXT}}*{{LUAU_LINE_REST_CLOSE}}
+    - (?={{LUAU_LINE_REST_STATEMENT_START}}){{LUAU_LINE_REST_TEXT}}*{{LUAU_ARM_IF_LINE_CLOSE}}
+    - ;{{LUAU_LINE_REST_PIECE}}*{{LUAU_ARM_IF_LINE_CLOSE}}
 
   LUAU_ALTERNATOR_AND_ARMS_BEHIND: '{{LUAU_ALTERNATOR_WORDS_BEHIND}}[^a-zA-Z0-9_\n][^\n]*'
 
@@ -505,66 +531,57 @@ variables:
   # lines after it and hold statements, so there the `end` is the `if`'s.
   LUAU_ARM_IF_LAST_ON_LINE: (?<!^{{WS}}*{{LUAU_ALTERNATOR_AND_ARMS_BEHIND}})(?<={{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_AND_ARMS_BEHIND}}){{LUAU_ARM_IF_OF_ALTERNATOR_ON_LINE}}
 
-  LUAU_ARM_VALUE_IF_TEXT:
-    - '{{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_VALUE_START}}'
-    - '{{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_PIECE}}*{{LUAU_ARM_IF_ELSE}}{{WS}}*{{LUAU_ARM_IF_LAST_VALUE_START}}'
-    - '{{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_PIECE}}*[|]'
-    - '{{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_BODY_WITH_ELSE}}{{LUAU_ARM_IF_CLOSER_OR_LINE_END}}'
+  LUAU_ARM_VALUE_IF_ELSE_TEXT:
+    - '{{WS}}*{{LUAU_ARM_IF_LAST_VALUE_START}}'
+    - '{{LUAU_ARM_IF_PIECE}}*{{LUAU_ARM_IF_CLOSER_OR_LINE_END}}'
+
+  LUAU_ARM_VALUE_IF_BODY_TEXT:
+    - '[|]'
+    - '{{LUAU_ARM_IF_ELSE}}{{LUAU_ARM_VALUE_IF_ELSE_TEXT}}'
+
+  LUAU_ARM_VALUE_IF_THEN_TEXT:
+    - '{{LUAU_ARM_IF_VALUE_START}}'
+    - '{{LUAU_ARM_IF_PIECE}}*{{LUAU_ARM_VALUE_IF_BODY_TEXT}}'
 
   # lookaround: `LuauIfBlock` and `LuauTernaryExpression` both begin at an
   # arm's `if`, and nothing before it tells them apart, since an arm holds
   # statements and a value alike. What follows does: a value after `then`, or
   # an `if` that has no `end` of its own. Any other `if` is the statement's.
   LUAU_ARM_VALUE_IF_AHEAD:
-    - (?={{LUAU_ARM_VALUE_IF_TEXT}})
+    - (?={{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_VALUE_IF_THEN_TEXT}})
     - '{{LUAU_ARM_IF_LAST_ON_LINE}}(?={{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_BODY_WITH_ELSE}}{{END}}{{LUAU_ARM_IF_SPACE}}*{{LUAU_ARM_IF_AFTER_LAST_END}})'
 
   # lookaround: read only in lookbehinds, with no lookaround of its own. Code
-  # with no bracket left open: brackets are paired with their own kind, up to
-  # three deep, and a string, a long string or a block comment is passed over
-  # whole. An index does not begin with `[` or `=`, which would make two
-  # readings of a long string.
+  # with no bracket left open: a string, a long string or a block comment is
+  # passed over whole, and brackets are paired up to two deep, square ones
+  # apart from the others. An index does not begin with `[` or `=`, which
+  # would make two readings of a long string.
   LUAU_PAIRED_TEXT_BEHIND:
     - '[^()\[\]{}"''`\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_PLAIN_LONG_BRACKET}}'
+    - '{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
 
   LUAU_PAIRED_INDEX_START_BEHIND:
     - '[^()\[\]{}"''`=\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
 
-  LUAU_PAIRED_INNERMOST_BEHIND:
-    - '[(]{{LUAU_PAIRED_TEXT_BEHIND}}*[)]'
-    - '[{]{{LUAU_PAIRED_TEXT_BEHIND}}*[}]'
-    - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_TEXT_BEHIND}}*)?\]
-
-  LUAU_PAIRED_INNER_TEXT_BEHIND:
-    - '{{LUAU_PAIRED_TEXT_BEHIND}}'
-    - '{{LUAU_PAIRED_INNERMOST_BEHIND}}'
-
   LUAU_PAIRED_INNER_BEHIND:
-    - '[(]{{LUAU_PAIRED_INNER_TEXT_BEHIND}}*[)]'
-    - '[{]{{LUAU_PAIRED_INNER_TEXT_BEHIND}}*[}]'
-    - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_INNER_TEXT_BEHIND}}*)?\]
+    - '[({]{{LUAU_PAIRED_TEXT_BEHIND}}*[)}]'
+    - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_TEXT_BEHIND}}*)?\]
 
   LUAU_PAIRED_OUTER_TEXT_BEHIND:
     - '{{LUAU_PAIRED_TEXT_BEHIND}}'
     - '{{LUAU_PAIRED_INNER_BEHIND}}'
 
-  LUAU_PAIRED_BEHIND:
-    - '[(]{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*[)]'
-    - '[{]{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*[}]'
-    - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*)?\]
-
-  LUAU_READ_TEXT_OR_CLOSER_BEHIND:
+  LUAU_PAIRED_CODE_BEHIND:
     - '{{LUAU_PAIRED_TEXT_BEHIND}}'
-    - '{{LUAU_PAIRED_BEHIND}}'
-    - '[)\]}]'
+    - '[({]{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*[)}]'
+    - \[({{LUAU_PAIRED_INDEX_START_BEHIND}}{{LUAU_PAIRED_OUTER_TEXT_BEHIND}}*)?\]
 
   LUAU_TEXT_WITHOUT_BRACES_BEHIND:
     - '[^{}\["''`\n]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_PLAIN_LONG_BRACKET}}'
+    - '{{LUAU_LONG_STRING_ON_LINE_BEHIND}}'
     - \[{{LUAU_BRACE_LINE_INDEX_START_BEHIND}}
 
   LUAU_BRACE_LINE_INDEX_START_BEHIND:
@@ -587,45 +604,38 @@ variables:
   # taken for an open bracket.
   LUAU_LONE_SQUARE_CLOSER_BEHIND: '\][^()\[\]{}"''`=\n]'
 
-  LUAU_PAIRED_CODE_BEHIND:
-    - '{{LUAU_PAIRED_TEXT_BEHIND}}'
-    - '{{LUAU_PAIRED_BEHIND}}'
-
-  LUAU_CODE_SINCE_PARENTHESIS_BEHIND:
+  LUAU_CODE_OR_CLOSER_BEHIND:
     - '{{LUAU_PAIRED_CODE_BEHIND}}'
-    - '{{LUAU_LONE_SQUARE_CLOSER_BEHIND}}'
-    - '[}]'
+    - '[)\]}]'
 
   LUAU_CODE_SINCE_BRACE_BEHIND:
     - '{{LUAU_PAIRED_CODE_BEHIND}}'
     - '{{LUAU_LONE_SQUARE_CLOSER_BEHIND}}'
     - '[)]'
 
+  LUAU_CODE_SINCE_PARENTHESIS_BEHIND:
+    - '{{LUAU_PAIRED_CODE_BEHIND}}'
+    - '{{LUAU_LONE_SQUARE_CLOSER_BEHIND}}'
+    - '[}]'
+
   LUAU_CODE_SINCE_SQUARE_BRACKET_BEHIND:
     - '{{LUAU_PAIRED_CODE_BEHIND}}'
     - '[)}]'
 
-  LUAU_NO_BRACKET_OPENED_BEHIND: ^{{LUAU_READ_TEXT_OR_CLOSER_BEHIND}}*
-
   # lookaround: as for `LUAU_PAIRED_TEXT_BEHIND`. No closer of the opener's own
   # kind is read on its own, since it would pair with that opener.
-  LUAU_PARENTHESIS_NOT_LAST_OPENED_BEHIND:
-    - '{{LUAU_NO_BRACKET_OPENED_BEHIND}}'
+  LUAU_NO_BRACKET_OR_BRACE_LAST_OPENED_BEHIND:
+    - ^{{LUAU_CODE_OR_CLOSER_BEHIND}}*
     - '[{]{{LUAU_CODE_SINCE_BRACE_BEHIND}}*'
-    - \[{{LUAU_CODE_SINCE_SQUARE_BRACKET_BEHIND}}*
-
-  LUAU_SQUARE_BRACKET_NOT_LAST_OPENED_BEHIND:
-    - '{{LUAU_NO_BRACKET_OPENED_BEHIND}}'
-    - '[{]{{LUAU_CODE_SINCE_BRACE_BEHIND}}*'
-    - '[(]{{LUAU_CODE_SINCE_PARENTHESIS_BEHIND}}*'
 
   # lookaround: as for `LUAU_CLOSER_AROUND_ARMS`. The closer is read back to
   # what is open before it on its line: nothing, or a bracket of another kind.
   # A brace passes the other brackets over, since the braces around story code
   # close it whatever is left open inside.
   LUAU_CLOSER_OPENED_BY_NONE_ON_LINE:
-    - (?=[)])(?<={{LUAU_PARENTHESIS_NOT_LAST_OPENED_BEHIND}})
-    - (?=\])(?<={{LUAU_SQUARE_BRACKET_NOT_LAST_OPENED_BEHIND}})
+    - (?=[)\]])(?<={{LUAU_NO_BRACKET_OR_BRACE_LAST_OPENED_BEHIND}})
+    - (?=[)])(?<=\[{{LUAU_CODE_SINCE_SQUARE_BRACKET_BEHIND}}*)
+    - (?=\])(?<=[(]{{LUAU_CODE_SINCE_PARENTHESIS_BEHIND}}*)
     - (?=[}])(?<=^{{LUAU_TEXT_OR_CLOSING_BRACE_BEHIND}}*)
 
   LUAU_BRACKETED_LINE_START_BEHIND:
