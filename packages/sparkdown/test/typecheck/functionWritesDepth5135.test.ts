@@ -123,7 +123,8 @@ describe("what functions assign is found at any depth of nesting (I-5135)", () =
     const shallow = found(1, inExpressions);
     expect(shallow.laterAt).toEqual([1]);
     expect(shallow.namesWrittenLater).toEqual(["written"]);
-    expect({ ...found(DEPTH, inExpressions), framesOfInner: 1 }).toEqual({ ...shallow, framesOfInner: 1 });
+    expect(shallow.framesOfInner).toBe(1);
+    expect(found(DEPTH, inExpressions)).toEqual({ ...shallow, framesOfInner: 1 / DEPTH });
   });
 
   test("the statements of every kind of nesting are told apart", () => {
