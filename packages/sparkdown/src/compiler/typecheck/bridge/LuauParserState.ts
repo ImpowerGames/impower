@@ -229,10 +229,20 @@ export class LuauParserState {
   }
 
   private isAtSparkdownToken(boundedStoryEnd: boolean, malformed: MalformedConstruct | undefined): boolean {
-    if (boundedStoryEnd || malformed === "attribute") return false;
+    if (boundedStoryEnd || malformed === "attribute" || this.isAtAlternator()) return false;
     const cur = this.current();
     if (!SPARKDOWN_TOKENS.has(cur.kind) && !(cur.story && cur.kind === "keyword")) return false;
     return !(cur.story && (malformed === "type" || malformed === "annotation"));
+  }
+
+  private isAtAlternator(): boolean {
+    const { kind, node } = this.current();
+    return kind === "sparkdown" && node !== undefined && ALTERNATOR_CANDIDATES.has(node.name);
+  }
+
+  private reportedLocation(location: Location): Location {
+    const at = this.current();
+    return at.kind === "sparkdown" && location.equals(at.location) ? this.locationOf(at.from, at.from + firstLexeme(at).length) : location;
   }
 
   private annotateReportedError(
@@ -261,12 +271,14 @@ export class LuauParserState {
     }
     if (this.stringError) error.ofString = true;
     else if (atSparkdown) error.sparkdown = true;
+    if (this.isAtAlternator() && location.begin.equals(cur.location.begin)) error.atAlternator = true;
     if (this.pastChunkEnd) error.pastChunkEnd = this.pastChunkEnd;
     const before = this.tokens[errorPos - 1];
     if (!aboutRead && before && AWAITS_VALUE.has(before.text)) error.awaiting = before.location;
   }
 
-  report(location: Location, message: string, malformed?: MalformedConstruct): void {
+  report(written: Location, message: string, malformed?: MalformedConstruct): void {
+    const location = this.reportedLocation(written);
     this.reports++;
     const aboutRead = !location.begin.equals(location.end) && !location.end.gt(this.previousLocation().end) && this.pos > 0;
     const errorPos = aboutRead ? this.pos - 1 : this.pos;
@@ -390,7 +402,7 @@ export class LuauParserState {
 
   expectLoopDo(loop: "for loop" | "while loop", keyword: Token): boolean {
     const at = this.current();
-    const location = this.unexpectedLocation();
+    const location = this.reportedLocation(at.location);
     if (this.expectAndConsume("do", loop)) return true;
     const error = this.errors[this.errors.length - 1];
     if (error?.location.equals(location)) {
@@ -426,24 +438,7 @@ export class LuauParserState {
   expectAndConsumeFail(text: string, context?: string, malformed?: MalformedConstruct): void {
     const got = describe(this.rejected());
     const message = context !== undefined ? `Expected '${text}' when parsing ${context}, got ${got}` : `Expected '${text}', got ${got}`;
-    this.reportUnexpected(message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
-  }
-
-  reportUnexpected(message: string, malformed?: MalformedConstruct): LuauSyntaxError | undefined {
-    const reported = this.errors.length;
-    this.report(this.unexpectedLocation(), message, malformed);
-    const error = this.errors[reported];
-    const { kind, node } = this.current();
-    if (error && kind === "sparkdown" && node && ALTERNATOR_CANDIDATES.has(node.name)) {
-      delete error.sparkdown;
-      error.atAlternator = true;
-    }
-    return error;
-  }
-
-  private unexpectedLocation(): Location {
-    const at = this.current();
-    return at.kind === "sparkdown" ? this.locationOf(at.from, at.from + firstLexeme(at).length) : at.location;
+    this.report(this.current().location, message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
   }
 
   stoppingRecoveryAt<T>(text: string, read: () => T): T {
@@ -506,8 +501,9 @@ export class LuauParserState {
       line === begin.location.begin.line
         ? `Expected '${text}' (to close '${open}' at column ${begin.location.begin.column + 1}), got ${got}`
         : `Expected '${text}' (to close '${open}' at line ${begin.location.begin.line + 1}), got ${got}`;
-    const error = this.reportUnexpected(message, malformed);
-    if (error && begin.from < begin.to) error.opener = begin.location;
+    const reported = this.errors.length;
+    this.report(location, message, malformed);
+    if (this.errors.length > reported && begin.from < begin.to) this.errors[reported]!.opener = begin.location;
   }
 
   endOfInputOnNextLine(): boolean {

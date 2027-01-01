@@ -47,6 +47,7 @@ const PLACES: [string, string, (written: string) => string[]][] = [
   ["a value returned by a store's function", closing("end", "function", 11), (x) => atTop(`store q = function() return 1 ${x} end`)],
   ["a value returned by a scene's function", closing("end", "function", 9), (x) => inScene(`& s = function() return s ${x} end`)],
   ["braces in a string", "Malformed interpolated string", (x) => inFunction(`s = "a {s ${x}} b"`)],
+  ["a `match` value's subject", "Expected the end of the expression", (x) => inFunction(`s = match alpha ${x} | 0 => 1 end`)],
   ["an index", closing("]", "[", 8), (x) => inFunction(`s = s[s ${x}]`)],
   ["a `while` header", "Expected 'do' when parsing while loop", (x) => inFunction(`while alpha ${x} do s = 1 end`)],
 ];
@@ -69,6 +70,21 @@ describe("a value right after another value is an error where it stands, an alte
     test.each(UNITS)("`%s`", (word, written) => {
       const lines = script(written);
       expect(errorsIn(lines)).toEqual([[placeIn(lines, written, word), `${message}, got '${word}'`]]);
+    });
+  });
+
+  describe.each([
+    ["a function", (line: string) => inFunction("local t = { m = function(self, x) return x end }", line)],
+    ["a scene", (line: string) => inScene("& local t = { m = function(self, x) return x end }", `& ${line}`)],
+  ])("in %s", (_, script) => {
+    test.each(UNITS.slice(1))("a value that is no statement before `%s`", (_, written) => {
+      const lines = script(`alpha ${written}`);
+      expect(errorsIn(lines)).toEqual([[placeIn(lines, `alpha ${written}`, "alpha"), "Incomplete statement: expected assignment or a function call"]]);
+    });
+
+    test.each(UNITS.slice(1))("a method with no arguments before `%s`", (word, written) => {
+      const lines = script(`s = t:m ${written}`);
+      expect(errorsIn(lines)).toEqual([[placeIn(lines, `t:m ${written}`, "t:m "), `Expected '(', '{' or <string> when parsing function call, got '${word}'`]]);
     });
   });
 
