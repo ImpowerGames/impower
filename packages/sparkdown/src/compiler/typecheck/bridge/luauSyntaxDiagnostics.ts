@@ -94,7 +94,7 @@ export function luauSyntaxDiagnostics(
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
         if (!storeIndependent && inStoryStore(start)) continue;
-        if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
+        if (!syntaxError.malformed && !syntaxError.atExpression && MISSING_BLOCK_CLOSER.test(message)) continue;
         const owned = storeIndependent || syntaxError.atExpression || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
         if (!owned && !isCheckedLuau(tree.resolveInner(offsetOf(start), 1), read)) continue;
       }

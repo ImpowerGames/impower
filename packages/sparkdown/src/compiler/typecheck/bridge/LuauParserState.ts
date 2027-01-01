@@ -425,10 +425,10 @@ export class LuauParserState {
   expectAndConsumeFail(text: string, context?: string, malformed?: MalformedConstruct): void {
     const got = describe(this.rejected());
     const message = context !== undefined ? `Expected '${text}' when parsing ${context}, got ${got}` : `Expected '${text}', got ${got}`;
-    this.reportExpected(message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
+    this.reportUnexpected(message, malformed ?? (this.isAnnotationColon() ? "annotation" : undefined));
   }
 
-  private reportExpected(message: string, malformed: MalformedConstruct | undefined): LuauSyntaxError | undefined {
+  reportUnexpected(message: string, malformed?: MalformedConstruct): LuauSyntaxError | undefined {
     const reported = this.errors.length;
     this.report(this.unexpectedLocation(), message, malformed);
     const error = this.errors[reported];
@@ -504,7 +504,7 @@ export class LuauParserState {
       line === begin.location.begin.line
         ? `Expected '${text}' (to close '${open}' at column ${begin.location.begin.column + 1}), got ${got}`
         : `Expected '${text}' (to close '${open}' at line ${begin.location.begin.line + 1}), got ${got}`;
-    const error = this.reportExpected(message, malformed);
+    const error = this.reportUnexpected(message, malformed);
     if (error && begin.from < begin.to) error.opener = begin.location;
   }
 

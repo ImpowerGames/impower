@@ -37,6 +37,16 @@ const PLACES: [string, string, (written: string) => string[]][] = [
   ["a call in braces", closing(")", "(", 11), (x) => inScene(`A {alpha(s ${x})} b.`)],
   ["a table", closing("}", "{", 7), (x) => inFunction(`s = { alpha ${x} }`)],
   ["a table in a store", closing("}", "{", 11), (x) => atTop(`store q = { 1 ${x} }`)],
+  ["a returned value", "Expected 'end' (to close 'function' at line 3)", (x) => inFunction(`return alpha ${x}`)],
+  ["the line after a returned value", "Expected 'end' (to close 'function' at line 3)", (x) => inFunction("return alpha", x)],
+  ["a value returned in an `if`", closing("end", "then", 8), (x) => inFunction(`if s then return s ${x} end`)],
+  ["a value returned in an `else`", closing("end", "else", 19), (x) => inFunction(`if s then s = 1 else return s ${x} end`)],
+  ["a value returned in a `repeat`", closing("until", "repeat", 3), (x) => inFunction(`repeat return s ${x} until s`)],
+  ["a `break`", closing("end", "do", 11), (x) => inFunction(`while s do break ${x} end`)],
+  ["a `continue`", closing("end", "do", 11), (x) => inFunction(`while s do continue ${x} end`)],
+  ["a value returned by a store's function", closing("end", "function", 11), (x) => atTop(`store q = function() return 1 ${x} end`)],
+  ["a value returned by a scene's function", closing("end", "function", 9), (x) => inScene(`& s = function() return s ${x} end`)],
+  ["braces in a string", "Malformed interpolated string", (x) => inFunction(`s = "a {s ${x}} b"`)],
   ["an index", closing("]", "[", 8), (x) => inFunction(`s = s[s ${x}]`)],
   ["a `while` header", "Expected 'do' when parsing while loop", (x) => inFunction(`while alpha ${x} do s = 1 end`)],
 ];
@@ -60,6 +70,12 @@ describe("a value right after another value is an error where it stands, an alte
       const lines = script(written);
       expect(errorsIn(lines)).toEqual([[placeIn(lines, written, word), `${message}, got '${word}'`]]);
     });
+  });
+
+  test.each(UNITS.slice(1))("`%s` where a `local` needs its name", (word, written) => {
+    for (const lines of [inFunction(`local ${written}`), inScene(`local ${written}`), atTop(`store ${written}`)]) {
+      expect(errorsIn(lines)).toEqual([[placeIn(lines, written, word), `Expected identifier when parsing variable name, got '${word}'`]]);
+    }
   });
 
   test.each([
@@ -91,6 +107,9 @@ test.each([
   ["alone in a story `if`", inScene("if cycle | true | false end then", "  Shown.", "end")],
   ["alone in an `if` value", inFunction("s = if cycle | true | false end then cycle | 1 | 2 end else 2")],
   ["as an argument", inFunction("alpha(cycle | 1 | 2 end)")],
+  ["returned", inFunction("return cycle | 1 | 2 end")],
+  ["in a string's braces", inFunction("s = \"a {cycle | 1 | 2 end} b\"")],
+  ["word as a name", inFunction("local cycle = 1", "s = cycle")],
   ["as a statement after a value", inFunction("s = s cycle | alpha(1) | alpha(2) end")],
 ])("an alternator %s is no error", (_, lines) => {
   expect(errorsIn(lines)).toEqual([]);

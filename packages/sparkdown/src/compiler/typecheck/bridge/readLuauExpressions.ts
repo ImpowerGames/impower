@@ -88,7 +88,7 @@ export function parseLoneExpressionOrError(p: LuauParserState): AstExpr {
 
 function parseLoneExpression(p: LuauParserState): AstExpr {
   const expr = parseExpr(p);
-  if (p.current().kind !== "eof") p.report(p.rejected().location, `Expected the end of the expression, got ${describe(p.current())}`);
+  if (p.current().kind !== "eof") p.reportUnexpected(`Expected the end of the expression, got ${describe(p.rejected())}`);
   return expr;
 }
 
@@ -683,7 +683,7 @@ export function parseNameOpt(p: LuauParserState, context?: string, malformed?: M
     const atName = rejected.kind === "attribute" && rejected.text.length > 1 && !ATTRIBUTES.has(rejected.text.slice(1));
     const got = atName ? `'${rejected.text}': ${AT_NAME_RULE}` : describe(rejected);
     const message = context !== undefined ? `Expected identifier when parsing ${context}, got ${got}` : `Expected identifier, got ${got}`;
-    p.report(p.current().location, message, nameMalformed(p, malformed));
+    p.reportUnexpected(message, nameMalformed(p, malformed));
     if (!atName) return undefined;
   }
   const result = { name: p.current().text, location: p.current().location };

@@ -183,7 +183,7 @@ function interpolation(
       stray = body.slice(p.pos);
       return own(() => p.reportExprError(segment, [], `Malformed interpolated string, got ${describe(inner)}`));
     } else if (inner.kind !== "eof") {
-      own(() => p.report(inner.location, `Malformed interpolated string, got ${describe(inner)}`));
+      own(() => p.reportUnexpected(`Malformed interpolated string, got ${describe(inner)}`));
     }
     return e;
   });
