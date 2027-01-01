@@ -298,7 +298,11 @@ async function resizable() {
   };
   size(200);
   await until(() => Boolean(span.__sdMorph?.drawn), "the box's poses");
-  const landed = () => new Promise((resolve) => setTimeout(resolve, 10));
+  const landed = () =>
+    until(() => {
+      const resizing = span.__sdMorph.images[0].poses.resizing;
+      return !resizing || !resizing.drawing;
+    }, "the pose being drawn for the resize");
   return { playback, layer: span.__sdMorph, size, frames, landed };
 }
 
