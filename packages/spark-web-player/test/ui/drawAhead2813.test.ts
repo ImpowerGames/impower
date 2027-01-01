@@ -547,6 +547,16 @@ describe("a list is ended by what arrives after it, not by the waiting batch it 
     expect(srcs(t)).toEqual(drawn);
   });
 
+  test("the list ends with the player, also while one of its pictures is being drawn", async () => {
+    const t = await waiting();
+    list(t, [emblem, hall], true);
+    await passed();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    t.h.ui.onDispose();
+    await land(t, "/src/emblem.svg");
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+
   test("a list for a line that another line replaced while it waited is never drawn, and the other line's list is", async () => {
     const t = await waiting();
     t.h.ui.onReceiveNotification(line({ messages: [own] }));

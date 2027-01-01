@@ -308,20 +308,6 @@ const PSEUDO_ELEMENT = /::?(before|after|marker|placeholder|selection|backdrop|f
 
 const STRUCTURAL_SELECTORS = new WeakMap<CSSStyleSheet, string[]>();
 
-const HALTS_DRAWING_AHEAD = new Set([
-  "ui/batch",
-  "ui/reconcile-begin",
-  "ui/reconcile-sweep",
-  "ui/create",
-  "ui/destroy",
-  "ui/move",
-  "ui/layout",
-  "ui/theme",
-  "ui/write-image",
-]);
-
-const INTERRUPTS_DRAWING_AHEAD = new Set(["ui/update", "ui/animate", "ui/presence", "ui/write-text"]);
-
 type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
 
 interface Cutscene {
@@ -4611,7 +4597,7 @@ export default class UIManager extends Manager {
       await this._wordsPainted.painted();
       return WordsPaintedMessage.type.result(null);
     }
-    this.stopDrawingAhead(msg);
+    this._drawAhead.arrives(msg, this._applyingReceived || this._runningDirect);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg) && this.holdsDirect(msg)) {
       return new Promise<Answer>((resolve, reject) => {
         this._queue.pushDirect({ msg, settle: { resolve, reject } });
@@ -4942,22 +4928,6 @@ export default class UIManager extends Manager {
     return undefined;
   }
 
-  protected stopDrawingAhead(msg: RequestMessage | NotificationMessage): void {
-    const halts = HALTS_DRAWING_AHEAD.has(msg.method);
-    if (!halts && !INTERRUPTS_DRAWING_AHEAD.has(msg.method)) {
-      return;
-    }
-    const received = this._applyingReceived || this._runningDirect;
-    const batch = BatchElementsMessage.type.isNotification(msg);
-    const startsLine = batch && !isPlainBatch(msg.params);
-    const sameLine = this._drawAhead.previewing ? this._drawAhead.listedIn((msg as StreamMessage).epoch) : batch;
-    if (halts && !received && (startsLine || !sameLine)) {
-      this._drawAhead.halt();
-    } else {
-      this._drawAhead.interrupt();
-    }
-  }
-
   protected motionEnded(): Promise<void> {
     const motion = this._motion;
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
@@ -4974,7 +4944,7 @@ export default class UIManager extends Manager {
       this._motion = { before: new WeakSet(playedAnimations(this.app.overlay)) };
       return;
     }
-    this.stopDrawingAhead(msg);
+    this._drawAhead.arrives(msg, this._applyingReceived || this._runningDirect);
     if (DrawAheadMessage.type.isNotification(msg)) {
       this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown, (msg as StreamMessage).epoch);
       return;
