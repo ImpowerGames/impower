@@ -22,6 +22,17 @@ describe("Format Document after an `if` expression that is a later entry of a va
   });
 
   test.each([
+    ["  return 1,\nif b then 2 else 3", "  return 1,\n    if b then 2 else 3"],
+    ["  return 1,\n  c,\nx", "  return 1,\n    c,\n    x"],
+    ["  return 1, -- it's =\nif b then 2 else 3", "  return 1, -- it's =\n    if b then 2 else 3"],
+  ])("indents the lines of a `return`'s list once: %j", (list, formatted) => {
+    const once = formatSource(script(list));
+    expect(once).toBe(formatSource(script(formatted)));
+    expect(once).toContain(`${formatted}\nend\n`);
+    expect(formatSource(once)).toBe(once);
+  });
+
+  test.each([
     ["  return b , if b then 2 else 3", "  return b, if b then 2 else 3"],
     ["  return b ,if b then 2 else 3", "  return b, if b then 2 else 3"],
     ["  local p = g  'x'  {}", '  local p = g"x"{}'],

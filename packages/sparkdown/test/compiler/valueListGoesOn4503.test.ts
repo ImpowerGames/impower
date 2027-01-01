@@ -125,6 +125,21 @@ describe("a value list goes on past the whitespace or the line break at its comm
     expect(play(text, context)).toEqual({ errors: [], output: lines.map(() => "Got 1 2.") });
   });
 
+  test("in an alternator's arm, where a string after a finished call is still the next value", (context) => {
+    const arms: [string, string][] = [
+      ["cycle | x, y = 1 , if true then 2 else 3 x + y | 0 end", "3"],
+      ["cycle | local p, q = 1 , if true then 2 else 3 p + q | 0 end", "3"],
+      ["cycle |\n    x, y = 1,\n      if true then 2 else 3\n    x + y\n  end", "3"],
+      ['cycle | same(6) "A" | 0 end', "A"],
+      ['cycle | x = same(6) "You rolled {x}." | 0 end', "You rolled 6."],
+      ['cycle | local p = same(6) "Six" | 0 end', "Six"],
+      ['cycle | local p = 2 "two" | 0 end', "two"],
+      ["match 1 | 1 => x = same(6) 'One' | other => 'No' end", "One"],
+    ];
+    const text = `store x: any = 0\nstore y: any = 0\nfunction same(a)\n  return a\nend\n${arms.map(([arm], i) => `function f${i}()\n  return ${arm}\nend\n`).join("")}scene start\n${arms.map((_, i) => `  Got {f${i}()}`).join("\n")}\nend\n`;
+    expect(play(text, context)).toEqual({ errors: [], output: arms.map(([, value]) => `Got ${value}`) });
+  });
+
   test("while a comma after a definition's field separates it from the next", () => {
     const text = 'define settings {\n  name = "Orion",\n  size = 10,\n  mood = 2,\n  hue = "teal"\n}\nscene start\nend\n';
     expect(compileErrors(text)).toEqual([]);

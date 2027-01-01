@@ -385,7 +385,7 @@ variables:
   # span, a tag or glue around it reads as on main.
   CHOICE_PLAIN_CODE_CHARACTER:
     - '[@](?![/])'
-    - "[^{}@\"'`\\\\\\[\\r\\n/-]"
+    - "[^{}@\"'`\\[\\r\\n/-]"
     - '[/](?![*])'
     - '[-](?![-])'
     - '[\[](?![\[=])'
@@ -690,6 +690,7 @@ variables:
     - -=
     - \/=
     - \/\/=
+    - \\=
     - \*=
     - '%='
     - \^=
@@ -1035,6 +1036,7 @@ variables:
     - \*
     - \/\/
     - \/
+    - \\
     - \^
 
   # lookaround: LuauVariadicParameter reads `...`, so two dots are the operator only where no third stands beside them.
@@ -1738,7 +1740,7 @@ variables:
 
   # lookaround: LuauLabel reads a name between two pairs of colons.
   LUAU_LINE_CONTINUATION_OPERATOR_TOKEN:
-    - '[+*/%^]'
+    - '[+*/\\%^]'
     - '[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}'
     - ==
     - ~=
@@ -1866,7 +1868,7 @@ variables:
   # lookaround: LuauCompareOperator and LuauAssignmentOperator read the `=` of a longer operator.
   LUAU_EXPRESSION_END:
     - '[;,)\]}]'
-    - (?<![-+*/%^.<>~=])=(?!=)
+    - (?<![-+*/\\%^.<>~=])=(?!=)
     - '{{LUAU_NON_EXPRESSION_KEYWORDS}}'
 
   LUAU_EXPRESSION_END_AHEAD: '{{LUAU_TRIVIA_AHEAD}}{{LUAU_EXPRESSION_END}}'
@@ -2017,7 +2019,7 @@ variables:
   LUAU_CALL_START: '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*{{LUAU_CALL_OPENER}}'
 
   LUAU_EXPRESSION_GOES_ON:
-    - '[)\]},;:=.+*/%^<>~#]'
+    - '[)\]},;:=.+*/\\%^<>~#]'
     - '{{LUAU_INDEXER_START}}'
     - '{{LUAU_ARITHMETIC_MINUS}}'
     - '{{LUAU_KEYWORD}}'
