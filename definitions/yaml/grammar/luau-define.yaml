@@ -494,6 +494,7 @@ variables:
   LUAU_CONFIG_AFTER_QUOTED_VALUE:
     - $
     - '[,;)\]}]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     - '{{LUAU_COMMENT_START}}'
 
   # lookaround: a quoted value whose closing quote ends the value opens
@@ -800,21 +801,25 @@ repository:
   LuauConfigTableEntry:
     patterns: [
       LuauConfigHyphenatedKeyAssignment, LuauConfigDoubleQuotedString, LuauConfigTable, LuauConfigAssignmentOperation,
-      LuauExpression, LuauStrayCloser, LuauStrayBracket
+      LuauExpression, LuauTypeTrailingBlockCommentClose, LuauStrayCloser, LuauStrayBracket
     ]
 
   LuauDefineValue:
     patterns: [LuauDefineTable, LuauExpression]
 
   LuauDefineTableEntry:
-    patterns: [LuauDefineTable, LuauDefineAssignmentOperation, LuauExpression, LuauStrayCloser, LuauStrayBracket]
+    patterns: [
+      LuauDefineTable, LuauDefineAssignmentOperation, LuauExpression, LuauTypeTrailingBlockCommentClose,
+      LuauStrayCloser, LuauStrayBracket
+    ]
 
   LuauDefineBlock:
     brackets: true
     begin: '{{#LuauStructBlockOpen}}{{LUAU_DEFINE_LINE}}'
     patterns: [
       Newline, LuauComment, LuauDefineBlock, LuauDefineOpenMark, LuauDefineOpenType, LuauPropertyDefinition,
-      LuauCommaSeparator, LuauSemicolonSeparator, LuauDefineBlockStatement, LuauStrayBracket, LuauExpression,
+      LuauCommaSeparator, LuauSemicolonSeparator, LuauDefineBlockStatement, LuauTypeTrailingBlockCommentClose,
+      LuauStrayBracket, LuauExpression,
       ExtraWhitespace, LuauStrayCloser, LuauUnreadToken
     ]
     end: '{{#LuauStructBlockClose}}'
@@ -1030,6 +1035,7 @@ repository:
       - $
       - '{{WS}}'
       - '[,;)\]}]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_LINE_COMMENT_START}}'
 
   # lookaround: as `LUAU_DEFINE_KEY_ANNOTATION` says.
@@ -1045,6 +1051,7 @@ repository:
       - $
       - '{{WS}}'
       - '[,;)\]}]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_LINE_COMMENT_START}}'
       - '{{LUAU_GLUED_KEYWORD}}'
 

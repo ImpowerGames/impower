@@ -187,6 +187,7 @@ variables:
 
   LUAU_LONE_DIVERT_END:
     - '[|,;)\]}]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     - $
 
   LUAU_LONE_DIVERT:
@@ -316,6 +317,7 @@ variables:
     - (?={{BEAT}})
     - '{{LUAU_AFTER_ALTERNATOR_ARMS}}'
     - (?=[,;)\]}])
+    - '(?={{LUAU_SLASH_CLOSE_BEFORE_CODE}})'
     - '{{LUAU_CANDIDATE_VALUE_END}}'
 
   LUAU_CANDIDATE_LINE_BOUNDARY:
@@ -507,6 +509,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - '[,;)\]}]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_CANDIDATE_VALUE_END}}'
       - $
       - ^
@@ -519,6 +522,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - '[,;)\]}]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_CANDIDATE_VALUE_END}}'
       - '{{LUAU_LINE_AFTER_ALTERNATOR_HEAD}}'
 
@@ -533,6 +537,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - '[,;)\]}]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{WS}}*{{LUAU_BRANCH_OR_UNTIL}}'
 
   LuauAlternatorSeparator:
@@ -608,6 +613,7 @@ repository:
       - $
       - '{{WS}}'
       - '[,;)\]}|]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_CANDIDATE_VALUE_END}}'
 
   LuauSparkdownSequentialAlternatorBlock:

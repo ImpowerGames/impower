@@ -1086,12 +1086,18 @@ variables:
     - <=?
     - '>=?'
 
+  # lookaround: LuauArithmeticOperation reads the `*` of `a *// c` and of `a */* c */ b`, and LuauComment the comment after it.
+  LUAU_SLASH_CLOSE_BEFORE_CODE: '[*][/](?![/*])'
+
+  # lookaround: LuauSlashBlockComment and LuauTypeTrailingBlockCommentClose read a comment's `*/`.
+  LUAU_MULTIPLY: '(?!{{LUAU_SLASH_CLOSE_BEFORE_CODE}})[*]'
+
   # lookaround: LuauComment reads a `--`, a `//` and a `/*`, and Divert and LuauFunctionReturnType a `->`, so neither a `-` nor a `/` is an operator where one begins.
   LUAU_ARITHMETIC_OPERATORS:
     - \+
     - -(?![->])
     - '%'
-    - \*
+    - '{{LUAU_MULTIPLY}}'
     - \/(?![/*])
     - \\
     - \^
@@ -1340,6 +1346,7 @@ variables:
 
   LUAU_NOT_TYPE_CODE:
     - '[|&?.<>=,;)\]}]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     - '[-][>]'
     - '{{WS}}'
     - $
@@ -1488,6 +1495,7 @@ variables:
   # lookaround: LuauCompareOperator reads `==`.
   LUAU_TYPE_ANNOTATION_END_TOKEN:
     - '[;,)\]}>]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     - =(?!=)
     - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
@@ -1788,7 +1796,8 @@ variables:
 
   # lookaround: LuauLabel reads a name between two pairs of colons, and LuauComment a `//` or a `/*`.
   LUAU_LINE_CONTINUATION_OPERATOR_TOKEN:
-    - '[+*\\%^]'
+    - '[+\\%^]'
+    - '{{LUAU_MULTIPLY}}'
     - '[/](?![/*])'
     - '[.][.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}'
     - ==
@@ -1921,6 +1930,7 @@ variables:
   # lookaround: LuauCompareOperator and LuauAssignmentOperator read the `=` of a longer operator.
   LUAU_EXPRESSION_END:
     - '[;,)\]}]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     - (?<![-+*\\%^.<>~=])(?<!{{LUAU_DIVISION_BEHIND}})=(?!=)
     - '{{LUAU_NON_EXPRESSION_KEYWORDS}}'
 
@@ -2077,7 +2087,8 @@ variables:
   LUAU_CALL_START: '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*{{LUAU_CALL_OPENER}}'
 
   LUAU_EXPRESSION_GOES_ON:
-    - '[)\]},;:=.+*\\%^<>~#]'
+    - '[)\]},;:=.+\\%^<>~#]'
+    - '{{LUAU_MULTIPLY}}'
     - '[/](?![/*])'
     - '{{LUAU_INDEXER_START}}'
     - '{{LUAU_ARITHMETIC_MINUS}}'
@@ -2203,6 +2214,7 @@ variables:
     - $
     - '{{WS}}'
     - '[,;)\]}|]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
     - '{{LUAU_GLUED_KEYWORD}}'
     - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
     - '{{LUAU_COLON_BEFORE_HEADER_END}}'

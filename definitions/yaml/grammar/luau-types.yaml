@@ -121,7 +121,9 @@ variables:
   # lookaround: LuauConcatOperation owns `..`; only a single dot qualifies.
   LUAU_TYPE_QUALIFICATION_OPEN: '[.]{{LUAU_SHARED_SINGLE_DOT_GUARD}}'
 
-  LUAU_TYPE_QUALIFICATION_END: '[,;)\]}>=?&|<]'
+  LUAU_TYPE_QUALIFICATION_END:
+    - '[,;)\]}>=?&|<]'
+    - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
 
   LUAU_TYPE_QUALIFICATION_RECOVERY:
     - '{{LUAU_NON_TYPE_KEYWORDS}}'
@@ -241,6 +243,7 @@ repository:
       - '{{LUAU_TYPE_LINE_BREAK}}'
       - $
       - '[,;)\]}]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{WS}}+{{LUAU_SHARED_DECLARATION_END_GUARD}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
@@ -281,6 +284,7 @@ repository:
       - $
       - '{{LUAU_TYPE_WHITESPACE_END}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
   # lookaround: LuauVariableAssignment owns the binding; this recovery cast opens only after its comment's closing bracket.
@@ -294,6 +298,7 @@ repository:
       - $
       - '{{LUAU_TYPE_WHITESPACE_END}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
 
   LuauTargetTypeCastOperator:
     tag: invalid
@@ -324,6 +329,7 @@ repository:
       - $
       - '{{LUAU_TYPE_WHITESPACE_END}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
   LuauTypeCastOperator:
@@ -389,6 +395,7 @@ repository:
       - $
       - '{{LUAU_TYPE_WHITESPACE_END}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
   LuauTypeAssignmentOperator:
@@ -458,6 +465,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_TYPE_LINE_BREAK}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
@@ -540,6 +548,7 @@ repository:
       - $
       - '{{LUAU_TYPE_WHITESPACE_END}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
   LuauTypeBinaryOperatorMissingType:
@@ -588,6 +597,7 @@ repository:
       - $
       - '{{LUAU_TYPE_WHITESPACE_END}}'
       - '[,;)\]}>=]'
+      - '{{LUAU_SLASH_CLOSE_BEFORE_CODE}}'
       - '{{LUAU_NON_TYPE_KEYWORDS}}'
 
   # lookaround: `LuauExpressionKeywordMethodAccessor` reads a `:` after the annotation's complete type that `do`, `then` or a comment of level nine or more follows (`LUAU_METHOD_COLON_AFTER_TYPE_AHEAD`, I-1447); the operator is tried before it, so that the accessor never takes the annotation's own `:`, and steps aside at that one `:`, which nothing but the text since the annotation's `:` tells from its own. The end's lookahead ends the operator at the type that follows it, past spaces and line breaks.
