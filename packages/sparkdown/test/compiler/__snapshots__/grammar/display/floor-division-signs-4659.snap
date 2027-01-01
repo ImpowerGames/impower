@@ -539,8 +539,7 @@ sparkdown [0..278]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [210..214]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [214..216]
  │   │   │   │   │   │   │   └─ ChoiceMark [214..216]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 216
- │   │   │   │   │   │   └─ Choice_begin_c4 216
+ │   │   │   │   │   │   └─ Choice_begin_c3 216
  │   │   │   │   │   ├─ Choice_content [216..255]
  │   │   │   │   │   │   ├─ ChoiceStartText [216..248]
  │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 216
