@@ -1,4 +1,5 @@
 import { ownEntry } from "../../../core/utils/ownEntry";
+import { paintNames, paintsWith } from "../../../core/utils/paintStyles";
 import type { Element } from "../classes/helpers/Element";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { StyleImageController } from "../media/StyleImageController";
@@ -38,6 +39,10 @@ export class ShowingClaims {
 
   protected readonly _content = new WeakSet<Element>();
 
+  protected readonly _painted = new WeakMap<Element, Set<string>>();
+
+  protected _taken = new WeakSet<Element>();
+
   constructor(
     protected readonly _parts: ShowingParts,
     protected readonly _port: ShowingPort,
@@ -53,11 +58,28 @@ export class ShowingClaims {
     } else {
       this._hidden.delete(element);
       this._keptHidden.delete(element);
+      this._taken.delete(element);
     }
+  }
+
+  noteTaken(elements: readonly Element[]): void {
+    elements.forEach((element) => this._taken.add(element));
+  }
+
+  forgetTaken(): void {
+    this._taken = new WeakSet();
   }
 
   keptHidden(element: Element): boolean {
     return this._keptHidden.has(element);
+  }
+
+  drawn(element: Element): boolean {
+    return [this._hidden, this._keptHidden, this._taken, this._parts.navigator.hiddenRoots].every((hidden) => !hidden.has(element));
+  }
+
+  holdsContent(element: Element): boolean {
+    return this._content.has(element) || Boolean(this._painted.get(element)?.size);
   }
 
   noteDisplay(element: Element, style: ElementState["style"]): void {
@@ -80,10 +102,19 @@ export class ShowingClaims {
   }
 
   noteElementShowing(element: Element, state: ElementState | undefined): void {
+    this.notePaint(element, state?.style);
     const content = state?.content;
     if (content && "text" in content) {
       this.noteContent(element, Boolean(content.text));
     }
+  }
+
+  protected notePaint(element: Element, style: ElementState["style"]): void {
+    const painted = (style !== null && this._painted.get(element)) || new Set<string>();
+    for (const [key, value] of Object.entries(style ?? {})) {
+      paintNames(key).forEach((name) => (paintsWith(value) ? painted.add(name) : painted.delete(name)));
+    }
+    this._painted.set(element, painted);
   }
 
   showingNames(): string[] {

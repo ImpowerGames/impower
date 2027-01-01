@@ -195,9 +195,12 @@ const ESCAPED_OPENER_LINES = [
   ["an audio command, before an arrow it does not hide", "+ Go ((a \\/* -> next */ b)) now", "Go ((a /*"],
   ["a styled span", "+ Go *far \\/* c */ away* now", "Go <b=1>far /</b> c <b=1>/ away</b> now"],
   ["a line comment opener", "+ Go \\// c -> next", "Go // c"],
-  ["an interpolation left unclosed", "+ Go {x \\/* c */ now", "Go true"],
-  ["an interpolation left unclosed, before a comment it would run on", "+ Go {x \\/* c now", "Go true"],
   ["a glued alternator", "+ Go .. cycle |a \\/* c*/ b| now", "Go a /* c*/ b"],
+] as const;
+
+const OPEN_INTERPOLATION_LINES = [
+  ["one that closes on its line", "+ Go {x \\/* c */ now", "Go true now"],
+  ["one that runs on", "+ Go {x \\/* c now", "Go true"],
 ] as const;
 
 const RAW_LINES = [
@@ -218,6 +221,7 @@ const HIGHLIGHTED_LINES = [
   ...COMMENTED_COMMAND_LINES.map(([, line]) => line),
   ...ESCAPED_COMMAND_LINES.map(([, line]) => line),
   ...ESCAPED_OPENER_LINES.map(([, line]) => line),
+  ...OPEN_INTERPOLATION_LINES.map(([, line]) => line),
   ...RAW_LINES.map(([, line]) => line),
   ...BOLD_ITALIC_LINES.map(([, line]) => line),
   ...[...READ_AS_UNIT, ...KEPT_IN_TEXT, "*far*"].map(glueLine),
@@ -373,6 +377,16 @@ describe("choice text is highlighted as the choice reads it (#2083)", () => {
         expect(token.scopes).not.toContain("comment.block.sd");
         expect(token.scopes).not.toContain("comment.line.double-slash.sd");
       }
+    },
+  );
+
+  test.for(OPEN_INTERPOLATION_LINES)(
+    "a backslash in an interpolation left unclosed is code and escapes no comment opener, %s (I-4659)",
+    async ([_where, line, label], context) => {
+      const { choices, errors } = outcome(context, line);
+      expect(errors.map(({ message }) => message)).toContainEqual(expect.stringMatching(/^Malformed interpolated string/));
+      expect(choices).toEqual([label]);
+      expect((await tokensOf(line)).filter(({ scopes }) => scopes.includes("comment.block.sd")).map(({ text }) => text).join("")).toContain("/*");
     },
   );
 

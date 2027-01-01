@@ -68,7 +68,7 @@ function validateLuauString(host: LuauValidationHost, nodeRef: SparkdownSyntaxNo
   if (name === "LuauInterpolatedString") return false;
   if (!LUAU_QUOTED_STRING.has(name)) {
     if (!findExplicitChild(nodeRef.node, `${name}_end`)) {
-      host.error(MALFORMED_STRING, nodeRef.from, nodeRef.to);
+      host.luauError(MALFORMED_STRING, nodeRef.from, nodeRef.to);
       return true;
     }
     return false;
@@ -76,7 +76,7 @@ function validateLuauString(host: LuauValidationHost, nodeRef: SparkdownSyntaxNo
   const content = findExplicitChild(nodeRef.node, `${name}_content`);
   for (let c = content?.firstChild; c; c = c.nextSibling) {
     if (isMalformedEscape(c, host.read(c.from, c.to))) {
-      host.error(MALFORMED_ESCAPE, c.from, c.to);
+      host.luauError(MALFORMED_ESCAPE, c.from, c.to);
       return true;
     }
   }
@@ -85,7 +85,7 @@ function validateLuauString(host: LuauValidationHost, nodeRef: SparkdownSyntaxNo
     if (ancestorMatching(nodeRef.node, BACKTICK_INTERPOLATION_ENDS)) {
       return true;
     }
-    host.error(MALFORMED_STRING, nodeRef.from, nodeRef.to);
+    host.luauError(MALFORMED_STRING, nodeRef.from, nodeRef.to);
     return true;
   }
   return false;
@@ -105,11 +105,9 @@ function validateLuauNumber(host: LuauValidationHost, nodeRef: SparkdownSyntaxNo
     const integer = /^(?:[0-9]+|0[xX][0-9a-fA-F]*|0[bB][01]+)i$/.test(
       (text + (rest?.[0] ?? "")).replaceAll("_", ""),
     );
-    host.error(
-      integer ? report(literalDiagnostics["unsupported-integer"]) : MALFORMED_NUMBER,
-      nodeRef.from,
-      literalTo + (rest ? rest[0].length : 0),
-    );
+    const to = literalTo + (rest ? rest[0].length : 0);
+    if (integer) host.error(report(literalDiagnostics["unsupported-integer"]), nodeRef.from, to);
+    else host.luauError(MALFORMED_NUMBER, nodeRef.from, to);
     return true;
   }
   return false;
@@ -124,7 +122,7 @@ export function validateLineEndOperator(
   }
   const got = luauTokenAt(host, nodeRef.to);
   if (got && LUAU_STATEMENT_KEYWORDS.has(got.text) && !checkerReadsOnToInHost(host, nodeRef.node, got.from)) {
-    host.error(`${MISSING_EXPRESSION}, got '${got.text}'`, got.from, got.from + got.text.length);
+    host.luauError(`${MISSING_EXPRESSION}, got '${got.text}'`, got.from, got.from + got.text.length);
   }
 }
 
@@ -141,14 +139,14 @@ export function validateLuauLiteral(
   }
   if (LUAU_BLOCK_COMMENT_OPENING.has(name)) {
     if (!findExplicitChild(nodeRef.node, `${name}_end`)) {
-      host.error(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
+      host.luauError(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
       return true;
     }
     return false;
   }
   if (name === "LuauTypeTrailingBlockCommentClose") {
     if (!endsTrailingTypeComment(host, nodeRef.from)) {
-      host.error(STRAY_CLOSING_BRACKET, nodeRef.from, nodeRef.from + 1);
+      host.luauError(STRAY_CLOSING_BRACKET, nodeRef.from, nodeRef.from + 1);
       return true;
     }
     return false;
@@ -177,7 +175,7 @@ export function validateLuauInterpolation(
   const backtick = BACKTICK_INTERPOLATIONS.has(nodeRef.name);
   if (/^\{\s*\}$/.test(raw.trim())) {
     if (!backtick) {
-      host.markError("Malformed interpolated string, expected expression inside `{}`", nodeRef.from, nodeRef.to);
+      host.luauErrorHere("Malformed interpolated string, expected expression inside `{}`", nodeRef.from, nodeRef.to);
     }
     return true;
   }
@@ -185,7 +183,7 @@ export function validateLuauInterpolation(
   const closed = backtick ? !!end && host.read(end.from, end.to).startsWith("}") : raw.trimEnd().endsWith("}");
   if (!closed) {
     if (!backtick && nodeRef.name !== "LuauStoryTextInterpolation") {
-      host.markError("Malformed interpolated string; did you forget to add a `}`?", nodeRef.from, nodeRef.to);
+      host.luauErrorHere("Malformed interpolated string; did you forget to add a `}`?", nodeRef.from, nodeRef.to);
     }
     return true;
   }

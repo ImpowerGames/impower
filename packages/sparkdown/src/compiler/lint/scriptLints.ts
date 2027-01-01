@@ -2,8 +2,10 @@ import type { Tree } from "@lezer/common";
 import type { Range } from "vscode-languageserver-textdocument";
 import { isLuauFile } from "../syntax/parser";
 import { FAST_TIER_ORIGIN } from "../types/diagnosticTypes";
-import { DiagnosticSeverity, DiagnosticTag, type SparkDiagnostic } from "../types/diagnosticTypes";
+import { DiagnosticTag, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
+import { reportUpstream } from "../diagnostics/defineDiagnostics.ts";
+import { wordingOfReport } from "../diagnostics/wordedDiagnostics";
 import { evaluatedIn, topLevelNodeCount, type PassWorkCounter } from "../diagnostics/passWork";
 import type { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import type { DefineReader } from "./unreadLines";
@@ -45,8 +47,7 @@ export function lintDiagnostics(document: LintDocument, lints: readonly LuauLint
     const deprecated = lint.code === "DeprecatedApi";
     return {
       range: document.range(lint.from, lint.to),
-      code: lint.code,
-      severity: deprecated ? DiagnosticSeverity.Information : DiagnosticSeverity.Warning,
+      ...wordingOfReport(reportUpstream(lint.code, deprecated ? "information" : "warning", lint.message)),
       ...(deprecated ? { tags: [DiagnosticTag.Deprecated] } : {}),
       message: { kind: lint.code === "TableLiteral" ? "plaintext" : "markdown", value: lint.message },
       source: LANGUAGE_NAME,

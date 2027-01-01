@@ -1,10 +1,13 @@
 import type { File } from "../compiler/types/programTypes";
+import type { Reported } from "../compiler/types/diagnosticTypes";
 import { pathOfUri, readSpaces } from "./filePath";
 import { buildAttributeVocabulary } from "./index";
 import type { AttributeDiagnostic, AttributeLayerInput, AttributeVocabulary } from "./types";
 import { ATTRIBUTE_ROOT } from "./vocabulary";
+import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
 import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
-import { CONFLICTING_DEFAULTS_CODE } from "./types";
+import entries from "./rasterSource.diagnostics.ts";
+import vocabularyEntries from "./vocabulary.diagnostics.ts";
 
 const RASTER_EXTENSION = /^(?:png|webp|jpe?g|gif|avif|bmp)$/i;
 
@@ -143,15 +146,16 @@ const conflictingDefaults = (
   const marked = vocabulary.layers.filter((layer) =>
     layer.parent === diagnostic.path && layer.parsed.default &&
     layer.parsed.conditions.some((condition) => condition.group === diagnostic.group));
-  const names = marked.map((layer) => labels.get(layer.key)!.label);
-  const where = scope === portrait ? `Portrait folder "${portrait}"` : `Folder "${scope}" in portrait "${portrait}"`;
+  const written = { portrait, group: diagnostic.group!, layers: marked.map((layer) => labels.get(layer.key)!.label).join(", ") };
+  const conflicting =
+    scope === portrait
+      ? report(entries["conflicting-portrait-defaults"], written)
+      : report(entries["conflicting-portrait-folder-defaults"], { ...written, folder: scope });
   return marked.map((layer) => ({
-    code: CONFLICTING_DEFAULTS_CODE,
-    severity: "warning",
     group: diagnostic.group,
     path: labels.get(layer.key)!.firstFile,
     folder: scope,
-    message: `${where} marks more than one default for ${diagnostic.group}: ${names.join(", ")}. Keep default on one of them.`,
+    report: conflicting,
   }));
 };
 
@@ -174,40 +178,38 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
   }
   const ownerOf = (directory: string): { portrait: string; folder?: string } | undefined => {
     const { parts, index, folders } = placeOf(`${directory}/`);
-    const entries = portraits.get(parts.slice(0, index + 1).join("/"));
-    if (!entries) return undefined;
+    const layers = portraits.get(parts.slice(0, index + 1).join("/"));
+    if (!layers) return undefined;
     const segment = folders.at(-1)?.segment;
     const folder = segment === undefined ? undefined : readSpaces(segment);
-    return { portrait: entries[0]!.layer.folder, ...(folder === undefined ? {} : { folder }) };
+    return { portrait: layers[0]!.layer.folder, ...(folder === undefined ? {} : { folder }) };
   };
   const images: Record<string, any> = Object.create(null);
   const layeredImages: Record<string, any> = Object.create(null);
   const origins: Record<string, string> = Object.create(null);
   const collisions: { name: string; firstUri: string; otherUri: string }[] = [];
-  const diagnostics: { uri: string; folder: string; message: string }[] = [];
-  for (const [directory, entries] of [...portraits].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
-    entries.sort((a, b) => byRasterStacking({ path: a.file.uri, layer: a.layer }, { path: b.file.uri, layer: b.layer }));
-    const portrait = entries[0]!.layer.folder;
+  const diagnostics: { uri: string; folder: string; report: Reported }[] = [];
+  for (const [directory, layers] of [...portraits].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)) {
+    layers.sort((a, b) => byRasterStacking({ path: a.file.uri, layer: a.layer }, { path: b.file.uri, layer: b.layer }));
+    const portrait = layers[0]!.layer.folder;
     const enclosing = ownerOf(directory.slice(0, directory.lastIndexOf("/")));
     if (enclosing) {
-      const around = enclosing.folder === undefined
-        ? `portrait folder "${enclosing.portrait}"`
-        : `folder "${enclosing.folder}" of portrait "${enclosing.portrait}"`;
-      for (const { file } of entries) {
-        diagnostics.push({ uri: file.uri, folder: portrait,
-          message: `Folder "${portrait}" sits in ${around} but is not a layer of "${enclosing.portrait}", so it is read as a portrait of its own. To make it a layer of "${enclosing.portrait}", start its name with a number and a space, as in "10 ${portrait}".`,
-        });
-      }
+      const written = { folder: portrait, portrait: enclosing.portrait };
+      const nested =
+        enclosing.folder === undefined
+          ? report(entries["portrait-in-portrait"], written)
+          : report(entries["portrait-in-portrait-folder"], { ...written, folder_outer: enclosing.folder });
+      for (const { file } of layers) diagnostics.push({ uri: file.uri, folder: portrait, report: nested });
     }
     if (Object.hasOwn(origins, portrait)) {
-      collisions.push({ name: portrait, firstUri: origins[portrait]!, otherUri: entries[0]!.file.uri });
+      collisions.push({ name: portrait, firstUri: origins[portrait]!, otherUri: layers[0]!.file.uri });
       continue;
     }
-    origins[portrait] = entries[0]!.file.uri;
+    origins[portrait] = layers[0]!.file.uri;
     const labels = new Map<string, { label: string; firstFile: string }>();
-    const inputs = rasterLayerInputs(entries.map((entry) => entry.layer), (key, folder, index) =>
+    const inputs = rasterLayerInputs(layers.map((entry) => entry.layer), (key, folder, index) =>
       labels.set(key, { label: readSpaces(folder.segment), firstFile: String(index) }));
-    const assets = entries.map(({ file, filename }, index) => {
+    const assets = layers.map(({ file, filename }, index) => {
       const key = String(index);
       labels.set(key, { label: filename, firstFile: key });
       const name = `$raster:${file.uri}`;
@@ -216,7 +218,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     });
     const vocabulary = buildAttributeVocabulary(inputs);
     vocabulary.diagnostics = vocabulary.diagnostics.flatMap((diagnostic) =>
-      wordedCode(diagnostic) === CONFLICTING_DEFAULTS_CODE
+      wordedCode(diagnostic) === vocabularyEntries["conflicting-folder-defaults"].code
         ? conflictingDefaults(portrait, vocabulary, diagnostic, labels)
         : [diagnostic],
     );
@@ -229,9 +231,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     };
   }
   for (const { file, folder, filename } of strays) {
-    diagnostics.push({ uri: file.uri, folder,
-      message: `Raster file "${filename}" is in folder "${folder}", which sits directly in assets and not in a portrait folder, so it is neither a layer nor a portrait. Move "${folder}" into a portrait folder to make it a layer of that portrait.`,
-    });
+    diagnostics.push({ uri: file.uri, folder, report: report(entries["stray-raster-layer"], { file: filename, folder }) });
   }
   for (const file of files) {
     const path = pathOfFile(file);
@@ -240,9 +240,14 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     const owner = ownerOf(path.slice(0, slash));
     if (!owner) continue;
     const filename = path.slice(slash + 1);
-    const where = owner.folder === undefined ? "" : ' in folder "' + owner.folder + '"';
-    diagnostics.push({ uri: file.uri, folder: owner.portrait,
-      message: 'Raster file "' + filename + '"' + where + ' is omitted from automatic portrait "' + owner.portrait + '" because it has no stacking number. Rename it to "NN ' + filename + '" (replace NN with its stacking number), or list it in an explicit layeredimage.',
+    const written = { file: filename, portrait: owner.portrait };
+    diagnostics.push({
+      uri: file.uri,
+      folder: owner.portrait,
+      report:
+        owner.folder === undefined
+          ? report(entries["unnumbered-raster-file"], written)
+          : report(entries["unnumbered-raster-file-in-folder"], { ...written, folder: owner.folder }),
     });
   }
   return { images, layeredImages, origins, collisions, diagnostics };

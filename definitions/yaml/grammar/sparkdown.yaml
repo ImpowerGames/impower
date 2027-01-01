@@ -9,7 +9,7 @@ flags: mu
 luauFile:
   name: Sparkdown Luau
   scopeName: source.sparkdown.luau
-  fileTypes: [luau]
+  fileTypes: [sdm]
   rule: LuauFile
 
 patterns: [

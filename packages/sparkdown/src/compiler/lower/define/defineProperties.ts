@@ -1,14 +1,13 @@
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { type SyntaxNode } from "@lezer/common";
-import { ErrorType } from "../../../inkjs/compiler/Parser/ErrorType";
 import type { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import {
   ObjectExpression,
   ObjectExpressionEntry,
 } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ObjectExpression";
 import { withMessageLines } from "../../diagnostics/compilerDiagnostics";
-import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
+import { report, reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { defineKeywordAround } from "../../syntax/amendSyntax";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyNameNode, writtenKeyNode } from "../../syntax/declarations";
@@ -59,7 +58,7 @@ import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
 import { nextLuauToken, readLuauTrivia, readLuauTypeErrors } from "../../typecheck/bridge/readLuauAst";
-import type { InkDiagnostic } from "../../types/diagnosticTypes";
+import { LOWERING_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
@@ -164,8 +163,7 @@ function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean 
   const at = error && rangeOf(error.location, ctx);
   if (!at || text[at.from] !== "=") return false;
   ctx.diagnostics?.push({
-    message: error.message,
-    severity: ErrorType.Error,
+    report: error.report ?? reportUpstream(LOWERING_CODE, "error", error.message),
     source: makeSource(at.from, at.to, ctx),
   });
   return true;
@@ -536,8 +534,7 @@ function reportStatementErrors(
       return line - shift;
     });
     ctx.diagnostics?.push({
-      message,
-      severity: ErrorType.Error,
+      report: error.report ?? reportUpstream(LOWERING_CODE, "error", message),
       source,
       ...(namesLine ? { messageLinesInChunk: true as const } : {}),
     });

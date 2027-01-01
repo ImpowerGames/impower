@@ -7,7 +7,7 @@ import { findExplicitChild, LUAU_NAME_SOURCE, luauNameAtStart, nodeNameSet } fro
 import { checkerReadsOnTo, isReadInOption, isReadLuau, luauReadingReportsAllAt } from "../../../typecheck/bridge/LuauUnitNodes";
 import { nextLuauToken, readLuauExpressionAfter } from "../../../typecheck/bridge/readLuauAst";
 import type { LuauDocumentCache } from "../../../typecheck/bridge/luauDocumentCache";
-import type { PlainText, Reported } from "../../../types/diagnosticTypes";
+import type { Reported } from "../../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../../types/documentTypes";
 
 export interface LoweredReadingError {
@@ -23,8 +23,9 @@ export interface LuauValidationHost {
   readonly luauCache?: LuauDocumentCache;
   read(from: number, to: number): string;
   documentText(): string;
-  error(worded: Reported | PlainText, from: number, to: number): void;
-  markError(message: string, from: number, to: number): void;
+  error(report: Reported, from: number, to: number): void;
+  luauError(text: string, from: number, to: number): void;
+  luauErrorHere(text: string, from: number, to: number): void;
   loweredReadingErrors(node: SyntaxNode | null): readonly LoweredReadingError[] | undefined;
   noteRead(from: number, to: number): void;
   noteLexed(from: number, to: number): void;
@@ -37,7 +38,7 @@ export const MISSING_TYPE = "Expected type";
 const LUAU_WHITESPACE_RUN = /^[ \t\r\n\v\f]+$/;
 const LUAU_NAME_START = /[A-Za-z_]/;
 const LUAU_TOKEN = new RegExp(
-  String.raw`${LUAU_NAME_SOURCE}|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/%^]=|\S`,
+  String.raw`${LUAU_NAME_SOURCE}|(?:\d|\.\d)[\d._]*(?:[eE][+-]?)?\w*|\.\.\.|\.\.=?|\/\/=?|[=~<>]=|::|->|[+\-*/\\%^]=|\S`,
   "y",
 );
 const RUN_WRAPPER_END = RUN_WRAPPER_SUFFIX.slice("\n".length);

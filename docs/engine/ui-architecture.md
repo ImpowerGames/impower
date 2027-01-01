@@ -123,7 +123,7 @@ A hook is a list of calls on the collaborators, and the order of the calls is it
 | `wireLayouts` | `closedLayouts`, `screenLayouts` |
 | `wirePlayback` | `playback`, `cutscenes` |
 | `wireWords` | `text`, `page` |
-| `wireImage` | `image` |
+| `wireImage` | `standing`, `image` |
 | `wireStreams` | `streamRecorder`, `heldRooms`, `streamViews`, `streams` |
 | `wireCasts` | `castRecorder`, `casts`, `writeTargets`, `templatedMounts` |
 | `wirePatches` | `visibility`, `style`, `attributes` |
@@ -154,7 +154,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/compose/PresenceTimeline.ts` | `_motion`, `_still`, `_endsTransitions`, `_contents`, `_presence`, `_leaving`, `_leavingScheduled`, `_returning`, `_retiring`, `_leavingRoots`, `_styles`, `_exits`, `_returns`. How elements arrive, move and leave, and when an element that left is destroyed. |
 | `packages/spark-engine/src/game/modules/ui/compose/SwapGroups.ts` | `_props`, `_timed`, `_known`, `_groups`, `_waiting`, `_unsent`, `_arrivals`, `_entered`, `_layoutMotion`, `_checking`, `_onIdle`. What waits in an element with `#swap=wait` until the old content is gone, and the messages kept for it. On a line with words, `StreamChannel` and `BeatMotions` turn the page of a stream. |
 | `packages/spark-engine/src/game/modules/ui/compose/SettledPictures.ts` | No state. The pictures that stand once a beat's motions end, sent with the beat. |
-| `packages/spark-engine/src/game/modules/ui/compose/ShowingClaims.ts` | `_hidden`, `_keptHidden`, `_content`. Which elements are hidden, are kept hidden by the script or hold content, and the names style rules may ask for with `@showing`. |
+| `packages/spark-engine/src/game/modules/ui/compose/ShowingClaims.ts` | `_hidden`, `_keptHidden`, `_taken`, `_content`, `_painted`. Which elements are hidden, are kept hidden by the script, were taken off the screen by a hide, hold content or have an inline style that paints them, and the names style rules may ask for with `@showing`. |
 | `packages/spark-engine/src/game/modules/ui/compose/ScreenStanding.ts` | `_standing`, `_ops`, `_restoredEdits`. What stands on the screen, and whether a preview can show the next beat on it without drawing it again. |
 | `packages/spark-engine/src/game/modules/ui/compose/RedrawSweep.ts` | `_routed`, `_swept`. Begins and ends a redraw: what the new drawing did not claim is swept away. |
 
@@ -197,7 +197,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/TemplatedMounts.ts` | No state. Mounts the element of a stream or a cast and hands it to its channel. |
 | `packages/spark-engine/src/game/modules/ui/channels/WriteTargets.ts` | No state. Whether a write must name its elements, because the target's name alone would reach others. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetVisibility.ts` | `_indicator`. Shows and hides targets, choices and the waiting indicator. |
-| `packages/spark-engine/src/game/modules/ui/channels/BeatPlayback.ts` | `_playing`, `_speaking`, `_voicedSpeech`. Whether a beat plays, and who speaks in it. |
+| `packages/spark-engine/src/game/modules/ui/channels/BeatPlayback.ts` | `_playing`, `_speaking`, `_voicedSpeech`. Whether a beat plays, and who speaks in it. Asks the page when a played beat's motions have ended (`ui/motion-ended`) and when a line's words have been painted (`ui/words-painted`). |
 | `packages/spark-engine/src/game/modules/ui/channels/Cutscenes.ts` | No state. Plays and skips a movie. |
 | `packages/spark-engine/src/game/modules/ui/channels/GameScreens.ts` | `_loading`, `_reported`. Opens the ending, and opens, updates and closes the loading layout. |
 | `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | No state. Keeps and drops the saved texts of the line on screen. |
@@ -253,6 +253,7 @@ These files hold what one collaborator or one group of them needs, and are not b
 | `packages/spark-engine/src/game/modules/ui/compose/PresenceStyles.ts` | `_inlineLayout`, `_inlineResize`, `_roots`. What an element's presence blocks and inline styles can move as it arrives or leaves, and the element whose style decides it, for `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/compose/shownLater.ts` | No state. Keeps a leaving element on the page while a later show waits, and gives it its own end back, for `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/compose/ShownContents.ts` | `_contents`. Which kinds of content, text or a picture, each element shows, and the rewrite of what stands inside an element that stops leaving or has left, for `PresenceTimeline`. |
+| `packages/spark-engine/src/game/modules/ui/compose/StandingElements.ts` | No state. Whether an element that no line has shown draws anything, so that a hide of it plays its `@hide`, for `ImageChannel`. |
 | `packages/spark-engine/src/game/modules/ui/compose/PictureExits.ts` | `_exits`, `_fading`. The hides with a clause that the page still plays, what waits for them to end, and which elements they still fade, so that a show turns those round, for `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/compose/Returns.ts` | `_continued`. Which leaving element an arrival continues, found by the place both stood in, and when the old one is let go, for `PresenceTimeline`. |
 | `packages/spark-engine/src/game/modules/ui/compose/GroupTurn.ts` | `_open`, `_followers`. Whether a group that waited is coming in, and what runs once its batch is sent, for `BeatComposer` and `SwapGroups`. |

@@ -38,7 +38,6 @@ import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { WrittenValue } from "../../types/definitionTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
-import { ErrorType } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { localsReadByProperty, storeDefineProperty } from "../define/defineLocals";
 import { lowerDefineMethod } from "../define/defineMethods";
@@ -407,10 +406,7 @@ function reportInitialValues(
     if (seen.has(name)) return;
     seen.add(name);
     if (definition.expression instanceof NullExpression) return;
-    definition.GetValue((worded) => {
-      const source = makeSource(from, to, ctx);
-      ctx.diagnostics?.push(typeof worded === "string" ? { message: worded, severity: ErrorType.Error, source } : { report: worded, source });
-    });
+    definition.GetValue((report) => ctx.diagnostics?.push({ report, source: makeSource(from, to, ctx) }));
   });
 }
 

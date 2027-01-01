@@ -139,7 +139,7 @@ const VALUE_TAKING_STATEMENTS: ReadonlySet<string> = new Set([
 export const VALUE_EXPECTED_TOKENS: ReadonlySet<string> = new Set([
   "then", "else", "elseif", "and", "or", "not", "in",
   "=", ",", "(", "[", "{", "+", "-", "*", "/", "%", "^", "#", "<", ">", "..",
-  "+=", "-=", "*=", "/=", "//=", "%=", "^=", "..=", "==", "~=", "<=", ">=", "//",
+  "+=", "-=", "*=", "/=", "//=", "\\=", "%=", "^=", "..=", "==", "~=", "<=", ">=", "//", "\\",
 ]);
 
 export function followsMissingValue(

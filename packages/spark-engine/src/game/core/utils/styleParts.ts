@@ -7,7 +7,9 @@ export interface StylePart {
   block: Block;
 }
 
-const isBlock = (value: unknown): value is Block => value !== null && typeof value === "object" && !Array.isArray(value);
+const isObject = (value: unknown): value is Block => value !== null && typeof value === "object" && !Array.isArray(value);
+
+export const isInnerBlock = (value: unknown): value is Block => isObject(value) && !("$name" in value);
 
 const subjectsAt = (name: string, keys: readonly string[]) =>
   subjectsAlong(readSelectorPath(keys) ?? [], name).map(parseStyleSubject);
@@ -35,7 +37,7 @@ const readParts = (name: string, style: Block): StylePart[] => {
   const cut = (block: Block, keys: readonly string[], conditioned: boolean): Block => {
     const own: Block = {};
     for (const [key, inner] of Object.entries(block)) {
-      if (!isBlock(inner)) {
+      if (!isInnerBlock(inner)) {
         own[key] = inner;
         continue;
       }
@@ -59,7 +61,7 @@ const partsCache = new WeakMap<object, Map<string, readonly StylePart[]>>();
 
 export const styleParts = (styles: Record<string, unknown>, name: string): readonly StylePart[] => {
   const style = name && !name.startsWith("$") && Object.hasOwn(styles, name) ? styles[name] : undefined;
-  if (!isBlock(style)) {
+  if (!isObject(style)) {
     return [];
   }
   let cache = partsCache.get(style);
