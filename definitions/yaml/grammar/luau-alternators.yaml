@@ -553,74 +553,29 @@ variables:
 
   # lookaround: read only in lookbehinds, with no lookaround of its own. Code
   # read from the start of its line, where a closer is proved to close nothing.
-  # A quoted or long string that holds an opening bracket is not read, so that
-  # no reading of the line hides the opener of a real closer; a line with one
-  # proves nothing. A `[` is read with what follows it, since `[[` and `[=`
-  # begin a long string.
-  LUAU_PROOF_STRING_BEHIND:
-    - '"{{LUAU_PROOF_DOUBLE_QUOTED_CHARACTER}}*"'
-    - '''{{LUAU_PROOF_SINGLE_QUOTED_CHARACTER}}*'''
-    - '`{{LUAU_PROOF_BACKTICKED_CHARACTER}}*`'
-
-  LUAU_PROOF_ESCAPE: \\[^(\[{\n]
-
-  LUAU_PROOF_DOUBLE_QUOTED_CHARACTER:
-    - '[^"\\(\[{\n]'
-    - '{{LUAU_PROOF_ESCAPE}}'
-
-  LUAU_PROOF_SINGLE_QUOTED_CHARACTER:
-    - '[^''\\(\[{\n]'
-    - '{{LUAU_PROOF_ESCAPE}}'
-
-  LUAU_PROOF_BACKTICKED_CHARACTER:
-    - '[^`\\(\[{\n]'
-    - '{{LUAU_PROOF_ESCAPE}}'
-
+  # A string that holds an opening bracket is not read, so that no reading of
+  # the line hides the opener of a real closer.
   LUAU_PROOF_TEXT_BEHIND:
     - '[^()\[\]{}"''`\n]'
-    - '{{LUAU_PROOF_STRING_BEHIND}}'
-    - \[\[{{LUAU_PROOF_LONG_STRING_CHARACTER}}*\]\]
-    - \[=\[{{LUAU_PROOF_LONG_STRING_CHARACTER}}*\]=\]
-    - \[==\[{{LUAU_PROOF_LONG_STRING_CHARACTER}}*\]==\]
-
-  LUAU_PROOF_LONG_STRING_CHARACTER:
-    - '[^(\[{\]\n]'
-    - \][^(\[{\]=\n]
-
-  LUAU_PROOF_INDEX_START_BEHIND:
-    - '[^()\[\]{}"''`=\n]'
-    - '{{LUAU_PROOF_STRING_BEHIND}}'
-
-  LUAU_PROOF_INNER_PAIR_BEHIND:
-    - '[(]{{LUAU_PROOF_TEXT_BEHIND}}*[)]'
-    - '[{]{{LUAU_PROOF_TEXT_BEHIND}}*[}]'
-    - \[({{LUAU_PROOF_INDEX_START_BEHIND}}{{LUAU_PROOF_TEXT_BEHIND}}*)?\]
+    - '"[^"(\[{\n]*"'
+    - '''[^''(\[{\n]*'''
+    - '`[^`(\[{\n]*`'
 
   LUAU_PROOF_INNER_TEXT_BEHIND:
     - '{{LUAU_PROOF_TEXT_BEHIND}}'
-    - '{{LUAU_PROOF_INNER_PAIR_BEHIND}}'
-
-  LUAU_PROOF_ROUND_OR_CURLY_PAIR_BEHIND:
-    - '[(]{{LUAU_PROOF_INNER_TEXT_BEHIND}}*[)]'
-    - '[{]{{LUAU_PROOF_INNER_TEXT_BEHIND}}*[}]'
-
-  LUAU_PROOF_OUTER_INDEX_START_BEHIND:
-    - '{{LUAU_PROOF_INDEX_START_BEHIND}}'
     - '[(]{{LUAU_PROOF_TEXT_BEHIND}}*[)]'
+    - \[{{LUAU_PROOF_TEXT_BEHIND}}*\]
     - '[{]{{LUAU_PROOF_TEXT_BEHIND}}*[}]'
 
   LUAU_PROOF_CODE_BEHIND:
     - '{{LUAU_PROOF_TEXT_BEHIND}}'
-    - '{{LUAU_PROOF_ROUND_OR_CURLY_PAIR_BEHIND}}'
-    - \[({{LUAU_PROOF_OUTER_INDEX_START_BEHIND}}{{LUAU_PROOF_INNER_TEXT_BEHIND}}*)?\]
+    - '[(]{{LUAU_PROOF_INNER_TEXT_BEHIND}}*[)]'
+    - \[{{LUAU_PROOF_INNER_TEXT_BEHIND}}*\]
+    - '[{]{{LUAU_PROOF_INNER_TEXT_BEHIND}}*[}]'
 
-  # lookaround: as for `LUAU_PROOF_TEXT_BEHIND`. What stands before the bracket
-  # that is open last, with each bracket read on its own.
   LUAU_PROOF_BEFORE_OPENER_BEHIND:
     - '{{LUAU_PROOF_TEXT_BEHIND}}'
-    - '[(){}\]]'
-    - \[[^\["'`=\n]
-    - \[{{LUAU_PROOF_STRING_BEHIND}}
+    - '[()\[\]{}]'
 
   LUAU_PROOF_CODE_IN_BRACES_BEHIND:
     - '{{LUAU_PROOF_CODE_BEHIND}}'
@@ -634,27 +589,22 @@ variables:
     - '{{LUAU_PROOF_CODE_BEHIND}}'
     - '[)}]'
 
-  LUAU_PROOF_INDEX_CODE_START_BEHIND:
-    - '{{LUAU_PROOF_INDEX_START_BEHIND}}'
-    - '{{LUAU_PROOF_ROUND_OR_CURLY_PAIR_BEHIND}}'
-    - '[)}]'
-
-  LUAU_PROOF_OPEN_BRACE_BEHIND: \[?[{]{{LUAU_PROOF_CODE_IN_BRACES_BEHIND}}*
-
   LUAU_PROOF_NO_PARENTHESIS_LAST_BEHIND:
-    - '{{LUAU_PROOF_OPEN_BRACE_BEHIND}}'
-    - \[({{LUAU_PROOF_INDEX_CODE_START_BEHIND}}{{LUAU_PROOF_CODE_IN_INDEX_BEHIND}}*)?
+    - '[{]{{LUAU_PROOF_CODE_IN_BRACES_BEHIND}}*'
+    - \[{{LUAU_PROOF_CODE_IN_INDEX_BEHIND}}*
 
   LUAU_PROOF_NO_INDEX_LAST_BEHIND:
-    - '{{LUAU_PROOF_OPEN_BRACE_BEHIND}}'
-    - \[?[(]{{LUAU_PROOF_CODE_IN_PARENTHESES_BEHIND}}*
+    - '[{]{{LUAU_PROOF_CODE_IN_BRACES_BEHIND}}*'
+    - '[(]{{LUAU_PROOF_CODE_IN_PARENTHESES_BEHIND}}*'
 
   # lookaround: as for `LUAU_PROOF_TEXT_BEHIND`. Only a statement begins with
-  # these, so no bracket from an earlier line is open on the line.
+  # these, so no bracket from an earlier line is open on the line. `store` and
+  # `const` are names too, and begin one only before the name they declare.
   LUAU_PROOF_STATEMENT_START_BEHIND:
     - '&'
     - return{{WS}}
-    - '{{LUAU_SHARED_SCOPE_MODIFIER_WORD}}{{WS}}'
+    - local{{WS}}
+    - '{{LUAU_STORE_OR_CONST_WORD}}{{WS}}+{{LUAU_NAME_BEHIND}}{{WS}}*[=:,]'
 
   LUAU_PROOF_CODE_OR_CLOSER_BEHIND:
     - '{{LUAU_PROOF_CODE_BEHIND}}'
@@ -662,17 +612,15 @@ variables:
 
   LUAU_PROOF_TEXT_WITHOUT_BRACES_BEHIND:
     - '{{LUAU_PROOF_TEXT_BEHIND}}'
-    - '[()\]]'
-    - \[[^\[{}"'`=\n]
-    - \[{{LUAU_PROOF_STRING_BEHIND}}
+    - '[()\[\]]'
 
   LUAU_PROOF_TEXT_IN_BRACES_BEHIND:
     - '{{LUAU_PROOF_TEXT_WITHOUT_BRACES_BEHIND}}'
-    - \[?[{]{{LUAU_PROOF_TEXT_WITHOUT_BRACES_BEHIND}}*[}]
+    - '[{]{{LUAU_PROOF_TEXT_WITHOUT_BRACES_BEHIND}}*[}]'
 
   LUAU_PROOF_TEXT_OR_CLOSING_BRACE_BEHIND:
     - '{{LUAU_PROOF_TEXT_WITHOUT_BRACES_BEHIND}}'
-    - \[?[{]{{LUAU_PROOF_TEXT_IN_BRACES_BEHIND}}*[}]
+    - '[{]{{LUAU_PROOF_TEXT_IN_BRACES_BEHIND}}*[}]'
     - '[}]'
 
   # lookaround: as for `LUAU_CLOSER_AROUND_ARMS`. The line proves that a closer
@@ -680,11 +628,18 @@ variables:
   # when the line begins a statement and no bracket is open. A brace passes the
   # other brackets over, since the braces around story code close it whatever is
   # left open inside.
-  LUAU_CLOSER_OPENED_BY_NONE:
+  LUAU_CLOSER_PROVED_OPENED_BY_NONE:
     - (?=[)])(?<=^{{LUAU_PROOF_BEFORE_OPENER_BEHIND}}*{{LUAU_PROOF_NO_PARENTHESIS_LAST_BEHIND}})
     - (?=\])(?<=^{{LUAU_PROOF_BEFORE_OPENER_BEHIND}}*{{LUAU_PROOF_NO_INDEX_LAST_BEHIND}})
     - (?=[)\]])(?<=^{{WS}}*{{LUAU_PROOF_STATEMENT_START_BEHIND}}{{LUAU_PROOF_CODE_OR_CLOSER_BEHIND}}*)
     - (?=[}])(?<=^{{WS}}*{{LUAU_PROOF_STATEMENT_START_BEHIND}}{{LUAU_PROOF_TEXT_OR_CLOSING_BRACE_BEHIND}}*)
+
+  # lookaround: as for `LUAU_CLOSER_AROUND_ARMS`. A string or a comment from an
+  # earlier line may end on this one, with its text before its close. The line
+  # then holds the close of a long string, or a quote that pairs with no other
+  # unless one is escaped, so a line with a long close or an escaped quote
+  # proves nothing.
+  LUAU_CLOSER_OPENED_BY_NONE: (?<!\]=*\][^\n]*)(?<!\\["'`][^\n]*){{LUAU_CLOSER_PROVED_OPENED_BY_NONE}}
 
   # lookaround: `LuauUnreadToken` reads a closer that closes nothing, as Luau
   # reports one, and the arms go on after it. Any other closer is that of the
