@@ -238,8 +238,8 @@ class PlacedStatements {
     }
   }
 
-  forgetInFunctions(definitionFunctions: readonly LuauAstUnit[]): void {
-    for (const unit of definitionFunctions) if (unit.reportedIn) this.forgetWrittenIn(unit);
+  forgetInFunctions(): void {
+    for (const unit of this.units) if (unit.reportedIn) this.forgetWrittenIn(unit);
     for (const unit of this.units) {
       const forgotten = forgottenByFunctions(unit.root, this.offsetsOf(unit), this.writtenElsewhere.get(unit));
       const statements = [...forgotten, ...(this.placed.get(unit) ?? [])];
@@ -337,7 +337,7 @@ export function placeStory({ prelude, flows, emptyFlows, definitions, definition
     }
   }
   for (const { assigned, from, unit } of alternators) if (assigned.length > 0) statements.forgetAssigned(assigned, from, unit, true);
-  statements.forgetInFunctions(definitionFunctions);
+  statements.forgetInFunctions();
   return { placed: statements.placed, inCode };
 }
 

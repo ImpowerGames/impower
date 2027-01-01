@@ -116,6 +116,17 @@ describe.each(Object.entries(MODES))("a local that a called function assigns, in
     expect(await found(script)).toEqual([]);
   });
 
+  test.each<[string, string[], string[]]>([
+    ["an annotated property", [`declare turn: any = ${TURNS}`], ["foe.big.turn()"]],
+    ["the table of an annotated property", [`declare turns: any = { one = ${TURNS} }`], ["foe.big.turns.one()"]],
+    ["an annotated property beside a method that reads the local", [`declare turn: any = ${TURNS}`, "go()", "  return v.size", "end"], ["foe.big:go()"]],
+    ["a method beside an annotated property that reads the local", ["go()", "  v = foe.rat", "end", "declare read: any = function() return v.size end"], ["foe.big:go()"]],
+  ])("is not held to its earlier type after a function in %s of a definition", async (_what, body, after) => {
+    const define = ["define foe.big {", ...indented(body), "}", ...after];
+    expect(await found(func("", "local v = hero.ann", ...define, "return v.size"))).toEqual([]);
+    expect(await found(inScene("& local v = hero.ann", "& local g = function()", ...indented(define), "end", "& g()", "There {v.size}."))).toEqual([]);
+  });
+
   const BIG = ["define foe.big {", "  go()", "    return v.size", "  end", "}", "foe.big:go()"];
   const IN_FUNCTION = ["& local g = function()", ...indented(BIG), "end", "& g()"];
 
