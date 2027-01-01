@@ -388,6 +388,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.heldRooms.rewriteNext();
     this.bindings.takeChanges();
     this.timeline.forgetContents();
+    this.parts.showing.forgetTaken();
     await this.parts.unwrittenTargets.clear(unwritten);
   }
 
