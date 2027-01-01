@@ -51,6 +51,8 @@ end
 
 The editor underlines `42`, with the warning "Expected this to be 'string', but got 'number'".
 
+A type is one of Luau's, such as `string`, a name that the script gives one with `type`, or a kind of definition, such as `item` after `define item { … }`. A scene, a branch, a label, a function, a `store` or a `const` is not a type: after `scene intro`, `local c: intro` gets the warning "`intro` is a scene, not a type."
+
 ## Values in a definition
 
 The properties of a definition have types, and you do not have to write them: a property has the type of the value its kind gives it. Here every `item` has a number as its `sharpness`, and a number as the `duration` of its `timing`:
