@@ -9,11 +9,10 @@ import type {
 } from "../../program/ChunkStore";
 import { StatementFailure } from "../../program/ProgramEmitter";
 import type { DebugMetadata } from "../diagnostics/DebugMetadata";
-import type { SourceMetadata } from "../types/Error";
+import type { ErrorHandler, SourceMetadata } from "../types/Error";
 import type { SourceLocation } from "../types/programAddress";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
-import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
-import { severityOf } from "../diagnostics/loweringDiagnostics";
+import { report, reportUpstream, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import { publishedData, publishedDataField, severityOfLevel } from "../diagnostics/wordedDiagnostics";
 import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
@@ -23,7 +22,6 @@ import type { SparkdownCompilerState } from "../types/configTypes";
 import {
   DiagnosticTag,
   type DeferredStoryDiagnostic,
-  type DiagnosticLevel,
   type DiagnosticOrigin,
   type Range,
   type SparkDiagnostic,
@@ -37,28 +35,30 @@ import {
 import diagnostics from "./storyDiagnostics.diagnostics.ts";
 
 export type StoryDiagnosticCallback = (
-  message: string,
-  type: ErrorType,
+  reported: Reported,
   source: SourceMetadata | null,
-  tags?: number[],
-  data?: unknown,
-  code?: string,
+  published?: { tags?: number[]; data?: unknown },
 ) => void;
+
+export const reportStoryError =
+  (onDiagnostic: StoryDiagnosticCallback): ErrorHandler =>
+  (message, type, source, detail) =>
+    onDiagnostic(detail?.report ?? reportUpstream(detail?.code, type === ErrorType.Error ? "error" : "warning", message), source, { data: detail?.data });
 
 export function makeDiagnosticHandler(
   uri: string,
   program: SparkProgram,
 ): StoryDiagnosticCallback {
-  return (message, type, source, tags, data, code) => {
-    const severity = severityOf(type);
+  return (reported, source, { tags, data } = {}) => {
+    const { code } = reported;
     const diagUri = source?.filePath || uri;
     const startLine = source ? source.startLineNumber - 1 : 0;
     const startCharacter = source ? source.startCharacterNumber - 1 : 0;
     const endLine = source ? source.endLineNumber - 1 : 0;
     const endCharacter = source ? source.endCharacterNumber - 1 : 0;
     const docDiagnostic = buildDiagnostic(
-      message,
-      severity,
+      reported.message.value,
+      severityOfLevel(reported.severity),
       diagUri,
       {
         start: { line: startLine, character: startCharacter },
@@ -69,7 +69,7 @@ export function makeDiagnosticHandler(
     if (!docDiagnostic) {
       return;
     }
-    if (code !== undefined) {
+    if (code !== "") {
       docDiagnostic.code = code;
     }
     if (data !== undefined) {
@@ -90,19 +90,12 @@ export function makeDiagnosticHandler(
   };
 }
 
-const ERROR_TYPES: Readonly<Record<DiagnosticLevel, ErrorType>> = {
-  error: ErrorType.Error,
-  warning: ErrorType.Warning,
-  information: ErrorType.Information,
-  hint: ErrorType.Hint,
-};
-
 export const reportStoryDiagnostic = (
   onDiagnostic: StoryDiagnosticCallback,
   reported: Reported,
   source: SourceMetadata,
   { tags, data }: { tags?: number[]; data?: object } = {},
-): void => onDiagnostic(reported.message.value, ERROR_TYPES[reported.severity], source, tags, publishedData(data, reported), reported.code);
+): void => onDiagnostic(reported, source, { tags, data: publishedData(data, reported) });
 
 const buildReport = (reported: Reported, uri: string, range: Range): SparkDiagnostic | null => {
   const diagnostic = buildDiagnostic(reported.message.value, severityOfLevel(reported.severity), uri, range);

@@ -12,6 +12,7 @@ import {
   storyBeats,
 } from "../program/programHarness";
 import type { PlayedStory } from "../program/storyRun";
+import { coded } from "../reportText";
 
 const quiet = <T>(run: () => T): T => {
   const { warn, error } = console;
@@ -339,7 +340,7 @@ describe("a function statement in a top-level function naming a global", () => {
     const { program } = quiet(() =>
       compileScript(["const g = 1", "function change()", "  function g() return 3 end", "end", ...inScene([]), ""].join("\n")),
     );
-    expect(errorsOf(program)).toEqual([[2, "Cannot re-assign the const `g`."]]);
+    expect(errorsOf(program)).toEqual([[2, coded("reassigned-const", { name: "g" })]]);
   });
 });
 

@@ -2,13 +2,14 @@ import { setStructField } from "../../program/StructDefinition";
 import { ensureTable } from "../syntax/contextEntries";
 import { diagnoseRareAttributeOptions, type AttributeVocabulary } from "../../attributes";
 import { createBesideImageDefinitions } from "../../attributes/besideSource";
+import vocabularyEntries from "../../attributes/vocabulary.diagnostics.ts";
 import { fontFileNameOf } from "../../attributes/fontFileName";
 import { fileNameOfUri } from "../../attributes/filePath";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/programTypes";
 import type { DefineBinding, StyleOrigins } from "../types/programTypes";
-import { DiagnosticSeverity, type AssetCollision, type PlainText, type SparkDiagnostic, type Worded } from "../types/diagnosticTypes";
+import type { AssetCollision, Reported, SparkDiagnostic } from "../types/diagnosticTypes";
 import { sameContextEntry } from "../syntax/contextEntries";
 import { getContextEntry } from "../syntax/contextEntries";
 import { LANGUAGE_NAME } from "../types/documentTypes";
@@ -156,15 +157,9 @@ const bindingsSignature = (bindings: ContextSources["bindings"]): string => {
 const ownTable = (context: Context, type: string): { [name: string]: any } | undefined =>
   Object.hasOwn(context, type) ? context[type] : undefined;
 
-const fileWarning = (worded: { uri: string } & Worded<{ message: PlainText }>): SparkDiagnostic => {
+const fileWarning = ({ uri, report }: { uri: string; report: Reported }): SparkDiagnostic => {
   const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
-  return {
-    range,
-    ...(worded.report
-      ? publishedReport(worded.report, { uri: worded.uri, range })
-      : { severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: worded.message } }),
-    source: LANGUAGE_NAME,
-  };
+  return { range, ...publishedReport(report, { uri, range }), source: LANGUAGE_NAME };
 };
 
 const FONT_KEYS = ["font_family", "font_weight", "font_style", "font_stretch", "font_display"];
@@ -673,7 +668,7 @@ export class IncrementalContextBuilder {
           ...entry,
           attribute_vocabulary: {
             ...vocabulary,
-            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => wordedCode(diagnostic) !== "rare-attribute-option"), ...own],
+            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => wordedCode(diagnostic) !== vocabularyEntries["rare-attribute-option"].code), ...own],
           },
         }));
         if (Object.hasOwn(layered, name) && layered[name] === entry) layered[name] = adjusted;
