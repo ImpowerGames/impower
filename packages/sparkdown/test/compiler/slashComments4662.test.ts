@@ -304,7 +304,10 @@ describe("a closed comment inside a line of the title page", () => {
   const messages = (line: string) => compile(`---\n${line}\n---\n${scene("Hi.")}`).diagnostics;
 
   test("is no part of the type-checking mode", () => {
-    expect(messages("typecheck: str/* note */ict")).toEqual([]);
+    for (const mode of ["str/* note */ict", "str /* note */ict"]) {
+      expect(messages(`typecheck: ${mode}`), mode).toEqual([]);
+      expect(compile(`---\ntitle: ${mode}\n---\n${scene("Hi.")}`).program.frontMatter, mode).toEqual({ title: ["strict"] });
+    }
     const [message, ...rest] = messages("typecheck: strict /* note */ extra");
     expect(rest).toEqual([]);
     expect(message).toContain("2:11 unknown-typecheck-mode");
@@ -354,6 +357,9 @@ describe("a layout attribute's value", () => {
     ["image #src=calc(1px // note", "calc(1px"],
     ["image #src=calc(1px /* note */", "calc(1px"],
     ["image #src=a(b(c // note", "a(b(c"],
+    ["image #src=rgb(1,2,3//note)", "rgb(1,2,3"],
+    ["image #src=hsla(1,2%,3%/*note*/", "hsla(1,2%,3%"],
+    ["image #src=rgb(1,2,3/0.5)", "rgb(1,2,3/0.5)"],
   ])("the parentheses of `%s` hold `%s`", (line, value) => {
     expect(sourceOf(line)?.trim()).toBe(value);
   });
@@ -365,6 +371,25 @@ describe("a layout attribute's value", () => {
   ])("an element begins right after a comment that closes %s", (_place, lines) => {
     const { program } = compile(`store n = 4\nlayout hud {\n${lines.map((line) => `  ${line}\n`).join("")}}\n${scene("Hi.")}`);
     expect((program as any).sparkle.layouts.hud.children).toHaveLength(2);
+  });
+
+  test("a `//` in a color comments out the rest of its line, and a `/*` is reported when it is open", () => {
+    const rowWith = (line: string) => compile(`layout hud {\n  ${line}\n}\n${scene("Hi.")}`);
+    const { program } = rowWith("row #color=rgb(255,0,0//note) #gap=8");
+    expect(Object.keys((program as any).sparkle.layouts.hud.children[0].props)).toEqual(["color"]);
+    expect(rowWith("row #color=rgb(255,0,0/*open").diagnostics).toContainEqual(expect.stringContaining("unclosed-block-comment"));
+  });
+
+  test("a prop's call is a call with a comment over lines right after it", () => {
+    const valueWith = (gap: string) => {
+      const { program } = play(`function twice()\n  return 2\nend\nlayout hud {\n  row #gap={{ twice }}${gap}/* note\n  */ #width=4 {\n    text "Hi"\n  }\n}\n${scene("Hi.")}`);
+      const row = (program as any).sparkle.layouts.hud.children[0];
+      expect(row.children).toHaveLength(1);
+      expect(row.props.width).toMatchObject({ value: 4 });
+      const { start: _start, end: _end, ...binding } = row.props.gap.binding;
+      return JSON.stringify(binding, (key, value) => (/range|span|location|from|to$/i.test(key) ? undefined : value));
+    };
+    expect(valueWith("")).toBe(valueWith(" "));
   });
 
   test.each([

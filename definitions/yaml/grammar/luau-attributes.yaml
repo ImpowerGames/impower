@@ -41,8 +41,11 @@ variables:
     - $
     - '{{SPARKLE_ELEMENT_NAME}}'
 
-  # lookaround: LuauSparkleElementBlock reads the `}` that closes an element, and it reads a further `{` too, as LuauSparkleElementStrayEqual reads a stray `=`. An element's end is tried before its patterns, so no order of theirs can keep the element open for these two, and only the characters around the position tell its last `}`.
-  SPARKLE_ELEMENT_CLOSED: (?<=[}])(?!{{WS}}*[={])
+  # lookaround: a lookbehind alone tells a call's `}}` from the `}` of a block, which SPARKLE_ELEMENT_CLOSED ends the element after.
+  SPARKLE_COMMENT_AFTER_CALL: (?<=[}]{2}){{BLOCK_COMMENT_RUNS_ON}}
+
+  # lookaround: LuauSparkleElementBlock reads the `}` that closes an element, and it reads a further `{` too, as LuauSparkleElementStrayEqual reads a stray `=`. An element's end is tried before its patterns, so no order of theirs can keep the element open for these two, and only the characters around the position tell its last `}`. A `{{fn}}` call of a prop ends in `}}`, and a comment that runs on past the line may stand right after it, which the element reads (LuauSlashBlockComment).
+  SPARKLE_ELEMENT_CLOSED: (?<=[}])(?!{{WS}}*[={])(?!{{SPARKLE_COMMENT_AFTER_CALL}})
 
   SPARKLE_CLASS_NAME: '[0-9_\p{L}]{{SPARKLE_NAME_PART}}{{SPARKLE_NAME_AT_PART}}*'
 
@@ -143,9 +146,6 @@ variables:
   # the comment after it.
   SPARKLE_WHOLE_HANDLER: '{{SPARKLE_LINE_HANDLER}}(?!{{BLOCK_COMMENT_RUNS_ON}})'
 
-  # lookaround: as SPARKLE_WHOLE_HANDLER, for LuauSparklePropClosureAttribute.
-  SPARKLE_WHOLE_CALL: '{{SPARKLE_LINE_CALL}}(?!{{BLOCK_COMMENT_RUNS_ON}})'
-
   SPARKLE_CODE_BEFORE_CLOSER:
     - '{{SPARKLE_OPEN_CODE_TOKEN}}'
     - '{{SPARKLE_LINE_HANDLER}}'
@@ -182,9 +182,13 @@ variables:
     - rgb
     - hsl
 
+  SPARKLE_COLOR_CHARACTER:
+    - '[^\s;"{}/]'
+    - '{{SPARKLE_LONE_SLASH}}'
+
   SPARKLE_PROP_COLOR:
     - '#[0-9a-fA-F]{3,}'
-    - '{{SPARKLE_COLOR_FUNCTION}}a?[(][^\s;"{}]*[)]'
+    - '{{SPARKLE_COLOR_FUNCTION}}a?[(]{{SPARKLE_COLOR_CHARACTER}}*[)]'
 
   SPARKLE_ATTR_NAME_CHARACTER:
     - '[^\s=;{}"''(),/]'
@@ -277,7 +281,7 @@ variables:
     - '{{STRUCT_BLOCK_QUOTED}}'
     - '{{STRUCT_BLOCK_SQUOTED}}'
     - '{{SPARKLE_UNQUOTED_VALUE}}'
-    - '{{SPARKLE_WHOLE_CALL}}'
+    - '{{SPARKLE_LINE_CALL}}'
     - '{{SPARKLE_OPEN_QUOTE_VALUE}}'
 
   SPARKLE_EVENT_VALUE:
@@ -287,14 +291,14 @@ variables:
     - '{{SPARKLE_WHOLE_HANDLER}}'
     - '{{SPARKLE_OPEN_QUOTE_VALUE}}'
 
-  # lookaround: LuauSparkleElementParts owns a handler that closes on its line (SPARKLE_WHOLE_HANDLER) and a prop's `{{fn}}` call (SPARKLE_WHOLE_CALL), which it reads whole; an open attribute is any other braced value. A closure attribute ends before one, and an end is tried before any rule of its list, so order cannot tell the two apart.
+  # lookaround: LuauSparkleElementParts owns a handler that closes on its line (SPARKLE_WHOLE_HANDLER) and a prop's `{{fn}}` call (SPARKLE_LINE_CALL), which it reads whole; an open attribute is any other braced value. A closure attribute ends before one, and an end is tried before any rule of its list, so order cannot tell the two apart.
   SPARKLE_OPEN_ATTR_ASSIGNMENT:
-    - '{{SPARKLE_PROP_NAME}}{{WS}}*={{WS}}*(?!{{SPARKLE_WHOLE_CALL}})'
+    - '{{SPARKLE_PROP_NAME}}{{WS}}*={{WS}}*(?!{{SPARKLE_LINE_CALL}})'
     - '{{SPARKLE_EVENT_NAME}}{{WS}}*={{WS}}*(?!{{SPARKLE_WHOLE_HANDLER}})'
 
   SPARKLE_OPEN_ATTR: '{{SPARKLE_OPEN_ATTR_ASSIGNMENT}}[{]{{SPARKLE_QUOTES_CLOSE}}'
 
-  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own every value that starts with `{` and whose quotes close, but for a handler that SPARKLE_WHOLE_HANDLER reads whole and a prop's `{{fn}}` call that SPARKLE_WHOLE_CALL does; LuauSparkleElementParts must leave it to them.
+  # lookaround: LuauSparkleEventClosureAttribute and LuauSparklePropClosureAttribute own every value that starts with `{` and whose quotes close, but for a handler that SPARKLE_WHOLE_HANDLER reads whole and a prop's `{{fn}}` call that SPARKLE_LINE_CALL does; LuauSparkleElementParts must leave it to them.
   # Reordering cannot do it: the head is one match that starts at the
   # whitespace before the attribute, ahead of the closure rule's start, so it
   # wins whatever the patterns order. It is a capture with no end for a parent
@@ -329,7 +333,7 @@ variables:
     - '{{SPARKLE_BLOCK_BAIL}}'
 
   SPARKLE_HEAD_PROP_VALUE:
-    - '{{WS}}*{{SPARKLE_WHOLE_CALL}}'
+    - '{{WS}}*{{SPARKLE_LINE_CALL}}'
     - '{{WS}}*{{SPARKLE_NOT_OPEN_BRACED}}{{SPARKLE_ATTR_VALUE}}'
     - '{{SPARKLE_ATTR_NO_VALUE}}'
 

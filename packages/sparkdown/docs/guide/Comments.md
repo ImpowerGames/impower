@@ -6,7 +6,7 @@ Press Ctrl+/ (Cmd+/ on a Mac) in the web editor or in VS Code to comment out the
 
 ## 27.1 Where a comment goes
 
-A `//` needs no space after it. A `/* */` comment can stand inside a line or run over several, and it ends at the first `*/`.
+A `//` needs no space after it. A `/* */` comment can stand inside a line or run over several, and it ends at the first `*/`. In story text, a tag and the title page it takes the spaces before it along, so `The /* note */Fare` reads "TheFare".
 
 ```sparkdown
 ---
