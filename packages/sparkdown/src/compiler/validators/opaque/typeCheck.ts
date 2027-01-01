@@ -14,7 +14,6 @@ import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
 import { defineReader } from "../../lower/define/defineReader";
 import { unreadDefineLines } from "../../lower/define/unreadDefineLines";
-import { isLuauFile } from "../../syntax/parser";
 import { isLuauName } from "../../syntax/ruleNames";
 import type { AnalysisDocumentInput, AnalyzedDocument } from "../../typecheck/bridge/SparkdownAnalysis";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
@@ -227,7 +226,7 @@ function documentInput(
   const text = doc.read(0, doc.length);
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
-  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, isLuauFile(scriptUri), shapes.isType, unreadDefineLines, cache);
+  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, scriptUri, shapes.isType, unreadDefineLines, cache);
   const document = { uri: scriptUri, version: doc.version, text, tree, mode, cache };
   return reads ? { ...document, definitionReads: { ...reads, units: [...reads.units, ...valueUnits({ ...document, definitionReads: reads })] } } : document;
 }
