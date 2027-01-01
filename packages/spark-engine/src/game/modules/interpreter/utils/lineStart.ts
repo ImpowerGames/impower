@@ -80,10 +80,19 @@ export const joinLayoutWaits = ({ layout, text, choices = [] }: Instructions, se
   holdTexts(second.text, () => true);
 };
 
+const copyLists = <T>(lists: Record<string, T[]>): Record<string, T[]> =>
+  Object.fromEntries(Object.entries(lists).map(([target, list]) => [target, [...list]]));
+
 export const holdForLayouts = (instructions: Instructions, endOf: (event: LayoutInstruction) => number): void => {
-  const layout = instructions.layout ?? [];
-  if (!layout.some((event) => event.wait)) {
+  if (!instructions.layout?.some((event) => event.wait)) {
     return;
+  }
+  const layout = (instructions.layout = [...instructions.layout]);
+  if (instructions.text) {
+    instructions.text = copyLists(instructions.text);
+  }
+  if (instructions.writes) {
+    instructions.writes = copyLists(instructions.writes);
   }
   const end = Math.max(...layout.map(endOf));
   const held = instructions.wordsAfter ?? 0;
