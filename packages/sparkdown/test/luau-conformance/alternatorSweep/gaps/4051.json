@@ -1,0 +1,31 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "a declaration in an option of a set over several lines"
+    ],
+    "cases": [
+      "a `layout`",
+      "a `component`",
+      "a `define`"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "a declaration in an option of a set over several lines"
+    ],
+    "cases": [
+      "a `layout`"
+    ]
+  }
+]

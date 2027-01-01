@@ -1,0 +1,66 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an exit in an arm of a statement on an `&` line",
+      "an exit in an arm of the whole value of an `& local`"
+    ],
+    "cases": [
+      "`break` in a loop",
+      "`continue` in a loop",
+      "`break` with nothing to leave",
+      "`continue` with nothing to leave",
+      "a statement after `break`"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a statement on an `&` line",
+      "an exit in an arm of the whole value of an `& local`"
+    ],
+    "cases": [
+      "`break` in a loop",
+      "`break` with nothing to leave",
+      "a statement after `break`"
+    ]
+  },
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an exit in an arm of a scene's `if` header"
+    ],
+    "cases": [
+      "`break` in a loop",
+      "`continue` in a loop",
+      "`continue` outside a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a scene's `if` header"
+    ],
+    "cases": [
+      "`break` in a loop"
+    ]
+  }
+]

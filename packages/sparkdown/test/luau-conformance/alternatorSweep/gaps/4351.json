@@ -1,0 +1,29 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an arm a function returns",
+      "an arm written over several lines",
+      "an arm below the keyword",
+      "an arm between touching bars",
+      "an arm of an arm a function returns",
+      "an arm inside a larger expression",
+      "an arm in a call's arguments",
+      "an arm of a statement in a function",
+      "an arm of a statement in a function, over several lines",
+      "an arm of a statement in a function, between touching bars",
+      "an arm of an arm of a statement in a function",
+      "an arm in a function's `if` header"
+    ],
+    "cases": [
+      "local, its value on the next line",
+      "local, its sum on the next line",
+      "local, its call on the next line",
+      "assignment, its value on the next line",
+      "compound assignment, its value on the next line"
+    ]
+  }
+]

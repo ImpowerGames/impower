@@ -1,0 +1,43 @@
+[
+  {
+    "keywords": [
+      "cycle",
+      "match"
+    ],
+    "places": [
+      "an exit in an arm of a call's arguments on an `&` line",
+      "an exit in an arm of a concatenation on an `&` line",
+      "an exit in an arm of a scene's `if` header",
+      "an exit in an arm of a choice's text"
+    ],
+    "cases": [
+      "`return 7` in a loop",
+      "`return 7` outside a loop",
+      "`return` in a loop",
+      "`return` outside a loop",
+      "`if true then return 7 end` in a loop",
+      "`if true then return 7 end` outside a loop"
+    ]
+  },
+  {
+    "keywords": [
+      "queue",
+      "chain",
+      "shuffle",
+      "shuffle cycle",
+      "plural"
+    ],
+    "places": [
+      "an exit in an arm of a call's arguments on an `&` line",
+      "an exit in an arm of a concatenation on an `&` line",
+      "an exit in an arm of a scene's `if` header",
+      "an exit in an arm of a choice's text"
+    ],
+    "cases": [
+      "`return 7` in a loop",
+      "`return 7` outside a loop",
+      "`return` in a loop",
+      "`return` outside a loop"
+    ]
+  }
+]
