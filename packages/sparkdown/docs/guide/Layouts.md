@@ -885,7 +885,7 @@ scene start
 end
 ```
 
-The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. Without the `wait`, the next line starts at once: its words type while `home` fades out and `settings` then fades in, and only words inside the `settings` page start once that page is on screen. In a game that plays no transitions the line waits 4 seconds too, as long as `wait` is written out: a value in `{ }` counts as `together` there. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
+The `home` page fades out over 2 seconds, and the `settings` page then fades in over 2 seconds, so the line waits 4 seconds. Without the `wait`, the next line starts at once: its words type while `home` fades out and `settings` then fades in, and only words inside the `settings` page start once that page is on screen. See [One after the other](./StyleProps.md#one-after-the-other-with-swapwait).
 
 ---
 
