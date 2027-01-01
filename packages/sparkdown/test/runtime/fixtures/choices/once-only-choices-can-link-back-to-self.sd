@@ -3,7 +3,8 @@ scene start
 end
 scene opts
   choose
-    * (firstOpt) [First choice] -> opts
+    * label firstOpt
+      [First choice] -> opts
     if firstOpt > 0 then
       * [Second choice] -> opts
     end

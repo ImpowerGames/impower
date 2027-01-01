@@ -92,10 +92,12 @@ describe("the scene table carries each image write's morph clause (I-3827)", () 
 const BRANCHES = `scene start
   Pick a door:
   choose
-    + (a) Left
+    + label a
+      Left
       [[show backdrop dusk]]
       The left door opens.
-    + (b) Right
+    + label b
+      Right
       [[show backdrop hall]]
       The right door opens.
   end

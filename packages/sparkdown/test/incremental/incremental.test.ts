@@ -22,7 +22,7 @@ describe("incremental reuse — boundedness", () => {
     const r = editAndReparse(text, edit);
     expect(r.identical, `tree diverged:\n${r.diff}`).toBe(true);
 
-    const blockFrom = r.newText.indexOf("  then (greeting)");
+    const blockFrom = r.newText.indexOf("  then\n    label greeting");
     const blockTo = r.newText.indexOf("  end", blockFrom) + "  end".length;
     const blockLen = blockTo - blockFrom;
     const editLineStart = r.newText.lastIndexOf("\n", edit.from) + 1;

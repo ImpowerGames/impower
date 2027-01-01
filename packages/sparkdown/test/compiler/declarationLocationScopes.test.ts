@@ -24,21 +24,24 @@ const CLOSED_BRANCH = `scene A
   choose
     * Go
       Went.
-  then (first)
+  then
+    label first
     Hi.
   end
   branch x
     choose
       * Stay
         Stayed.
-    then (inside)
+    then
+      label inside
       Inside the branch.
     end
   end
   choose
     * Again
       Again.
-  then (after)
+  then
+    label after
     After the branch.
   end
   branch y
@@ -76,7 +79,8 @@ describe("declaration locations around a function inside a branch", () => {
   choose
     * Again
       Again.
-  then (after)
+  then
+    label after
     After.
   end
 end
@@ -95,7 +99,8 @@ end
 choose
   * Top
     Top.
-then (toplabel)
+then
+  label toplabel
   Top.
 end
 `);
@@ -127,9 +132,9 @@ end
     const program = compile(CLOSED_BRANCH);
     expect(program.flowEnds).toEqual({
       [URI]: [
-        [7, 14],
-        [21, 23],
-        [0, 24],
+        [8, 16],
+        [24, 26],
+        [0, 27],
       ],
     });
   });
@@ -142,7 +147,8 @@ describe("declaration locations after a branch left without its end", () => {
     choose
       * Stay
         Stayed.
-    then (inside)
+    then
+      label inside
       In x.
     end
   branch y

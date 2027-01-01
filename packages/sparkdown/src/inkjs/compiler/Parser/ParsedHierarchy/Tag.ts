@@ -35,8 +35,9 @@ export class Tag extends ParsedObject {
 import { Wrap } from "./Wrap";
 export class LegacyTag extends Wrap {
   public writtenLocal: number | null = null;
+  public offered = false;
 
-  constructor(text: string) {
+  constructor(public readonly text: string) {
     super({ kind: "tag", text });
   }
 
@@ -45,7 +46,13 @@ export class LegacyTag extends Wrap {
   }
 
   public override EmitProgram(emitter: ProgramEmitter): void {
-    this.emitTag(emitter);
+    if (this.offered) {
+      emitter.emit(Op.BeginTag);
+      emitter.emit(Op.Text, emitter.string(this.text));
+      emitter.emit(Op.EndTag);
+    } else {
+      this.emitTag(emitter);
+    }
     if (this.writtenLocal !== null) {
       emitter.emit(Op.Const, 0, ConstValue.True);
       emitter.emit(Op.SetVar, this.writtenLocal);

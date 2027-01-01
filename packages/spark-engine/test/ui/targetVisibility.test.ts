@@ -207,6 +207,21 @@ describe("the mark that waits for the player", () => {
     expect(taken().map(([kind]) => kind)).not.toContain("play");
   });
 
+  test("is hidden again when it comes back after leaving the screen part way through its motion", async () => {
+    const { visibility, root, mark, now, taken } = indicator();
+    now.moving = true;
+    now.style = { continuemark: { transition: "opacity 0.3s", "@hide": { opacity: "0" } } };
+    visibility.setWaitingIndicator("continuemark", "settled");
+    visibility.setWaitingIndicator("continuemark", "hidden");
+    mark.remove();
+    taken();
+    await Promise.resolve();
+    expect(taken()).toEqual([]);
+    root.appendChild(mark);
+    visibility.setWaitingIndicator("continuemark", "hidden");
+    expect(taken().at(-1)).toEqual(["uncounted", mark.id, { ...display("none"), attributes: { "data-presence": "initial" } }]);
+  });
+
   test("does not play for an element that left the screen before the line was sent", () => {
     const { visibility, mark, now, taken, afterLine } = indicator();
     now.moving = true;
