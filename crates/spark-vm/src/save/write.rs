@@ -21,8 +21,8 @@ use super::{
     unspelled,
 };
 use crate::heap::{
-    CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId, is_same,
-    put_in,
+    CellId, Heap, IteratorId, MOST_ABOVE, NoMemory, StringId, TableId, TableVersionId, UserdataId,
+    is_same, put_in,
 };
 use crate::heap::{ClosureId, HoldsTables, NativeIterator, Table};
 use crate::native::{
@@ -467,7 +467,7 @@ impl<'story> SaveWriter<'story> {
         for (name, value) in held_globals(moment) {
             let was = earlier.get(&name).copied();
             let is_unsaid = before.is_none()
-                && matches!(value, Value::Table(table) if is_the_programs(moment, table) && self.stands_at(moment, table, name));
+                && matches!(value, Value::Table(table) if is_the_programs(moment, table, kind_of(moment, table)) && self.stands_at(moment, table, name));
             if !was.is_some_and(|was| is_same(was, value)) && !is_unsaid {
                 self.json
                     .name(moment.heap.string(name).unwrap_or_default())?;
@@ -1230,9 +1230,11 @@ impl<'story> SaveWriter<'story> {
         self.json.name(b"obj")?;
         self.json.open_map()?;
         let entries = match standing {
-            Standing::Defined(_) | Standing::Instance(_) => {
-                without_host(moment, table, stored_in(moment, table))
-            }
+            Standing::Defined(_) | Standing::Instance(_) => without_host(
+                moment,
+                table,
+                stored_in(moment, table, kind_of(moment, table)),
+            ),
             Standing::Loose => {
                 let mut fields = Vec::new();
                 for level in moment.levels_until(table, None) {
@@ -1715,6 +1717,17 @@ fn mark_of(kind: &str, directive: Option<SurfaceValue>) -> SurfaceValue {
     )]);
     mark.extend(directive.map(|directive| (b"directive"[..].into(), directive)));
     SurfaceValue::Map(mark)
+}
+
+/// The kind that the definition `table` belongs to, as the declarations left it, where `table` no longer reads from one.
+fn kind_of(moment: &Moment<'_>, table: TableId) -> Option<TableId> {
+    let kind = moment.string(moment.defined(table)?.kind?)?;
+    let is_kind = |level: TableId| moment.defined(level).is_some_and(|own| own.kind.is_none());
+    let above = core::iter::successors(moment.index_of(table), |level| moment.index_of(*level));
+    if above.take(MOST_ABOVE).any(is_kind) {
+        return None;
+    }
+    moment.place.anchors.global(kind)?.value().as_table()
 }
 
 /// Writes story text as the list of its parts.

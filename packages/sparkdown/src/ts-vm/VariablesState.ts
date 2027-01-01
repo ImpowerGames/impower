@@ -51,6 +51,7 @@ export interface DeclaredGlobals {
   readonly roots: ReadonlyMap<string, ObjectValue>;
   readonly edges: ReadonlyMap<object, ReadonlyMap<string, ObjectValue>>;
   readonly constantTables: ReadonlySet<object>;
+  readonly definitionMetatables: ReadonlySet<object>;
   readonly constantWatch: ConstantWatch | null;
   readonly cellEdges: ReadonlyMap<
     object,
@@ -600,6 +601,7 @@ export class VariablesState extends VariablesStateAccessor<
       roots: this._initRoots,
       edges: this._initEdges,
       constantTables: this._constantInitTables,
+      definitionMetatables: this._definitionMetatables,
       constantWatch: this._constantWatch,
       cellEdges: this._initCellEdges,
       cellPaths: this._initCellPaths,
@@ -622,6 +624,7 @@ export class VariablesState extends VariablesStateAccessor<
     this._initRoots = declared.roots as Map<string, ObjectValue>;
     this._initEdges = declared.edges as Map<object, Map<string, ObjectValue>>;
     this._constantInitTables = declared.constantTables as Set<object>;
+    this._definitionMetatables = declared.definitionMetatables;
     this._constantWatch = declared.constantWatch;
     this._initCellEdges = declared.cellEdges as Map<
       object,
@@ -677,6 +680,7 @@ export class VariablesState extends VariablesStateAccessor<
       }
     }
     this._initRoots = roots;
+    this._definitionMetatables = new Set([...own.definitionMetatables, ...from.definitionMetatables]);
     this._initTablePaths = tablePaths;
     this._initEdges = edges as Map<object, Map<string, ObjectValue>>;
     this._initCellEdges = cellEdges as Map<object, Map<string, VariablePointerValue>>;
@@ -691,6 +695,8 @@ export class VariablesState extends VariablesStateAccessor<
     this._initCellEdges = new Map();
     this._initCellPaths = new Map();
     this._constantInitTables = new Set();
+    const definitionMetatables = new Set<object>();
+    this._definitionMetatables = definitionMetatables;
     const queue: { table: ObjectValue; path: string[] }[] = [];
     const held: { table: ObjectValue; path: string[] }[] = [];
     for (const [name, value] of this._defaultGlobalVariables) {
@@ -734,6 +740,7 @@ export class VariablesState extends VariablesStateAccessor<
         }
       }
       if (table.metatable && blockPlace(table) === null) follow("@mt", table.metatable);
+      if (isDefineTable(table)) definitionMetatables.add(table.metatable!.value!);
     }
     const constants: ObjectValue[] = [];
     for (const [name, table] of this._initRoots) {
@@ -762,7 +769,7 @@ export class VariablesState extends VariablesStateAccessor<
 
   public InitTableAtAnchor(
     anchor: string,
-  ): { table: ObjectValue; restore: boolean; isOwn: boolean } | null {
+  ): { table: ObjectValue; restore: boolean; isOwn: boolean; isDefinitionMetatable: boolean } | null {
     const path = VariablesState.ParseAnchor(anchor);
     const table = path ? this.InitTableAtPath(path) : null;
     if (!table) return null;
@@ -770,6 +777,7 @@ export class VariablesState extends VariablesStateAccessor<
       table,
       restore: !this._constantInitTables.has(table.value!),
       isOwn: this._initTablePaths.get(table.value!) === anchor || !this.passesHeldDefinition(path!),
+      isDefinitionMetatable: this._definitionMetatables.has(table.value!),
     };
   }
 
@@ -916,6 +924,7 @@ export class VariablesState extends VariablesStateAccessor<
   private _initRoots: Map<string, ObjectValue> = new Map();
   private _initEdges: Map<object, Map<string, ObjectValue>> = new Map();
   private _constantInitTables: Set<object> = new Set();
+  private _definitionMetatables: ReadonlySet<object> = new Set();
   private _constantWatch: ConstantWatch | null = null;
   private _initCellEdges: Map<object, Map<string, VariablePointerValue>> =
     new Map();

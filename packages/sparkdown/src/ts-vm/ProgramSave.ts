@@ -1,4 +1,6 @@
 import { JsonSerialisation } from "./JsonSerialisation";
+import { isDefineTable } from "./definitionBlocks";
+import { fieldsBeside } from "./typeFields";
 import type { InkObject } from "./Object";
 import { SimpleJson } from "./SimpleJson";
 import {
@@ -1484,7 +1486,8 @@ class SaveWriter implements StateCodec {
     return `${value.constructor.name}:${scratch.toString()}`;
   }
 
-  protected metatableSignature(metatable: ObjectValue): readonly (string | number | boolean)[] {
+  protected metatableSignature(table: ObjectValue, metatable: ObjectValue): readonly (string | number | boolean)[] {
+    if (isDefineTable(table)) return [metatable, ...fieldsBeside(table)].map((held) => this.identity(held));
     return [
       this.identity(metatable),
       metatable.isFrozen,
@@ -1502,7 +1505,7 @@ class SaveWriter implements StateCodec {
       entries.push([key, this.valueSignature(value)]);
     }
     return JSON.stringify([
-      table.metatable ? this.metatableSignature(table.metatable) : -1,
+      table.metatable ? this.metatableSignature(table, table.metatable) : -1,
       table.isFrozen,
       map?.__luauCapacity ?? null,
       map?.__luauBoundary ?? null,

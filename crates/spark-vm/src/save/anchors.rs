@@ -8,6 +8,7 @@ use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet, VecDeque};
 use alloc::vec::Vec;
 
+use super::definitions::full_name;
 use super::key_text;
 use crate::heap::{
     CellId, ClosureId, Heap, HoldsTables, MOST_ABOVE, Marker, Role, Table, TableId, Trace,
@@ -188,8 +189,8 @@ struct Spot {
     is_constant: bool,
     /// Whether it is a block of a definition.
     is_block: bool,
-    /// Whether it is a kind or a definition.
-    is_defined: bool,
+    /// The name a save calls it by, where it is a kind or a definition.
+    defined: Option<Vec<u8>>,
 }
 
 /// What an object is that the globals lead to.
@@ -197,7 +198,7 @@ struct Spot {
 struct Made {
     leads: Leads,
     is_block: bool,
-    is_defined: bool,
+    defined: Option<Vec<u8>>,
     is_constant: bool,
 }
 
@@ -280,7 +281,7 @@ impl Anchors {
             spot.map(|spot| Made {
                 leads: spot.leads.clone(),
                 is_block: spot.is_block,
-                is_defined: spot.is_defined,
+                defined: spot.defined.clone(),
                 is_constant: spot.is_constant,
             })
         });
@@ -293,12 +294,14 @@ impl Anchors {
             let steps = object.steps(heap, is_global).into_iter();
             let leads = steps.map(|step| (step.names, step.to, step.is_held));
             let is_block = matches!(object, Reached::Table(table) if heap.is_block(table));
-            let is_defined =
-                matches!(object, Reached::Table(table) if heap.defined(table).is_some());
+            let defined = object
+                .value()
+                .as_table()
+                .and_then(|table| heap.defined(table));
             Some(Made {
                 leads: leads.collect(),
                 is_block,
-                is_defined,
+                defined: defined.map(|own| full_name(heap, own)),
                 is_constant: false,
             })
         });
@@ -320,7 +323,7 @@ impl Anchors {
             let Made {
                 leads,
                 is_block,
-                is_defined,
+                defined,
                 is_constant,
             } = of(object).unwrap_or_default();
             for (names, to, is_held) in &leads {
@@ -334,7 +337,7 @@ impl Anchors {
                 leads,
                 is_constant,
                 is_block,
-                is_defined,
+                defined,
             });
         }
     }
@@ -423,10 +426,10 @@ impl Anchors {
         })
     }
 
-    /// Whether the declarations made `table` a kind or a definition.
-    pub(super) fn was_defined(&self, table: TableId) -> bool {
+    /// Whether the declarations made `table` the kind or the definition that a save calls `name`.
+    pub(super) fn was_defined(&self, table: TableId, name: &[u8]) -> bool {
         self.spot_of(Reached::Table(table))
-            .is_some_and(|spot| spot.is_defined)
+            .is_some_and(|spot| spot.defined.as_deref() == Some(name))
     }
 
     /// Whether the declarations left `table` a block of a definition.

@@ -29,7 +29,7 @@ pub(super) fn named(anchors: &Anchors, heap: &Heap, name: &[u8]) -> Option<Table
     let table = anchors.global(kind)?.value().as_table()?;
     let is_named = |table: &TableId| match heap.defined(*table) {
         Some(own) => full_name(heap, own) == name,
-        None => heap.table(*table).is_some() && anchors.was_defined(*table),
+        None => heap.table(*table).is_some() && anchors.was_defined(*table, name),
     };
     let Some(own) = names.next() else {
         return Some(table).filter(is_named);

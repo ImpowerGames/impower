@@ -125,9 +125,20 @@ pub(super) fn stated_in(tables: &impl HoldsTables, changes: TableId) -> Vec<Vec<
     stated
 }
 
-/// The fields that a definition or an instance stores, each with what an instance takes of it: the field itself, where a kind lists a definition of the same name.
-pub(super) fn stored_in(tables: &impl HoldsTables, table: TableId) -> Vec<(Value, Value)> {
-    let stored = tables.stored_fields(table, MOST_ABOVE);
+/// The names of the fields that `table` stores: those of what it reads from, and those of `kind`, which a definition still belongs to where a script took the kind out of its metatable.
+fn stored_names(tables: &impl HoldsTables, table: TableId, kind: Option<TableId>) -> Vec<Value> {
+    let own = tables.stored_fields(table, MOST_ABOVE);
+    let kinds = kind.map(|kind| tables.stored_fields(kind, MOST_ABOVE));
+    own.into_iter().chain(kinds.unwrap_or_default()).collect()
+}
+
+/// The fields that a definition of the kind `kind`, a kind or an instance stores, each with what an instance takes of it: the field itself, where a kind lists a definition of the same name.
+pub(super) fn stored_in(
+    tables: &impl HoldsTables,
+    table: TableId,
+    kind: Option<TableId>,
+) -> Vec<(Value, Value)> {
+    let stored = stored_names(tables, table, kind);
     let entries = tables.own_entries(table).into_iter();
     let entries = entries.filter(|(key, _)| stored.contains(key));
     entries
@@ -141,9 +152,13 @@ pub(super) fn stored_in(tables: &impl HoldsTables, table: TableId) -> Vec<(Value
         .collect()
 }
 
-/// Whether `table` is a kind or a definition that stores no field, so that a save has nothing to say of it.
-pub(super) fn is_the_programs(tables: &impl HoldsTables, table: TableId) -> bool {
-    tables.defined(table).is_some() && tables.stored_fields(table, MOST_ABOVE).is_empty()
+/// Whether `table` is a kind, or a definition of the kind `kind`, that stores no field, so that a save has nothing to say of it.
+pub(super) fn is_the_programs(
+    tables: &impl HoldsTables,
+    table: TableId,
+    kind: Option<TableId>,
+) -> bool {
+    tables.defined(table).is_some() && stored_names(tables, table, kind).is_empty()
 }
 
 /// The versions of the tables beside `table` that say what a save says of it: its metatable, which says what the table is and can be written to where it is, and the fields that a kind keeps beside its definitions.
@@ -156,8 +171,7 @@ pub(super) fn versions_beside(
     let beside = match role {
         Some(Role::Defined(own)) => [metatable, own.displaced, own.restated],
         Some(Role::Changed { changes }) => [metatable, Some(*changes), None],
-        Some(Role::Block(_)) => [metatable, None, None],
-        None => [metatable, None, None],
+        Some(Role::Block(_)) | None => [metatable, None, None],
     };
     let beside = beside.into_iter().flatten();
     beside

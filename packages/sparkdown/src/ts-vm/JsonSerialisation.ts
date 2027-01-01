@@ -37,6 +37,7 @@ import {
   definitionMarksOf,
   definitionOf,
   holdsMember,
+  isDefinitionMark,
   metaText,
   setOwnField,
   shadowedField,
@@ -127,13 +128,13 @@ export class JsonSerialisation {
   private static _loadSessionConstantCells = new Set<VariablePointerValue>();
 
   private static _loadSessionAnchorResolver:
-    | ((anchor: string) => { table: ObjectValue; restore: boolean; isOwn: boolean } | null)
+    | ((anchor: string) => { table: ObjectValue; restore: boolean; isOwn: boolean; isDefinitionMetatable: boolean } | null)
     | null = null;
 
   public static SetLoadSessionAnchorResolver(
     resolve: (
       anchor: string,
-    ) => { table: ObjectValue; restore: boolean; isOwn: boolean } | null,
+    ) => { table: ObjectValue; restore: boolean; isOwn: boolean; isDefinitionMetatable: boolean } | null,
   ): void {
     this._loadSessionAnchorResolver = resolve;
   }
@@ -249,7 +250,7 @@ export class JsonSerialisation {
     anchor: string,
     objid: unknown,
     token?: Record<string, any>,
-  ): { table: ObjectValue; restore: boolean } | null {
+  ): { table: ObjectValue; restore: boolean; isDefinitionMetatable: boolean } | null {
     const found = this._loadSessionAnchorResolver?.(anchor) ?? null;
     if (!found?.isOwn || found.table.value === null || (token && !this.loadsInto(found.table, token))) return null;
     if (objid !== undefined) {
@@ -1061,7 +1062,8 @@ export class JsonSerialisation {
           const target = anchored.restore
             ? (table.value as Map<string, AbstractValue>)
             : new Map<string, AbstractValue>();
-          const marks = anchored.restore ? definitionMarksOf(table, objContent) : [];
+          const keepsMarks = anchored.restore && anchored.isDefinitionMetatable;
+          const marks = keepsMarks ? definitionMarksOf(table) : [];
           if (anchored.restore && (!isDefine || obj["changed"] !== undefined)) target.clear();
           for (const [key, mark] of marks) target.set(key, mark);
           for (const key in objContent) {
@@ -1071,7 +1073,7 @@ export class JsonSerialisation {
             const childVal = asOrNull(child, AbstractValue);
             if (childVal && isDefine && anchored.restore && holdsMember(table, key)) {
               setOwnField(table, key, childVal);
-            } else if (childVal) {
+            } else if (childVal && !(keepsMarks && isDefinitionMark(key))) {
               target.set(key, childVal);
             }
           }

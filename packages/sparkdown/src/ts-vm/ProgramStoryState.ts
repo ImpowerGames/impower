@@ -1,3 +1,4 @@
+import { isDefineTable } from "./definitionBlocks";
 import { ControlCommand } from "./ControlCommand";
 import type { RaisedError } from "./RaisedError";
 import { JsonSerialisation } from "./JsonSerialisation";
@@ -1702,7 +1703,10 @@ export class ProgramStoryState {
     const snapshots = this.snapshots?.snapshots;
     JsonSerialisation.SetLoadSessionAnchorResolver((anchor) => {
       const found = this.variablesState.InitTableAtAnchor(anchor);
-      if (found?.restore) snapshots?.keepTable(found.table);
+      if (found?.restore) {
+        snapshots?.keepTable(found.table);
+        if (isDefineTable(found.table)) snapshots?.keepTable(found.table.metatable!);
+      }
       return found;
     });
     JsonSerialisation.SetLoadSessionDefinitionResolver((kind, name) => this.variablesState.InitDefinition(kind, name));
