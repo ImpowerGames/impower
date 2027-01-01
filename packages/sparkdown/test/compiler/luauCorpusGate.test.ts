@@ -41,7 +41,7 @@ const capture = await capturePortSnippets();
 const INPUTS = corpusInputs(ports, capture.snippets);
 const LUAU_FILES = INPUTS.filter((input) => input.source === "conformance").map((input) => ({
   name: input.name.replace("conformance/", "file/"),
-  text: input.luau.slice(input.luauSnippetStart, input.luau.lastIndexOf("\nend")),
+  text: input.text.slice(input.snippetStart, input.snippetStart + input.luau.lastIndexOf("\nend") - input.luauSnippetStart),
 }));
 const FIXTURES = sdFixtures()
   .map((fixture) => ({ ...fixture, units: fixtureUnits(parseSource(fixture.text), fixture.text).map((unit) => ({ ...unit, name: unitName(fixture.name, fixture.text, unit) })) }))

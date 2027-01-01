@@ -33,7 +33,7 @@ const REPEATED: [name: string, body: string, line: number, token: string][] = [
   ["a compound operator on the same line", "  x = += 5\n", 1, "+="],
   ["a compound operator in column 0", "  x =\n+= 5\n", 2, "+="],
   ["a compound operator before a line break", "  x =\n  +=\n  5\n", 2, "+="],
-  ...["+=", "-=", "*=", "/=", "//=", "%=", "^=", "..="].map(
+  ...["+=", "-=", "*=", "/=", "\\=", "%=", "^=", "..="].map(
     (token): [string, string, number, string] => [`\`${token}\` on the next line`, `  x =\n    ${token} 5\n`, 2, token],
   ),
 ];

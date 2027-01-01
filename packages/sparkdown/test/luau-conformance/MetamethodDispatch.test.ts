@@ -197,15 +197,15 @@ end
 function vec3t(x, y, z)
     return setmetatable({x=x, y=y, z=z}, {
         __add = function(l, r) return vec3t(l.x + r.x, l.y + r.y, l.z + r.z) end,
-        __idiv = function(l, r) return type(r) == "number" and vec3t(l.x // r, l.y // r, l.z // r) or vec3t(l.x // r.x, l.y // r.y, l.z // r.z) end,
+        __idiv = function(l, r) return type(r) == "number" and vec3t(l.x \\ r, l.y \\ r, l.z \\ r) or vec3t(l.x \\ r.x, l.y \\ r.y, l.z \\ r.z) end,
         __tostring = function(v) return string.format("%g, %g, %g", v.x, v.y, v.z) end
     })
 end
 
 function run()
 host_record(tostring(vec3t(1,2,3) + vec3t(4,5,6)))
-host_record(tostring(vec3t(1,2,3) // vec3t(2,4,2)))
-host_record(tostring(vec3t(1,2,3) // 2))
+host_record(tostring(vec3t(1,2,3) \\ vec3t(2,4,2)))
+host_record(tostring(vec3t(1,2,3) \\ 2))
 end
 `, context);
     expect(errors).toEqual([]);
