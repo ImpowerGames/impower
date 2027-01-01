@@ -40,6 +40,7 @@ const functions = (bodies: readonly string[]) => bodies.map((body, i) => `functi
 
 function play(text: string, context: RecordingContext): { errors: string[]; output: string[] } {
   const { story, errorMessages } = makeRuntimeStoryFromSource(text, context);
+  if (errorMessages.length > 0) return { errors: errorMessages, output: [] };
   return { errors: errorMessages, output: story.ContinueMaximally().trim().split("\n") };
 }
 
