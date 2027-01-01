@@ -305,6 +305,17 @@ export class LayoutCatalog {
     return this._nodePaths.get(node);
   }
 
+  pathAt(place: string, node: ElementNode, calls: readonly ElementNode[]): string | undefined {
+    const components = this.sparkle?.components ?? {};
+    const root = this.rootOf(place);
+    const path = this.nodePath(node);
+    if (root === undefined || path === undefined) {
+      return undefined;
+    }
+    const base = calls.reduce((at, call) => callBase(at, this.nodePath(call) ?? "", ownEntry(components, call.tag)?.name ?? call.tag), root);
+    return `${base}${path}`;
+  }
+
   isSlotPath(path: string): boolean {
     return this._slotPaths.has(path);
   }

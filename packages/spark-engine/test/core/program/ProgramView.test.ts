@@ -53,6 +53,8 @@ describe("a program view's locations", () => {
         end: { line: location[3], character: location[4] },
       },
     });
+    expect(view.statementLineOf(address)).toEqual({ script: view.scripts.indexOf(URI), line });
+    expect(view.statementLineOf(-12345)).toBeUndefined();
     for (const absent of [null, undefined, -12345]) {
       expect(view.scriptLocationOf(absent)).toBeUndefined();
       expect(view.documentLocationOf(absent)).toBeNull();
