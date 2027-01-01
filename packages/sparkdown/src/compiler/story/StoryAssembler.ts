@@ -36,7 +36,7 @@ import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkP
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
-import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
+import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportStoryError, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
 import { clearStoryBindings, type StoryChunkBuilder } from "./StoryChunkBuilder";
 import { SyntheticNameCanonicalizer } from "./SyntheticNameCanonicalizer";
 import { unreachableBranches } from "./unreachableBranches";
@@ -537,15 +537,7 @@ export class StoryAssembler {
             isSynthFree: (obj) => this._syntheticNames.isSynthFree(obj),
           }),
       },
-      (message, type, source, detail) =>
-        ctx.onDiagnostic(
-          message,
-          type,
-          source,
-          undefined,
-          detail?.data,
-          detail?.code,
-        ),
+      reportStoryError(ctx.onDiagnostic),
     );
     profile("end", this._profilerId, "program/resolve", uri);
     ctx.contributions.readsField = (path, at) => parsedStory.MayHoldField(path, at);

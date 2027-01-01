@@ -1,7 +1,7 @@
 import { setStructField } from "../../program/StructDefinition";
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
 import { getPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
-import { PRESENCE_STATES, readSparkleSelector, type Presence, type SparkleSelectorReading, type SelectorRefusal, type SparkleSelectorOptions, writeSparkleSelectorChecked } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import { PRESENCE_STATES, readSparkleSelector, type Presence, type SparkleSelectorReading, type SelectorRefusal, type SparkleSelectorReadingOptions } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import type { LinkedNode, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { configDefineBodyKindAround } from "./defineSyntax";
@@ -77,14 +77,26 @@ const resolveItem = (item: string, outer: StyleSubject): StyleSubject => {
   return { compounds, combinators };
 };
 
-export const readSelectorPath = (keys: readonly string[]): SparkleSelectorReading[] | undefined => {
-  const readings: SparkleSelectorReading[] = [];
-  for (const key of keys) {
-    const reading = readSparkleSelector(key, readings.at(-1)?.afterCombinator ?? false);
-    if (reading.refused) return undefined;
-    readings.push(reading);
-  }
-  return readings;
+export type SelectorPathOptions = Omit<SparkleSelectorReadingOptions, "afterCombinator">;
+
+const withNestedKey = (
+  outer: readonly SparkleSelectorReading[],
+  key: string,
+  options: SelectorPathOptions,
+): SparkleSelectorReading[] => [
+  ...outer,
+  readSparkleSelector(key, { ...options, afterCombinator: outer.at(-1)?.afterCombinator }),
+];
+
+const readNestedKeys = (keys: readonly string[], options: SelectorPathOptions): SparkleSelectorReading[] =>
+  keys.reduce<SparkleSelectorReading[]>((outer, key) => withNestedKey(outer, key, options), []);
+
+export const readSelectorPath = (
+  keys: readonly string[],
+  options: SelectorPathOptions = {},
+): SparkleSelectorReading[] | undefined => {
+  const readings = readNestedKeys(keys, options);
+  return readings.some(({ refused }) => refused) ? undefined : readings;
 };
 
 interface SubjectPath {
@@ -145,15 +157,20 @@ export const collectInlineImages = (trees: readonly unknown[]): Set<string> => {
   return names;
 };
 
-const walkStyleImage = (name: string, style: unknown, onImage: (path: SubjectPath, value: unknown) => void): void => {
+const walkStyleImage = (
+  name: string,
+  style: unknown,
+  options: SelectorPathOptions,
+  onImage: (path: SubjectPath, value: unknown) => void,
+): void => {
   if (name.startsWith("$") || !style || typeof style !== "object") return;
   const visit = (block: Record<string, unknown>, readings: SparkleSelectorReading[]) => {
     for (const [key, value] of Object.entries(block)) {
       if (key.startsWith("$")) continue;
       if (value && typeof value === "object" && !Array.isArray(value) && !("$name" in value)) {
-        const reading = readSparkleSelector(key, readings.at(-1)?.afterCombinator ?? false);
-        if (!reading.refused) {
-          visit(value as Record<string, unknown>, [...readings, reading]);
+        const nested = withNestedKey(readings, key, options);
+        if (!nested.at(-1)!.refused) {
+          visit(value as Record<string, unknown>, nested);
         }
       } else if (getSparklePropertyName(key) === "image") {
         for (const path of followPaths(readings, name)) {
@@ -167,16 +184,21 @@ const walkStyleImage = (name: string, style: unknown, onImage: (path: SubjectPat
 
 const walkStyleImages = (
   styles: Record<string, unknown> | undefined,
+  options: SelectorPathOptions,
   onImage: (path: SubjectPath, value: unknown) => void,
 ): void => {
   for (const [name, style] of Object.entries(styles ?? {})) {
-    walkStyleImage(name, style, onImage);
+    walkStyleImage(name, style, options, onImage);
   }
 };
 
-export const collectStylePictures = (styles: Record<string, unknown> | undefined, presence?: Presence): Record<string, string[]> => {
+export const collectStylePictures = (
+  styles: Record<string, unknown> | undefined,
+  presence?: Presence,
+  options: SelectorPathOptions = {},
+): Record<string, string[]> => {
   const found = new Map<string, Set<string>>();
-  walkStyleImages(styles, (path, value) => {
+  walkStyleImages(styles, options, (path, value) => {
     const picture = getPictureName(value);
     if (!picture || picture === "none" || (presence && !path.presence.includes(presence))) return;
     const subject = formatStyleSubject(path.subject);
@@ -198,9 +220,9 @@ export interface StyleImageSighting {
   presence: readonly Presence[];
 }
 
-export const styleImageSightings = (name: string, style: unknown): StyleImageSighting[] => {
+export const styleImageSightings = (name: string, style: unknown, options: SelectorPathOptions = {}): StyleImageSighting[] => {
   const sightings: StyleImageSighting[] = [];
-  walkStyleImage(name, style, (path, value) => {
+  walkStyleImage(name, style, options, (path, value) => {
     sightings.push({
       subject: formatStyleSubject(path.subject),
       always: getPictureName(value) !== "none" && !path.conditional,
@@ -335,45 +357,31 @@ export const inPlainDefineKey = (node: SyntaxNodeLike, read: (from: number, to: 
 export const selectorKeyRefusals = (
   keyNode: SyntaxNodeLike,
   read: (from: number, to: number) => string,
-  colorScheme: SparkleSelectorOptions["colorScheme"] = "attribute",
-  breakpoints: SparkleSelectorOptions["breakpoints"] = {},
+  options: SelectorPathOptions = {},
 ): SelectorRefusal[] => {
   const key = keyNode as LinkedNode;
   if (!configDefineBodyKindAround(key, read)) {
     return [];
   }
-  const ancestors: LinkedNode[] = [];
+  const path = [key];
   for (let node: LinkedNode | null = key.parent; node; node = node.parent) {
     const owner = ownerKey(node);
     if (owner && owner.from < key.from) {
-      ancestors.push(owner);
+      path.unshift(owner);
     }
   }
-  let afterCombinator = false;
-  for (const ancestor of ancestors.reverse()) {
-    afterCombinator = writeSparkleSelectorChecked(read(ancestor.from, ancestor.to), {
-      breakpoints,
-      colorScheme,
-      afterCombinator,
-    }).afterCombinator;
-  }
-  const { refusals } = writeSparkleSelectorChecked(read(key.from, key.to), {
-    breakpoints,
-    colorScheme,
-    afterCombinator,
-  });
-  return refusals.map((refusal) => ({ ...refusal, from: key.from + refusal.from, to: key.from + refusal.to }));
+  const reading = readNestedKeys(path.map(({ from, to }) => read(from, to)), options).at(-1)!;
+  return reading.refusals.map((refusal) => ({ ...refusal, from: key.from + refusal.from, to: key.from + refusal.to }));
 };
 
 export const selectorRefusalAt = (
   stateNode: SyntaxNodeLike,
   read: (from: number, to: number) => string,
-  colorScheme?: SparkleSelectorOptions["colorScheme"],
-  breakpoints?: SparkleSelectorOptions["breakpoints"],
+  options?: SelectorPathOptions,
 ): SelectorRefusal | undefined => {
   for (let key = stateNode.parent; key; key = key.parent) {
     if (key.name === KEY) {
-      return selectorKeyRefusals(key, read, colorScheme, breakpoints).find(({ from }) => from === stateNode.from - 1);
+      return selectorKeyRefusals(key, read, options).find(({ from }) => from === stateNode.from - 1);
     }
   }
   return undefined;

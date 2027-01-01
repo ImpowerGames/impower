@@ -1,7 +1,7 @@
 import { setStructField } from "../../../../../program/StructDefinition";
 import { storyTextData } from "../../../../../display/storyParts";
 import { report as reportOf } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
-import type { PlainText, Reported } from "../../../../../compiler/types/diagnosticTypes";
+import type { Reported } from "../../../../../compiler/types/diagnosticTypes";
 import valueDiagnostics from "../../../../../compiler/lower/define/configDefineEval.diagnostics.ts";
 import { publishedConstant, publishedReference } from "../../../../../compiler/lower/define/publishedValues";
 import { PartsExpression, staticStoryParts } from "../../../../../compiler/lower/display/partObjects";
@@ -19,7 +19,7 @@ import { ParsedObject } from "../Object";
 import { DefinitionReference } from "../Variable/DefinitionReference";
 import { VariableReference } from "../Variable/VariableReference";
 
-type PropertyValueReport = (worded: Reported | PlainText, expression: Expression) => void;
+type PropertyValueReport = (reported: Reported, expression: Expression) => void;
 
 export class StructPropertyDefinition extends ParsedObject {
   override get typeName(): string {
@@ -40,7 +40,7 @@ export class StructPropertyDefinition extends ParsedObject {
   }
 
   public readonly GetValue = (
-    report: PropertyValueReport = (worded, expression) => (typeof worded === "string" ? this.Error(worded, expression) : this.Report(worded, expression)),
+    report: PropertyValueReport = (reported, expression) => this.Report(reported, expression),
   ): unknown => {
     if (this.expression === null) {
       return undefined;
@@ -57,8 +57,8 @@ export class StructPropertyDefinition extends ParsedObject {
   }
 
   private ValueOf(expression: Expression, report: PropertyValueReport | null): unknown {
-    const fail = (worded: Reported | PlainText): undefined => {
-      report?.(worded, expression);
+    const fail = (reported: Reported): undefined => {
+      report?.(reported, expression);
       return undefined;
     };
     if (expression instanceof NumberExpression) {
@@ -75,7 +75,7 @@ export class StructPropertyDefinition extends ParsedObject {
     }
     if (expression instanceof StringExpression) {
       if (!expression.isSingleString) {
-        fail("Property strings cannot contain any logic.");
+        fail(reportOf(valueDiagnostics["logic-in-property-string"]));
         if (!report) {
           return undefined;
         }
@@ -84,7 +84,7 @@ export class StructPropertyDefinition extends ParsedObject {
     }
     if (expression instanceof PartsExpression) {
       const parts = staticStoryParts(expression);
-      if (!parts) return fail("Property story text cannot contain any logic.");
+      if (!parts) return fail(reportOf(valueDiagnostics["logic-in-property-text"]));
       return parts.some((part) => part.kind === "directive") ? undefined : storyTextData(parts);
     }
     if (expression instanceof ObjectExpression) {
@@ -112,7 +112,7 @@ export class StructPropertyDefinition extends ParsedObject {
         return undefined;
       }
       if (expression.path === null) {
-        return fail("Property reference is invalid.");
+        return fail(reportOf(valueDiagnostics["invalid-property-reference"]));
       }
       return undefined;
     }

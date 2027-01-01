@@ -29,6 +29,7 @@ import type {
   CreateVm,
   Beat,
   DecisionCursors,
+  DigestOptions,
   Declared,
   Define,
   DefineOfFailure,
@@ -109,6 +110,7 @@ import {
   offsetOfAddress,
 } from "../../program/ProgramChunk";
 import { programSnapshotDigest, type ProgramSnapshot } from "../ProgramSnapshots";
+import { countsReadAhead } from "./countsReadAhead";
 import type { ProgramRoot } from "../../program/ProgramRoot";
 import { loadProgram, loadProgramUpdate } from "../../program/loadProgram";
 import { readPacked } from "./readPacked";
@@ -1050,13 +1052,17 @@ export class StoryVm implements Vm {
     return this.operate(() => this._decisions.cursors());
   }
 
-  snapshotDigest(snapshot: SnapshotId): string | null {
+  snapshotDigest(snapshot: SnapshotId, options: DigestOptions = {}): string | null {
     return this.operate(() => {
       const programSnapshot = this._snapshots.programSnapshot(snapshot);
       if (!programSnapshot) {
         return null;
       }
-      return this._snapshots.capturedPaused(programSnapshot) ? `${programSnapshotDigest(programSnapshot)}:paused` : programSnapshotDigest(programSnapshot);
+      const digest = programSnapshotDigest(
+        programSnapshot,
+        options.counts === "ahead" ? countsReadAhead(this._story.root, programSnapshot, options.within) : undefined,
+      );
+      return this._snapshots.capturedPaused(programSnapshot) ? `${digest}:paused` : digest;
     });
   }
 

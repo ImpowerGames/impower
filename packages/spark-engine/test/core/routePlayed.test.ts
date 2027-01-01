@@ -439,7 +439,7 @@ describe("the search for the played route", () => {
     ["the guide's example, pinned", example, 21, [at(8)], 60, 450_071],
     ["the guide's example, the pin left", example, 11, [at(12)], 18, 150_083],
     ["a hub pinned at each meeting", talk, 14, [at(6, 1), at(8, 2), at(10, 3)], 8, 105],
-    ["a hub met twice", hub, 12, [], 4, 89],
+    ["a hub met twice", hub, 12, [], 4, 75],
     ["an endless loop", endless, 7, [], 11, 150_014],
   ] as const;
 

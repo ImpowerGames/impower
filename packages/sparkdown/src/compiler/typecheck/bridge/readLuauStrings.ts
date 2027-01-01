@@ -1,4 +1,5 @@
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { findChildByName } from "../../syntax/cstTraversal";
 import {
   AstExpr,
@@ -33,18 +34,19 @@ import {
   type Token,
 } from "./luauReadTypes";
 import { parseExpr } from "./readLuauExpressions";
+import diagnostics from "../../syntax/luauSyntax.diagnostics.ts";
 
 export function parseString(p: LuauParserState): AstExpr {
   const token = p.current();
   p.next();
-  const report = token.text.startsWith("`") ? p.reportStringError.bind(p) : p.reportExprError.bind(p);
-  if (!isFinished(token)) return report(token.location, [], "Malformed string; did you forget to finish it?");
+  const refuse = token.text.startsWith("`") ? p.reportStringError.bind(p) : p.reportExprError.bind(p);
+  if (!isFinished(token)) return refuse(token.location, [], "Malformed string; did you forget to finish it?");
   if (token.kind === "string" && token.text.startsWith('"') && token.node && hasInterpolation(token.node)) {
     return parseSparkdownString(p, token);
   }
   const style = token.kind === "rawstring" ? QuoteStyle.QuotedRaw : QuoteStyle.QuotedSimple;
   const value = p.charArray(token);
-  if (value === undefined) return report(token.location, [], "String literal contains malformed escape sequence");
+  if (value === undefined) return refuse(token.location, [], "String literal contains malformed escape sequence");
   return new AstExprConstantString(token.location, value, style);
 }
 
@@ -144,11 +146,11 @@ function interpolation(
   const location = new Location(p.ctx.index.position(node.from), p.ctx.index.position(node.to));
   const end = closed ? Location.span(closers[0]!.location, closers[closers.length - 1]!.location) : new Location(location.end, location.end);
   const broken = (token: Token | undefined) => (token?.kind === "string" || token?.kind === "interp") && !isFinished(token);
-  const own = <T>(report: () => T): T => {
-    if (!luau) return report();
+  const own = <T>(refuse: () => T): T => {
+    if (!luau) return refuse();
     p.stringError = true;
     try {
-      return report();
+      return refuse();
     } finally {
       p.stringError = false;
     }
@@ -307,7 +309,7 @@ export function parseStoryText(p: LuauParserState, token: Token): AstExpr {
   const closed =
     (end !== null && end !== undefined && text.slice(end.from, end.to).includes("`")) ||
     (unclosed !== undefined && text.slice(unclosed.from, node.to).includes("`"));
-  if (!closed) p.reportStringError(token.location, expressions, "Malformed story text; did you forget to add a '`'?");
+  if (!closed) p.reportStringError(token.location, expressions, report(diagnostics["unclosed-story-text"]));
   if (unclosed) {
     const written = text.slice(unclosed.from, unclosed.to);
     const backtick = written.indexOf("`");

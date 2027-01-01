@@ -602,6 +602,36 @@ async function follow(text: string) {
   return samples;
 }
 
+async function ride(text: string, held = false) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  await finish();
+  const samples: ScrollSample[] = [scrolled()];
+  coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  const arrived = () => {
+    const entry = entriesOf().find((el) => textOf(el) === text);
+    return (
+      entry != null &&
+      getComputedStyle(entry).visibility === "visible" &&
+      !ui.batchWaiting &&
+      entriesOf().every((el) => el.getAnimations({ subtree: true }).every((animation) => animation.playState !== "running"))
+    );
+  };
+  for (let elapsed = 0; elapsed < 20000 && !arrived(); elapsed += 20) {
+    await tick(20);
+    if (held) {
+      (scrollerOf() as any).__sdFollow.hold();
+    }
+    samples.push(scrolled());
+  }
+  if (!arrived()) {
+    throw new Error(`never landed "${text}", at "${shown()}"`);
+  }
+  samples.push(await still());
+  return samples;
+}
+
 const OFFSET_GETTERS = ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"];
 
 const CLIENT_GETTERS = ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"];
@@ -812,6 +842,7 @@ function originHeld(selector: string) {
   still,
   read,
   follow,
+  ride,
   hiddenMove,
   evaluate,
   until,

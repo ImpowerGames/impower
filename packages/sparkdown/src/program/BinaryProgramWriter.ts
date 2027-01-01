@@ -115,6 +115,7 @@ export interface BlockInput {
   headLines: number;
   firstLine: number;
   span: number;
+  withinLine?: boolean;
   fn?: FunctionInput;
 }
 
