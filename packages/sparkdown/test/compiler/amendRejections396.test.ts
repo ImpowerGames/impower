@@ -106,7 +106,7 @@ const headersOf = (kind: string, name: string): string[] =>
         `replace ${kind}.${name} {`,
         `replace ${kind} ${name} big {`,
         `replace ${kind} ${name}\n{`,
-        `replace ${kind} ${name} // note {`,
+        `replace ${kind} ${name} // note\n{`,
       ]
     : [
         `replace ${kind} {`,
@@ -125,8 +125,8 @@ const headersOf = (kind: string, name: string): string[] =>
               `replace ${kind}.${name}.size {`,
               `override ${kind}.${name}\n{`,
               `replace ${kind}.${name}\n{`,
-              `override ${kind}.${name} // note {`,
-              `replace ${kind}.${name} /* note */ {`,
+              `override ${kind}.${name} // note\n{`,
+              `replace ${kind}.${name} /* note */\n{`,
             ]),
       ];
 
@@ -178,9 +178,11 @@ describe("a header that cannot be used", () => {
   test("changes something when it can be used", () => {
     for (const [kind, { name, reads }] of Object.entries(BODIES)) {
       const target = TREES.has(kind) ? `replace ${kind} ${name}` : name.startsWith("$") ? `override ${kind}` : `override ${kind}.${name}`;
-      const program = compile(`${target} {\n  ${reads}\n}`);
-      expect(reportsOf(program), kind).toEqual([]);
-      expect(partsChangedBy(program, without), kind).not.toEqual([]);
+      for (const comment of ["", "/* note */ "]) {
+        const program = compile(`${target} ${comment}{\n  ${reads}\n}`);
+        expect(reportsOf(program), kind).toEqual([]);
+        expect(partsChangedBy(program, without), kind).not.toEqual([]);
+      }
     }
   });
 });

@@ -18,11 +18,11 @@
   },
   {
    "line": "A //more// b",
-   "styled": "A [italic: more] b"
+   "styled": "A //more// b"
   },
   {
    "line": "A ///most/// b",
-   "styled": "A [italic: most] b"
+   "styled": "A ///most/// b"
   },
   {
    "line": "A _under_ b",

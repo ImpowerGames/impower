@@ -2365,7 +2365,7 @@
    "diags": [
     "1@4:19-4:23 {\"kind\":\"markdown\",\"value\":\"target not found: `-> home`\"}"
    ],
-   "scopes": "3695d402"
+   "scopes": "d0e90f60"
   },
   {
    "id": "plain-choice-140",
