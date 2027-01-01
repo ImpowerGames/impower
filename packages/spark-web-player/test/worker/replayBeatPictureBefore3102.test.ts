@@ -28,7 +28,7 @@ afterEach(() => {
 const messagesIn = (message: any): any[] =>
   message?.method === "ui/batch" ? message.params.messages.flatMap(messagesIn) : [message];
 
-async function replay(text: string, at: string, presses = 1) {
+async function messagesOfReplay(text: string, at: string, presses = 1): Promise<any[]> {
   const line = text.split("\n").findIndex((l) => l.trim().startsWith(at));
   const h = await createPlayerHarness({
     files: [{ uri: MAIN_URI, text }],
@@ -45,9 +45,11 @@ async function replay(text: string, at: string, presses = 1) {
     expect(await h.controller.playBeat()).toBe(true);
     await settle(40);
   }
-  return h.toPage
-    .slice(heard)
-    .flatMap(messagesIn)
+  return h.toPage.slice(heard).flatMap(messagesIn);
+}
+
+async function replay(text: string, at: string, presses = 1) {
+  return (await messagesOfReplay(text, at, presses))
     .filter((m) => m?.method === "ui/write-image" && m.params.target === "portrait" && m.params.instructions.length > 0)
     .map(({ params }) => ({
       instant: Boolean(params.instant),
@@ -77,6 +79,17 @@ describe("Replay beat of the line on screen starts from the pictures the beat be
     expect((await replay(text, at, 2)).slice(-2)).toEqual([
       { instant: true, writes: [before] },
       { instant: false, writes: [played] },
+    ]);
+  });
+
+  it("waits for the picture a show replaces as well as the one it shows", async () => {
+    const waits = (await messagesOfReplay(SHOW, "[[show portrait hero"))
+      .filter((m) => m?.method === "assets/load")
+      .map(({ params }) => [params.pin.split(":")[0], params.items.map((i: any) => i.src)]);
+    const pictures = ["https://example.com/villain.png", "https://example.com/hero.png"];
+    expect(waits).toEqual([
+      ["preview", pictures],
+      ["beat", pictures],
     ]);
   });
 });
