@@ -39,6 +39,7 @@ const BEGINS_NO_STATEMENT_OR_VALUE: ReadonlySet<string> = new Set([
   "-",
   "*",
   "/",
+  "\\",
   "%",
   "^",
   ",",

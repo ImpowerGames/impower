@@ -7,7 +7,7 @@
   "name": "Sparkdown Luau",
   "scopeName": "source.sparkdown.luau",
   "fileTypes": [
-    "luau"
+    "sdm"
   ],
   "patterns": [
     {
