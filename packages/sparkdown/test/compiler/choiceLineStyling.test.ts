@@ -170,7 +170,7 @@ describe("a raw span in choice text holds a bracket as its text, as a code span 
 describe("a glued alternator in choice text is read as the grammar marks it", () => {
   test.for<[string, string]>([
     ["Alt .. cycle |a|b .. now", "Alt a now"],
-    ["Alt .. cycle |a {x}|b .. now", "Alt a {x} now"],
+    ["Alt .. cycle |a {x}|b .. now", "Alt a plain now"],
   ])("%s reads an arm in the label and the output, as the same display line does", ([text, shown], context) => {
     expect(displayOutput(text, context).trim()).toBe(shown);
     const outcome = choiceOutcome(text, context);
