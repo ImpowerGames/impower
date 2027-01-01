@@ -7,7 +7,7 @@ type Harness = ReturnType<typeof createHarness>;
 
 const numbered = (count: number) => Array.from({ length: count }, (_, i) => `tick${i + 1}`);
 
-const source = ({ lines = numbered(5), last = "" } = {}) => `define character.RAFFLES {
+const source = ({ lines = numbered(5), first = "", last = "" } = {}) => `define character.RAFFLES {
   name = "RAFFLES"
 }
 
@@ -30,7 +30,7 @@ layout phone {
 scene start
   [[open phone]]
   RAFFLES: line1
-${lines.map((line, i) => `${i === lines.length - 1 && last ? `  ${last}\n` : ""}  RAFFLES: <speed=0>${line}`).join("\n")}
+${first ? `  ${first}\n` : ""}${lines.map((line, i) => `${i === lines.length - 1 && last ? `  ${last}\n` : ""}  RAFFLES: <speed=0>${line}`).join("\n")}
   -> DONE
 end
 `;
@@ -119,6 +119,20 @@ describe("one click that finishes a gathered stream run shows its remaining line
     );
     expect(sound?.params.time).toBeGreaterThan(0);
     expect(batchWriting(h.messages, "tick5")?.params.time).toBe(sound.params.time);
+  });
+
+  test("starts the last line's words with the music a passed line started", async () => {
+    const { h, delivery, finishRun } = await startPhone({ first: "((play music bell loop))" });
+    await finishRun();
+    for (let count = 0; count < 12; count++) {
+      await updateGame(h, 10);
+    }
+    expect(batchWriting(delivery, "tick4")?.params.time).toBeUndefined();
+    const music = h.messages.find(
+      (message) => message?.method === "audio/batch" && message.params.channel === "music",
+    );
+    expect(music?.params.time).toBeGreaterThan(0);
+    expect(batchWriting(h.messages, "tick5")?.params.time).toBe(music.params.time);
   });
 
   test("holds only the last line while its picture loads, then shows both and lets the picture fade in", async () => {

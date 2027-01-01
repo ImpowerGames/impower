@@ -1124,7 +1124,10 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         running.channel?.close();
         const channel = new BroadcastChannel(message.params.channel);
         running.channel = channel;
-        const { send, together } = playSenders(channel, () => gameState.running === game);
+        const { send, together } = playSenders(
+          channel,
+          () => gameState.running === game && running.channel === channel,
+        );
         const connected = await Promise.race([
           game.connect(send, { holdForFirstBeat: true, together }).then(() => true),
           stopped.then(() => false),
