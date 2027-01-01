@@ -54,15 +54,20 @@ describe("a closer that closes nothing gets one error at its own place (I-1474)"
     ['return cycle | x[{"a"}] | x} | 3 end', 29, "}"],
     ['return cycle | x[{k = "v"}] | x} | 3 end', 33, "}"],
     ["return tostring(cycle | tostring({ a = 1 }) | x] | 3)", 49, "]"],
-    ["return cycle | [[(]] | 1) | 3 end", 26, ")"],
-    ["cycle | tostring(1)) | tostring(2) end", 21, ")"],
-    ["cycle | tostring(1) | tostring(2)) end", 35, ")"],
+    ["return cycle | [[)]] | 1) | 3 end", 26, ")"],
+    ["return cycle | [=[ ] ]=] | 1) | 3 end", 30, ")"],
+    ["return { cycle | 1]) | 3 }", 20, "]"],
   ])("in a function: %s", (line, column, closer) => {
     expect(errorsOf(...inFunction(line))).toEqual([`1:${column}-${column + 1} Expected the end of the expression, got '${closer}'`]);
   });
 
-  test("at the end of an option's line, before the options on the lines after it", () => {
-    expect(errorsOf(...inFunction("cycle", "  | tostring(1))", "  | tostring(2)", "end"))).toEqual(["2:17-18 Expected the end of the expression, got ')'"]);
+  test.each([
+    ["an opening bracket in a string before it", ["return cycle | '(' | 1) | 3 end"]],
+    ["an alternator that begins its line", ["cycle | tostring(1)) | tostring(2) end"]],
+  ])("is reported at its place where the line doesn't prove that it closes nothing: %s", (_, body) => {
+    const line = body[0]!;
+    const column = line.indexOf(") |") + 2;
+    expect(errorsOf(...inFunction(...body))[0]).toMatch(new RegExp(`^1:${column}-${column + 1} .* got '\\)'$`));
   });
 
   test("on a scene's `&` line and in braces", () => {

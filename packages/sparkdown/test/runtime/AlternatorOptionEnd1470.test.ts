@@ -256,11 +256,24 @@ describe("a closer that closes the bracket around an alternator ends it, with or
     ["return ({ 4, 5 })[cycle | #[[x]] | 2]", "4", "5"],
     ["return tostring(\n    cycle | 1 | 3)", "1", "3"],
     ["return tostring(\n    cycle\n      | 1\n      | 3\n  )", "1", "3"],
+    ["return tostring(\n    cycle\n      | 1\n      | 3)", "1", "3"],
+    ["return tostring(\n    1 + cycle | 1 | 2)", "2", "3"],
+    ["return tostring(\n    '' .. cycle | --[[ a) ]] 2 | 3)", "2", "3"],
+    ["return tostring(cycle | tostring(\n    cycle | 5 | 6) | 3)", "5", "3"],
+    ['return tostring(cycle | "[" | "\\"")', "[", '"'],
+    ["return tostring(cycle | '(' | '\\'')", "(", "'"],
+    ["return ({ 4, 5 })[cycle | #'(' | #'\\'\\'']", "4", "5"],
+    ["return #({ cycle | ({})[{ [[}]] }] | 3 })", "0", "1"],
+    ["return #({ cycle | ({})[{ 'a', --[[}]] 1 }] | 3 })", "0", "1"],
   ])("%s", ([statement, first, second], context) => {
     expect(run(inFunction(statement), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
 
   test("in story braces after text that holds an open bracket and an apostrophe", (context) => {
     expect(run(["scene start", "  It's (see {cycle | 1 | 2}) and [{cycle | '}' | 'b'}].", "end"], context)).toEqual(shows("It's (see 1) and [}].\n"));
+  });
+
+  test("in story braces after a lone quote, with a long string that holds another", (context) => {
+    expect(run(["scene start", "  Say \"hi {cycle | [[\"]] | 2} and {cycle | ({ [[}]] })[1] | 2}.", "end"], context)).toEqual(shows("Say \"hi \" and }.\n"));
   });
 });

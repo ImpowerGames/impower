@@ -5,10 +5,9 @@ function f(n)
   local b = tostring(
     cycle | 1 | 2)
   local c = { a = cycle | 1 | ")" }
-  cycle
-    | f(1))
-    | f(2)
-  end
+  local d = tostring(
+    1 + cycle | #"(" | #"\"")
+  local e = { cycle | ({})[{ [[}]] }] | 2 }
   return a
 end
 scene start
