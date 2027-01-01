@@ -1,4 +1,4 @@
-text.source.sparkdown [0..212]
+text.source.sparkdown [0..262]
  ├─ keyword.control.scene.sd [0..5]: "scene"
  ├─ punctuation.whitespace.required.sd [5..6]: " "
  ├─ keyword.control.section.sd [6..11]: "start"
@@ -109,30 +109,64 @@ text.source.sparkdown [0..212]
  │   └─ markup.raw.punctuation.sd [163..164]: "."
  ├─ Newline [164..165]: "\n"
  ├─ punctuation.whitespace.optional.sd [165..167]: "  "
- ├─ keyword.other.statement.explicit.luau.mark.sd [167..168]: "&"
- ├─ punctuation.whitespace.required.sd [168..169]: " "
- ├─ meta.embedded.line.luau [169..186]
- │   ├─ storage.modifier.scope.luau [169..174]: "local"
- │   ├─ punctuation.whitespace.optional.sd [174..175]: " "
- │   └─ meta.embedded.line.luau [175..186]
- │       ├─ variable.other.readwrite.luau [175..176]: "d"
- │       ├─ punctuation.whitespace.optional.sd [176..177]: " "
- │       ├─ keyword.operator.assignment.luau [177..178]: "="
- │       ├─ punctuation.whitespace.optional.sd [178..179]: " "
- │       ├─ keyword.control.divert.mark.sd [179..181]: "->"
- │       ├─ punctuation.whitespace.optional.sd [181..182]: " "
- │       └─ keyword.control.divert.path.sd [182..186]
- │           └─ keyword.control.divert.path.sd [182..186]: "done"
- ├─ Newline [186..187]: "\n"
- ├─ punctuation.whitespace.optional.sd [187..189]: "  "
- ├─ keyword.control.label.luau [189..194]: "label"
- ├─ punctuation.whitespace.optional.sd [194..195]: " "
- ├─ keyword.control.section.sd [195..199]: "done"
- ├─ Newline [199..200]: "\n"
- ├─ punctuation.whitespace.optional.sd [200..202]: "  "
- ├─ string.display.text.chunk.sd [202..207]
- │   ├─ markup.raw.text.sd [202..206]: "Done"
- │   └─ markup.raw.punctuation.sd [206..207]: "."
- ├─ Newline [207..208]: "\n"
- ├─ keyword.control.end.luau [208..211]: "end"
- └─ Newline [211..212]: "\n"
+ ├─ string.display.text.chunk.sd [167..214]
+ │   ├─ markup.raw.text.sd [167..172]: "Shown"
+ │   ├─ markup.raw.space.sd [172..173]: " "
+ │   ├─ meta.template.expression.luau [173..213]
+ │   │   ├─ punctuation.definition.template-expression.begin.sd [173..174]: "{"
+ │   │   ├─ meta.embedded.line.luau [174..212]
+ │   │   │   ├─ keyword.control.luau [174..179]: "cycle"
+ │   │   │   ├─ keyword.operator.alternator.luau [179..180]: "|"
+ │   │   │   ├─ storage.modifier.scope.luau [180..185]: "local"
+ │   │   │   ├─ punctuation.whitespace.optional.sd [185..186]: " "
+ │   │   │   ├─ meta.embedded.line.luau [186..194]
+ │   │   │   │   ├─ variable.other.readwrite.luau [186..187]: "d"
+ │   │   │   │   ├─ keyword.operator.assignment.luau [187..188]: "="
+ │   │   │   │   ├─ keyword.control.divert.mark.sd [188..190]: "->"
+ │   │   │   │   └─ keyword.control.divert.path.sd [190..194]
+ │   │   │   │       └─ keyword.control.divert.path.sd [190..194]: "done"
+ │   │   │   ├─ keyword.operator.alternator.luau [194..195]: "|"
+ │   │   │   ├─ storage.modifier.scope.luau [195..200]: "local"
+ │   │   │   ├─ punctuation.whitespace.optional.sd [200..201]: " "
+ │   │   │   ├─ meta.embedded.line.luau [201..204]
+ │   │   │   │   ├─ variable.other.readwrite.luau [201..202]: "n"
+ │   │   │   │   ├─ keyword.operator.assignment.luau [202..203]: "="
+ │   │   │   │   └─ constant.numeric.decimal.luau [203..204]: "1"
+ │   │   │   ├─ keyword.operator.alternator.luau [204..205]: "|"
+ │   │   │   ├─ string.quoted.double.luau [205..208]
+ │   │   │   │   ├─ punctuation.definition.string.double.begin.sd [205..206]: "\""
+ │   │   │   │   ├─ markup.raw.text.sd [206..207]: "b"
+ │   │   │   │   └─ punctuation.definition.string.double.end.sd [207..208]: "\""
+ │   │   │   ├─ punctuation.whitespace.optional.sd [208..209]: " "
+ │   │   │   └─ keyword.control.end.luau [209..212]: "end"
+ │   │   └─ punctuation.definition.template-expression.end.sd [212..213]: "}"
+ │   └─ markup.raw.punctuation.sd [213..214]: "."
+ ├─ Newline [214..215]: "\n"
+ ├─ punctuation.whitespace.optional.sd [215..217]: "  "
+ ├─ keyword.other.statement.explicit.luau.mark.sd [217..218]: "&"
+ ├─ punctuation.whitespace.required.sd [218..219]: " "
+ ├─ meta.embedded.line.luau [219..236]
+ │   ├─ storage.modifier.scope.luau [219..224]: "local"
+ │   ├─ punctuation.whitespace.optional.sd [224..225]: " "
+ │   └─ meta.embedded.line.luau [225..236]
+ │       ├─ variable.other.readwrite.luau [225..226]: "d"
+ │       ├─ punctuation.whitespace.optional.sd [226..227]: " "
+ │       ├─ keyword.operator.assignment.luau [227..228]: "="
+ │       ├─ punctuation.whitespace.optional.sd [228..229]: " "
+ │       ├─ keyword.control.divert.mark.sd [229..231]: "->"
+ │       ├─ punctuation.whitespace.optional.sd [231..232]: " "
+ │       └─ keyword.control.divert.path.sd [232..236]
+ │           └─ keyword.control.divert.path.sd [232..236]: "done"
+ ├─ Newline [236..237]: "\n"
+ ├─ punctuation.whitespace.optional.sd [237..239]: "  "
+ ├─ keyword.control.label.luau [239..244]: "label"
+ ├─ punctuation.whitespace.optional.sd [244..245]: " "
+ ├─ keyword.control.section.sd [245..249]: "done"
+ ├─ Newline [249..250]: "\n"
+ ├─ punctuation.whitespace.optional.sd [250..252]: "  "
+ ├─ string.display.text.chunk.sd [252..257]
+ │   ├─ markup.raw.text.sd [252..256]: "Done"
+ │   └─ markup.raw.punctuation.sd [256..257]: "."
+ ├─ Newline [257..258]: "\n"
+ ├─ keyword.control.end.luau [258..261]: "end"
+ └─ Newline [261..262]: "\n"

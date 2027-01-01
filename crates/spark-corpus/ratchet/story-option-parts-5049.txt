@@ -37,6 +37,8 @@ in-an-alternator-that-is-an-option-s-local
 in-braces-a-call-s-argument
 in-braces-a-local
 in-braces-a-local-before-a-value-that-reads-it
+in-braces-a-local-whose-line-has-no-space-before-the-next-a-number
+in-braces-a-local-whose-line-has-no-space-before-the-next-a-target
 in-braces-a-table
 in-braces-an-assignment-gives-the-variable-the-target
 in-braces-an-option-that-is-only-the-target-jumps

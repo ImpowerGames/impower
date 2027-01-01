@@ -36,6 +36,15 @@ describe("a statement in an option that holds a divert target stores it (I-4319)
     expect(play(SHOW + scene(inBraces(arm), ...AFTER), context)).toEqual(plays([shown], ["After."], ["Done."]));
   });
 
+  test.for([
+    ["a target", "local d=->done"],
+    ["a number", "local d=1"],
+  ])("in braces, a local whose line has no space before the next `|`, %s", ([, arm], context) => {
+    const source = scene(`Shown {cycle|${arm}|"b" end}.`, ...AFTER);
+    expect(placedProblemsOf(compileScript(source).program)).toEqual([]);
+    expect(play(source, context)).toEqual(plays(["Shown ."], ["After."], ["Done."]));
+  });
+
   test("in braces, an assignment gives the variable the target", (context) => {
     const source = "store d = nil\n" + scene(inBraces("d = -> done"), "After {d ~= nil}.", "label done", "Done.");
     expect(play(source, context)).toEqual(plays(["Shown ."], ["After true."], ["Done."]));
