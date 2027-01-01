@@ -34,6 +34,7 @@ jobs:
         .github/scripts/vitest-packages.sh
         scripts/vitest-duration-shards.mjs
         scripts/vitest-rpc-safe-runner.mjs
+        scripts/vitest-rpc-safe-runner-base.mjs
         scripts/test-durations.json
 
   vitest:

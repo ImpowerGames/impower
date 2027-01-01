@@ -37,16 +37,16 @@ function compileStyle(source: string): {
 
 describe("style · flat props", () => {
   test("scalar props become struct keys (raw CSS names preserved)", () => {
-    const r = compileStyle(`define style.panel {
+    const r = compileStyle(`define style.box {
   position = "absolute"
   flex_direction = "column"
   font_size = "3.4cqh"
 }
 `);
     expect(r.errors).toEqual([]);
-    expect(r.style["panel"]).toEqual({
+    expect(r.style["box"]).toEqual({
       $type: "style",
-      $name: "panel",
+      $name: "box",
       position: "absolute",
       flex_direction: "column",
       font_size: "3.4cqh",
@@ -54,39 +54,39 @@ describe("style · flat props", () => {
   });
 
   test("whole-line `--` Luau comments are skipped (not bogus props)", () => {
-    const r = compileStyle(`define style.panel {
+    const r = compileStyle(`define style.box {
   position = "absolute"
   -- background_color = rgba(0,0,0,0.8)
   font_size = "3.4cqh"
 }
 `);
     expect(r.errors).toEqual([]);
-    expect(r.style["panel"]).toEqual({
+    expect(r.style["box"]).toEqual({
       $type: "style",
-      $name: "panel",
+      $name: "box",
       position: "absolute",
       font_size: "3.4cqh",
     });
-    expect(JSON.stringify(r.style["panel"])).not.toContain("--");
-    expect(JSON.stringify(r.style["panel"])).not.toContain("background_color");
+    expect(JSON.stringify(r.style["box"])).not.toContain("--");
+    expect(JSON.stringify(r.style["box"])).not.toContain("background_color");
   });
 
   test("complex CSS values kept raw; quoted strings unquoted", () => {
-    const r = compileStyle(`define style.bg {
+    const r = compileStyle(`define style.box {
   translate = "calc(cos(45deg)*1cqh) calc(sin(45deg*-1)*1cqh)"
   image = "black"
   aspect_ratio = "4/3"
 }
 `);
     expect(r.errors).toEqual([]);
-    const s = r.style["bg"];
+    const s = r.style["box"];
     expect(s["translate"]).toBe("calc(cos(45deg)*1cqh) calc(sin(45deg*-1)*1cqh)");
     expect(s["image"]).toBe("black");
     expect(s["aspect_ratio"]).toBe("4/3");
   });
 
   test("`<type>.<name>` references resolve to { $type, $name } (not raw strings)", () => {
-    const r = compileStyle(`define style.dialogue_background {
+    const r = compileStyle(`define style.box {
   background_image = image.ui_dialogue_box
   font_family = font.courier_prime_sans
   position = "absolute"
@@ -94,7 +94,7 @@ describe("style · flat props", () => {
 }
 `);
     expect(r.errors).toEqual([]);
-    const s = r.style["dialogue_background"];
+    const s = r.style["box"];
     expect(s["background_image"]).toEqual({
       $type: "image",
       $name: "ui_dialogue_box",
@@ -110,7 +110,7 @@ describe("style · flat props", () => {
 
 describe("style · nested (breakpoints + selectors)", () => {
   test("@breakpoint and > selector nest under their literal keys", () => {
-    const r = compileStyle(`define style.speech_box {
+    const r = compileStyle(`define style.box {
   height = "100%"
   (@screen_size(sm)) {
     width = "100%"
@@ -122,9 +122,9 @@ describe("style · nested (breakpoints + selectors)", () => {
 }
 `);
     expect(r.errors).toEqual([]);
-    expect(r.style["speech_box"]).toEqual({
+    expect(r.style["box"]).toEqual({
       $type: "style",
-      $name: "speech_box",
+      $name: "box",
       height: "100%",
       "@screen_size(sm)": { width: "100%" },
       "> text": { color: "black", font_size: "3cqh" },
@@ -132,7 +132,7 @@ describe("style · nested (breakpoints + selectors)", () => {
   });
 
   test("attribute selectors (`> #image^=raffles_ { … }`) survive", () => {
-    const r = compileStyle(`define style.shadow {
+    const r = compileStyle(`define style.box {
   (> #image^=raffles_) {
     background_color = "#E5323E"
   }
@@ -142,7 +142,7 @@ describe("style · nested (breakpoints + selectors)", () => {
 }
 `);
     expect(r.errors).toEqual([]);
-    const s = r.style["shadow"];
+    const s = r.style["box"];
     expect(s["> #image^=raffles_"]).toEqual({ background_color: "#E5323E" });
     expect(s["> #image^=bunny_"]).toEqual({ background_color: "#48A5F2" });
   });
@@ -150,29 +150,29 @@ describe("style · nested (breakpoints + selectors)", () => {
 
 describe("style · inheritance + boundaries", () => {
   test("`as PARENT` records $extends", () => {
-    const r = compileStyle(`define style.danger as button {
+    const r = compileStyle(`define style.box as button {
   background_color = "red"
 }
 `);
     expect(r.errors).toEqual([]);
-    expect(r.style["danger"]["$extends"]).toBe("button");
+    expect(r.style["box"]["$extends"]).toBe("button");
   });
 
   test("many style blocks coexist (no duplicate-`style` collision)", () => {
-    const r = compileStyle(`define style.a {
+    const r = compileStyle(`define style.box {
   position = "absolute"
 }
-define style.b {
+define style.span {
   position = "relative"
 }
-define style.c {
+define style.preformatted {
   (> text) {
     color = "white"
   }
 }
 `);
     expect(r.errors).toEqual([]);
-    for (const name of ["a", "b", "c"]) {
+    for (const name of ["box", "span", "preformatted"]) {
       expect(r.style[name]?.$name).toBe(name);
     }
   });

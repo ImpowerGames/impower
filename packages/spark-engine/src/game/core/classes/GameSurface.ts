@@ -306,7 +306,7 @@ export abstract class GameSurface {
   }
 
   save(): string {
-    return this._saves.buildSave(false);
+    return this._saves.buildSave();
   }
 
   load(saveJSON: string) {

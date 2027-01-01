@@ -160,6 +160,8 @@ function isBeforeMidLineTag(
   );
 }
 
+const opensTag = (node: SyntaxNode, at: number): boolean => ancestorNamed(node, "Tag")?.from === at;
+
 const isUnread = (node: SyntaxNode): boolean => isErrorNode(node) || UNREAD_TOKENS.has(node.name);
 
 function outermostComment(node: SyntaxNode): SyntaxNode | null {
@@ -509,12 +511,10 @@ export class FormattingAnnotator extends SparkdownAnnotator<
   ): void {
     if (this.keepsAsWritten(nodeRef)) return;
     const next = this.nodeAt(nodeRef.to);
-    const opensArm = next !== null && spacesArm(nodeRef.node, next, this.readText);
+    const spacesNext =
+      next !== null && (spacesArm(nodeRef.node, next, this.readText) || opensTag(next, nodeRef.to) || this.partsArmValues(nodeRef, next));
     const kind: FormatType =
-      opensArm ||
-      this.partsArmValues(nodeRef, next) ||
-      isSpacedBraceEdge(nodeRef.node, this.readText) ||
-      precedesKeywordBraceBody(nodeRef.node)
+      spacesNext || isSpacedBraceEdge(nodeRef.node, this.readText) || precedesKeywordBraceBody(nodeRef.node)
         ? "keyword_separator"
         : "extra";
     this.mark(annotations, kind, nodeRef.from, nodeRef.to);

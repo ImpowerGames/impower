@@ -72,39 +72,37 @@ ${
 }
 }
 
-define style.thread {
-  overflow_y = "auto"
-  pointer_events = "auto"${smooth ? '\n  scroll_behavior = "smooth"' : ""}
-}
-
-define style.chat_title {
-  position = "${heading || "sticky"}"
-  top = 0
-  height = "${headingHeight}px"
-  flex_shrink = 0
-  background_color = "#202020"
-}
-
-define style.notes {
-  position = "relative"
-  height = "300px"
-  flex_shrink = 0
-}
-
-define style.messages {
-  gap = "6px"
-}
-
-define style.bubble {
-  min_height = "50px"${
-    still
-      ? ""
-      : `
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  transition_timing_function = "linear"
-  (@initial) { opacity = 0, translate = "0 12px" }`
-  }${ordered ? "\n  (@nth_child(1)) { order = 1 }" : ""}${stickyEntries ? '\n  position = "sticky"\n  top = "-1000px"' : ""}${shortCarried ? '\n  (@carried) { min_height = "20px", height = "20px" }' : ""}
+define style.phone {
+  (>> thread) {
+    overflow_y = "auto"
+    pointer_events = "auto"${smooth ? '\n  scroll_behavior = "smooth"' : ""}
+  }
+  (>> chat_title) {
+    position = "${heading || "sticky"}"
+    top = 0
+    height = "${headingHeight}px"
+    flex_shrink = 0
+    background_color = "#202020"
+  }
+  (>> notes) {
+    position = "relative"
+    height = "300px"
+    flex_shrink = 0
+  }
+  (>> messages) {
+    gap = "6px"
+  }
+  (>> bubble) {
+    min_height = "50px"${
+      still
+        ? ""
+        : `
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    transition_timing_function = "linear"
+    (@initial) { opacity = 0, translate = "0 12px" }`
+    }${ordered ? "\n  (@nth_child(1)) { order = 1 }" : ""}${stickyEntries ? '\n  position = "sticky"\n  top = "-1000px"' : ""}${shortCarried ? '\n  (@carried) { min_height = "20px", height = "20px" }' : ""}
+  }
 }
 
 scene start

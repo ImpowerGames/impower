@@ -64,14 +64,14 @@ describe("the hover on an `override` header prints keys a script accepts (#4279)
     ["ware.other", '["my key"] = 2'],
     ["ware.other", '["end"] = 2'],
     ["ware.other", 'price = { ["background-color"] = "blue", ["my key"] = { ["end"] = 2, plain = 3 } }'],
-    ["style.mine", '["background-color"] = "blue"'],
-    ["style.mine", '(@hovered, @pressed) { color = "red", (:where(&)) { ["my-key"] = "a" } }'],
+    ["style.box", '["background-color"] = "blue"'],
+    ["style.box", '(@hovered, @pressed) { color = "red", (:where(&)) { ["my-key"] = "a" } }'],
   ])("shows in `%s` the key of `%s`", async (target, line) => {
     expect(await shown(`define ${target} {\n  ${line}\n}`, target)).toContain(line);
   });
 
   it.each([
-    ["style.mine", ['["background-color"] = "blue"', '["my key"] = "a"', '(:where(&)) { ["font-size"] = "2px" }']],
+    ["style.box", ['["background-color"] = "blue"', '["my key"] = "a"', '(:where(&)) { ["font-size"] = "2px" }']],
     ["ware.other", ['declare ["background-color"] = "blue"', 'declare ["my key"] = 2', 'declare extra = { ["my key"] = { ["a-b"] = 1 } }']],
   ])("prints a `%s` that compiles again without a message", async (target, body) => {
     const block = (lines: string[]) => `define ${target} {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`;
@@ -85,7 +85,7 @@ describe("the hover on an `override` header prints keys a script accepts (#4279)
   it("prints a built-in style that compiles again without a message", async () => {
     const lines = await shown("", "style.button");
     expect(lines.some((line) => line.startsWith("(:where(&)) {") || line.startsWith("(@"))).toBe(true);
-    expect(messages(`define style.mine {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`)).toEqual([]);
+    expect(messages(`define style.box {\n${lines.map((line) => `  ${line}`).join("\n")}\n}`)).toEqual([]);
   });
 });
 
@@ -195,7 +195,7 @@ describe("the hover on an `override` header shows what the script wrote for a ru
   });
 
   it("shows the variable a built-in kind's property reads", async () => {
-    expect(await shown("define style.mine {\n  opacity = 1\n  color = tint\n}", "style.mine")).toEqual(["color = tint", 'opacity = "1"']);
+    expect(await shown("define style.box {\n  opacity = 1\n  color = tint\n}", "style.box")).toEqual(["color = tint", 'opacity = "1"']);
     expect(await shown("override style.button {\n  background_color = tint\n}", "style.button")).toContain("background_color = tint");
     const timing = "timing {\n    duration = v\n    delay = 2\n  }";
     expect(await shown(`define animation.mine {\n  ${timing}\n}`, "animation.mine")).toContain(`${timing}${OVER}`);
@@ -205,10 +205,10 @@ describe("the hover on an `override` header shows what the script wrote for a ru
     ["background_color", '["background-color"]'],
     ['["background-color"]', "background_color"],
   ])("reads `%s` and `%s` of a style as one property", async (first, second) => {
-    const style = (keyword: string, body: string) => `${keyword} style.mine {\n  ${body}\n}\n\n`;
-    const literal = await shown(style("define", `${first} = tint`) + style("override", `${second} = "blue"`), "style.mine");
+    const style = (keyword: string, body: string) => `${keyword} style.box {\n  ${body}\n}\n\n`;
+    const literal = await shown(style("define", `${first} = tint`) + style("override", `${second} = "blue"`), "style.box");
     expect(literal).toEqual([`${second} = "blue"`]);
-    expect(await shown(style("define", `${first} = "blue"`) + style("override", `${second} = tint`), "style.mine")).toEqual([`${second} = tint`]);
+    expect(await shown(style("define", `${first} = "blue"`) + style("override", `${second} = tint`), "style.box")).toEqual([`${second} = tint`]);
   });
 
   it("keeps the fields a file gives beside a run-time value", async () => {

@@ -64,6 +64,7 @@ const storeOf = (options: { savesSceneEntries?: boolean; host?: Partial<SaveHost
           get state() {
             return states[name];
           },
+          heldState: () => ({ state: states[name], parts: [] }),
           load: (state) => {
             calls.push(`load ${name}`);
             states[name] = state;
@@ -102,7 +103,7 @@ describe("a save of the game", () => {
     const from = storeOf({ host: { ending: "error", endingError } });
     from.vm.run();
     from.setGold(7);
-    const save = from.store.buildSave(false);
+    const save = from.store.buildSave();
     expect(parsed(save)).toMatchObject({ ending: "error", endingError });
 
     const into = storeOf({ host: { ending: "error" } });
@@ -118,23 +119,23 @@ describe("a save of the game", () => {
       "restoreStory error -",
     ]);
     expect(into.store.errorEnding).toEqual(endingError);
-    expect(parsed(into.store.buildSave(false)).endingError).toEqual(endingError);
+    expect(parsed(into.store.buildSave()).endingError).toEqual(endingError);
     into.store.forgetErrorEnding();
-    expect(parsed(into.store.buildSave(false)).endingError).toBeUndefined();
+    expect(parsed(into.store.buildSave()).endingError).toBeUndefined();
   });
 
   test("holds the interpreter as the beat started while the story is paused in it, and as it is before the story runs", () => {
     const { store, vm } = storeOf();
-    expect(parsed(store.buildSave(false)).modules["interpreter"]).toEqual({ queue: "live" });
+    expect(parsed(store.buildSave()).modules["interpreter"]).toEqual({ queue: "live" });
     expect(vm.run({ steps: 1 }).stop.kind).toBe("stepLimit");
     expect(vm.standing().status).toBe("paused");
-    expect(parsed(store.buildSave(false)).modules["interpreter"]).toEqual({ queue: "beat start" });
+    expect(parsed(store.buildSave()).modules["interpreter"]).toEqual({ queue: "beat start" });
   });
 
   test("that lacks a module's state is refused before anything is loaded", () => {
     const { store, vm, calls, logged, gold } = storeOf();
     vm.run();
-    const save = parsed(store.buildSave(false));
+    const save = parsed(store.buildSave());
     delete save.modules["ui"];
     expect(store.loadProgramSave(JSON.stringify(save))).toBe(false);
     expect(String(logged[0])).toContain("The save holds no state for the module ui");
@@ -228,7 +229,7 @@ describe("a checkpoint", () => {
     const snapshot = vm.captureBeat("keyframe");
     checkpoints.points.set(0, {
       snapshot,
-      body: store.buildSave(true, false),
+      body: store.buildCheckpoint(),
       executed: new Set([5, 6]),
       ce: [{ options: ["A", "B"], selected: 1 }],
       cde: [{ selected: true }],
@@ -255,10 +256,10 @@ describe("a checkpoint", () => {
       game.vm.run();
       const checkpoint: StoredCheckpoint = {
         snapshot: game.vm.captureBeat("keyframe"),
-        body: game.store.buildSave(true, false),
+        body: game.store.buildCheckpoint(),
         runtime: { pe: [], ce: [], cde: [{ selected: true }] },
       };
-      const json = game.store.buildSave(false);
+      const json = game.store.buildSave();
       game.setGold(4);
       game.states["ui"] = { text: {} };
       return { ...game, checkpoint, json };
@@ -298,7 +299,7 @@ describe("a checkpoint", () => {
     vm.run();
     checkpoints.points.set(-1, {
       snapshot: vm.captureBeat("keyframe"),
-      body: store.buildSave(true, false),
+      body: store.buildCheckpoint(),
       executed: new Set(),
       ce: [],
       cde: [],

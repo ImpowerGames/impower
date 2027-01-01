@@ -17,8 +17,10 @@ define character.bunny {
 `;
 
 const EXCHANGE = `${DEFS}
-define style.said {
-  (@variant(shout)) { text_size = "32px" }
+override style.dialogue {
+  (@variant(shout)) {
+    (>> content) { text_size = "32px" }
+  }
 }
 
 scene start

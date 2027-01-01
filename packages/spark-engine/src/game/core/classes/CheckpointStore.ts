@@ -2,6 +2,14 @@ import type {
   SnapshotId,
   VmSnapshots,
 } from "@impower/sparkdown/src/vm";
+import {
+  itemCount,
+  itemsAddedAfter,
+  readCheckpointBody,
+  withModuleState,
+  type CheckpointBody,
+  type HeldState,
+} from "../saves/checkpointBody";
 import type { RecencyEntry } from "./RecencySet";
 
 export interface RuntimeCollections {
@@ -17,20 +25,20 @@ export interface CheckpointHost
   > {
   snapshotRuntime(): RuntimeCollections;
   drainRuntime(): RuntimeCollections | null;
-  saveWithoutStory(): string;
+  saveWithoutStory(): CheckpointBody;
   saveOf(snapshot: SnapshotId): string | null;
   durableExecuted(executed: RecencyEntry[]): RecencyEntry[];
 }
 
 export interface StoredCheckpoint {
   readonly snapshot: SnapshotId;
-  readonly body: string;
+  readonly body: CheckpointBody;
   readonly runtime: RuntimeCollections;
 }
 
 export interface RestorePoint {
   readonly snapshot: SnapshotId;
-  readonly body: string;
+  readonly body: CheckpointBody;
   readonly executed: ReadonlySet<RecencyEntry>;
   readonly ce: readonly Readonly<RuntimeCollections["ce"][number]>[];
   readonly cde: readonly Readonly<RuntimeCollections["cde"][number]>[];
@@ -39,7 +47,8 @@ export interface RestorePoint {
 interface CheckpointEntry {
   keyframe: boolean;
   snapshot: SnapshotId;
-  body: string;
+  body: CheckpointBody;
+  addedBytes: number;
   rt: RuntimeCollections;
   chainStart: boolean;
   bytes: number;
@@ -79,7 +88,8 @@ export interface KeptCheckpoints<Route> {
 const FOLDED: CheckpointEntry = {
   keyframe: false,
   snapshot: -1,
-  body: "",
+  body: { json: "", parts: [] },
+  addedBytes: 0,
   rt: NO_RUNTIME,
   chainStart: false,
   bytes: 0,
@@ -102,6 +112,8 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
   protected _chainMemo: { index: number; chain: RuntimeChain } | null = null;
 
   protected _bytes = 0;
+
+  protected _itemBytes = new WeakMap<object, number>();
   get bytes(): number {
     return this._bytes + (this._host.snapshotsSize([...this._holders.keys()]) ?? 0);
   }
@@ -180,6 +192,9 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     if (from === until) {
       return;
     }
+    if (kept) {
+      this.chargeAdded(kept.entries.find(isLive), this.liveBefore(until));
+    }
     if (!this._entries[from]!.folded) {
       this.startChainAt(from);
     }
@@ -245,6 +260,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
         this._dropped.delete(snapshot);
       }
     }
+    this.chargeAdded(entries.find(isLive), this.liveBefore(this._entries.length));
     for (const entry of entries) {
       this._bytes += entry.bytes;
     }
@@ -344,7 +360,9 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       this.dropKept();
     }
     const pins = new Set<number>();
-    const bytes = ENTRY_BYTES + body.length * 2 + runtimeBytes(rt);
+    const addedBytes = this.addedBytes(this.liveBefore(index), body);
+    const bytes =
+      ENTRY_BYTES + bodyBytes(body) + addedBytes + runtimeBytes(rt);
     if (holder !== undefined) {
       pins.add(holder);
     } else {
@@ -365,6 +383,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       keyframe,
       snapshot,
       body,
+      addedBytes,
       rt,
       chainStart,
       bytes,
@@ -374,21 +393,24 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     });
   }
 
-  replaceModuleState(index: number, module: string, state: unknown): void {
+  replaceModuleState(index: number, module: string, held: HeldState): void {
     const entry = this._entries[index];
     if (!entry || entry.folded) {
       return;
     }
-    const save = JSON.parse(entry.body);
-    if (!save.modules || !Object.hasOwn(save.modules, module)) {
+    const body = withModuleState(entry.body, module, held);
+    if (!body) {
       return;
     }
-    save.modules[module] = state;
-    const body = JSON.stringify(save);
-    const bytes = (body.length - entry.body.length) * 2;
+    const bytes = bodyBytes(body) - bodyBytes(entry.body);
     entry.body = body;
     entry.bytes += bytes;
     this._bytes += bytes;
+    this._bytes += this.chargeAdded(entry, this.liveBefore(index));
+    this._bytes += this.chargeAdded(
+      this._entries.slice(index + 1).find(isLive),
+      entry,
+    );
   }
 
   charge(index: number, bytes: number): void {
@@ -432,6 +454,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       }
       this.release(i);
       this._entries[i] = { ...FOLDED };
+      this._bytes += this.chargeAdded(this._entries[next], this.liveBefore(i));
       folded.push(i);
       return true;
     };
@@ -465,6 +488,48 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       this._foldExhaustedAt = newest;
     }
     return folded;
+  }
+
+  protected liveBefore(index: number): CheckpointEntry | undefined {
+    let at = index - 1;
+    while (this._entries[at]?.folded) {
+      at--;
+    }
+    return this._entries[at];
+  }
+
+  protected chargeAdded(
+    entry: CheckpointEntry | undefined,
+    before: CheckpointEntry | undefined,
+  ): number {
+    if (!entry) {
+      return 0;
+    }
+    const addedBytes = this.addedBytes(before, entry.body);
+    const change = addedBytes - entry.addedBytes;
+    entry.addedBytes = addedBytes;
+    entry.bytes += change;
+    return change;
+  }
+
+  protected addedBytes(
+    before: CheckpointEntry | undefined,
+    body: CheckpointBody,
+  ): number {
+    return itemsAddedAfter(before?.body, body).reduce(
+      (sum, item) => sum + this.itemBytes(item),
+      0,
+    );
+  }
+
+  protected itemBytes(item: object): number {
+    const known = this._itemBytes.get(item);
+    if (known !== undefined) {
+      return known;
+    }
+    const bytes = JSON.stringify(item).length * 2;
+    this._itemBytes.set(item, bytes);
+    return bytes;
   }
 
   protected release(index: number): void {
@@ -578,7 +643,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     if (story === null) {
       return null;
     }
-    const save = JSON.parse(checkpoint.body);
+    const save = readCheckpointBody(checkpoint.body);
     save["story"] = story;
     const rt = checkpoint.runtime;
     save["runtime"] = runtimeJson({
@@ -595,7 +660,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     if (!entry || entry.folded) {
       return null;
     }
-    const save = JSON.parse(entry.body);
+    const save = readCheckpointBody(entry.body);
     save["runtime"] = runtimeJson(this.runtimeAt(index));
     return { snapshot: entry.snapshot, save };
   }
@@ -665,6 +730,14 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     });
   }
 }
+
+const bodyBytes = ({ json, parts }: CheckpointBody): number =>
+  parts.reduce(
+    (bytes, part) => bytes + SLOT_BYTES * itemCount(part),
+    json.length * 2,
+  );
+
+const isLive = ({ folded }: CheckpointEntry): boolean => !folded;
 
 const runtimeBytes = (rt: RuntimeCollections): number => {
   let bytes = SLOT_BYTES * rt.pe.length + SLOT_BYTES * 2 * rt.cde.length;
