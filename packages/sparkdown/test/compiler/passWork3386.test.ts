@@ -45,7 +45,7 @@ const EDITS: Record<EditName, Edit> = {
     touched: { statements: 1, "top-level nodes": 1, marks: 0, keys: 1, files: 1, "flow runs": 0 },
     scenes: 0,
     declarations: 1,
-    lowered: { topLevel: ["define style.unread_panel {"], nested: [] },
+    lowered: { topLevel: ["define style.span {"], nested: [] },
   },
   "scene heading": {
     uri: MAIN,

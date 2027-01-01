@@ -27,16 +27,18 @@ replace layout heading {
 
 ## 22.2 How an element appears and leaves
 
-Three blocks in a style give an element its arrival and its departure ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)): `@initial` is the look it appears with, `@show` applies while it arrives, and `@hide` is the look it leaves to. The box in the sample fades in over 280ms, takes 80ms for any later change of look, and fades out over 200ms:
+Three blocks in a style give an element its arrival and its departure ([Appearing and leaving](./StyleProps.md#appearing-and-leaving)): `@initial` is the look it appears with, `@show` applies while it arrives, and `@hide` is the look it leaves to. The box in the sample is a `frame` inside the `textbox` layout, so its look is a rule in that layout's style ([Styles](./StyleProps.md#styles)). It fades in over 280ms, takes 80ms for any later change of look, and fades out over 200ms:
 
 ```sparkdown
-define style.frame {
-  opacity = 1
-  transition_property = "opacity, background-color"
-  transition_duration = "0.08s"
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "0.28s, 0.08s" }
-  (@hide) { opacity = 0, transition_duration = "0.2s" }
+override style.textbox {
+  (>> frame) {
+    opacity = 1
+    transition_property = "opacity, background-color"
+    transition_duration = "0.08s"
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "0.28s, 0.08s" }
+    (@hide) { opacity = 0, transition_duration = "0.2s" }
+  }
 }
 ```
 
@@ -60,12 +62,16 @@ One click while the box arrives or the words type finishes the motion and shows 
 `@showing(name)` holds while a layout or an element named `name` is on screen, anywhere in the game ([What is on screen](./StyleProps.md#what-is-on-screen)). The sample's box turns dark for a line of action:
 
 ```sparkdown
-define style.frame {
-  background_color = "#f8f4ea"
-  color = "#111111"
+override style.textbox {
+  (>> frame) {
+    background_color = "#f8f4ea"
+    color = "#111111"
+  }
   (@showing(action)) {
-    background_color = "#222222"
-    color = "#f8f4ea"
+    (>> frame) {
+      background_color = "#222222"
+      color = "#f8f4ea"
+    }
   }
 }
 ```
@@ -79,13 +85,15 @@ Naming `layout` in a transition animates every change in the element's place or 
 A style's `transition_property` is one list, and a later one replaces an earlier one, so the frame's full transition names every property it animates: the fade from 22.2, the colour from 22.3, the lean toward a speaker from 22.8, and `layout`. Each property takes the duration and easing at the same place in its list, and the `@show` list does the same for the arrival:
 
 ```sparkdown
-define style.frame {
-  width = "70%"
-  transition_property = "opacity, background-color, translate, layout"
-  transition_duration = "0.08s, 0.08s, 0.2s, 0.2s"
-  transition_easing = "ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)"
-  (@show) { transition_duration = "0.28s, 0.08s, 0.2s, 0.2s" }
-  (@showing(exchange)) { width = "92%" }
+override style.textbox {
+  (>> frame) {
+    width = "70%"
+    transition_property = "opacity, background-color, translate, layout"
+    transition_duration = "0.08s, 0.08s, 0.2s, 0.2s"
+    transition_easing = "ease, ease, cubic-bezier(0.3, 1.6, 0.55, 1), cubic-bezier(0.3, 1.6, 0.55, 1)"
+    (@show) { transition_duration = "0.28s, 0.08s, 0.2s, 0.2s" }
+  }
+  (@showing(exchange)) { (>> frame) { width = "92%" } }
 }
 ```
 
@@ -185,25 +193,27 @@ replace layout exchange {
 Then style the lines so each slides in from its own side and the older ones step back:
 
 ```sparkdown
-define style.line {
-  max_width = "60%"
-  opacity = 0.5
-  scale = 0.9
-  transition_property = "opacity, scale, translate, layout"
-  transition_duration = "0.4s"
-  (@latest) { opacity = 1, scale = 1 }
-  (@initial) { scale = 0.85 }
-  (#variant=left) {
-    align_self = "flex-start"
-    (@initial) { translate = "-225px 0" }
-  }
-  (#variant=right) {
-    align_self = "flex-end"
-    (@initial) { translate = "225px 0" }
-  }
-  (@show) {
-    transition_duration = "0.26s"
-    transition_easing = "cubic-bezier(0.3, 1.6, 0.55, 1)"
+override style.exchange {
+  (>> line) {
+    max_width = "60%"
+    opacity = 0.5
+    scale = 0.9
+    transition_property = "opacity, scale, translate, layout"
+    transition_duration = "0.4s"
+    (@latest) { opacity = 1, scale = 1 }
+    (@initial) { scale = 0.85 }
+    (#variant=left) {
+      align_self = "flex-start"
+      (@initial) { translate = "-225px 0" }
+    }
+    (#variant=right) {
+      align_self = "flex-end"
+      (@initial) { translate = "225px 0" }
+    }
+    (@show) {
+      transition_duration = "0.26s"
+      transition_easing = "cubic-bezier(0.3, 1.6, 0.55, 1)"
+    }
   }
 }
 ```
@@ -213,19 +223,18 @@ Each line arrives from 225px off its side over 260ms with a little overshoot, an
 Last, the frame widens for the exchange and leans toward whoever is speaking, the two names share one row with one at each end, and each name dims when its side is not speaking:
 
 ```sparkdown
-define style.frame {
-  (@showing(exchange)) { width = "92%" }
-  (@variant(left)) { translate = "-9px 0" }
-  (@variant(right)) { translate = "9px 0" }
-}
-
-define style.names {
-  display = "flex"
-  flex_direction = "row"
-  justify_content = "space-between"
+override style.textbox {
+  (@showing(exchange)) { (>> frame) { width = "92%" } }
+  (@variant(left)) { (>> frame) { translate = "-9px 0" } }
+  (@variant(right)) { (>> frame) { translate = "9px 0" } }
 }
 
 override style.exchange {
+  (>> names) {
+    display = "flex"
+    flex_direction = "row"
+    justify_content = "space-between"
+  }
   (>> speakername) {
     opacity = 0.5
     transition = "opacity 0.2s"
@@ -282,30 +291,33 @@ layout phone {
 The typing dots are a child of the received bubble that shows only while the bubble arrives. An arrival lasts as long as the longest transition it starts, so a `@show` that gives the bubble a 900ms transition holds the dots up for 900ms, and the text appears when they go:
 
 ```sparkdown
-define style.dots {
-  display = "none"
-}
-
-define style.typing {
-  (@show) {
-    transition_duration = "0.9s"
-    (> dots) { display = "block" }
-    (> text) { display = "none" }
+define style.phone {
+  (>> dots) {
+    display = "none"
+  }
+  (>> typing) {
+    (@show) {
+      transition_duration = "0.9s"
+      (> dots) { display = "block" }
+      (> text) { display = "none" }
+    }
   }
 }
 ```
 
-The bubbles fade up into place as they arrive and fade out when the thread clears:
+The bubbles fade up into place as they arrive and fade out when the thread clears. The layout already has a style, so `override` adds the rule to it:
 
 ```sparkdown
-define style.bubble {
-  opacity = 1
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.38s"
-  (@initial) { opacity = 0, translate = "0 18px" }
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-  (#variant=earlier) {
-    (@initial) { opacity = 1, translate = "0 0" }
+override style.phone {
+  (>> bubble) {
+    opacity = 1
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.38s"
+    (@initial) { opacity = 0, translate = "0 18px" }
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+    (#variant=earlier) {
+      (@initial) { opacity = 1, translate = "0 0" }
+    }
   }
 }
 ```
@@ -365,21 +377,20 @@ replace layout stage {
 The style places each entry by the variant of its character's newest line, slides a new entry in, and dims everyone but the speaker:
 
 ```sparkdown
-define style.actor {
-  left = "50%"
-  transition_property = "left, translate"
-  transition_duration = "0.18s"
-  (@initial) { translate = "96px 0" }
-  (#variant=left) {
-    left = "26%"
-    scale = "-1 1"
-    (@initial) { translate = "-96px 0" }
-  }
-  (#variant=right) { left = "74%" }
-  (@latest) { (> portrait) { filter = "none" } }
-}
-
 override style.stage {
+  (>> actor) {
+    left = "50%"
+    transition_property = "left, translate"
+    transition_duration = "0.18s"
+    (@initial) { translate = "96px 0" }
+    (#variant=left) {
+      left = "26%"
+      scale = "-1 1"
+      (@initial) { translate = "-96px 0" }
+    }
+    (#variant=right) { left = "74%" }
+    (@latest) { (> portrait) { filter = "none" } }
+  }
   (>> portrait) {
     filter = "brightness(55%) saturate(85%)"
     transition_property = "filter"
@@ -466,41 +477,42 @@ define style.phone {
   justify_content = "flex-end"
   align_items = "center"
   padding_bottom = "76px"
-}
-
-define style.handset {
-  width = "95%"
-  max_width = "1350px"
-  padding = "1.3em 0 1.45em"
-  font_size = "38px"
-  background_color = "#0c0a08"
-  translate = "0 0"
-  transition_property = "translate, layout"
-  transition_duration = "0.42s, 0.26s"
-  transition_easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
-  (@initial) { translate = "0 120%" }
-  (@hide) { translate = "0 120%", transition_duration = "0.28s" }
+  (>> handset) {
+    width = "95%"
+    max_width = "1350px"
+    padding = "1.3em 0 1.45em"
+    font_size = "38px"
+    background_color = "#0c0a08"
+    translate = "0 0"
+    transition_property = "translate, layout"
+    transition_duration = "0.42s, 0.26s"
+    transition_easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
+    (@initial) { translate = "0 120%" }
+    (@hide) { translate = "0 120%", transition_duration = "0.28s" }
+  }
 }
 ```
 
-The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 76px in the `1920×1080` reference frame (about 7% of its height) above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
+The styles in this section add up: each `override style.phone` below adds its rules to this one. The `phone` layout's own element fills the screen and holds the handset at its bottom centre, 76px in the `1920×1080` reference frame (about 7% of its height) above the edge, so a handset that grows or shrinks keeps its bottom where it is. The handset sets no height. Each page's run is gathered before its first message shows, so the thread already has the page's height and the handset fits it from the start ([Runs are gathered](./Streams.md#runs-are-gathered)). At a send, the handset keeps the old page's height while those messages leave, then takes the new page's height in one move by its `layout` transition. The handset slides up from below the screen when the thread opens and drops away when it closes ([How an element appears and leaves](#222-how-an-element-appears-and-leaves)).
 
 The handset sets `font_size = "38px"` in `1920×1080` reference pixels, and the header, the bubbles, the strip and the spacing between them are sized in `em`, so the whole phone scales uniformly with `config.ui`'s screen scaling across small preview panes, desktop windows and phones.
 
 ### The bubbles
 
-Both templates carry the `bubble` class, so one style gives every message its shape and its motion, and the `incoming` and `outgoing` styles below add each side's look:
+Both templates carry the `bubble` class, so one rule in the layout's style gives every message its shape and its motion, and the `incoming` and `outgoing` rules below add each side's look:
 
 ```sparkdown
-define style.bubble {
-  position = "relative"
-  max_width = "72%"
-  padding = "0.34em 0.6em"
-  line_height = 1.22
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.2s, 0.2s, 0.3s"
-  transition_easing = "ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)"
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+override style.phone {
+  (>> bubble) {
+    position = "relative"
+    max_width = "72%"
+    padding = "0.34em 0.6em"
+    line_height = 1.22
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.2s, 0.2s, 0.3s"
+    transition_easing = "ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)"
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 ```
 
@@ -511,26 +523,27 @@ define style.bubble {
 ### Typing dots in a bubble that already has its size
 
 ```sparkdown
-define style.incoming {
-  align_self = "flex-start"
-  background_color = "#b22a38"
-  color = "#ffffff"
-  (@initial) { opacity = 0, translate = "-39px 0" }
-  (@show) {
-    (> dots) { display = "flex", animation = "typing" }
-    (> text) { opacity = 0 }
+override style.phone {
+  (>> incoming) {
+    align_self = "flex-start"
+    background_color = "#b22a38"
+    color = "#ffffff"
+    (@initial) { opacity = 0, translate = "-39px 0" }
+    (@show) {
+      (> dots) { display = "flex", animation = "typing" }
+      (> text) { opacity = 0 }
+    }
+    (+ incoming) { margin_top = "-0.2em" }
   }
-  (+ incoming) { margin_top = "-0.2em" }
-}
-
-define style.dots {
-  display = "none"
-  position = "absolute"
-  inset = 0
-  align_items = "center"
-  padding = "0 0.6em"
-  color = "#f2e6c9"
-  letter_spacing = "0.1em"
+  (>> dots) {
+    display = "none"
+    position = "absolute"
+    inset = 0
+    align_items = "center"
+    padding = "0 0.6em"
+    color = "#f2e6c9"
+    letter_spacing = "0.1em"
+  }
 }
 
 define animation.typing {
@@ -561,63 +574,64 @@ define typewriter.receive {
 The thread lays its bubbles out in a column with a gap between them:
 
 ```sparkdown
-define style.thread {
-  display = "flex"
-  flex_direction = "column"
-  gap = "0.42em"
-  padding = "0.52em 9.5% 0"
+override style.phone {
+  (>> thread) {
+    display = "flex"
+    flex_direction = "column"
+    gap = "0.42em"
+    padding = "0.52em 9.5% 0"
+  }
 }
 ```
 
-`(+ incoming) { margin_top = "-0.2em" }` in the `incoming` style selects an incoming bubble that comes straight after another one and takes 0.2em off that gap, so two or more messages from Mia in a row sit 0.22em apart while a message after Sam's reply keeps the full 0.42em ([Styling an element by the one before it](./StyleProps.md#styling-an-element-by-the-one-before-it)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
+`(+ incoming) { margin_top = "-0.2em" }` in the `incoming` rule selects an incoming bubble that comes straight after another one and takes 0.2em off that gap, so two or more messages from Mia in a row sit 0.22em apart while a message after Sam's reply keeps the full 0.42em ([Styling an element by the one before it](./StyleProps.md#styling-an-element-by-the-one-before-it)). Entries keep the order the script wrote them in, even in a stream that stacks from the bottom, so the selector reads the thread as the conversation runs.
 
 ### The reply strip
 
 ```sparkdown
-define style.compose {
-  position = "relative"
-  min_height = "2.5em"
-  margin = "0.15em 9.5% 0"
-}
-
-define style.draft {
-  display = "flex"
-  flex_direction = "column"
-  align_items = "flex-end"
-  transition = "opacity 0.22s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  (> text) {
-    max_width = "72%"
-    padding = "0.5em 0.6em 0"
-    line_height = 1.22
-    color = "#f2e6c9"
+override style.phone {
+  (>> compose) {
+    position = "relative"
+    min_height = "2.5em"
+    margin = "0.15em 9.5% 0"
   }
-}
-
-define style.rule {
-  align_self = "stretch"
-  height = "6px"
-  background_color = "#e5bd2f"
-}
-
-define style.continuemark {
-  position = "absolute"
-  right = "-1.65em"
-  top = "0.5em"
-  width = "1.5em"
-  height = "1.5em"
-  display = "flex"
-  align_items = "center"
-  justify_content = "center"
-  background_color = "#e5bd2f"
-  color = "#000000"
-  font_size = "0.7em"
-  line_height = 1
-  animation = "0.5s infinite bounce"
-  (@initial) { opacity = 0 }
-  (@show) { transition = "opacity 0.25s linear" }
-  (@hide) { opacity = 0 }
+  (>> draft) {
+    display = "flex"
+    flex_direction = "column"
+    align_items = "flex-end"
+    transition = "opacity 0.22s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+    (> text) {
+      max_width = "72%"
+      padding = "0.5em 0.6em 0"
+      line_height = 1.22
+      color = "#f2e6c9"
+    }
+  }
+  (>> rule) {
+    align_self = "stretch"
+    height = "6px"
+    background_color = "#e5bd2f"
+  }
+  (>> continuemark) {
+    position = "absolute"
+    right = "-1.65em"
+    top = "0.5em"
+    width = "1.5em"
+    height = "1.5em"
+    display = "flex"
+    align_items = "center"
+    justify_content = "center"
+    background_color = "#e5bd2f"
+    color = "#000000"
+    font_size = "0.7em"
+    line_height = 1
+    animation = "0.5s infinite bounce"
+    (@initial) { opacity = 0 }
+    (@show) { transition = "opacity 0.25s linear" }
+    (@hide) { opacity = 0 }
+  }
 }
 ```
 
@@ -631,15 +645,17 @@ define style.continuemark {
 A click on a finished reply sends it. The draft empties and fades with its rule while the page's messages fade out over 220ms. The stream's `#swap=wait` keeps the next page back until they are gone, and then, together, the handset takes the next page's height and the reply's bubble rises from the strip to its place in the thread, just above the room for the first message of the next page:
 
 ```sparkdown
-define style.outgoing {
-  align_self = "flex-end"
-  background_color = "#f2e6c9"
-  color = "#161311"
-  transition_duration = "0.2s, 0.2s, 0.38s"
+override style.phone {
+  (>> outgoing) {
+    align_self = "flex-end"
+    background_color = "#f2e6c9"
+    color = "#161311"
+    transition_duration = "0.2s, 0.2s, 0.38s"
+  }
 }
 ```
 
-The outgoing style's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page arrives below it once it is in place, and each later one pushes it up.
+The outgoing rule's `transition_duration` list replaces the bubble's, in the same order as `transition_property`, so its `layout` transition takes 380ms. The outgoing bubble has no `@initial` look, so that rise is its only motion. The first message of the next page arrives below it once it is in place, and each later one pushes it up.
 
 ### The ends of pages
 

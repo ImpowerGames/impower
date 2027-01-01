@@ -58,6 +58,23 @@ export function guideExamples(chapter: string): GuideExample[] {
   return examples;
 }
 
+const DECLARED = /^(?:layout|component) (\w+)/gm;
+const STYLED = /^define style\.(\w+)/gm;
+const RESTYLED = /^override style\.(\w+)/gm;
+
+const namesIn = (code: string, written: RegExp): Set<string> => new Set([...code.matchAll(written)].map(([, name]) => name!));
+
+export function withChapterLayouts(code: string, chapter: readonly string[]): string {
+  const missing = (used: RegExp, written: RegExp): string[] => {
+    const inChapter = namesIn(chapter.join("\n"), written);
+    const here = namesIn(code, written);
+    return [...namesIn(code, used)].filter((name) => inChapter.has(name) && !here.has(name));
+  };
+  const styles = missing(RESTYLED, STYLED).map((name) => `define style.${name} {\n}\n`).join("\n");
+  const layouts = [...missing(STYLED, DECLARED), ...missing(RESTYLED, DECLARED)];
+  return [...layouts.map((name) => `layout ${name} {\n  text "Hi"\n}\n`), styles, code].join("\n");
+}
+
 const TOP_LEVEL =
   /^(layout|component|style|animation|theme|store|scene|function|define|override|replace|morph|framing|run)\b/m;
 

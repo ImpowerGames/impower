@@ -58,6 +58,7 @@ function recorderOf(sparkle = PLAIN) {
     } as never),
     {
       drawnTimes: () => new Set([0]),
+      drawsWithin: () => true,
       envOf: (_layout, _node, mounted) => mounted ?? {},
       labelOf: (_layout, template, key, envOf) => (template.props[key]?.kind === "binding" ? String(envOf()["who"]) : writtenTemplateLabel(template, key)),
     },

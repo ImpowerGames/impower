@@ -23,6 +23,8 @@ import { ClosestFlowBase } from "./ClosestFlowBase";
 import { Identifier } from "../Identifier";
 import { asOrNull } from "../../../../../compiler/types/TypeAssertion";
 import { DebugMetadata } from "../../../../../compiler/diagnostics/DebugMetadata";
+import { report } from "../../../../../compiler/diagnostics/defineDiagnostics.ts";
+import returnDiagnostics from "./returnPlacement.diagnostics.ts";
 import { Wrap } from "../Wrap";
 import { Conditional } from "../Conditional/Conditional";
 import { RecordingMap, recordRead, resolutionTap } from "../ResolutionTap";
@@ -1005,16 +1007,11 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
       if (filePath && isLuauFile(filePath)) {
         return;
       }
-      this.Error(
-        `Return statements can only be used inside a function body — found one at file scope.`,
-        foundReturn,
-      );
+      this.Report(report(returnDiagnostics["return-at-file-scope"]), foundReturn);
       return;
     }
-    this.Error(
-      `Return statements can only be used inside a function body — found one in ${this.flowLevel === FlowLevel.Knot ? "scene" : "branch"} '${this.identifier}'.`,
-      foundReturn,
-    );
+    const entry = returnDiagnostics[this.flowLevel === FlowLevel.Knot ? "return-in-scene" : "return-in-branch"];
+    this.Report(report(entry, { name: String(this.identifier) }), foundReturn);
   }
 
   public ReportDuplicateChildFlow(

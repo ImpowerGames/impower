@@ -3,6 +3,7 @@ import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { officialErrorList } from "./officialSyntax";
 import { messageOf, NOT_SYNTAX } from "./luauSyntaxReadings";
+import { coded } from "../reportText";
 
 const URI = "inmemory:///main.sd";
 
@@ -223,7 +224,7 @@ describe("a brace the reading reads to its end", () => {
     [
       "scene start\n  Hello {x.\n  After.\nend\n",
       [
-        "1:10-1:11 Expected identifier after '.' on the same line\n> e.g. `t.a.b`, not `t.a.` with `b` on the next line",
+        `1:10-1:11 ${coded("member-name-on-later-line")}`,
         "1:8-3:0 Malformed interpolated string; did you forget to add a `}`?",
         "2:8-3:0 Expected identifier, got <eof>",
       ],

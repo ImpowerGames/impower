@@ -15,13 +15,15 @@ import type {
 } from "../../../analysis-backend/contract";
 import type { Range } from "../../types/diagnosticTypes";
 import type { TypecheckModeName } from "../../types/typecheckModes";
-import { AstStatTypeFunction, visitAst } from "../luau/Ast";
+import { AstStatTypeFunction, visitAst, type AstStatBlock } from "../luau/Ast";
 import { Mode, parseMode } from "../luau/Module";
 import {
   checkingUnits,
   documentLine,
+  readDocumentUnits,
   type DefinitionReads,
   type LuauUnit,
+  type UnitStory,
 } from "./LuauDocumentChecker";
 import { inferredKindsDocument } from "./annotationTypes";
 import { completionPlace } from "./completionPlace";
@@ -32,7 +34,7 @@ import { lineIndexFor, type LuauDocumentCache } from "./luauDocumentCache";
 import { trimmedRange } from "./luauLexUtils";
 import { readSparkdownStatements } from "./SparkdownReading";
 import { storyPlace } from "./storyPlace";
-import { DocumentDiagnostics, type TypecheckDiagnostic, withoutRepeatedFailures } from "./unitDiagnostics";
+import { DocumentDiagnostics, type TypecheckDiagnostic, checkerReport, withoutRepeatedFailures } from "./unitDiagnostics";
 import { type UnitText, withWrittenDivision } from "./writtenDivision";
 
 export interface AnalysisDocumentInput {
@@ -99,17 +101,28 @@ interface PlacedDocument {
 
 const TYPE_FUNCTION_LINE = /(\[string "([^"\n]*)"\]:)(\d+)(?=:)/;
 
+function storyIn(root: AstStatBlock, written: AstStatBlock, story: UnitStory): UnitStory {
+  const own = story.statements.get(written);
+  if (!own || root === written) return story;
+  const places = new Map(root.body.map((stat, at) => [stat, at]));
+  let above = 0;
+  const from = [0, ...written.body.map((stat) => (above = Math.max(above, (places.get(stat) ?? -1) + 1)))];
+  return { ...story, statements: new Map([...story.statements, [root, own.map((statement) => ({ ...statement, at: from[statement.at]! }))]]) };
+}
+
 export function unitsToCheck({ uri, text, tree, cache, definitionReads, declares }: AnalysisDocumentInput): Pick<ReadDocument, "units" | "isFile"> {
   if (declares) return { units: [declares], isFile: false };
   const read = checkingUnits(uri, text, tree, cache);
-  if ("file" in read) return { units: [read.file, ...(definitionReads?.units ?? [])], isFile: true };
-  const storyOf = (unit: LuauUnit) => definitionReads?.story.get(unit.root.body.at(-1)!);
-  const withStory = (unit: LuauUnit): LuauUnit => {
-    const story = storyOf(unit);
+  const storyOf = ({ root }: Pick<LuauUnit, "root">) => definitionReads?.story.get(root);
+  const withStory = (unit: LuauUnit, story = storyOf(unit)): LuauUnit => {
     return story ? { ...unit, story, key: `${unit.key}\n${story.key}` } : unit;
   };
+  if ("file" in read) return { units: [withStory(read.file), ...(definitionReads?.units ?? [])], isFile: true };
+  const written = readDocumentUnits(tree, text, false, cache).prelude;
+  const placed = storyOf(written);
+  const prelude = withStory(read.prelude, placed && storyIn(read.prelude.root, written.root, placed));
   const flows = [...read.flows, ...read.emptyFlows.filter(storyOf).map((unit) => ({ ...unit, forLists: storyOf(unit)!.forLists }))];
-  return { units: [read.prelude, ...[...flows, ...read.definitions].map((unit) => withStory(unit.withArms ?? unit)), ...read.definitionFunctions, ...(definitionReads?.units ?? [])], isFile: false };
+  return { units: [prelude, ...[...flows, ...read.definitions, ...read.definitionFunctions].map((unit) => withStory(unit.withArms ?? unit)), ...(definitionReads?.units ?? [])], isFile: false };
 }
 
 export function unitMode(unit: LuauUnit, documentMode: TypecheckModeName): TypecheckModeName {
@@ -196,9 +209,7 @@ export class SparkdownAnalysis {
     definitionNames: Iterable<string> = [],
   ): Promise<SparkdownAnalysisResult> {
     const ticket = ++this.requested;
-    const values = new Set(programNames);
-    const onlyTypes = new Set([...definitionNames].filter((name) => !values.has(name)));
-    const names: AnalysisProgramNames = { values: [...values].sort(), onlyTypes: [...onlyTypes].sort() };
+    const names: AnalysisProgramNames = { values: [...new Set(programNames)].sort(), types: [...new Set(definitionNames)].sort() };
     const reading = performance.now();
     const read = documents.map(readDocument);
     const shapes = definitions ? readDefinitionShapes(checkedUnits(read), definitions, this.keptShapes) : new Map<string, string>();
@@ -325,24 +336,26 @@ export class SparkdownAnalysis {
       const failure = failures.get(unit);
       if (failure !== undefined) published.addFailure(unit, failure, text, lineIndexFor(text, cache));
       const isUnfinished = ({ start }: AnalysisRange) => unit.story?.unfinished.has(start.line) ?? false;
-      for (const { range, kind, message, unknownGlobal, missed } of diagnostics) {
+      for (const { range, kind, message, unknownGlobal, unknownType, missed } of diagnostics) {
         if (isUnfinished(range)) continue;
         if (unknownGlobal !== undefined && unit.kind === "definitionValue") continue;
+        const divided = withWrittenDivision(withoutErrorTypes(message), unit, range, unitTextOf(document), () => [...this.documents.values()].map(unitTextOf));
+        const shown = divided.replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
+          const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
+          return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
+        });
         published.add(unit, {
           begin: range.start,
           end: range.end,
-          code: kind,
-          message: withWrittenDivision(withoutErrorTypes(message), unit, range, unitTextOf(document), () => [...this.documents.values()].map(unitTextOf)).replace(TYPE_FUNCTION_LINE, (whole, place: string, type: string, line: string) => {
-            const owner = [unit, prelude?.unit].find((candidate) => candidate && declaresTypeFunction(candidate, type));
-            return owner ? `${place}${documentLine(owner, Number(line) - 1) + 1}` : whole;
-          }),
+          report: checkerReport(kind, shown),
           ...(unknownGlobal === undefined ? {} : { unknownGlobal }),
+          ...(unknownType === undefined ? {} : { unknownType }),
           ...(missed === undefined ? {} : { missed }),
         });
       }
       for (const { range, kind, type, path, added, kinds, key } of undeclared) {
         if (isUnfinished(range)) continue;
-        published.add(unit, { begin: range.start, end: range.end, code: kind, message: [type, ...path, key].join("."), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
+        published.add(unit, { begin: range.start, end: range.end, report: checkerReport(kind, [type, ...path, key].join(".")), undeclared: { type, path, key, ...(added && { added }), ...(kinds && { kinds }) } });
       }
     }
     if (document.isFile && prelude) published.addCommentDirectives(prelude.unit, prelude.unit.hotcomments);

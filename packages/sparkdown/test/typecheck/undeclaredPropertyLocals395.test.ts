@@ -321,8 +321,8 @@ describe("a value a script moves, as Luau follows it", { timeout: LIMIT }, () =>
     expect(await found("local h = character.hero", "h = new item()", "print(h.uses, h.mood)")).toEqual([missing("mood", "item")]);
   });
 
-  test("keeps the first value when a nested function assigns another", async () => {
-    expect(await found("local h = character.hero", "local function change() h = new item() end", "change()", "print(h.moood)")).toEqual([missing("moood", "hero", "`mood`")]);
+  test("is not followed once a nested function assigns another", async () => {
+    expect(await found("local h = character.hero", "local function change() h = new item() end", "change()", "print(h.moood)")).toEqual([]);
   });
 
   test("is followed from a local declared without a value", async () => {

@@ -4,9 +4,9 @@ import type { DecisionCursors, Stop, Vm } from "../vm";
 import type { ProgramAddress } from "../compiler/types/programAddress";
 import {
   dueGatesAt,
-  heldOffersKey,
   isListedAfter,
   NO_PINS,
+  offersKey,
   pinnedAtMenu,
   pinnedOfferCounts,
   pinnedOfferKey,
@@ -185,14 +185,12 @@ const costKey = (
   { pinned, usual }: FallbackSearch,
   node: FallbackNode,
 ): string =>
-  usual
-    ? [
-        forcedOn(node.decisions),
-        heldOffersKey(usual.played, node.choices),
-        heldOffersKey(pinned, node.choices),
-        ...pinsTakenOn(node.choices, pinned),
-      ].join("|")
-    : "";
+  [
+    offersKey(pinned, node.choices),
+    ...(usual
+      ? [forcedOn(node.decisions), offersKey(usual.played, node.choices)]
+      : []),
+  ].join("|");
 
 const claimForkSite = (
   search: FallbackSearch,
@@ -203,7 +201,7 @@ const claimForkSite = (
   const key = `${site}|${stateKey}|${pendingOverrideSignature(
     node.overrides,
     search.vm.decisionCursors(),
-  )}${costKey(search, node)}`;
+  )}|${costKey(search, node)}`;
   if (search.budget.visited.has(key)) {
     lastSearchStats.forkSitesSkipped += 1;
     return false;
@@ -798,7 +796,7 @@ export const planRouteFallback = (
 
   let routePlan: RoutePlan | null = null;
   const startingSteps = budget.stepsRemaining;
-  const states = new SearchStates(vm);
+  const states = new SearchStates(vm, searchWithin(from, options));
   const search: FallbackSearch = {
     vm,
     root,

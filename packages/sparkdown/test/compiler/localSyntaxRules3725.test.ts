@@ -12,6 +12,7 @@ import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/val
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
 import { wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { coded, messageText } from "../reportText";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const FACTS: ScriptFacts = {
   uri: "file:///test.sd",
@@ -199,7 +200,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SPARKLE_PROP_SYNTAX validates nested define style in validations-only FastTier without poisoning picture-prop cache", () => {
     const defineBlock = [
-      "define style.nested_picture_3725 {",
+      "define style.box {",
       '  background_image = "portrait:happy"',
       '  image = "hero:smile"',
       "}",
@@ -235,7 +236,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
     }
     expect(symbolIds).toContain("image.hero:smile");
 
-    const placedSource = `define style.first_3725 {\n  color = "blue"\n}\n\n${defineBlock}\n`;
+    const placedSource = `define style.span {\n  color = "blue"\n}\n\n${defineBlock}\n`;
     const placedOutcomes = runRuleStandalone(SPARKLE_PROP_SYNTAX, placedSource, FACTS, true);
     expect(placedOutcomes.map((o) => o.message)).toContainEqual(
       coded("options-on-background-image"),
@@ -244,11 +245,11 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
 
   test("SELECTOR_SYNTAX reads placed NodeViews using root-relative offsets", () => {
     const source = [
-      "define style.first {",
+      "define style.box {",
       '  color = "blue"',
       "}",
       "",
-      "define style.second {",
+      "define style.span {",
       "  (@theme(dark)) {",
       '    color = "red"',
       "  }",
@@ -317,9 +318,7 @@ describe("migrated LocalSyntaxRule plugins (#3725)", () => {
             kind: "diagnostic",
             from: node.from - 1,
             to: node.to,
-            code: "stale-before-start",
-            severity: DiagnosticSeverity.Warning,
-            message: "stale-before-start",
+            report: reportUpstream("stale-before-start", "warning", "stale-before-start"),
           },
         ];
       },

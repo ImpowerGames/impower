@@ -192,6 +192,8 @@ function injectionFrom(node: SyntaxNode, kind: BodyInjection["kind"]): number {
   return node.from;
 }
 
+export const isInterpolation = (node: SyntaxNode): boolean => injectionKind(node) === "expr";
+
 function isBodyInjection(node: SyntaxNode): boolean {
   return injectionKind(node) !== null;
 }
@@ -561,7 +563,7 @@ function normalizeDisplaySegments(
   );
 }
 
-function appendExprSegment(node: SyntaxNode, ctx: LowerContext, out: ParsedObject[]): void {
+export function appendExprSegment(node: SyntaxNode, ctx: LowerContext, out: ParsedObject[]): void {
   const inlineCond = tryLowerInlineConditional(node, ctx);
   if (inlineCond) {
     reportInlineIfReading(node, ctx);

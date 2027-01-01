@@ -21,8 +21,10 @@ layout phone {
   }
 }
 
-define style.bubble {
-  (@latest) { opacity = 1 }
+define style.phone {
+  (>> bubble) {
+    (@latest) { opacity = 1 }
+  }
 }
 
 scene start
@@ -81,7 +83,7 @@ describe("the player draws a stream's entries (#2738)", () => {
     const css = [...h.overlay.querySelectorAll("style")]
       .map((style) => style.textContent ?? "")
       .join("\n");
-    expect(css).toMatch(/#game \.bubble \{\s*&\[data-latest\] \{\s*opacity: 1/);
+    expect(css).toMatch(/#game#game \.phone \{\s*& \.bubble \{\s*&\[data-latest\] \{\s*opacity: 1/);
   });
 
   test("the stream and the element around it follow the newest entry", async () => {
@@ -99,8 +101,8 @@ describe("the player draws a stream's entries (#2738)", () => {
       "    stream {",
       "    stream.feed #height=44px #overflow=scroll {",
     ).replace(
-      "define style.bubble {",
-      "define style.feed {\n  background_color = \"red\"\n  overflow_y = \"auto\"\n  pointer_events = \"auto\"\n}\n\ndefine style.bubble {",
+      "define style.phone {",
+      "define style.phone {\n  (>> feed) {\n    background_color = \"red\"\n    overflow_y = \"auto\"\n    pointer_events = \"auto\"\n  }",
     );
     const h = createDOMHarness(source, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
@@ -115,7 +117,7 @@ describe("the player draws a stream's entries (#2738)", () => {
     const css = [...h.overlay.querySelectorAll("style")]
       .map((style) => style.textContent ?? "")
       .join("\n");
-    const feed = css.slice(css.indexOf("#game .feed {"), css.indexOf("}", css.indexOf("#game .feed {")));
+    const feed = css.slice(css.indexOf("& .feed {"), css.indexOf("}", css.indexOf("& .feed {")));
     expect(feed).toContain("background-color");
     expect(feed).toContain("overflow-y: auto");
     expect(feed).toContain("pointer-events: auto");

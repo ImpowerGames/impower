@@ -1,3 +1,4 @@
+import { toLuau } from "../luauSpelling";
 import { FixtureFailure, OfficialFixture } from "./officialFixture";
 import {
   compileSource,
@@ -149,6 +150,16 @@ export function closeOfficialSession(): void {
   open?.dispose();
 }
 
+function checkerText(source: string): string {
+  const { text, moves } = toLuau(source, "divisions");
+  if (moves.length)
+    throw new FixtureFailure(
+      "request",
+      `line ${moves[0]!.line + 1} needs a space after its \`\\\`, so that the official checker's columns are the source's`,
+    );
+  return text;
+}
+
 export class OfficialSession {
   private readonly settings: OfficialSessionOptions;
   private readonly native: OfficialFixture;
@@ -218,13 +229,13 @@ export class OfficialSession {
   define(source: string): OfficialDefinitionLoad {
     const load = this.call<
       Omit<OfficialDefinitionLoad, "errors"> & { errors: NativeDiagnostic[] }
-    >("define", source);
+    >("define", checkerText(source));
     return { ...load, errors: load.errors.map((e) => this.diagnostic(e)) };
   }
 
   source(module: string, text: string, type = ""): void {
     if (module === MAIN_MODULE) this.mainIsRegistered = true;
-    this.call("source", module, text, type);
+    this.call("source", module, checkerText(text), type);
   }
 
   check(module: string, mode = ""): LuauDiagnostic[] {

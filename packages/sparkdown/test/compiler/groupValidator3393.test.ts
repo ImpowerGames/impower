@@ -7,9 +7,9 @@ import {
   type PlacedOutcome,
   type ValidationScripts,
 } from "../../src/compiler/validators/ProjectValidationRunner";
-import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { GroupValidator, NodeView, StatementValidator } from "../../src/compiler/validators/contracts";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const [SCRIPT, STATEMENT] = ["Script", "Statement"].map((name, id) => NodeType.define({ id, name, top: id === 0 })) as [NodeType, NodeType];
 
@@ -71,9 +71,7 @@ const DUPLICATES: GroupValidator<NameFact> = {
         fact: i,
         from: fact.at,
         to: fact.at + key.length,
-        code: "undeclared",
-        severity: DiagnosticSeverity.Warning,
-        message: `\`${key}\` is never declared`,
+        report: reportUpstream("undeclared", "warning", `\`${key}\` is never declared`),
       }));
     }
     return declared.slice(1).map((i) => ({
@@ -81,9 +79,7 @@ const DUPLICATES: GroupValidator<NameFact> = {
       fact: i,
       from: facts[i]!.at,
       to: facts[i]!.at + key.length,
-      code: "duplicate",
-      severity: DiagnosticSeverity.Warning,
-      message: `\`${key}\` is declared again; first on line ${place(declared[0]!).line + 1}`,
+      report: reportUpstream("duplicate", "warning", `\`${key}\` is declared again; first on line ${place(declared[0]!).line + 1}`),
     }));
   },
 };
@@ -106,7 +102,7 @@ const runOver = (runner: ProjectValidationRunner, lines: readonly string[], cont
     line: range.start.line,
     character: range.start.character,
     end: range.end.character,
-    message: outcome.kind === "diagnostic" ? outcome.message : outcome.kind,
+    message: outcome.kind === "diagnostic" ? outcome.report?.message.value : outcome.kind,
   }));
 };
 

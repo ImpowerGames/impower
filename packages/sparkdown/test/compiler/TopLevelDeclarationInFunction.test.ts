@@ -54,7 +54,7 @@ const DECLARATIONS = [
     lines: ["layout sheet {", '  text "G: {g}"', '  button "Go" @click={ g = 1 }', "}"],
   },
   { keyword: "component", name: "panel", lines: ["component panel {", "  box {", "  }", "}"] },
-  { keyword: "style", name: "fancy", lines: ["define style.fancy {", '  color = "red"', "}"], offset: 7 },
+  { keyword: "style", name: "box", lines: ["define style.box {", '  color = "red"', "}"], offset: 7 },
   { keyword: "animation", name: "wobble", lines: ["define animation.wobble {", "  declare duration = 1", "}"], offset: 7 },
   { keyword: "theme", name: "dusk", lines: ["define theme.dusk {", "  g = 1", "}"], offset: 7 },
 ] as const;

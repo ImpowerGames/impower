@@ -177,13 +177,13 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     expect(errors.map((d) => [d.start!.line, d.start!.character, d.message.split("\n")[0]])).toEqual([
       [1, 2, "Incomplete statement: expected assignment or a function call"],
       [1, 8, "Incomplete statement: expected assignment or a function call"],
-      [1, 13, "Expected identifier after '.' on the same line"],
+      [1, 13, coded("member-name-on-later-line")],
       [2, 6, "Incomplete statement: expected assignment or a function call"],
       [2, 10, "Incomplete statement: expected assignment or a function call"],
       [2, 13, "Expected identifier when parsing expression, got '?'"],
     ]);
     expect(errors).toContainEqual(luauFirstError(inBody("Hello there.")));
-    expect(errors.filter((d) => !d.message.startsWith("Expected identifier after '.' on the same line"))).toEqual(luauErrors(source));
+    expect(errors.filter((d) => d.message !== coded("member-name-on-later-line"))).toEqual(luauErrors(source));
   });
 
   it("reports a `.` with no name after it, before a line of names, as a Sparkdown access path", () => {
@@ -192,7 +192,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     expect(errors).toContainEqual(luauFirstError(source));
     expect(errors).toContainEqual(
       expect.objectContaining({
-        message: expect.stringMatching(/^Expected identifier after '\.' on the same line/),
+        message: coded("member-name-on-later-line"),
         start: { line: 1, character: 7 },
         end: { line: 1, character: 8 },
       }),
@@ -425,7 +425,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     expect(errors).toContainEqual(luauFirstError(source));
     expect(errors.slice(1).map((d) => [d.start, d.message.split("\n")[0]])).toEqual([
       [{ line: 1, character: 8 }, "Incomplete statement: expected assignment or a function call"],
-      [{ line: 1, character: 13 }, "Expected identifier after '.' on the same line"],
+      [{ line: 1, character: 13 }, coded("member-name-on-later-line")],
     ]);
     expect(playedLines(source, context)).toEqual(["After it.\n"]);
   });
@@ -527,7 +527,7 @@ describe("a line in a function body that is not a Luau statement (#1158)", () =>
     const source = "function g()\n  U.S.\n  Hi, Bob\nend\nscene start\n  After it.\nend\n";
     expect(errorsOf(source)).toEqual([
       expect.objectContaining({
-        message: expect.stringMatching(/^Expected identifier after '\.' on the same line/),
+        message: coded("member-name-on-later-line"),
         start: { line: 1, character: 5 },
       }),
       expect.objectContaining({ message: "Expected '=' when parsing assignment, got 'end'", start: { line: 3, character: 0 } }),

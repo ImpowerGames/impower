@@ -70,6 +70,15 @@ impl Value {
         matches!(self, Self::Nil)
     }
 
+    /// The value, or for one that names a symbol the value that names the symbol `renumber` gives for that one.
+    pub(crate) fn renumbered(self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) -> Self {
+        if let Self::Symbol(symbol) = self {
+            Self::Symbol(renumber(symbol))
+        } else {
+            self
+        }
+    }
+
     /// The value as one value: nil for no value at all, and otherwise itself.
     #[must_use]
     pub const fn or_nil(self) -> Self {

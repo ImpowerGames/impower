@@ -154,8 +154,8 @@ describe("a block over a held definition that takes any name (I-4709)", { timeou
   });
 
   test("one of a kind with an open mark, at the top or in a block, and one of a `style`", async () => {
-    const bag = lines("define bag {", "  size = 1", "  ...", "}", "define bag.big {}", "define box {", "  parts {", "    ...", "  }", "}", "define box.red {}", "define style.plain {}");
-    const text = bag + soldier("bag = bag.big", "typed: bag = bag.big", "box = box.red", "look = style.plain");
+    const bag = lines("define bag {", "  size = 1", "  ...", "}", "define bag.big {}", "define box {", "  parts {", "    ...", "  }", "}", "define box.red {}", "define style.box {}");
+    const text = bag + soldier("bag = bag.big", "typed: bag = bag.big", "box = box.red", "look = style.box");
     await inBothModes(text + kim("bag { zz = 1 }", "typed { zz = 1 }", "box { parts { zz = 1 } }", "look { zz = 1 }") + END, []);
   });
 

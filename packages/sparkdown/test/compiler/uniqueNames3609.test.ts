@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
@@ -8,12 +5,11 @@ import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import { UNIQUE_NAME_CODES } from "../../src/compiler/validators";
 import { NAME_KINDS } from "../../src/compiler/validators/tables/nameKinds";
 import { reportText } from "../reportText";
-import { asScript, guideChapters, guideExamples } from "./guideExamples";
+import { shippedScripts } from "./shippedScripts";
 
 const ROOT = "file:///proj/";
 const MAIN = `${ROOT}main.sd`;
 const OTHER = `${ROOT}scripts/other.sd`;
-const REPOSITORY = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const START = "\nscene start\n  Hello.\nend\n";
 
 const file = (uri: string, text: string) => ({ uri, type: "script", name: uri.split("/").at(-1)!.replace(".sd", ""), ext: "sd", text, version: 1, languageId: "sparkdown" });
@@ -235,28 +231,8 @@ const shippedClashes = (texts: string[]): string[] => {
   });
 };
 
-const scriptsBelow = (folder: string): string[] =>
-  readdirSync(join(REPOSITORY, folder), { recursive: true, encoding: "utf8" })
-    .filter((name) => name.endsWith(".sd"))
-    .map((name) => readFileSync(join(REPOSITORY, folder, name), "utf8").replaceAll("\r\n", "\n"));
-
-const corpusScripts = (): string[] => {
-  const folder = join(REPOSITORY, "corpus/cases");
-  const texts = readdirSync(folder)
-    .filter((name) => name.endsWith(".jsonl"))
-    .flatMap((name) => readFileSync(join(folder, name), "utf8").trimEnd().split("\n"))
-    .map((line) => (JSON.parse(line) as { text?: string }).text ?? "");
-  return texts.filter((text) => /^\s*(replace\s+)?(layout|component)\b/m.test(text));
-};
-
 describe("the shipped scripts use each name for one thing (I-3609)", () => {
-  test.each<[string, () => string[]]>([
-    ["the guide", () => guideChapters().flatMap(guideExamples).map(({ code }) => asScript(code))],
-    ["the samples", () => scriptsBelow("packages/sparkdown/docs/samples")],
-    ["the showcase", () => scriptsBelow("docs/sparkle")],
-    ["the corpus", corpusScripts],
-    ["an empty project, which holds the prelude alone", () => [START]],
-  ])("%s", (_name, scripts) => {
+  test.each(shippedScripts(START, /^\s*(replace\s+)?(layout|component)\b/m))("%s", (_name, scripts) => {
     const texts = scripts();
     expect(texts.length).toBeGreaterThan(0);
     expect(shippedClashes(texts)).toEqual([]);

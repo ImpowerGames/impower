@@ -86,7 +86,7 @@ describe("a `...` with no values to read", () => {
 
   test("a const set to it names the `...`", () => {
     expect(reports("const c = ...\n")).toEqual([
-      ["0:6-0:7", ERROR, "A const must be initialized to a constant expression; `...` is not a const."],
+      ["0:6-0:7", ERROR, coded("const-from-other-value", { name: "..." })],
     ]);
   });
 
@@ -99,8 +99,8 @@ describe("a `...` with no values to read", () => {
     ["in a nested block", "define kit {\n  foo {\n    a = ...\n  }\n}\n", "2:8-2:11"],
     ["in parentheses", "define character.kit {\n  name = (...)\n}\n", "1:10-1:13"],
     ["in an operation", "define character.kit {\n  name = ... or 1\n}\n", "1:9-1:12"],
-    ["in a style", "define style.kit {\n  color = ...\n}\n", "1:10-1:13"],
-    ["as a computed key of a style", "define style.kit {\n  [...] = 1\n}\n", "1:3-1:6"],
+    ["in a style", "define style.box {\n  color = ...\n}\n", "1:10-1:13"],
+    ["as a computed key of a style", "define style.box {\n  [...] = 1\n}\n", "1:3-1:6"],
     ["in the keyframes of an animation", "define animation.kit {\n  keyframes {\n    from { opacity = ... }\n  }\n}\n", "2:21-2:24"],
     ["as a computed key", "define kit {\n  [...] = 1\n}\n", "1:3-1:6"],
     ["as the computed key of a block", "define kit {\n  [...] {\n    a = 1\n  }\n}\n", "1:3-1:6"],
@@ -120,7 +120,7 @@ describe("a `...` with no values to read", () => {
     ["a computed key", "[...] = 1", DEFINE_VARARGS],
     ["a table", "color = {...}", "open-mark-in-table"],
   ])("%s of a style is reported in a function that takes `...` without the builtins too", (_name, property, message) => {
-    const compiler = compilerOf(["function f(...)", "  define style.kit {", `    ${property}`, "  }", "end", ""].join("\n"));
+    const compiler = compilerOf(["function f(...)", "  define style.box {", `    ${property}`, "  }", "end", ""].join("\n"));
     compiler.configure({ useBuiltinsPrelude: false });
     const found = reportsOf(compiler.compile({ textDocument: { uri: URI } }).program).map(([, , text]) => text);
     expect(found.filter((text) => text.includes("`...`") || isCoded(text, "define-varargs", "open-mark-in-table"))).toEqual([expect.stringContaining(message)]);
@@ -129,7 +129,7 @@ describe("a `...` with no values to read", () => {
   test.each<[string, string, string]>([
     ["a property", "define character.kit {\n  name = {...}\n}\n", "1:10-1:13"],
     ["a property in a function that takes `...`", "function f(...)\n  define character.kit {\n    name = {...}\n  }\nend\n", "2:12-2:15"],
-    ["a style's property", "define style.kit {\n  color = {...}\n}\n", "1:11-1:14"],
+    ["a style's property", "define style.box {\n  color = {...}\n}\n", "1:11-1:14"],
   ])("a table holding it in %s is reported once, as an open mark", (_name, source, range) => {
     expect(reports(source)).toEqual([[range, WARNING, expect.stringContaining("open-mark-in-table")]]);
   });
