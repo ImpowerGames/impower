@@ -5,7 +5,7 @@ import { MORPH_OWN_FIELDS } from "../morph/morphSchema";
 import type { SparkProgram } from "../types/programTypes";
 import { applyBuiltinDefaults, inheritDefaults } from "../builtins/builtinStructs";
 import { normalizeKeyframes } from "../syntax/contextEntries";
-import { mergedBlock } from "../types/mergedBlock";
+import { type BlockJoin, mergedBlock, mergedStyleBlock } from "../types/mergedBlock";
 
 const OWN_FIELDS: Partial<Record<string, ReadonlySet<string>>> = { morph: MORPH_OWN_FIELDS };
 
@@ -31,13 +31,13 @@ function isPlainMap(value: unknown): value is Record<string, unknown> {
   return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
-export function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>, styled = false): Record<string, unknown> {
+export function deepMerge(base: Record<string, unknown>, override: Record<string, unknown>, merged: BlockJoin = mergedBlock): Record<string, unknown> {
   const result: Record<string, unknown> = { ...base };
   for (const [k, v] of Object.entries(override)) {
     const bv = Object.hasOwn(base, k) ? base[k] : undefined;
     if (isPlainMap(bv) && isPlainMap(v)) {
       delete result[k];
-      setField(result, k, mergedBlock(bv, v, () => deepMerge(bv, v, styled), styled));
+      setField(result, k, merged(bv, v, () => deepMerge(bv, v, merged)));
     } else {
       setField(result, k, v);
     }
@@ -83,7 +83,7 @@ export function convertLevels(levels: Define["levels"], ownFields?: ReadonlySet<
     if (i > 0) {
       for (const field of ownFields ?? []) delete props[field];
     }
-    merged = deepMerge(merged, props, styled);
+    merged = deepMerge(merged, props, styled ? mergedStyleBlock : mergedBlock);
   }
   return merged;
 }

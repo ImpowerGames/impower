@@ -19,3 +19,7 @@ export const mergedHalves = <Merged extends Struct>(above: Struct, own: Struct, 
 
 export const mergedBlock = <Merged extends Struct>(above: Struct, own: Struct, merge: () => Merged, styled = false): Merged =>
   namesLook(above) || (styled && namesDefinition(above)) ? (own as Merged) : mergedHalves(above, own, merge);
+
+export type BlockJoin = typeof mergedHalves;
+
+export const mergedStyleBlock: BlockJoin = (above, own, merge) => mergedBlock(above, own, merge, true);

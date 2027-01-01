@@ -570,14 +570,30 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     expect(looks["base"]["worn"]).toEqual({ image: { src: "other.png" } });
   });
 
+  const NAMED = '{ ["$type"] = "image", ["$name"] = "framed", color = shade }';
+
   test.each([
     ["alone", ""],
     ["over a block of every style", FADED],
     ["over a block of every style without variables", stored("override style", "opacity = 0.5")],
   ])("in play, names written by hand beside a variable stay in the style sheet, %s", (_, above) => {
-    const named = '{ ["$type"] = "image", ["$name"] = "framed", color = shade }';
-    for (const { drawn } of playing(above + placed(named, "define style.box"))) {
+    for (const { drawn } of playing(above + placed(NAMED, "define style.box"))) {
       expect(drawn).toEqual({ $type: "image", $name: "framed", color: "red" });
+    }
+  });
+
+  test("in play, names written by hand beside a variable for every style stay in each style's sheet", () => {
+    for (const { drawn } of playing(placed(NAMED, "override style") + lines("define style.box {", "  color = shade", "}"))) {
+      expect(drawn).toEqual({ $type: "image", $name: "framed", color: "red" });
+    }
+  });
+
+  test.each([
+    ["stored", "opacity = strength", 0.5],
+    ["literal", "opacity = 0.5", "0.5"],
+  ])("in play, a style's %s block replaces names written by hand for every style", (_, row, opacity) => {
+    for (const { drawn } of playing(placed(NAMED, "override style") + stored("define style.box", row))) {
+      expect(drawn).toEqual({ opacity });
     }
   });
 

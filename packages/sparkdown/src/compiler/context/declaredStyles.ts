@@ -3,7 +3,7 @@ import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { isStructMap, styleSpelling } from "../syntax/inheritDefaults";
-import { mergedBlock, mergedHalves } from "../types/mergedBlock";
+import { type BlockJoin, mergedHalves, mergedStyleBlock } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
 import { builtinBeneath } from "./styleOrigins";
@@ -87,9 +87,7 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Dec
   return left;
 }
 
-const mergedStyleBlock: typeof mergedHalves = (above, own, merge) => mergedBlock(above, own, merge, true);
-
-function laidOver(lower: Struct, upper: Struct, merged = mergedStyleBlock): Struct {
+function laidOver(lower: Struct, upper: Struct, merged: BlockJoin = mergedStyleBlock): Struct {
   const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
   const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
     const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
@@ -117,8 +115,8 @@ export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: Co
   return withDeclared(styles, declared, (name, style) => {
     const fields = blockIn(styles, name) ?? {};
     if (name === KIND_DEFAULTS) return layered(style, fields);
-    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
-    const inherited = deepMerge(withoutReplacedBlocks(compiledKind, kind, style), style.inherited, true);
+    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, mergedStyleBlock);
+    const inherited = deepMerge(withoutReplacedBlocks(compiledKind, kind, style), style.inherited, mergedHalves);
     return layered({ ...style, inherited }, without(fields, without(compiledKind, written)));
   });
 }
