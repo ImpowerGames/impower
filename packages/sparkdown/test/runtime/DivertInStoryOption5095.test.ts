@@ -140,4 +140,19 @@ describe("the lines after an option's divert inside a line", () => {
   test("a line in a loop is whole again on its next pass", (context) => {
     expect(texts(context, "for i = 1, 2 do", "Line .. cycle | a -> tunnel -> | b .. rest # line", "end")).toEqual(["Line a In tunnel.", "Still in tunnel.", "rest", "Line b rest", "After."]);
   });
+
+  test.for([
+    ["shows nothing", "silent", ["Line a Away.", ...REACHED]],
+    ["shows lines", "tunnel", ["Line a In tunnel.", "Still in tunnel.", "Away.", ...REACHED]],
+  ] as const)("the divert after the set is taken when a tunnel in it %s", ([, scene, expected], context) => {
+    expect(texts(context, `Line .. cycle | a -> ${scene} -> | b .. -> away`)).toEqual(expected);
+  });
+
+  test("the line above a choice stays with its choices after a tunnel that shows nothing", (context) => {
+    const text = ["scene start", "  choose", "    Line .. cycle | a -> silent -> | b ..", "    + Pick", "      Picked.", "  end", "end", ...SCENES].join("\n");
+    expect(errorsOf(compileScript(text).program)).toEqual([]);
+    const story = recordedScript(text, context);
+    expect(story.Continue()!.trimEnd()).toBe("Line a");
+    expect(story.currentChoices.map((choice) => choice.text)).toEqual(["Pick"]);
+  });
 });

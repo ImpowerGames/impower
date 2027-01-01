@@ -27,7 +27,7 @@ import { PartObject } from "./partObjects";
 
 const LINE_END_KEYS: ReadonlySet<unknown> = new Set([...OPEN_DISPLAY_KEYS, "pause", "onward", "extend"]);
 const LINE_BEGINNING_KEYS: ReadonlySet<unknown> = new Set(["tags", "continues"]);
-const ENDS_THAT_REACH_ON: ReadonlySet<unknown> = new Set(["glue", "extend", "onward"]);
+const ENDS_THE_CALL_MAKES: ReadonlySet<unknown> = new Set(["glue", "extend", "onward", "caption"]);
 
 export const leavesLine = (obj: ParsedObject): boolean =>
   obj instanceof TunnelOnwards || (obj instanceof Divert && !loopExitOf.has(obj));
@@ -161,8 +161,8 @@ export class LeavableTable extends ObjectExpression {
     this.emitEnding(emitter, true);
     emitter.emit(Op.CallStd, emitter.string("display"), 1, CALL_DISCARD | CALL_OPEN);
     emitRun();
-    if (returns && isLast && !this.entries.some(({ key }) => ENDS_THAT_REACH_ON.has(key))) {
-      emitter.emit(Op.Newline);
+    if (returns && isLast && !this.entries.some(({ key }) => ENDS_THE_CALL_MAKES.has(key))) {
+      if (!this.entries.some(({ key }) => key === "open")) emitter.emit(Op.Newline);
       emitter.jumpOutOfScopes(this._end, this._scopes);
     } else if (returns) {
       emitter.emit(Op.Const, 0, ConstValue.True);

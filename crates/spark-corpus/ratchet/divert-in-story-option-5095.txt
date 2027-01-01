@@ -27,5 +27,8 @@ an-option-that-returns-from-a-tunnel-keeps-the-space
 an-ordinary-line-keeps-the-space
 an-ordinary-line-plays-each-as-a-beat-of-its-own
 several-spaces-and-no-words-keeps-the-space
+the-divert-after-the-set-is-taken-when-a-tunnel-in-it-shows-lines
+the-divert-after-the-set-is-taken-when-a-tunnel-in-it-shows-nothing
+the-line-above-a-choice-stays-with-its-choices-after-a-tunnel-t-964bc700
 the-option-played-next-shows-the-whole-line
 the-words-before-the-divert-are-shown-with-the-line-s-speaker-and-tags

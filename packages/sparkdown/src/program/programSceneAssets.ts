@@ -131,6 +131,7 @@ class DisplayCallReader {
   private built = "";
   private builtShows = false;
   private unknown = false;
+  private canResume = false;
   private result: boolean | undefined;
 
   read(op: number, aux: number, arg: number, text: string | undefined): boolean {
@@ -174,6 +175,19 @@ class DisplayCallReader {
         return true;
       case Op.MakeTable:
         return this.makeTable(arg);
+      case Op.SetVar:
+        this.canResume ||= this.stack.length === 1 && !this.stack[0]!.table;
+        if (!this.canResume) break;
+        this.stack.pop();
+        return true;
+      case Op.GetVar:
+      case Op.JumpIfFalse:
+        if (!this.canResume) break;
+        return true;
+      case Op.Jump:
+        if (!this.canResume) break;
+        this.stack.pop();
+        return true;
       case Op.CallStd:
         if (text === "display") {
           this.result = this.displays(this.stack.at(-1));
