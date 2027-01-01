@@ -489,6 +489,8 @@ export class JsonSerialisation {
           if (token["old"] === true) this._changedDefinitionsOfOldSaves.set(obj, cls);
         }
       } else if (cls instanceof ObjectValue) {
+        const held = changedDefinitionOf(obj) ? null : obj.metatable;
+        if (held?.value?.get("__index") === cls && this.saysIndexAlone(held)) continue;
         const mt = new Map<string, AbstractValue>();
         mt.set("__index", cls);
         obj.metatable = new ObjectValue(mt);
@@ -524,6 +526,10 @@ export class JsonSerialisation {
 
   static readonly DEFINE_KIND_MARKER = "__defineParent";
 
+  private static saysIndexAlone(metatable: ObjectValue): boolean {
+    return metatable.value!.size === 1 && !metatable.isFrozen && !metatable.metatable;
+  }
+
   static defineSerializationInfo(
     objVal: ObjectValue,
   ): { kind: "named" | "instance"; name: string; storeNames: Set<string> } | null {
@@ -539,7 +545,7 @@ export class JsonSerialisation {
       };
     }
     const indexTarget = mtMap.get("__index");
-    if (indexTarget instanceof ObjectValue) {
+    if (indexTarget instanceof ObjectValue && (changedDefinitionOf(objVal) || this.saysIndexAlone(mt))) {
       const idxMt = indexTarget.metatable;
       const idxMap =
         idxMt instanceof ObjectValue
@@ -1066,7 +1072,7 @@ export class JsonSerialisation {
               ? this.JTokenToRuntimeObject(obj["mt"])
               : null;
           if (anchored.restore) {
-            if (obj["changed"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
+            if (obj["defref"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
             table.RestoreFrozen(!!obj["frz"]);
             if (!isDefine) {
               const isEnded = obj["mt"] !== undefined || obj["within"]?.length === 0;

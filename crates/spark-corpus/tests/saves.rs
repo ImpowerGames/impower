@@ -676,3 +676,63 @@ fn a_choice_that_no_menu_shows_makes_no_menu_of_a_save() {
 
     assert_eq!(vm.standing().status, Status::Stopped);
 }
+
+/// The VM of a program with a kind `item` that stores `uses`, a definition `item.sword` and a store `worn` that its declarations give an instance.
+fn with_an_instance() -> Vm<CorpusHost> {
+    let name = "an-item-made-in-a-scene-saves-and-loads-its-store-properties-as-829e0479";
+    case("new-without-init-4448", name)
+}
+
+#[test]
+fn a_stored_field_that_the_host_wrote_is_in_no_save_and_is_there_after_a_load() {
+    for global in ["item", "$item_sword", "worn"] {
+        let mut vm = with_an_instance();
+        let before = Save::parse(&vm.to_save("").unwrap()).unwrap();
+        let uses = HostField {
+            global,
+            within: &[],
+            field: "uses",
+        };
+        vm.set_host_field(uses, &SurfaceValue::Number(4242.0))
+            .unwrap();
+        let held = vm.global(global);
+
+        let text = vm.to_save("").unwrap();
+        assert!(!text.contains("4242"), "{global}: {text}");
+
+        for save in [before, Save::parse(&text).unwrap()] {
+            vm.load_save(&save).unwrap();
+            assert_eq!(vm.global(global), held, "{global}");
+        }
+    }
+}
+
+#[test]
+fn a_kind_is_given_to_no_table_of_a_save_that_does_not_say_it_is_the_kind() {
+    let mut vm = with_an_instance();
+    vm.run(&RunOptions::default());
+    let text = vm.to_save("").unwrap();
+    let save = rewritten(&text, |save| {
+        for beat in save["beats"].as_array_mut().unwrap() {
+            let Some(item) = beat
+                .pointer_mut("/variablesState/item")
+                .and_then(Value::as_object_mut)
+            else {
+                continue;
+            };
+            item.remove("defself").unwrap();
+            item.insert("obj".into(), json!({ "sharpness": 4242 }));
+        }
+    });
+    let mut other = sibling(&vm);
+    let above_the_sword = |vm: &Vm<CorpusHost>| {
+        let mut defines = vm.defines().into_iter();
+        let sword = defines.find(|define| *define.name == *b"sword");
+        sword.unwrap().levels
+    };
+    let levels = above_the_sword(&other);
+
+    other.load_save(&save).unwrap();
+
+    assert_eq!(above_the_sword(&other), levels);
+}

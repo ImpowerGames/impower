@@ -1716,6 +1716,8 @@ export class ProgramStoryState {
   endLoad(): void {
     JsonSerialisation.RelinkPendingDefineRefs((className) => {
       const [kindOrRoot, ...path] = className.split(".");
+      const made = path.length === 1 ? this.variablesState.InitDefinition(kindOrRoot!, path[0]!) : null;
+      if (made) return made;
       let value: unknown = this.variablesState.GetVariableWithName(kindOrRoot!);
       for (const key of path) {
         value = value instanceof ObjectValue ? (value.value?.get(key) ?? null) : null;

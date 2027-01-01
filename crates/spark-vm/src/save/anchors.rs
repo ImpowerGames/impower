@@ -148,9 +148,7 @@ impl Reached {
             return Vec::new();
         };
         let entries = heap.table(table).into_iter().flat_map(Table::entries);
-        let unnamed = entries.filter(|(key, value)| {
-            key_text(heap, *key).is_none() && !heap.holds_definition(table, *value, *key)
-        });
+        let unnamed = entries.filter(|(key, _)| key_text(heap, *key).is_none());
         let unnamed = unnamed.flat_map(|(key, value)| [key, value]);
         unnamed.filter_map(Self::of).collect()
     }
@@ -312,7 +310,7 @@ impl Anchors {
         }
     }
 
-    /// Marks everything that belongs to a constant, what no path leads to included.
+    /// Marks everything that belongs to a constant, what no path leads to included. A kind or a definition that a constant leads to is none of what belongs to it: a script writes to the fields it stores wherever it is held, and a save says what they are.
     fn mark_constants(&mut self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) {
         let constants = self.globals.iter();
         let constants = constants.filter(|(name, _)| self.constants.contains(name));
@@ -327,8 +325,9 @@ impl Anchors {
                 spot.is_constant = true;
             }
             let steps = object.steps(heap, is_global).into_iter();
-            pending.extend(steps.filter_map(|step| (!step.is_held).then_some(step.to)));
-            pending.extend(object.unnamed(heap));
+            let reached = steps.map(|step| step.to).chain(object.unnamed(heap));
+            let is_defined = |object: &Reached| matches!(object, Reached::Table(table) if heap.defined(*table).is_some());
+            pending.extend(reached.filter(|object| !is_defined(object)));
         }
     }
 

@@ -18,7 +18,7 @@ import { asOrThrows, asOrNull, isEquatable } from "../compiler/types/TypeAsserti
 import { tryGetValueFromMap } from "./TryGetResult";
 import { throwNullException } from "./NullException";
 import { CallStack } from "./CallStack";
-import { blockPlace, definitionNamedBy } from "./definitionBlocks";
+import { blockPlace, definitionNamedBy, isDefineTable } from "./definitionBlocks";
 import { SimpleJson } from "./SimpleJson";
 
 function VariablesStateAccessor<T>(): new () => Pick<T, keyof T> {
@@ -257,7 +257,8 @@ export class VariablesState extends VariablesStateAccessor<
           ? JsonSerialisation.defineSerializationInfo(val)
           : null;
       if (defInfo) {
-        if (defInfo.storeNames.size === 0) continue;
+        const isOwn = defInfo.kind === "named" && this._defaultGlobalVariables.get(name) === val;
+        if (isOwn && defInfo.storeNames.size === 0) continue;
       } else if (
         VariablesState.dontSaveDefaultValues &&
         !(val instanceof ObjectValue)
@@ -747,8 +748,8 @@ export class VariablesState extends VariablesStateAccessor<
       this._constantInitTables.add(map);
       watched.add(table);
       closesOverCells ||= this._initCellEdges.has(map);
-      for (const [segment, child] of this._initEdges.get(map) ?? []) {
-        if (!segment.startsWith(".") || !holdsDefinition(table, child, segment.slice(1))) constants.push(child);
+      for (const child of this._initEdges.get(map)?.values() ?? []) {
+        if (!isDefineTable(child)) constants.push(child);
       }
     }
     this._constantWatch =
@@ -774,8 +775,8 @@ export class VariablesState extends VariablesStateAccessor<
 
   public InitDefinition(kind: string, name: string): ObjectValue | null {
     const type = this._initRoots.get(kind);
-    const member = type?.value!.get(name);
-    return type && isMemberNamed(type, member, name) ? member : null;
+    const members = type ? [type.value!.get(name), this._initEdges.get(type.value!)?.get("." + name)] : [];
+    return members.find((member): member is ObjectValue => isMemberNamed(type!, member, name)) ?? null;
   }
 
   public InitCellAnchors(): Map<VariablePointerValue, string> {

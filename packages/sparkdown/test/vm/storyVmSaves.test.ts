@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { fixedHost } from "../engineUnderTest";
+import { createVmUnderTest } from "../vmUnderTest";
+import { expectShownAsBefore, SAVED_DEFINITIONS } from "./savedDefinitions";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const STORY = script(
@@ -504,4 +506,8 @@ test("a save from before held definitions is written again with the paths of its
   const before = readFileSync(new URL("../program/fixtures/program-save-pre-4443-block.json", import.meta.url), "utf-8");
   expect(vm.loadSave(before)).toMatchObject({ ok: true });
   expect(changedListIn(savedBy(vm))).toEqual(paths);
+});
+
+test.each(SAVED_DEFINITIONS)("a story that loads a save shows $what as the story that was saved did", (saved) => {
+  expectShownAsBefore(saved, createVmUnderTest, createVmUnderTest);
 });

@@ -1229,8 +1229,10 @@ impl<'story> SaveWriter<'story> {
         self.json.name(b"obj")?;
         self.json.open_map()?;
         let entries = match standing {
-            Standing::Defined(_) | Standing::Instance(_) => stored_in(moment, table),
-            Standing::Loose => moment.block_fields(table),
+            Standing::Defined(_) | Standing::Instance(_) => {
+                without_host(moment, table, stored_in(moment, table))
+            }
+            Standing::Loose => without_host(moment, table, moment.block_fields(table)),
             Standing::Plain | Standing::Changed(..) | Standing::Block(..) => {
                 let mut places = places_of(moment, table)?;
                 let has_value =
@@ -1624,6 +1626,17 @@ fn places_of(moment: &Moment<'_>, table: TableId) -> Result<Vec<(Value, Value)>,
         }
     }
     Ok(places)
+}
+
+/// The fields `fields` of `table` without those the host wrote in it.
+fn without_host(
+    moment: &Moment<'_>,
+    table: TableId,
+    mut fields: Vec<(Value, Value)>,
+) -> Vec<(Value, Value)> {
+    let host = moment.heap.host_keys(table).unwrap_or_default();
+    fields.retain(|(key, _)| !host.contains(key));
+    fields
 }
 
 /// Whether the heap still holds what the key `key` is.

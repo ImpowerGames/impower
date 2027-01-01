@@ -14,11 +14,11 @@ use crate::vm::Moment;
 
 /// What a table is to the story's definitions.
 pub(super) enum Standing {
-    /// Nothing: its metatable is written with it.
+    /// Nothing: its metatable is written with it, one that leads to a definition and says more than that too.
     Plain,
     /// The kind or the definition of this name.
     Defined(Vec<u8>),
-    /// A table that `new` made, or another whose metatable leads to the kind or the definition of this name.
+    /// A table that `new` made, or another whose metatable says nothing but that it reads from the kind or the definition of this name.
     Instance(Vec<u8>),
     /// The definition of this name with changes, each the keys that lead to a field that was stated.
     Changed(Vec<u8>, Vec<Vec<Value>>),
@@ -39,7 +39,8 @@ pub(super) fn standing_of(tables: &impl HoldsTables, table: TableId) -> Standing
         let name = full_name(tables, above);
         return match tables.changed(table) {
             Some((_, changes)) => Standing::Changed(name, stated_in(tables, changes)),
-            None => Standing::Instance(name),
+            None if says_index_alone(tables, table) => Standing::Instance(name),
+            None => Standing::Plain,
         };
     }
     if !tables.is_block(table) {
@@ -49,6 +50,15 @@ pub(super) fn standing_of(tables: &impl HoldsTables, table: TableId) -> Standing
     let named = origin.and_then(|(from, path)| Some((tables.defined(from)?, path)));
     named.map_or(Standing::Loose, |(from, path)| {
         Standing::Block(full_name(tables, from), path)
+    })
+}
+
+/// Whether the metatable of `table` is one that `new` makes: it holds `__index` and nothing else, and no script froze it or gave it a metatable.
+pub(super) fn says_index_alone(tables: &impl HoldsTables, table: TableId) -> bool {
+    let metatable = tables.table(table).and_then(Table::metatable);
+    let metatable = metatable.and_then(|metatable| tables.table(metatable));
+    metatable.is_some_and(|held| {
+        held.entries().count() == 1 && !held.is_frozen() && held.metatable().is_none()
     })
 }
 

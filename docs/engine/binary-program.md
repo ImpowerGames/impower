@@ -493,17 +493,17 @@ An object that is written first inside a member of the Rust VM's is written agai
 
 #### Definitions in a save
 
-Everything a program's declarations made has an `anchor`: the way to it from a global, as `["$item_axe", ".stats"]`. A load gives what a save says of such a table to the table that the program's own declarations made there, and so the definitions that hold it, and the save, go on holding one table. What belongs to a constant keeps what it holds.
+Everything a program's declarations made has an `anchor`: the way to it from a global, as `["$item_axe", ".stats"]`. A load gives what a save says of such a table to the table that the program's own declarations made there, and so the definitions that hold it, and the save, go on holding one table. What belongs to a constant keeps what it holds. A kind or a definition that a constant leads to does not belong to it, and takes what the save says of the fields it stores.
 
 | Table | Text |
 | --- | --- |
 | A kind or a definition | `defself`, its name, with the fields it stores alone. A field that bears the name of one of the kind's definitions is the field, and not the definition |
-| An instance, or another table whose metatable leads to a definition | `defref`, the definition's name with its kind's and a dot before it, with the fields it stores alone |
+| An instance, which is any table whose metatable holds an `__index` that is a definition and nothing else | `defref`, the definition's name with its kind's and a dot before it, with the fields it stores alone |
 | A changed definition | `defref` and `changed`, the keys that lead to each field that was stated, with everything it holds. A nil of its own is a member that holds `"nil"` |
 | A block | `within`, the name of the definition that its holder inherits from and the keys that lead to the block from there, with the fields it holds itself |
 | A block that a script gave no metatable in the place of its own | An empty `within` |
 
-What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it.
+What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it. That goes for an instance as well, and a table that a script makes an instance with `setmetatable` is one from then on.
 
 A program can lack a definition that a save names, where an edit removed it. The definition and a changed one of it then load as plain tables of the saved fields, with the kind and the name as the fields `$type` and `$name`. An instance and a block that the program's own declarations made at that place go on reading from what they read from there, and any other reads from nothing.
 

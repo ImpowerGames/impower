@@ -143,6 +143,8 @@ enum Fill<'save> {
         is_later: bool,
     },
     Cell(CellId, Json<'save>),
+    /// What the text says of a table of a constant's, which keeps what it holds. What it holds can be no constant's, and the text can say it there alone.
+    Within(Json<'save>),
 }
 
 /// Reads the beats of one save into one heap.
@@ -361,14 +363,16 @@ impl<'save> Reader<'save> {
             if let Some(Value::Iterator(iterator)) = object.filter(|_| !self.is_typed) {
                 move_iterator(iterator, token, heap)?;
             }
-            if let Some(Value::Table(table)) = object
-                && self.takes_content(table)
-            {
-                self.later(Fill::Table {
-                    table,
-                    token,
-                    is_later: true,
-                })?;
+            if let Some(Value::Table(table)) = object {
+                if self.takes_content(table) {
+                    self.later(Fill::Table {
+                        table,
+                        token,
+                        is_later: true,
+                    })?;
+                } else if self.is_constant(Reached::Table(table)) {
+                    self.later(Fill::Within(token))?;
+                }
             }
         }
         for changed in items_of(beat, "cells") {
@@ -871,7 +875,20 @@ impl<'save> Reader<'save> {
                         heap.set_cell(cell, held);
                     }
                 }
+                Fill::Within(token) => self.read_within(token, heap)?,
             }
+        }
+        Ok(())
+    }
+
+    /// Reads the values that `token` says a table holds, for the objects among them.
+    fn read_within(&mut self, token: Json<'save>, heap: &mut Heap) -> Result<(), ReadError> {
+        let named = token.member("obj").into_iter().flat_map(Json::members);
+        let named = named.map(|(_, value)| value);
+        let unnamed = items_of(token, "unnamed").flat_map(|entry| entry.items().skip(1));
+        let values = named.chain(unnamed).chain(token.member("mt"));
+        for value in values.filter(|value| !value.is_null()) {
+            self.value(value, heap, 0)?;
         }
         Ok(())
     }
@@ -1099,7 +1116,18 @@ impl<'save> Reader<'save> {
         if let Some(id) = id {
             self.objects.insert(id, object);
         }
+        if let Value::Userdata(userdata) = object
+            && let Some(metatable) = token.member("mt")
+            && !self.is_constant(Reached::Userdata(userdata))
+        {
+            self.value(metatable, heap, held.saturating_add(1))?;
+        }
         if let (Some(id), Value::Table(table)) = (id, object)
+            && self.is_constant(Reached::Table(table))
+            && self.is_due(false, id)
+        {
+            self.later(Fill::Within(token))?;
+        } else if let (Some(id), Value::Table(table)) = (id, object)
             && self.takes_content(table)
         {
             let is_later = is_known && self.filled.contains_key(&(false, id));

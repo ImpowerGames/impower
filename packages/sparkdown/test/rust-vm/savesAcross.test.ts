@@ -7,6 +7,7 @@ import { CORPUS_HOST } from "../corpus/CasePlayer";
 import { CaseProgram } from "../corpus/CaseProgram";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { replayCase } from "../corpus/replayCase";
+import { expectShownAsBefore, SAVED_DEFINITIONS } from "../vm/savedDefinitions";
 import { createVmUnderTest } from "../vmUnderTest";
 import { buildFolder, LISTED, loadRustVm, packedProgram, SKIPPED, surfaceOf, WASM_DIR } from "./rustVmUnderTest";
 
@@ -493,6 +494,14 @@ describe.skipIf(!WASM_DIR)(
       expect(playedOn(createRustVm, written[1]!, 4)).toEqual(expected);
       expect(playedOn(createVmUnderTest, written[0]!, 4)).toEqual(expected);
       expect(playedOn(createRustVm, written[0]!, 4)).toEqual(expected);
+    });
+
+    test.each(SAVED_DEFINITIONS)("a story that loads a save shows $what as the story that was saved did, whichever VM wrote it", (saved) => {
+      for (const writes of [createRustVm, createVmUnderTest]) {
+        for (const loads of [createRustVm, createVmUnderTest]) {
+          expectShownAsBefore(saved, writes, loads);
+        }
+      }
     });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {

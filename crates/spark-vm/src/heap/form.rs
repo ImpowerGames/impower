@@ -64,6 +64,16 @@ pub(crate) struct Defined {
     pub(crate) restated: Option<TableId>,
 }
 
+impl Defined {
+    /// Has the kind keep the table `fields` beside its definitions, as `beside` says.
+    const fn set_beside(&mut self, beside: Beside, fields: TableId) {
+        match beside {
+            Beside::Displaced => self.displaced = Some(fields),
+            Beside::Restated => self.restated = Some(fields),
+        }
+    }
+}
+
 /// Which of the fields that a kind keeps beside a definition of their name.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Beside {
@@ -857,6 +867,36 @@ impl Heap {
 
     /// Keeps `value` beside the definition that `kind` lists under `key`, as the field of that name.
     pub(crate) fn keep_beside(&mut self, kind: TableId, beside: Beside, key: Value, value: Value) {
+        let fields = self.fields_beside(kind, beside, key, value);
+        self.change_defined(kind, |own| own.set_beside(beside, fields));
+    }
+
+    /// Keeps what a save says beside a definition, as [`Heap::keep_beside`] keeps what the story writes there, in a kind whose metatable is frozen too.
+    pub(crate) fn keep_loaded_beside(
+        &mut self,
+        kind: TableId,
+        beside: Beside,
+        key: Value,
+        value: Value,
+    ) {
+        let fields = self.fields_beside(kind, beside, key, value);
+        let metatable = self.table(kind).and_then(Table::metatable);
+        let metatable = metatable.and_then(|metatable| self.loaded_table_mut(metatable));
+        if let Some(mut held) = metatable
+            && let Some(Role::Defined(own)) = &mut held.notes_mut().role
+        {
+            own.set_beside(beside, fields);
+        }
+    }
+
+    /// A table of the fields that `kind` keeps beside its definitions as `beside` says, with `value` under `key`.
+    fn fields_beside(
+        &mut self,
+        kind: TableId,
+        beside: Beside,
+        key: Value,
+        value: Value,
+    ) -> TableId {
         let own = self.defined(kind);
         let fields = own.and_then(|own| match beside {
             Beside::Displaced => own.displaced,
@@ -868,11 +908,7 @@ impl Heap {
         for (key, value) in fields {
             table.hold(key, value);
         }
-        let fields = Some(self.new_table(table));
-        self.change_defined(kind, |own| match beside {
-            Beside::Displaced => own.displaced = fields,
-            Beside::Restated => own.restated = fields,
-        });
+        self.new_table(table)
     }
 
     /// A new table with the role `role`, for the metatable of a table that is to have it, which leads to `index` where there is one.

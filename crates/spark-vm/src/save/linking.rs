@@ -4,8 +4,8 @@
 
 use alloc::vec::Vec;
 
-use super::anchors::{Anchors, Reached};
-use super::definitions::{origin_of, stated_in};
+use super::anchors::Anchors;
+use super::definitions::{full_name, origin_of, says_index_alone, stated_in};
 use crate::heap::{
     Beside, BlockPlace, Heap, HoldsTables, KIND_FIELD, MOST_ABOVE, NAME_FIELD, NoMemory, Role,
     Table, TableId,
@@ -22,13 +22,24 @@ pub(super) enum Above {
     Block(Vec<u8>, Vec<Value>),
 }
 
-/// The table that a save calls `name`: a kind by its own name, and a definition by that of its kind, a dot and its own.
+/// The table that a save calls `name`: a kind by its own name, and a definition by that of its kind, a dot and its own. A definition that the kind no longer holds under its name, since a script wrote something else there, is the one that the declarations made.
 pub(super) fn named(anchors: &Anchors, heap: &Heap, name: &[u8]) -> Option<TableId> {
     let mut names = name.split(|byte| *byte == b'.');
-    let kind = names.next().and_then(|kind| anchors.global(kind))?;
-    names.try_fold(kind.value().as_table()?, |table, name| {
-        let key = Value::String(heap.find(name)?);
-        heap.table(table)?.get(key).as_table()
+    let kind = names.next()?;
+    let table = anchors.global(kind)?.value().as_table()?;
+    let Some(own) = names.next() else {
+        return Some(table);
+    };
+    let held = heap.find(own).map(Value::String);
+    let held = held.and_then(|key| heap.table(table)?.get(key).as_table());
+    let is_named = |table: &TableId| {
+        let named = heap.defined(*table);
+        named.is_some_and(|own| full_name(heap, own) == name)
+    };
+    held.filter(is_named).or_else(|| {
+        let path = Vec::from([kind.to_vec(), [b".", own].concat()]);
+        let made = anchors.object_at(&path, heap)?.object.value().as_table();
+        made.filter(is_named)
     })
 }
 
@@ -37,19 +48,19 @@ pub(super) fn takes(heap: &Heap, table: TableId, is_defined: bool, changes: Opti
     if is_defined {
         return true;
     }
-    if heap.is_definition(table) {
+    if heap.defined(table).is_some() {
         return false;
     }
     let changed = heap.changed(table);
     let changed = changed.and_then(|(definition, _)| heap.defined(definition));
     match (changed, changes) {
         (None, None) => true,
-        (Some(own), Some(name)) => super::definitions::full_name(heap, own) == name,
+        (Some(own), Some(name)) => full_name(heap, own) == name,
         (Some(_), None) | (None, Some(_)) => false,
     }
 }
 
-/// Gives `table`, a definition or an instance, the fields `fields` that it stores. Where they are `all` of them, a stored field that they leave out is one the table does not hold.
+/// Gives `table`, a definition or an instance, the fields `fields` that it stores. Where they are `all` of them, a stored field that they leave out is one the table does not hold. A field the host wrote stays as it is.
 pub(super) fn give_stored(
     heap: &mut Heap,
     table: TableId,
@@ -58,9 +69,10 @@ pub(super) fn give_stored(
     is_frozen: bool,
 ) {
     let mut own = Vec::new();
+    let host = heap.host_keys(table).unwrap_or_default().to_vec();
     let stored = all.then(|| heap.stored_fields(table, MOST_ABOVE));
     for key in stored.unwrap_or_default() {
-        if fields.iter().any(|(own, _)| *own == key) {
+        if host.contains(&key) || fields.iter().any(|(own, _)| *own == key) {
             continue;
         }
         if !lists(heap, table, key) {
@@ -69,7 +81,7 @@ pub(super) fn give_stored(
             keep_beside(heap, table, key, Value::Nil);
         }
     }
-    for (key, value) in fields {
+    for (key, value) in fields.iter().filter(|(key, _)| !host.contains(key)) {
         if lists(heap, table, *key) {
             keep_beside(heap, table, *key, *value);
         } else {
@@ -149,18 +161,19 @@ pub(super) fn put(heap: &mut Heap, table: TableId, mut held: Table, without: Wit
     heap.replace_table(table, held);
 }
 
-/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance of the program's, a definition with the very changes that the save says, and a block that stands where it says one, do so already. Where the program does not have the definition, an instance and a changed definition read from nothing, and a block of the program's stays the block it is. Returns whether the program has it.
+/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance that reads from the definition the save says, a definition with the very changes that it says, and a block that stands where it says one, do so already. Where the program does not have the definition, a changed definition reads from nothing, and an instance and a block read from what they read from before, which for a table that the save made is nothing. Returns whether the program has it.
 pub(super) fn link(heap: &mut Heap, anchors: &Anchors, table: TableId, above: &Above) -> bool {
-    let is_programs = anchors.path_of(Reached::Table(table)).is_some();
     let (Above::Instance(name) | Above::Changed(name, _) | Above::Block(name, _)) = above;
     let from = named(anchors, heap, name);
     let metatable = match (above, from) {
-        (Above::Instance(_), from) => {
-            if let Some(definition) = from.filter(|_| !is_programs) {
+        (Above::Instance(_), Some(definition)) => {
+            let reads = heap.index_of(table) == Some(definition);
+            if !reads || heap.changed(table).is_some() || !says_index_alone(heap, table) {
                 derive(heap, table, definition);
             }
-            return from.is_some();
+            return true;
         }
+        (Above::Instance(_), None) => return false,
         (Above::Changed(_, stated), Some(definition)) => {
             if is_changed_so(heap, table, definition, stated) {
                 return true;
@@ -203,7 +216,7 @@ fn keep_beside(heap: &mut Heap, table: TableId, key: Value, value: Value) {
     } else {
         Beside::Restated
     };
-    heap.keep_beside(table, beside, key, value);
+    heap.keep_loaded_beside(table, beside, key, value);
 }
 
 /// The table of changes that lists the field at each of `paths`.
