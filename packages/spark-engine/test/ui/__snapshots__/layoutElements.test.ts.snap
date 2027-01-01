@@ -2303,6 +2303,7 @@ exports[`layout elements > layout tree construction (full ui/create stream at co
                   },
                   "background_color": "black",
                   "pointer_events": "auto",
+                  "text_color": "white",
                   "z_index": "2000",
                 },
                 "dialogue": {

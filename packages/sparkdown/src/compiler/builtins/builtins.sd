@@ -1530,6 +1530,7 @@ define style.loading {
 define style.cutscene {
   z_index = 2000
   background_color = "black"
+  text_color = "white"
   pointer_events = "auto"
   (> image) {
     z_index = -1

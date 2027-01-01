@@ -93,7 +93,7 @@ override style.cutscene {
 }
 ```
 
-To show something beside the video, replace the layout. What you write next to the `image` shows over the video:
+To show something beside the video, replace the layout. What you write next to the `image` shows over the video, in white:
 
 ```sparkdown
 replace layout cutscene {

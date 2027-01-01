@@ -819,6 +819,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -3892,6 +3893,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -6929,6 +6931,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -10086,6 +10089,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -13104,6 +13108,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -16219,6 +16224,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -19231,6 +19237,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -22495,6 +22502,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -25759,6 +25767,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -29023,6 +29032,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;
@@ -32287,6 +32297,7 @@ spark-web-player #game .loading {
 spark-web-player #game .cutscene {
   z-index: 2000;
   background-color: var(--theme-color-black);
+  color: var(--theme-color-white);
   pointer-events: auto;
   >.image {
     z-index: -1;

@@ -1876,6 +1876,7 @@ exports[`style > style + variables construction stream 1`] = `
             },
             "background_color": "black",
             "pointer_events": "auto",
+            "text_color": "white",
             "z_index": "2000",
           },
           "dialogue": {
