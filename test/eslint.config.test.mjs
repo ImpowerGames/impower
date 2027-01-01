@@ -3159,10 +3159,10 @@ test("a diagnostic table is one literal, with no template, concatenation, comput
 test("only the files that bridge Luau and ink import reportUpstream", async () => {
   const source = (from) => `import { reportUpstream } from "${from}";\nexport const probe = reportUpstream("SyntaxError", "error", "Expected 'end'");\n`;
   for (const [file, from] of [
-    ["packages/sparkdown/src/compiler/typecheck/bridge/probe.ts", "../../diagnostics/defineDiagnostics.ts"],
-    ["packages/sparkdown/src/compiler/lint/probe.ts", "../diagnostics/defineDiagnostics.ts"],
-    ["packages/sparkdown/src/compiler/validators/opaque/typeCheck.ts", "../../diagnostics/defineDiagnostics.ts"],
-    ["packages/sparkdown/src/inkjs/compiler/probe.ts", "../../compiler/diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/typecheck/bridge/syntaxErrorReport.ts", "../../diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/lint/scriptLints.ts", "../diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/validators/opaque/definitionValueTypes.ts", "../../diagnostics/defineDiagnostics.ts"],
+    ["packages/sparkdown/src/compiler/story/storyDiagnostics.ts", "../diagnostics/defineDiagnostics.ts"],
     ["packages/sparkdown/src/compiler/lower/validation/validateAssignmentValue.ts", "../../diagnostics/defineDiagnostics.ts"],
   ]) {
     assert.deepEqual(await lint(file, source(from)), [], file);
@@ -3170,6 +3170,9 @@ test("only the files that bridge Luau and ink import reportUpstream", async () =
   for (const [file, code] of [
     [CHECK_FILE, source("../../diagnostics/defineDiagnostics.ts")],
     ["packages/sparkdown/src/compiler/validators/opaque/probe.ts", source("../../diagnostics/defineDiagnostics.ts")],
+    ["packages/sparkdown/src/compiler/typecheck/bridge/probe.ts", source("../../diagnostics/defineDiagnostics.ts")],
+    ["packages/sparkdown/src/compiler/lint/probe.ts", source("../diagnostics/defineDiagnostics.ts")],
+    ["packages/sparkdown/src/inkjs/compiler/probe.ts", source("../../compiler/diagnostics/defineDiagnostics.ts")],
     ["packages/sparkdown-language-server/src/utils/probe.ts", source("@impower/sparkdown/src/compiler/diagnostics")],
     [CHECK_FILE, 'import * as helper from "../../diagnostics/defineDiagnostics.ts";\nexport const probe = helper.reportUpstream("SyntaxError", "error", "Expected");\n'],
   ]) {

@@ -9,7 +9,7 @@ vi.mock("../../src/compiler/morph/collectMorphDiagnostics", async (importOrigina
 
 import { buildSVGAttributeVocabulary } from "../../src/attributes";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { report, reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
+import { inPlainText, report, reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 import { DocumentDiagnostics } from "../../src/compiler/typecheck/bridge/unitDiagnostics";
 import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
 import { placeTypeDiagnostics, type TypeCheckRequest } from "../../src/compiler/validators/opaque/typeCheck";
@@ -81,26 +81,22 @@ describe("a report reaches the program from producers that have no table (I-4576
 
   test("a type-check diagnostic", () => {
     const at = { start: { line: 1, character: 2 }, end: { line: 1, character: 4 } };
-    const placed = placeTypeDiagnostics(request(TEXT), [{ uri: URI, version: 1, diagnostics: [{ ...at, report: noted() }, { ...at, code: "TypeMismatch", message: "A plain one." }] }]);
+    const placed = placeTypeDiagnostics(request(TEXT), [{ uri: URI, version: 1, diagnostics: [{ ...at, report: noted() }, { ...at, report: inPlainText(reportUpstream("TypeMismatch", "warning", "A plain one.")) }] }]);
     expect(placed[URI]).toMatchObject([
       { ...NOTED, range: at, relatedInformation: [{ location: { uri: URI, range: at }, message: NOTE }] },
       { code: "TypeMismatch", severity: DiagnosticSeverity.Warning, message: "A plain one." },
     ]);
   });
 
-  test("a type error keeps the wording its unit gives it, whichever form either has", () => {
+  test("a type error keeps the wording its unit gives it", () => {
     const at = { begin: { line: 0, column: 0 }, end: { line: 0, column: 4 } };
-    const wordedAs = (authored: unknown, error: object) => {
+    const error = { report: reportUpstream("TypeMismatch", "warning", "Luau's wording") };
+    const wordedAs = (authored: unknown) => {
       const published = new DocumentDiagnostics();
       published.add({ kind: "definitionValue", lines: [4], messages: new Map([["0:0", authored]]) } as never, { ...at, ...error } as never);
       return published.diagnostics[0]!;
     };
-    const upstream = { report: reportUpstream("TypeMismatch", "warning", "Luau's wording") };
-    const plain = { code: "TypeMismatch", message: "Luau's wording" };
-    for (const error of [upstream, plain]) {
-      expect(wordedAs("Sparkdown's wording", error)).toMatchObject({ code: "TypeMismatch", message: "Sparkdown's wording" });
-      expect(wordedAs(noted(), error).report).toMatchObject({ code: "noted-mark" });
-      expect(wordedAs(undefined, error)).toMatchObject(error === plain ? plain : { report: { message: { value: "Luau's wording" } } });
-    }
+    expect(wordedAs(noted()).report).toMatchObject({ code: "noted-mark" });
+    expect(wordedAs(undefined).report).toMatchObject({ code: "TypeMismatch", message: { value: "Luau's wording" } });
   });
 });

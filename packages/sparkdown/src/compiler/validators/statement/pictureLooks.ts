@@ -6,7 +6,7 @@ import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types"
 import type { Reference } from "../../documents/annotators/ReferenceAnnotator";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
 import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
-import { DiagnosticSeverity, type Reported } from "../../types/diagnosticTypes";
+import type { Reported } from "../../types/diagnosticTypes";
 import { defineHeader, headerKindNode } from "../../syntax/defineSyntax";
 import { resolveImageAttributes } from "../../syntax/imageResolution";
 import { getContextEntry } from "../../syntax/contextEntries";
@@ -289,27 +289,18 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
     if (!picture) return [];
     const context = contextRecord(read);
     const resolved = resolveImageAttributes(context, picture);
+    const isArtwork = resolved.image?.$type !== "layeredimage";
     const outcomes: ProjectOutcome[] = [];
     for (const diagnostic of resolved.vocabulary?.diagnostics ?? []) {
       const uri = artworkUri(context, resolved.image, diagnostic.path, resolved.vocabulary);
-      if (!uri) continue;
+      const reported = (isArtwork && diagnostic.artworkReport) || diagnostic.report;
+      if (!uri || !reported) continue;
       outcomes.push({
         kind: "diagnostic",
         place: { uri },
         from: 0,
         to: 0,
-        ...(diagnostic.report
-          ? { report: diagnostic.report }
-          : {
-              code: "",
-              severity: DiagnosticSeverity.Warning,
-              message: {
-                kind: "markdown",
-                value:
-                  diagnostic.message +
-                  (diagnostic.path && resolved.image?.$type !== "layeredimage" ? " (Layer hierarchy: " + diagnostic.path + ".)" : ""),
-              },
-            }),
+        report: reported,
       });
     }
     return outcomes;

@@ -1,19 +1,18 @@
 const HELPER_FILE = "packages/sparkdown/src/compiler/diagnostics/defineDiagnostics.ts";
 
-const UPSTREAM_FILES = [
-  "packages/sparkdown/src/analysis-backend/**",
-  "packages/sparkdown/src/inkjs/**",
-  "packages/sparkdown/src/compiler/typecheck/{bridge,luau}/**",
-  "packages/sparkdown/src/compiler/lint/**",
-  "packages/sparkdown/src/compiler/documents/annotators/validation/luauControlValidation.ts",
+export const UPSTREAM_FILES = [
+  "packages/sparkdown/src/compiler/documents/annotators/ValidationAnnotator.ts",
+  "packages/sparkdown/src/compiler/lint/scriptLints.ts",
   "packages/sparkdown/src/compiler/lower/define/defineProperties.ts",
   "packages/sparkdown/src/compiler/lower/display/alternators.ts",
   "packages/sparkdown/src/compiler/lower/expression/lowerFunction.ts",
   "packages/sparkdown/src/compiler/lower/luau/publishesConst.ts",
   "packages/sparkdown/src/compiler/lower/validation/validateAssignmentValue.ts",
-  "packages/sparkdown/src/compiler/validators/opaque/{definitionValueTypes,typeCheck}.ts",
+  "packages/sparkdown/src/compiler/story/storyDiagnostics.ts",
+  "packages/sparkdown/src/compiler/typecheck/bridge/syntaxErrorReport.ts",
+  "packages/sparkdown/src/compiler/typecheck/bridge/unitDiagnostics.ts",
+  "packages/sparkdown/src/compiler/validators/opaque/definitionValueTypes.ts",
   "packages/sparkdown/src/compiler/validators/script/openBlocks.ts",
-  "packages/sparkdown/src/compiler/validators/syntax/storeSyntax.ts",
 ];
 
 const DECLARATION_FIELDS = new Set(["severity", "text", "example", "note"]);

@@ -6,6 +6,7 @@ import { FAST_TIER_ORIGIN } from "../../src/compiler/types/diagnosticTypes";
 import { DiagnosticSeverity, type Range, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import type { FastTierDiagnostics } from "../../src/compiler/diagnostics/fastTierDiagnostics";
 import { reconcileDiagnostics } from "../../src/compiler/diagnostics/reconcileDiagnostics";
+import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 import type { Outcome } from "../../src/compiler/validators/contracts";
 import { PLACEMENT_CODES } from "../../src/compiler/syntax/declarationPlacement";
 import declarationPlacement from "../../src/compiler/syntax/declarationPlacement.diagnostics";
@@ -32,8 +33,8 @@ const placed = (at: Range, outcome: Unplaced): PlacedOutcome => ({
   outcome: { from: 0, to: 0, ...outcome } as Outcome,
 });
 
-const raised = (code: string, extra: Partial<Extract<Outcome, { kind: "diagnostic"; code: string }>> = {}) =>
-  ({ kind: "diagnostic", code, severity: DiagnosticSeverity.Warning, message: { kind: "markdown", value: code }, ...extra }) as const;
+const raised = (code: string, extra: Partial<Pick<Extract<Outcome, { kind: "diagnostic" }>, "supersedes" | "suppressedBy" | "data">> = {}) =>
+  ({ kind: "diagnostic", report: reportUpstream(code, "warning", code), ...extra }) as const;
 
 const codes = (list: readonly SparkDiagnostic[] | undefined) => (list ?? []).map((d) => `${d.code}@${d.range.start.character} ${d.origin}`);
 

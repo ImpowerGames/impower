@@ -710,9 +710,9 @@ describe("Luau block without `end`", () => {
     ).diags.filter((d) => d.severity === 1);
     expect(lineStarts(errs)).toEqual([
       [0, "unclosed-scene"],
-      [6, "Expected"],
       [6, "Incomplete"],
       [6, "Incomplete"],
+      [6, "member-name-on-later-line"],
     ]);
   });
 
