@@ -21,6 +21,11 @@ impl<K: Copy + Ord, V: Copy> Entries<K, V> {
         self.0.iter().copied()
     }
 
+    /// Each value, to change, in the order of the keys.
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
+        self.0.iter_mut().map(|(_, value)| value)
+    }
+
     /// Each key, in order.
     pub(crate) fn keys(&self) -> impl Iterator<Item = K> + '_ {
         self.0.iter().map(|(key, _)| *key)

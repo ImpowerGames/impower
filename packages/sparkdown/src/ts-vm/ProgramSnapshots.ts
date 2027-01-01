@@ -403,6 +403,9 @@ export const captureSnapshot = (
     };
     self.keyframe = self;
     snapshot = self;
+    if (parent && continued && !keyframe) {
+      keepDigestOrigin(snapshot, parent, tracker);
+    }
     unbridgeBeyond(snapshot);
   } else {
     const live = state.variablesState.globalEntries;
@@ -915,16 +918,57 @@ const remapCounts = (
   return { visits, turns };
 };
 
-export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
+interface DigestOrigin {
+  readonly snapshot: ProgramSnapshot;
+  readonly changed: Keys;
+}
+
+const digestOrigins = new WeakMap<ProgramSnapshot, DigestOrigin>();
+
+const digested = new WeakSet<ProgramSnapshot>();
+
+const digestOriginOf = (base: ProgramSnapshot): DigestOrigin => {
+  let origin = digestOrigins.get(base);
+  if (!origin) {
+    origin = { snapshot: base, changed: keysOf([]) };
+    digestOrigins.set(base, origin);
+  }
+  return origin;
+};
+
+const keepDigestOrigin = (
+  keyframe: ProgramSnapshot,
+  parent: ProgramSnapshot,
+  since: Keys,
+): void => {
+  if (!digested.has(parent)) {
+    return;
+  }
+  const chain = chainOf(parent);
+  const from = chain.findLastIndex(holdsAllCountsAndGlobals);
+  const origin = digestOriginOf(chain[from]!);
+  const changed = keysOf([]);
+  addKeys(changed, origin.changed);
+  keysOf(chain.slice(from + 1), changed);
+  addKeys(changed, since);
+  digestOrigins.set(keyframe, { snapshot: origin.snapshot, changed });
+};
+
+export const programSnapshotDigest = (
+  snapshot: ProgramSnapshot,
+  readsCount: (countId: number) => boolean = () => true,
+): string => {
   const out = new DigestStream();
-  const keyframe = snapshot.keyframe;
   const snapshots = snapshot.snapshots;
   const chain = viewChain(snapshot);
-  const base = chain.find(holdsAllCountsAndGlobals)!;
+  const held = chain.find(holdsAllCountsAndGlobals)!;
+  digested.add(snapshot);
+  const origin = digestOriginOf(held);
+  const base = origin.snapshot;
   const atBase = viewChain(base);
   const stable = reachedAt(base);
   const values = new ValueHasher(snapshots, stable, chain);
-  out.add(base === keyframe ? `k${keyframe.id}` : `k${keyframe.id}b${base.id}`);
+  out.add(`k${base.id}`);
   const p = snapshot.positional;
   const position = (at: PositionCopy | null) =>
     out.add(at ? `${at.chunk}:${at.entry}:${at.offset}:${at.sequence}` : "-");
@@ -933,7 +977,7 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
     for (const obj of objects) out.add(values.hash(obj));
   };
   const thread = (t: PositionalCopy["threads"][number]) => {
-    out.add(`t${t.index}`);
+    out.add("t");
     position(t.resume?.position ?? null);
     out.add(`${t.resume?.previousFlow ?? ""}`);
     for (const e of t.elements) {
@@ -957,7 +1001,7 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
   list(p.evaluationStack);
   list(p.output);
   out.add(
-    `${p.lineEndPending}:${p.lineJoinable}:${p.outputCut}:${p.didSafeExit}:${p.turn}:${p.seed}:${p.previousRandom}:${p.previousFlow}:${p.threadCounter}`,
+    `${p.lineEndPending}:${p.lineJoinable}:${p.outputCut}:${p.didSafeExit}:${p.turn}:${p.seed}:${p.previousRandom}:${p.previousFlow}`,
   );
   if (p.carried) {
     out.add(`c${p.carried.lineEndPending}`);
@@ -974,8 +1018,10 @@ export const programSnapshotDigest = (snapshot: ProgramSnapshot): string => {
     thread(choice.thread);
   }
   const ordered = chainOf(snapshot);
-  const keys = keysOf(ordered.slice(ordered.indexOf(base) + 1));
-  for (const id of [...keys.counts].sort((a, b) => a - b)) {
+  const keys = keysOf([]);
+  addKeys(keys, origin.changed);
+  keysOf(ordered.slice(ordered.indexOf(held) + 1), keys);
+  for (const id of [...keys.counts].filter(readsCount).sort((a, b) => a - b)) {
     const [visits, turn] = countIn(chain, id);
     if (
       visits !== (base.visits![id] ?? 0) ||

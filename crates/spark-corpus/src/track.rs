@@ -11,7 +11,7 @@ use spark_vm::{
     TrackedCallError, TrackedText, TrackedTextError, Tracking, Vm,
 };
 
-use crate::case::Case;
+use crate::case::Positions;
 use crate::host::CorpusHost;
 use crate::names::{Names, RefNames};
 use crate::play::{entry_key, literal, surface_value};
@@ -25,7 +25,7 @@ pub(crate) struct ChangedSets {
 
 /// Performs a step that names the operation `op` and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 pub(crate) fn perform(
-    case: &Case,
+    positions: &Positions,
     vm: &mut Vm<CorpusHost>,
     names: &mut Names,
     op: &str,
@@ -53,15 +53,15 @@ pub(crate) fn perform(
             let (name, stem) = (text("name")?, text("as")?);
             vm.host_mut().take_logged();
             let called = vm.call_tracked(name, &arguments, on_error);
-            let record = tracked_call(&called, stem, names, case);
-            printing(vm, record, case)
+            let record = tracked_call(&called, stem, names, positions);
+            printing(vm, record, positions)
         }
         "textTracked" => {
             let value = argument_of(step.get("value")?, &names.refs)?;
             vm.host_mut().take_logged();
             let written = vm.text_tracked(&value);
-            let record = tracked_text(&written, names, case);
-            printing(vm, record, case)
+            let record = tracked_text(&written, names, positions);
+            printing(vm, record, positions)
         }
         "takeChanges" => {
             let stem = text("as")?;
@@ -123,9 +123,9 @@ fn argument_of(json: &Value, names: &RefNames) -> Option<Argument> {
 fn printing(
     vm: &mut Vm<CorpusHost>,
     record: Result<Value, Unplaced>,
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Value, Unplaced> {
-    record::printing(record?, &vm.host_mut().take_logged(), case)
+    record::printing(record?, &vm.host_mut().take_logged(), positions)
 }
 
 /// What a tracked operation did beside its answer, as the fields of its record.
@@ -133,9 +133,10 @@ fn did(
     reads: Map<String, Value>,
     (diagnostics, conditions): (&[Diagnostic], &[ConditionTaken]),
     [draws, ambient_reads]: [u32; 2],
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Map<String, Value>, Unplaced> {
-    let mut fields = record::call_fields(diagnostics, conditions, [draws, ambient_reads], case)?;
+    let mut fields =
+        record::call_fields(diagnostics, conditions, [draws, ambient_reads], positions)?;
     fields.insert("reads".to_owned(), Value::Object(reads));
     Ok(fields)
 }
@@ -150,14 +151,19 @@ fn tracked_call(
     called: &Result<TrackedCall, TrackedCallError>,
     stem: &str,
     names: &mut Names,
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Value, Unplaced> {
     let op = "callTracked";
     let failure = match called {
         Ok(called) => {
             let reads = deps(&called.reads, names);
             let raised = (&called.diagnostics[..], &called.conditions[..]);
-            let mut fields = did(reads, raised, [called.draws, called.ambient_reads], case)?;
+            let mut fields = did(
+                reads,
+                raised,
+                [called.draws, called.ambient_reads],
+                positions,
+            )?;
             let mut namer = names.refs.namer(stem);
             let values = called.values.iter();
             let values = values.map(|value| record::reference(value, &mut namer));
@@ -169,7 +175,7 @@ fn tracked_call(
         Err(TrackedCallError::StaleArgument { index }) => {
             json!({ "kind": "staleArgument", "index": index })
         }
-        Err(TrackedCallError::Raised(raised)) => raised_fields(raised, names, case)?,
+        Err(TrackedCallError::Raised(raised)) => raised_fields(raised, names, positions)?,
     };
     Ok(json!({ "op": op, "ok": false, "failure": failure }))
 }
@@ -177,21 +183,26 @@ fn tracked_call(
 fn tracked_text(
     written: &Result<TrackedText, TrackedTextError>,
     names: &Names,
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Value, Unplaced> {
     let op = "textTracked";
     let failure = match written {
         Ok(written) => {
             let reads = deps(&written.reads, names);
             let raised = (&written.diagnostics[..], &written.conditions[..]);
-            let mut fields = did(reads, raised, [written.draws, written.ambient_reads], case)?;
+            let mut fields = did(
+                reads,
+                raised,
+                [written.draws, written.ambient_reads],
+                positions,
+            )?;
             let text = String::from_utf8_lossy(&written.text);
             fields.insert("text".to_owned(), json!(text));
             return Ok(succeeded(op, fields));
         }
         Err(TrackedTextError::Paused) => json!({ "kind": "paused" }),
         Err(TrackedTextError::StaleArgument) => json!({ "kind": "staleArgument", "index": 0 }),
-        Err(TrackedTextError::Raised(raised)) => raised_fields(raised, names, case)?,
+        Err(TrackedTextError::Raised(raised)) => raised_fields(raised, names, positions)?,
     };
     Ok(json!({ "op": op, "ok": false, "failure": failure }))
 }
@@ -199,11 +210,11 @@ fn tracked_text(
 fn raised_fields(
     raised: &spark_vm::TrackedError,
     names: &Names,
-    case: &Case,
+    positions: &Positions,
 ) -> Result<Value, Unplaced> {
     let reads = deps(&raised.reads, names);
     let said = (&raised.diagnostics[..], &raised.conditions[..]);
-    let mut fields = did(reads, said, [raised.draws, raised.ambient_reads], case)?;
+    let mut fields = did(reads, said, [raised.draws, raised.ambient_reads], positions)?;
     fields.insert("kind".to_owned(), json!("raised"));
     Ok(Value::Object(fields))
 }

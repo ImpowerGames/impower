@@ -12,13 +12,13 @@ replace layout main {
   }
   row // 2 { text "In" }
   row // a-b -- note {
-  if n // 2 > 1 then // note
+  if n \ 2 > 1 then // note
     button "Go" @click=use // note
-    row #child_gap={n // 2} { text "Half {n // 2}" }
+    row #child_gap={n \ 2} { text "Half {n \ 2}" }
   else // note
     text "No" .wide // note
   end
-  for i = 1, n // 2 do // note
+  for i = 1, n \ 2 do // note
     text
       // between parts
       "Hi"

@@ -16,6 +16,7 @@
 //! | --- | --- |
 //! | made | a flag: 1 and then the declared, or 0 and then the failure |
 //! | failure | kind (0 malformed, 1 unknown function), message as bytes, and for an unknown function its name as bytes |
+//! | program set | a flag: 1, then whether the declarations ran again as a flag and the declared, or 0 and then the failure, whose kind is 2 for an update of another program, then its message as bytes |
 //! | declared | list of declaration diagnostics, list of conditions |
 //! | standing | status (0 stopped, 1 ready, 2 paused, 3 choosing), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
 //! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, list of the beat's addresses, draws and ambient reads as `u32`s |
@@ -58,13 +59,13 @@ use spark_program::Address;
 use spark_vm::refs::{Scalar, SetEntryError, ValueRef};
 use spark_vm::{
     Beat, BeatRecord, CallError, Called, Choice, ConditionTaken, DecisionCursors,
-    DeclarationDiagnostic, Declared, Deps, Diagnostic, Ending, GlobalError, LoadSnapshotError,
-    Menu, RestoreError, RunResult, SetGlobalError, Severity, SnapshotId, Standing, StartError,
-    Status, Stop, StoryPart, SurfaceValue, TrackedCall, TrackedCallError, TrackedError,
-    TrackedText, TrackedTextError, Variable, WriteSummary,
+    DeclarationDiagnostic, Declarations, Declared, Deps, Diagnostic, Ending, GlobalError,
+    LoadSnapshotError, Menu, RestoreError, RunResult, SetGlobalError, Severity, SnapshotId,
+    Standing, StartError, Status, Stop, StoryPart, SurfaceValue, TrackedCall, TrackedCallError,
+    TrackedError, TrackedText, TrackedTextError, Variable, WriteSummary,
 };
 
-use crate::failure::ProgramFailure;
+use crate::failure::{ProgramFailure, UpdateFailure};
 use crate::writer::Writer;
 
 /// The wire form of what making a VM returned: what its declarations raised, or why no VM was made.
@@ -74,17 +75,42 @@ pub fn made(made: Result<&Declared, &ProgramFailure>) -> Vec<u8> {
     writer.flag(made.is_ok());
     match made {
         Ok(made) => write_declared(&mut writer, made),
-        Err(ProgramFailure::Malformed { message }) => {
+        Err(failure) => write_failure(&mut writer, failure),
+    }
+    writer.finish()
+}
+
+/// The wire form of what giving a VM the next version of its program returned: whether its declarations ran again and what they raised, or why it keeps the program it has.
+#[must_use]
+pub fn program_set(set: Result<&(Declarations, Declared), &UpdateFailure>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(set.is_ok());
+    match set {
+        Ok((declarations, declared)) => {
+            writer.flag(*declarations == Declarations::Rerun);
+            write_declared(&mut writer, declared);
+        }
+        Err(UpdateFailure::Program(failure)) => write_failure(&mut writer, failure),
+        Err(UpdateFailure::WrongBase { message }) => {
+            writer.u8(2);
+            writer.bytes(message.as_bytes());
+        }
+    }
+    writer.finish()
+}
+
+fn write_failure(writer: &mut Writer, failure: &ProgramFailure) {
+    match failure {
+        ProgramFailure::Malformed { message } => {
             writer.u8(0);
             writer.bytes(message.as_bytes());
         }
-        Err(ProgramFailure::UnknownFunction { name, message }) => {
+        ProgramFailure::UnknownFunction { name, message } => {
             writer.u8(1);
             writer.bytes(message.as_bytes());
             writer.bytes(name.as_bytes());
         }
     }
-    writer.finish()
 }
 
 /// The wire form of what a program's declarations raised and decided.
@@ -610,9 +636,9 @@ mod tests {
     use spark_vm::refs::{FunctionId, Scalar, SetEntryError, TableRefId, ValueRef};
     use spark_vm::{
         Beat, BeatRecord, CallError, Called, Choice, CompiledTag, ConditionTaken, DecisionCursors,
-        DeclarationDiagnostic, Declared, Diagnostic, Ending, GlobalError, LoadSnapshotError, Menu,
-        RestoreError, RunResult, Severity, SiteCursor, SnapshotId, Standing, StartError, Status,
-        Stop, StoryPart, SurfaceValue, Variable, WriteSummary,
+        DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending, GlobalError,
+        LoadSnapshotError, Menu, RestoreError, RunResult, Severity, SiteCursor, SnapshotId,
+        Standing, StartError, Status, Stop, StoryPart, SurfaceValue, Variable, WriteSummary,
     };
     use spark_vm::{
         Deps, SetGlobalError, TrackedCall, TrackedCallError, TrackedError, TrackedText,
@@ -621,10 +647,10 @@ mod tests {
 
     use super::{
         assigned_global, called, changes, cursors, declared, diagnostics, global, history,
-        loaded_snapshot, made, needs, restored, run, stack, standing, started, tracked_call,
-        tracked_text, variables, write_summary, written_entry,
+        loaded_snapshot, made, needs, program_set, restored, run, stack, standing, started,
+        tracked_call, tracked_text, variables, write_summary, written_entry,
     };
-    use crate::failure::ProgramFailure;
+    use crate::failure::{ProgramFailure, UpdateFailure};
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
 
@@ -773,6 +799,35 @@ mod tests {
                 0, 1, 5, 0, 0, 0, b'N', b'o', b' ', b'f', b'.', 1, 0, 0, 0, b'f'
             ]
         );
+    }
+
+    #[test]
+    fn a_program_that_was_set_is_whether_the_declarations_ran_again_and_one_that_was_not_is_why() {
+        let nothing = Declared::default();
+        let wrong_base = UpdateFailure::WrongBase {
+            message: "No.".to_owned(),
+        };
+        let malformed = UpdateFailure::Program(ProgramFailure::Malformed {
+            message: "Bad.".to_owned(),
+        });
+
+        let set = |declarations| program_set(Ok(&(declarations, nothing.clone())));
+        assert_eq!(set(Declarations::Carried), [1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(set(Declarations::Rerun), [1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            program_set(Err(&wrong_base)),
+            [0, 2, 3, 0, 0, 0, b'N', b'o', b'.']
+        );
+        assert_eq!(
+            program_set(Err(&malformed)),
+            [0, 0, 4, 0, 0, 0, b'B', b'a', b'd', b'.']
+        );
+        let unknown = UpdateFailure::Program(ProgramFailure::UnknownFunction {
+            name: "odd".to_owned(),
+            message: "None.".to_owned(),
+        });
+        let expected = [&[0, 1, 5, 0, 0, 0][..], b"None.", &[3, 0, 0, 0], b"odd"];
+        assert_eq!(program_set(Err(&unknown)), expected.concat());
     }
 
     #[test]
