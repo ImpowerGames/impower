@@ -769,7 +769,7 @@ repository:
     begin: '{{SPARKLE_EVENT_ASSIGNMENT}}'
     patterns: [
       LuauSparkleHandlerClosure, LuauSparkleEventHandlerName, LuauSparkleEventValueCallee, LuauSparkleValueParens,
-      LuauExpression, LuauSparkleElementInvalid
+      LuauSparkleValueExpression, LuauSparkleElementInvalid
     ]
     end: '{{SPARKLE_WS_BEFORE_PART}}'
     stopBefore: '{{SPARKLE_PAREN_ATTR_STOP}}'
@@ -1044,6 +1044,19 @@ variants:
     node: $original
     of: [LuauSparklePropAttribute]
     match: '{{#StyleAttributeOperator}}(?<#StyleAttributeName>{{SPARKLE_PICTURE_PROP}}){{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparklePictureReference>{{SPARKLE_PICTURE_VALUE}})'
+
+  # lookaround: an attribute's value ends at whitespace, and `LuauSparkleElementParts` reads the class, the attribute or the content after it (`@click=f(1)+2 .wide "Over"`), which in Luau would be a member or an argument of the value.
+  LuauSparkleValue:
+    from: Luau
+    node: $original
+    of: [
+      LuauExpression, LuauArithmeticOperation, LuauCompareOperation, LuauConcatOperation, LuauLengthOperation,
+      LuauLogicalOperation, LuauTernaryExpression, LuauElseExpression
+    ]
+    with:
+      LUAU_SPACE_AFTER_VALUE: '{{WS}}'
+    replace:
+      LuauArgumentSpace: ~
 
   LuauSparkleElementContinuation:
     from: LuauSparkleElement

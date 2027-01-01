@@ -194,6 +194,8 @@ export interface ImageHolderEntry {
   kind?: string;
   written: boolean;
   waits: boolean;
+  node?: ElementNode;
+  calls: readonly ElementNode[];
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -242,6 +244,7 @@ interface HolderContext {
   seen: ReadonlySet<string>;
   slots?: { fills: ReadonlyMap<string, readonly BodyNode[]>; caller: HolderContext };
   layouts: readonly string[];
+  calls: readonly ElementNode[];
 }
 
 const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyNode[]> => {
@@ -265,6 +268,7 @@ const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry)
   branch,
   written: false,
   waits: false,
+  calls: [],
 });
 
 export const imageHoldersIn = (
@@ -301,6 +305,7 @@ export const imageHoldersIn = (
       visit((tree as { children?: BodyNode[] }).children, place, place.root, true, {
         seen: new Set(),
         layouts: [...layouts, layout],
+        calls: [],
       });
     };
     const walk = (nodes: readonly BodyNode[] | undefined, inBranch: boolean, at: HolderContext): void => {
@@ -312,6 +317,7 @@ export const imageHoldersIn = (
               seen: new Set([...at.seen, node.tag]),
               slots: { fills: slotFills(node.children), caller: at },
               layouts: at.layouts,
+              calls: [...at.calls, node],
             });
             continue;
           }
@@ -329,6 +335,8 @@ export const imageHoldersIn = (
             ...(kind ? { kind } : {}),
             written: writesContent(node),
             waits: waitsForContent(node),
+            node,
+            calls: at.calls,
           };
           holders.push(entry);
           siblings.push(entry);
@@ -354,9 +362,9 @@ export const imageHoldersIn = (
   const root = tree as { children?: BodyNode[] } | undefined;
   if (kind === "layouts") {
     const place = layoutPlace(name, false);
-    visit(root?.children, place, place.root, false, { seen: new Set(), layouts: [name] });
+    visit(root?.children, place, place.root, false, { seen: new Set(), layouts: [name], calls: [] });
   } else {
-    visit(root && componentBody(root as ComponentNode), undefined, `components:${name}`, false, { seen: new Set([name]), layouts: [] });
+    visit(root && componentBody(root as ComponentNode), undefined, `components:${name}`, false, { seen: new Set([name]), layouts: [], calls: [] });
   }
   return holders;
 };
