@@ -42,6 +42,8 @@ const animatedProperties = (animation: globalThis.Animation): string[] =>
 class RootMotion {
   protected _playing: globalThis.Animation[] = [];
 
+  protected _started: globalThis.Animation[] = [];
+
   protected readonly _written = new Map<string, string>();
 
   constructor(
@@ -52,6 +54,7 @@ class RootMotion {
   async play(animation: Animation): Promise<void> {
     const { playing, finished } = this._animate(this._root, animation);
     this._playing = playing;
+    this._started.push(...playing);
     playing.flatMap(animatedProperties).forEach((name) => this.keep(name));
     await finished.catch(() => {});
     if (this._playing === playing) {
@@ -76,7 +79,9 @@ class RootMotion {
   }
 
   restore(): void {
-    this.stop();
+    this._playing = [];
+    this._started.forEach((animation) => animation.cancel());
+    this._started = [];
     this._written.forEach((value, name) => writeInlineStyle(this._root, name, value));
     this._written.clear();
   }

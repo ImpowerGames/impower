@@ -17,12 +17,12 @@ declare const window: { styleRanks: StyleRanks };
 
 const VIEWPORTS = { desktop: { width: 1000, height: 600 }, phone: { width: 390, height: 780 } } as const;
 
-const story = (before = "") => `define video.intro {
+const story = (before = "", using = "") => `define video.intro {
   src = "intro.webm"
 }
 ${before}
 scene start
-  [[play intro]]
+  [[play intro${using}]]
   After.
 end
 `;
@@ -131,6 +131,14 @@ describe("the built-in `layout cutscene`, rendered (I-5001)", () => {
       expect(await styleOf(page, ".cutscene", ["background-color"])).toEqual({ "background-color": "rgb(255, 255, 255)" });
       expect(await styleOf(page, ".cutscene video", ["object-fit"])).toEqual({ "object-fit": "cover" });
       expect(await boxOf(page, ".cutscene video")).toEqual({ x: 0, y: 0, ...VIEWPORTS.desktop });
+    });
+  }, 120_000);
+
+  test("goes back to an author's opacity once it has faded in", async () => {
+    const look = "override style.cutscene {\n  opacity = 0.5\n}\n";
+    await playing(story(look, " using fade"), VIEWPORTS.desktop, async (page) => {
+      await expect.poll(() => styleOf(page, ".cutscene", ["opacity"]), { timeout: 20_000 }).toEqual({ opacity: "0.5" });
+      expect(await page.evaluate(() => document.querySelector("#game-ui .cutscene")!.getAnimations().length)).toBe(0);
     });
   }, 120_000);
 

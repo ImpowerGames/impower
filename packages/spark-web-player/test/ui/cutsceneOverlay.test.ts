@@ -693,12 +693,13 @@ replace layout cutscene {
     });
   });
 
-  test("puts back a custom property its enter transition changed", async () => {
+  test("leaves nothing of its transitions on a layout that stays: neither what they changed nor the animations", async () => {
     const { h } = await playing("start");
     await h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "cutscene" }], true);
     await flushMicrotasks(20);
     const cutscene = cutsceneOf(h.overlay)!;
     cutscene.style.setProperty("--glow", "0");
+    const glow = { $type: "animation", $name: "glow", keyframes: [{ "--glow": "1" }], timing: { duration: 1, fill: "both" } } as never;
     const held = holdAnimations();
     try {
       void h.ui.cutscenes.play({
@@ -708,13 +709,20 @@ replace layout cutscene {
         muted: false,
         mixer: "movie",
         mixerGain: 1,
-        enter: { $type: "animation", $name: "glow", keyframes: [{ "--glow": "1" }], timing: { duration: 1 } } as never,
+        enter: glow,
+        exit: glow,
       });
-      await flushMicrotasks(5);
-      cutscene.style.setProperty("--glow", "1");
-      held.animations[0]!.finish();
-      await flushMicrotasks(10);
-      expect(cutscene.style.getPropertyValue("--glow")).toBe("0");
+      for (const step of [0, 1]) {
+        await flushMicrotasks(5);
+        cutscene.style.setProperty("--glow", "1");
+        held.animations[step]!.finish();
+        await flushMicrotasks(10);
+        expect(cutscene.style.getPropertyValue("--glow")).toBe("0");
+        expect(held.animations[step]!.cancelled).toBe(true);
+        pointerDown(cutscene);
+      }
+      expect(videoOf(h.overlay)).toBeNull();
+      expect(cutscene.isConnected).toBe(true);
     } finally {
       held.restore();
     }
