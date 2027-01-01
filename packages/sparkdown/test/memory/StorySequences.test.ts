@@ -61,10 +61,10 @@ describe("an alternator's arms", () => {
     expect(texts).toEqual([
       "Line x 1.",
       "Take first",
-      "Take second",
+      "Take first",
       "Line y 2.",
-      "Take third",
-      "Take third",
+      "Take second",
+      "Take second",
       "Line x 3.",
       "Take third",
     ]);

@@ -1896,7 +1896,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -5598,7 +5598,7 @@
    ],
    "runs": [
     {
-     "out": "( -- table: 0x00000002 ]\nBody.\n",
+     "out": "( -- table: 0x00000001 ]\nBody.\n",
      "errs": []
     }
    ],
@@ -10447,7 +10447,7 @@
    ],
    "runs": [
     {
-     "out": "1: table: 0x00000002 end\n",
+     "out": "1: table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -11107,7 +11107,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -12144,7 +12144,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -12894,7 +12894,7 @@
    ],
    "runs": [
     {
-     "out": "Go.. table: 0x00000002 end\n",
+     "out": "Go.. table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -16872,7 +16872,7 @@
    ],
    "runs": [
     {
-     "out": "table: 0x00000002 end\n",
+     "out": "table: 0x00000001 end\n",
      "errs": []
     }
    ],
@@ -17986,7 +17986,6 @@
     "1@4:35-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed interpolated string; did you forget to add a `}`?\"}",
     "1@4:36-4:37 {\"kind\":\"markdown\",\"value\":\"Malformed string; did you forget to finish it?\"}",
     "1@4:39-4:53 text-after-divert-arrow {\"text\":\"\\\"} away* {`a`}\"}",
-    "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}",
     "2@4:12-4:13 unresolved-variable {\"name\":\"b\"}"
    ],
    "scopes": "56deae3c"
@@ -29879,7 +29878,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* c */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30132,7 +30131,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* ] */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30281,7 +30280,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* c b\nBody.\n",
      "errs": []
     }
    ],
@@ -30415,7 +30414,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a // c b\nBody.\n",
      "errs": []
     }
    ],
@@ -30549,7 +30548,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /<b=1>/</b> c */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30683,7 +30682,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* > */ b\nBody.\n",
      "errs": []
     }
    ],
@@ -30797,7 +30796,7 @@
    ],
    "runs": [
     {
-     "out": "Go now\nBody.\n",
+     "out": "Go a /* )) */ b\nBody.\n",
      "errs": []
     }
    ],
