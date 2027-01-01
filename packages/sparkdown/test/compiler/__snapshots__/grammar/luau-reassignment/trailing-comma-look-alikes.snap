@@ -323,7 +323,7 @@ sparkdown [0..249]
  │   │       │   │       ├─ LuauForLoop_end_c1 128
  │   │       │   │       └─ LuauForLoop_end_c2 128
  │   │       │   ├─ Newline [128..129]: "\n"
- │   │       │   ├─ LuauReturnStatement [129..140]
+ │   │       │   ├─ LuauReturnStatement [129..146]
  │   │       │   │   ├─ LuauReturnStatement_begin [129..138]
  │   │       │   │   │   ├─ LuauReturnStatement_begin_c1 [129..131]
  │   │       │   │   │   │   └─ OptionalWhitespace [129..131]: "  "
@@ -331,7 +331,7 @@ sparkdown [0..249]
  │   │       │   │   │   │   └─ LuauControlKeyword [131..137]: "return"
  │   │       │   │   │   └─ LuauReturnStatement_begin_c3 [137..138]
  │   │       │   │   │       └─ OptionalWhitespace [137..138]: " "
- │   │       │   │   ├─ LuauReturnStatement_content [138..140]
+ │   │       │   │   ├─ LuauReturnStatement_content [138..146]
  │   │       │   │   │   ├─ LuauAccessPath [138..139]
  │   │       │   │   │   │   ├─ LuauAccessPath_begin 138
  │   │       │   │   │   │   ├─ LuauAccessPath_content [138..139]
@@ -341,23 +341,30 @@ sparkdown [0..249]
  │   │       │   │   │   │   │               └─ LuauVariableName [138..139]: "a"
  │   │       │   │   │   │   └─ LuauAccessPath_end 139
  │   │       │   │   │   │       └─ LuauAccessPath_end_c1 139
- │   │       │   │   │   └─ LuauCommaSeparator [139..140]
- │   │       │   │   │       ├─ LuauCommaSeparator_c1 139
- │   │       │   │   │       ├─ LuauCommaSeparator_c2 [139..140]: ","
- │   │       │   │   │       └─ LuauCommaSeparator_c3 140
- │   │       │   │   │           └─ OptionalWhitespace 140
- │   │       │   │   └─ LuauReturnStatement_end 140
- │   │       │   ├─ Newline [140..141]: "\n"
- │   │       │   ├─ ExtraWhitespace [141..145]: "    "
- │   │       │   ├─ LuauAccessPath [145..146]
- │   │       │   │   ├─ LuauAccessPath_begin 145
- │   │       │   │   ├─ LuauAccessPath_content [145..146]
- │   │       │   │   │   └─ LuauAccessPart [145..146]
- │   │       │   │   │       └─ LuauVariable [145..146]
- │   │       │   │   │           └─ LuauVariable_c1 [145..146]
- │   │       │   │   │               └─ LuauVariableName [145..146]: "b"
- │   │       │   │   └─ LuauAccessPath_end 146
- │   │       │   │       └─ LuauAccessPath_end_c1 146
+ │   │       │   │   │   ├─ LuauCommaLineBreak [139..145]
+ │   │       │   │   │   │   ├─ LuauCommaLineBreak_begin [139..140]
+ │   │       │   │   │   │   │   ├─ LuauCommaLineBreak_begin_c1 139
+ │   │       │   │   │   │   │   ├─ LuauCommaLineBreak_begin_c2 [139..140]: ","
+ │   │       │   │   │   │   │   └─ LuauCommaLineBreak_begin_c3 140
+ │   │       │   │   │   │   │       └─ OptionalWhitespace 140
+ │   │       │   │   │   │   ├─ LuauCommaLineBreak_content [140..145]
+ │   │       │   │   │   │   │   └─ LuauCommaLineBreakGap [140..145]
+ │   │       │   │   │   │   │       ├─ LuauCommaLineBreakGap_begin 140
+ │   │       │   │   │   │   │       ├─ LuauCommaLineBreakGap_content [140..145]
+ │   │       │   │   │   │   │       │   ├─ Newline [140..141]: "\n"
+ │   │       │   │   │   │   │       │   └─ ExtraWhitespace [141..145]: "    "
+ │   │       │   │   │   │   │       └─ LuauCommaLineBreakGap_end 145
+ │   │       │   │   │   │   └─ LuauCommaLineBreak_end 145
+ │   │       │   │   │   └─ LuauAccessPath [145..146]
+ │   │       │   │   │       ├─ LuauAccessPath_begin 145
+ │   │       │   │   │       ├─ LuauAccessPath_content [145..146]
+ │   │       │   │   │       │   └─ LuauAccessPart [145..146]
+ │   │       │   │   │       │       └─ LuauVariable [145..146]
+ │   │       │   │   │       │           └─ LuauVariable_c1 [145..146]
+ │   │       │   │   │       │               └─ LuauVariableName [145..146]: "b"
+ │   │       │   │   │       └─ LuauAccessPath_end 146
+ │   │       │   │   │           └─ LuauAccessPath_end_c1 146
+ │   │       │   │   └─ LuauReturnStatement_end 146
  │   │       │   └─ Newline [146..147]: "\n"
  │   │       └─ LuauFunctionBody_end 147
  │   └─ LuauFunctionDefinition_end [147..150]
