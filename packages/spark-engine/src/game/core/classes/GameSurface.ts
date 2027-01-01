@@ -527,8 +527,12 @@ export abstract class GameSurface {
     return this._planner.replaying;
   }
 
-  get routeStepsPassed(): number {
-    return this._planner?.routeStepsPassed ?? 0;
+  get routeHeadway(): number {
+    return this._planner?.routeHeadway ?? 0;
+  }
+
+  noteProgress(): void {
+    this._planner?.noteProgress();
   }
 
   get routeErrors(): SimulationError[] {

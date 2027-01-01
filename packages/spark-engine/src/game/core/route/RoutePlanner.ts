@@ -201,9 +201,11 @@ export class RoutePlanner {
 
   protected _plannedRouteStepCursor = 0;
 
-  protected _routeStepsPassed = 0;
-  get routeStepsPassed(): number {
-    return this._routeStepsPassed;
+  protected _searching = false;
+
+  protected _routeHeadway = 0;
+  get routeHeadway(): number {
+    return this._routeHeadway;
   }
 
   protected _routeCheckpoints = new Map<number, RouteCheckpointMeta>();
@@ -379,10 +381,21 @@ export class RoutePlanner {
     to: ProgramAddress,
     budget?: RouteBudget,
   ): RoutePlan | null {
-    return RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
-      callDepthLimit: this._runner.callDepthLimit,
-      ...budget,
-    });
+    this._searching = true;
+    try {
+      return RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
+        callDepthLimit: this._runner.callDepthLimit,
+        ...budget,
+      });
+    } finally {
+      this._searching = false;
+    }
+  }
+
+  noteProgress(): void {
+    if (this._searching) {
+      this._routeHeadway++;
+    }
   }
 
   simulate(): void {
@@ -634,7 +647,7 @@ export class RoutePlanner {
       step.checkpoint = latestCheckpoint;
     }
     this._plannedRouteStepCursor++;
-    this._routeStepsPassed++;
+    this._routeHeadway++;
     if (this._plannedRouteStepCursor === route.steps.length - 1) {
       this._targetWatch.start();
     }

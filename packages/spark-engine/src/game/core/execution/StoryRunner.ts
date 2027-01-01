@@ -8,6 +8,7 @@ import type { StartSetting } from "@impower/sparkdown/src/program/startingValueL
 import {
   CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
+  RUN_TURN_STEPS,
 } from "@impower/sparkdown/src/route";
 import type {
   CallRecord,
@@ -652,12 +653,16 @@ export class StoryRunner {
   }
 
   protected runBatch(): boolean | undefined {
-    const { simulating } = this._host;
+    const { simulating, stopsAfter } = this._host;
     const budget = this._executionStepsRemaining + 1;
+    const turn =
+      simulating && stopsAfter !== null
+        ? Math.min(budget, RUN_TURN_STEPS)
+        : budget;
     const breakpoints = this.batchStops();
     const run = this.inOrder(() =>
       this._vm.run({
-        steps: budget,
+        steps: turn,
         callbackSteps: budget - 1,
         callDepth: this._callDepthLimit,
         tunnelAtBase: this.tunnelAtBase,
@@ -691,7 +696,9 @@ export class StoryRunner {
       this._host.notifyHitBreakpoint();
       return true;
     }
-    return run.stop.kind === "breakpoint" ? undefined : false;
+    return run.stop.kind === "breakpoint" || run.stop.kind === "stepLimit"
+      ? undefined
+      : false;
   }
 
   protected batchStops(): ProgramAddress[] {

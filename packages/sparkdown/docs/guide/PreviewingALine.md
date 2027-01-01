@@ -146,7 +146,7 @@ One icon before the name says how the route differs from play, the first that ap
 
 Hover over the button to read the route in words. Press it, or press Enter while it has focus, to open the route panel; press it again, or press Escape, to close it. While the game plays, the toolbar shows the line that is running instead.
 
-When no route reaches your line, the button turns the error colour and shows a warning triangle, and the list says why.
+When no route reaches your line, the button turns the error colour and shows a warning triangle, and the list says why. The same happens when the way to your line takes more work than the preview does to look for a route, as it does after a loop that never ends or one that runs for very many passes: the preview then shows the line as if the scene started there, with every store at its starting value.
 
 ## The route list
 
