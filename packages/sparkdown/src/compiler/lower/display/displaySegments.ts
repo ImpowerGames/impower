@@ -13,7 +13,7 @@ import {
   resolveBareTextDirective,
 } from "../../syntax/directives";
 import { findExplicitChild, isExplicitRuleName, nodeNameSet } from "../../syntax/ruleNames";
-import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
+import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import {
   FUNCTION_CALL_SHORTHAND_NODES,
@@ -115,10 +115,11 @@ const CHAIN_MARKS: ReadonlySet<BodyInjection["kind"]> = new Set([
   "tag",
 ]);
 
-const INLINE_GLUED_ALTERNATOR_NAMES = nodeNameSet([
+export const INLINE_GLUED_ALTERNATORS: SparkdownNodeName[] = [
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
   "LuauSparkdownInlineGluedConditionalAlternatorBlock",
-]);
+];
+const INLINE_GLUED_ALTERNATOR_NAMES = nodeNameSet(INLINE_GLUED_ALTERNATORS);
 
 export function makeAltNodeRef(node: SyntaxNode): SparkdownSyntaxNodeRef {
   return {

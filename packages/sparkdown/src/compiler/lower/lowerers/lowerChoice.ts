@@ -47,7 +47,7 @@ import {
   lowerInlineGluedAlternator,
 } from "../display/displaySegments";
 import { interpolationsIn } from "../display/alternators";
-import { refusingShownTargets } from "../display/choiceTargets";
+import { refusesGluedOptionDivert, refusingShownTargets } from "../display/choiceTargets";
 import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
@@ -201,7 +201,11 @@ export function lowerChoice(
   const { startContent, choiceOnlyContent, carry } = populated;
   let { innerContent } = populated;
 
-  const divertNode = getDescendent("Divert", nodeRef.node);
+  const divertAfterText = getDescendent("Divert", nodeRef.node);
+  const divertNode =
+    divertAfterText && !refusesGluedOptionDivert(nodeRef.node, divertAfterText, ctx)
+      ? divertAfterText
+      : undefined;
   const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
   recordEndsFlow(ctx, endsFlow);
   const hasVisibleText =

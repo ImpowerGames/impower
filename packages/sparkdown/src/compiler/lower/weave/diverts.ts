@@ -220,6 +220,14 @@ function strayTextNodes(link: DivertLink, takesTunnel: boolean): SyntaxNode[] {
   return stray;
 }
 
+export function divertBeforeText(divertNode: SyntaxNode): { from: number; to: number; target: SyntaxNode } | null {
+  const link = linkOf(divertNode);
+  const { nameNode, pathNode, extra } = link.target ? readDivertTarget(link.target) : { extra: [] };
+  const target = nameNode ?? pathNode;
+  if (!target || extra.length + strayTextNodes(link, true).length === 0) return null;
+  return { from: getDescendent("DivertMark", divertNode)?.from ?? divertNode.from, to: target.to, target };
+}
+
 function lowerLink(
   link: DivertLink,
   ctx: LowerContext,
