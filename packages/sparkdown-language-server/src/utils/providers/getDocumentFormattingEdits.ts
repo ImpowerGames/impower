@@ -184,7 +184,7 @@ const DECLARATIONS = nodeNameSet([
 ]);
 
 const endsChoiceScope = (node: SyntaxNode): boolean =>
-  FLOW_BLOCKS.has(node.name) || (DECLARATIONS.has(node.name) && node.parent?.parent === null);
+  FLOW_BLOCKS.has(node.name) || (DECLARATIONS.has(node.name) && isStatement(node) && flowBlockHolding(node) === null);
 
 function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
