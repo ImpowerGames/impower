@@ -223,7 +223,7 @@ export function newPropertyKeyAt(tree: Tree, offset: number, text: string): NewP
 }
 
 function assignsGlobal({ uri, tree, read, cache, text }: Required<ProgramScript> & { text: string }, name: string): boolean {
-  const mayAssign = new RegExp(`(?:store|function)\\s+${name}|${name}\\s*(?:[-=,(:+*/%^]|\\.\\.)`, "u").test(text);
+  const mayAssign = new RegExp(`(?:store|function)\\s+${name}|${name}\\s*(?:[-=,(:+*/\\\\%^]|\\.\\.)`, "u").test(text);
   return mayAssign && scriptLints(uri, { read }, tree, defineReader, undefined, cache).names.globals.some((global) => global.name === name);
 }
 
