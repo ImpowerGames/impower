@@ -199,7 +199,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/TargetVisibility.ts` | `_indicator`. Shows and hides targets, choices and the waiting indicator. |
 | `packages/spark-engine/src/game/modules/ui/channels/BeatPlayback.ts` | `_playing`, `_speaking`, `_voicedSpeech`. Whether a beat plays, and who speaks in it. Asks the page when a played beat's motions have ended (`ui/motion-ended`) and when a line's words have been painted (`ui/words-painted`). |
 | `packages/spark-engine/src/game/modules/ui/channels/CutsceneScreen.ts` | `_unclaimed`. Opens and closes the `cutscene` layout, and closes one that a redraw did not play again. |
-| `packages/spark-engine/src/game/modules/ui/channels/Cutscenes.ts` | `_play`. Plays and skips a movie in the `cutscene` layout, and closes the layout when the page answers. |
+| `packages/spark-engine/src/game/modules/ui/channels/Cutscenes.ts` | `_plays`. Plays and skips movies in the `cutscene` layout, and closes the layout when the page has answered the last of them. |
 | `packages/spark-engine/src/game/modules/ui/channels/GameScreens.ts` | `_loading`, `_reported`. Opens the ending, and opens, updates and closes the loading layout. |
 | `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | No state. Keeps and drops the saved texts of the line on screen. |
 | `packages/spark-engine/src/game/modules/ui/channels/SavedContent.ts` | No state. Which saved text or picture an element shows. |

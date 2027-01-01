@@ -30,6 +30,7 @@ import WorldManager from "./managers/WorldManager";
 import { Camera } from "./plugins/projection/camera/camera";
 import { CameraOrbitControl } from "./plugins/projection/camera/camera-orbit-control";
 import { getEventData } from "./utils/getEventData";
+import { isEditableTarget } from "./utils/isEditableTarget";
 
 export const loadBuffer: LoaderParser = {
   extension: {
@@ -47,20 +48,6 @@ export const loadBuffer: LoaderParser = {
   },
 } as LoaderParser;
 extensions.add(loadBuffer);
-
-const isEditableTarget = (target: EventTarget | null): boolean => {
-  const el = target as HTMLElement | null;
-  if (!el || typeof el.tagName !== "string") {
-    return false;
-  }
-  const tag = el.tagName.toLowerCase();
-  return (
-    tag === "input" ||
-    tag === "textarea" ||
-    tag === "select" ||
-    el.isContentEditable
-  );
-};
 
 export interface GameEndpoint {
   connect(

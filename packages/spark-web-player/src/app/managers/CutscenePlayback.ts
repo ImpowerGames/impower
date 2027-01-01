@@ -3,6 +3,7 @@ import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdv
 import { CUTSCENE_SHOWN, type PlayCutsceneParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
 import type { Animation } from "../../../../spark-engine/src/game/modules/ui/types/Animation";
 import { HANDLER_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
+import { isEditableTarget } from "../utils/isEditableTarget";
 
 type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
 
@@ -135,23 +136,21 @@ class Cutscene {
 
   listen(): void {
     this.root.addEventListener("pointerdown", this.onPointerDown);
-    this.window?.addEventListener("keydown", this.onKeyDown, true);
+    this.root.ownerDocument.addEventListener("keydown", this.onKeyDown);
     this.video.addEventListener("ended", this.onEnded);
   }
 
   stopListening(): void {
     this.root.removeEventListener("pointerdown", this.onPointerDown);
-    this.window?.removeEventListener("keydown", this.onKeyDown, true);
+    this.root.ownerDocument.removeEventListener("keydown", this.onKeyDown);
     this.video.removeEventListener("ended", this.onEnded);
   }
 
-  protected get window(): Window | null {
-    return this.root.ownerDocument.defaultView;
-  }
-
   protected handles(target: Element | null): boolean {
-    const handler = target?.closest?.(`[${HANDLER_ATTRIBUTE}]`);
-    return handler != null && this.root.contains(handler);
+    return [target, target?.closest?.("label")?.control].some((pressed) => {
+      const handler = pressed?.closest?.(`[${HANDLER_ATTRIBUTE}]`);
+      return handler != null && this.root.contains(handler);
+    });
   }
 
   protected onPointerDown = (e: PointerEvent): void => {
@@ -169,10 +168,14 @@ class Cutscene {
     if (!isAdvanceKey(e) || !this._owner.isCurrent(this)) {
       return;
     }
-    if (!this.handles(this.root.ownerDocument.activeElement)) {
+    const target = this.root.contains(e.target as Node | null) ? (e.target as Element) : null;
+    if (!isEditableTarget(target)) {
       e.preventDefault();
     }
     e.stopPropagation();
+    if (e.key === "Enter") {
+      target?.closest("button")?.click();
+    }
     this.end();
   };
 
@@ -399,7 +402,9 @@ export class CutscenePlayback implements CutsceneOwner {
     }
     delete (video as { __sdMovie?: boolean }).__sdMovie;
     video.pause();
-    if (exit && this.isCurrent(cutscene)) {
+    if (this._shown.size > 1) {
+      this.release(cutscene);
+    } else if (exit && this.isCurrent(cutscene)) {
       await motion.play(exit);
       this.release(cutscene);
     } else {

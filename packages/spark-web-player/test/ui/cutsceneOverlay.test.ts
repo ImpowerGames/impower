@@ -527,6 +527,12 @@ replace layout cutscene {
   image
   hint { text "Pressed {pressed}" }
   button "More" @click={pressed += 1}
+  switch "Mute" @change={pressed += 10}
+  button "Keys" @keydown={pressed += 100}
+  input #value="a" @input={pressed += 1000}
+}
+layout total {
+  text "Total {pressed}"
 }
 `;
 
@@ -550,14 +556,35 @@ replace layout cutscene {
     expect(cutsceneOf(h.overlay)).toBeNull();
   });
 
-  test("an advance key ends it while its button has the focus, and is left for the button too", async () => {
+  test("a press on the label of its own switch leaves the press to the switch", async () => {
     const { h, answers } = await playing("start", { layout: withHint });
     const { tick } = await runBeat(h);
-    const button = cutsceneOf(h.overlay)!.querySelector(".button") as HTMLElement;
-    button.focus();
-    expect(h.overlay.ownerDocument.activeElement).toBe(button);
-    expect(keyDown(button, "Enter").defaultPrevented).toBe(false);
+    const label = cutsceneOf(h.overlay)!.querySelector("label.switch") as HTMLElement;
+    const words = Array.from(label.querySelectorAll("*")).find((el) => el.textContent === "Mute" && el.children.length === 0)!;
+    expect(pointerDown(words).defaultPrevented).toBe(false);
+    (words as HTMLElement).click();
     await tick();
+    expect((label.querySelector("input") as HTMLInputElement).checked).toBe(true);
+    expect(cutsceneOf(h.overlay)!.querySelector(".hint")?.textContent).toContain("Pressed 10");
+    expect(answers).toHaveLength(0);
+  });
+
+  test.each([
+    ["Enter", ".button", 1, true],
+    [" ", ".button", 0, true],
+    ["Enter", ".button:nth-of-type(2)", 100, true],
+    [" ", "input[type=text]", 0, false],
+  ])("the advance key %j on its own %s ends it, and gives the control what it gives it in any layout", async (key, control, pressed, prevented) => {
+    const { h, answers } = await playing("start", { layout: withHint });
+    await h.game.module.ui.applyLayoutInstructions([{ control: "open", name: "total" }], true);
+    const { tick, gameEvents } = await runBeat(h);
+    const el = cutsceneOf(h.overlay)!.querySelector(control) as HTMLElement;
+    el.focus();
+    expect(h.overlay.ownerDocument.activeElement).toBe(el);
+    expect(keyDown(el, key).defaultPrevented).toBe(prevented);
+    await tick();
+    expect(h.overlay.querySelector(".total")?.textContent).toContain(`Total ${pressed}`);
+    expect(gameEvents).toEqual([]);
     expect(answers).toHaveLength(1);
     expect(cutsceneOf(h.overlay)).toBeNull();
   });
@@ -638,6 +665,10 @@ replace layout cutscene {
     await write([{ control: "show", assets: ["frame"] }]);
     expect(h.overlay.querySelectorAll(".cutscene .image > .instance")).toHaveLength(2);
     expect(videoOf(h.overlay)).toBe(video);
+    await write([{ control: "hide" }]);
+    expect(video.isConnected).toBe(true);
+    expect(video.hasAttribute("src")).toBe(true);
+    await write([{ control: "show", assets: ["frame"] }]);
     await write([]);
     expect(video.isConnected).toBe(true);
     expect(video.hasAttribute("src")).toBe(true);
@@ -702,6 +733,30 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
     await flushMicrotasks(50);
     expect(cutsceneOf(h.overlay)).toBeNull();
     expect(first.hasAttribute("src")).toBe(false);
+  });
+
+  test("goes back to the one that plays when the next ends before it is taken up", async () => {
+    const { h, first } = await replayed();
+    fire(Array.from(h.overlay.querySelectorAll(".cutscene video")).find((video) => video !== first)!, "ended");
+    await flushMicrotasks(50);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    expect(videoOf(h.overlay)).toBe(first);
+    keyDown(h.overlay, "Enter");
+    await flushMicrotasks(50);
+    expect(cutsceneOf(h.overlay)).toBeNull();
+    expect(first.hasAttribute("src")).toBe(false);
+  });
+
+  test("drops the one that plays when that ends under the next", async () => {
+    const { h, first } = await replayed();
+    fire(first, "ended");
+    await flushMicrotasks(50);
+    expect(first.isConnected).toBe(false);
+    expect(first.hasAttribute("src")).toBe(false);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    h.ui.cutscenes.cancelReplay(2);
+    await flushMicrotasks(50);
+    expect(cutsceneOf(h.overlay)).toBeNull();
   });
 
   test("leaves the next alone once it is on the screen, and takes the layout down when that ends", async () => {

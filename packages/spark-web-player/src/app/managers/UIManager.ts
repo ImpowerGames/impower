@@ -5937,6 +5937,10 @@ export default class UIManager extends Manager {
     return (Array.from(contentEl.children) as HTMLElement[]).filter((el) => !this.cutscenes.holds(el));
   }
 
+  protected moviesIn(imageEl: HTMLElement): HTMLVideoElement[] {
+    return this.picturesIn(imageEl).flatMap((el) => Array.from(el.querySelectorAll("video")));
+  }
+
   protected pictureTargets(targetEl: HTMLElement): [ContentTarget, ContentTarget] {
     return [
       { els: this.getContentElements(targetEl, "image"), property: "background_image" },
@@ -5989,9 +5993,7 @@ export default class UIManager extends Manager {
     ) {
       for (const el of targetEls) {
         for (const imageEl of this.getContentElements(el, "image")) {
-          for (const video of Array.from(
-            imageEl.querySelectorAll("video.object"),
-          ) as HTMLVideoElement[]) {
+          for (const video of this.moviesIn(imageEl)) {
             if (!(video as any).__sdMovie) {
               video.currentTime = 0;
               this.startMovie(video);
@@ -6083,7 +6085,7 @@ export default class UIManager extends Manager {
     for (const targetEl of targetEls) {
       const contentTargets = this.pictureTargets(targetEl);
       const [{ els: imageEls }, { els: maskEls }] = contentTargets;
-      const nextStep = layerSteps(targetEl, instructions, [...imageEls, ...maskEls], targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
+      const nextStep = layerSteps(targetEl, instructions, () => [...imageEls, ...maskEls].flatMap((el) => this.picturesIn(el)), targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
@@ -6176,7 +6178,7 @@ export default class UIManager extends Manager {
               hiding.push({ pictureEl, exits: targetAnimations });
             }
             for (const imageEl of imageEls) {
-              for (const video of Array.from(imageEl.querySelectorAll("video"))) {
+              for (const video of this.moviesIn(imageEl)) {
                 hiddenMovies.set(video, [...(hiddenMovies.get(video) ?? []), ...targetAnimations]);
               }
             }
