@@ -493,7 +493,7 @@ An object that is written first inside a member of the Rust VM's is written agai
 
 #### Definitions in a save
 
-Everything a program's declarations made has an `anchor`: the way to it from a global, as `["$item_axe", ".stats"]`. A load gives what a save says of such a table to the table that the program's own declarations made there, and so the definitions that hold it, and the save, go on holding one table. What belongs to a constant keeps what it holds. A kind or a definition that a constant leads to does not belong to it, and takes what the save says of the fields it stores.
+Everything a program's declarations made has an `anchor`: the way to it from a global, as `["$item_axe", ".stats"]`. A load gives what a save says of such a table to the table that the program's own declarations made there, and so the definitions that hold it, and the save, go on holding one table. What belongs to a constant keeps what it holds. A kind or a definition that a constant is or leads to does not belong to it, and takes what the save says of the fields it stores.
 
 | Table | Text |
 | --- | --- |
@@ -503,7 +503,9 @@ Everything a program's declarations made has an `anchor`: the way to it from a g
 | A block | `within`, the name of the definition that its holder inherits from and the keys that lead to the block from there, with the fields it holds itself |
 | A block that a script gave no metatable in the place of its own | An empty `within` |
 
-What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it. That goes for an instance as well, and a table that a script makes an instance with `setmetatable` is one from then on.
+What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it. What it does to a definition's metatable is none either, unless the story holds that metatable, as `store meta = getmetatable(weapon.axe)` does. Then it is a table like any other, and a load gives the program's own what the save says. What is said of a field goes for an instance as well, and a table that a script makes an instance with `setmetatable` is one from then on.
+
+The member `"metatables": "all"` of the header, which both VMs write, says that every metatable is in the save which holds more than an `__index` that is a definition. An instance is then given the metatable that `new` gives. In a save without the member, an instance that reads from the definition already keeps the metatable it has, since that can hold what the save passes over.
 
 A program can lack a definition that a save names, where an edit removed it. The definition and a changed one of it then load as plain tables of the saved fields, with the kind and the name as the fields `$type` and `$name`. An instance and a block that the program's own declarations made at that place go on reading from what they read from there, and any other reads from nothing.
 
@@ -514,7 +516,6 @@ A program can lack a definition that a save names, where an edit removed it. The
 - A string key that could be read as a number or a boolean has a `"` before it in a Rust VM's save. The TypeScript VM reads that as part of the key, so a story that keys one table by a number and by the string of its digits keeps the two apart in the Rust VM alone.
 - A stored field that a definition does not hold any longer has no member in the oldest beat. The Rust VM takes it out of the definition as it loads a save of its own. The TypeScript VM leaves the value that the declarations gave it, and so does the Rust VM with a save of the TypeScript VM's, which can write a field under another name than the definition stores it by.
 - `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut` and `heldAddresses` are the Rust VM's.
-- The TypeScript VM writes a global whose value is an instance or a definition that stores no field only where a later beat changed it. The Rust VM leaves out only a definition in the global that it was declared as, so a variable that was given another definition holds it after a load.
 
 The Rust VM reads version 3 alone, and refuses an earlier version as it refuses any text it does not read. It places a beat where every statement around it reads as it did when the save was written, and has a place for no other until I-3048.
 

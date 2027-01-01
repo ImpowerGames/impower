@@ -146,7 +146,7 @@ pub(super) fn is_the_programs(tables: &impl HoldsTables, table: TableId) -> bool
     tables.defined(table).is_some() && tables.stored_fields(table, MOST_ABOVE).is_empty()
 }
 
-/// The versions of the tables beside `table` that say what a save says of it: its metatable, where that says what the table is, and the fields that a kind keeps beside its definitions.
+/// The versions of the tables beside `table` that say what a save says of it: its metatable, which says what the table is and can be written to where it is, and the fields that a kind keeps beside its definitions.
 pub(super) fn versions_beside(
     moment: &Moment<'_>,
     table: TableId,
@@ -157,7 +157,7 @@ pub(super) fn versions_beside(
         Some(Role::Defined(own)) => [metatable, own.displaced, own.restated],
         Some(Role::Changed { changes }) => [metatable, Some(*changes), None],
         Some(Role::Block(_)) => [metatable, None, None],
-        None => [None; 3],
+        None => [metatable, None, None],
     };
     let beside = beside.into_iter().flatten();
     beside

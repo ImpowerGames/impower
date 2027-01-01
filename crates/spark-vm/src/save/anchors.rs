@@ -188,6 +188,17 @@ struct Spot {
     is_constant: bool,
     /// Whether it is a block of a definition.
     is_block: bool,
+    /// Whether it is a kind or a definition.
+    is_defined: bool,
+}
+
+/// What an object is that the globals lead to.
+#[derive(Default)]
+struct Made {
+    leads: Leads,
+    is_block: bool,
+    is_defined: bool,
+    is_constant: bool,
 }
 
 /// An object of the program's that a path leads to.
@@ -266,7 +277,12 @@ impl Anchors {
         };
         beside.find_each(|object| {
             let spot = now.spot_of(object).or_else(|| self.spot_of(object));
-            spot.map(|spot| (spot.leads.clone(), spot.is_block, spot.is_constant))
+            spot.map(|spot| Made {
+                leads: spot.leads.clone(),
+                is_block: spot.is_block,
+                is_defined: spot.is_defined,
+                is_constant: spot.is_constant,
+            })
         });
         beside
     }
@@ -277,12 +293,19 @@ impl Anchors {
             let steps = object.steps(heap, is_global).into_iter();
             let leads = steps.map(|step| (step.names, step.to, step.is_held));
             let is_block = matches!(object, Reached::Table(table) if heap.is_block(table));
-            Some((leads.collect(), is_block, false))
+            let is_defined =
+                matches!(object, Reached::Table(table) if heap.defined(table).is_some());
+            Some(Made {
+                leads: leads.collect(),
+                is_block,
+                is_defined,
+                is_constant: false,
+            })
         });
     }
 
     /// Goes through everything the globals lead to, the nearest first, and to a definition that a field holds only once nothing else is left, so that the path of a definition is the one of the global that is it.
-    fn find_each(&mut self, of: impl Fn(Reached) -> Option<(Leads, bool, bool)>) {
+    fn find_each(&mut self, of: impl Fn(Reached) -> Option<Made>) {
         let mut next: VecDeque<(Reached, Option<usize>, Path)> = VecDeque::new();
         let mut held = VecDeque::new();
         for (name, object) in &self.globals {
@@ -294,7 +317,12 @@ impl Anchors {
             }
             let number = self.spots.len();
             self.numbers.insert(object, number);
-            let (leads, is_block, is_constant) = of(object).unwrap_or_default();
+            let Made {
+                leads,
+                is_block,
+                is_defined,
+                is_constant,
+            } = of(object).unwrap_or_default();
             for (names, to, is_held) in &leads {
                 let queue = if *is_held { &mut held } else { &mut next };
                 queue.push_back((*to, Some(number), names.clone()));
@@ -306,15 +334,18 @@ impl Anchors {
                 leads,
                 is_constant,
                 is_block,
+                is_defined,
             });
         }
     }
 
-    /// Marks everything that belongs to a constant, what no path leads to included. A kind or a definition that a constant leads to is none of what belongs to it: a script writes to the fields it stores wherever it is held, and a save says what they are.
+    /// Marks everything that belongs to a constant, what no path leads to included. A kind or a definition that a constant is or leads to is none of what belongs to it: a script writes to the fields it stores wherever it is held, and a save says what they are.
     fn mark_constants(&mut self, heap: &Heap, is_global: &dyn Fn(CellId) -> bool) {
         let constants = self.globals.iter();
         let constants = constants.filter(|(name, _)| self.constants.contains(name));
-        let mut pending: Vec<Reached> = constants.map(|(_, object)| *object).collect();
+        let is_defined = |object: &Reached| matches!(object, Reached::Table(table) if heap.defined(*table).is_some());
+        let constants = constants.map(|(_, object)| *object);
+        let mut pending: Vec<Reached> = constants.filter(|object| !is_defined(object)).collect();
         let mut marked = BTreeSet::new();
         while let Some(object) = pending.pop() {
             if !marked.insert(object) {
@@ -326,7 +357,6 @@ impl Anchors {
             }
             let steps = object.steps(heap, is_global).into_iter();
             let reached = steps.map(|step| step.to).chain(object.unnamed(heap));
-            let is_defined = |object: &Reached| matches!(object, Reached::Table(table) if heap.defined(*table).is_some());
             pending.extend(reached.filter(|object| !is_defined(object)));
         }
     }
@@ -391,6 +421,12 @@ impl Anchors {
             object,
             is_constant: spot.is_constant,
         })
+    }
+
+    /// Whether the declarations made `table` a kind or a definition.
+    pub(super) fn was_defined(&self, table: TableId) -> bool {
+        self.spot_of(Reached::Table(table))
+            .is_some_and(|spot| spot.is_defined)
     }
 
     /// Whether the declarations left `table` a block of a definition.

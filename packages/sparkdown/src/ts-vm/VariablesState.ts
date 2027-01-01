@@ -737,7 +737,7 @@ export class VariablesState extends VariablesStateAccessor<
     }
     const constants: ObjectValue[] = [];
     for (const [name, table] of this._initRoots) {
-      if (this.constantNames.has(name)) constants.push(table);
+      if (this.constantNames.has(name) && !isDefineTable(table)) constants.push(table);
     }
     const watched = new Set<ObjectValue>();
     let closesOverCells = false;

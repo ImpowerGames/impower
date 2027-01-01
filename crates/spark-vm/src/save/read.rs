@@ -13,10 +13,14 @@ use spark_program::{Address, Program, SymbolId};
 
 use super::anchors::{Anchors, Found, Path, Reached};
 use super::form::{binding_text, read_form, read_symbol};
+use super::json::Writer;
 use super::json::{Document, Json, JsonError};
 use super::linking::{self, Above, Without};
 use super::placing::Finder;
-use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled};
+use super::write::parts;
+use super::{
+    ALL_METATABLES, METATABLES, RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled,
+};
 use crate::heap::{
     CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, SetError,
     Table, TableId, TextId, Userdata, room_for,
@@ -143,7 +147,7 @@ enum Fill<'save> {
         is_later: bool,
     },
     Cell(CellId, Json<'save>),
-    /// What the text says of a table of a constant's, which keeps what it holds. What it holds can be no constant's, and the text can say it there alone.
+    /// What the text says of a table of a constant's, which keeps what it holds. What it holds can be no constant's, and the text can say it there alone. So it is read as a trial reads it, into a table that nothing holds.
     Within(Json<'save>),
 }
 
@@ -155,6 +159,8 @@ pub(crate) struct Reader<'save> {
     beats: Vec<Json<'save>>,
     /// Whether this VM wrote the save, so that the name of a member says which key it is.
     is_typed: bool,
+    /// Whether it writes every metatable that says more than what its table inherits from.
+    all_metatables: bool,
     /// Where the text defines each object, by its number.
     definitions: BTreeMap<i64, Json<'save>>,
     /// Where it defines each captured variable.
@@ -167,6 +173,8 @@ pub(crate) struct Reader<'save> {
     cells: BTreeMap<i64, CellId>,
     /// The story text for each that the save spells. A script can tell one story text from an equal one only as the key of a table, and two in a story that are equal are nearly always one that it holds twice, so those of a save that are spelled alike are one.
     story_texts: BTreeMap<&'save [u8], TextId>,
+    /// The program's own story texts by how a save would spell them, once one was asked for.
+    programs_texts: BTreeMap<Vec<u8>, TextId>,
     /// The names of the globals that the text refers to.
     named_globals: BTreeSet<&'save [u8]>,
     /// The cell of each of them that was referred to.
@@ -200,6 +208,8 @@ impl<'save> Reader<'save> {
             save,
             beats: gathered(beats.into_iter().flat_map(Json::items))?,
             is_typed: written_by == Some(RUST_VM.as_bytes()),
+            all_metatables: save.member(METATABLES).and_then(Json::text)
+                == Some(ALL_METATABLES.as_bytes()),
             definitions: BTreeMap::new(),
             variables: BTreeMap::new(),
             anchors: BTreeMap::new(),
@@ -207,6 +217,7 @@ impl<'save> Reader<'save> {
             objects: BTreeMap::new(),
             cells: BTreeMap::new(),
             story_texts: BTreeMap::new(),
+            programs_texts: BTreeMap::new(),
             named_globals: BTreeSet::new(),
             global_cells: BTreeMap::new(),
             filled: BTreeMap::new(),
@@ -381,8 +392,8 @@ impl<'save> Reader<'save> {
         let access = self.access(beat)?;
         self.fill(heap)?;
         for (table, above) in core::mem::take(&mut self.links) {
-            let is_linked =
-                !self.to.is_trial && linking::link(heap, self.to.anchors, table, &above);
+            let is_linked = !self.to.is_trial
+                && linking::link(heap, self.to.anchors, table, &above, self.all_metatables);
             if let Above::Changed(name, _) = &above
                 && let Some((kind, name)) = linking::names_of(name).filter(|_| !is_linked)
             {
@@ -875,20 +886,11 @@ impl<'save> Reader<'save> {
                         heap.set_cell(cell, held);
                     }
                 }
-                Fill::Within(token) => self.read_within(token, heap)?,
+                Fill::Within(token) => {
+                    let aside = heap.new_table(Table::new());
+                    self.fill_table(aside, token, false, heap)?;
+                }
             }
-        }
-        Ok(())
-    }
-
-    /// Reads the values that `token` says a table holds, for the objects among them.
-    fn read_within(&mut self, token: Json<'save>, heap: &mut Heap) -> Result<(), ReadError> {
-        let named = token.member("obj").into_iter().flat_map(Json::members);
-        let named = named.map(|(_, value)| value);
-        let unnamed = items_of(token, "unnamed").flat_map(|entry| entry.items().skip(1));
-        let values = named.chain(unnamed).chain(token.member("mt"));
-        for value in values.filter(|value| !value.is_null()) {
-            self.value(value, heap, 0)?;
         }
         Ok(())
     }
@@ -1116,9 +1118,8 @@ impl<'save> Reader<'save> {
         if let Some(id) = id {
             self.objects.insert(id, object);
         }
-        if let Value::Userdata(userdata) = object
+        if matches!(object, Value::Userdata(_))
             && let Some(metatable) = token.member("mt")
-            && !self.is_constant(Reached::Userdata(userdata))
         {
             self.value(metatable, heap, held.saturating_add(1))?;
         }
@@ -1485,15 +1486,33 @@ impl<'save> Reader<'save> {
         Ok(())
     }
 
+    /// The story text of the program's that has the parts `said`. The program's are looked up by how a save would spell them.
+    fn programs_text(
+        &mut self,
+        said: &[StoryPart],
+        heap: &Heap,
+    ) -> Result<Option<TextId>, ReadError> {
+        for text in core::mem::take(&mut self.to.texts) {
+            let mut spelled = Writer::default();
+            parts(&mut spelled, heap.text(text).unwrap_or_default())?;
+            let spelled = spelled.text().to_vec();
+            self.programs_texts.entry(spelled).or_insert(text);
+        }
+        if self.programs_texts.is_empty() {
+            return Ok(None);
+        }
+        let mut spelled = Writer::default();
+        parts(&mut spelled, said)?;
+        Ok(self.programs_texts.get(spelled.text()).copied())
+    }
+
     /// The story text that the save spells `runs`, which is the program's own where the program holds an equal one.
     fn story_text(&mut self, runs: &'save [u8], heap: &mut Heap) -> Result<TextId, ReadError> {
         if let Some(text) = self.story_texts.get(runs) {
             return Ok(*text);
         }
         let parts = story_text(runs)?;
-        let mut own = self.to.texts.iter();
-        let own = own.find(|text| heap.text(**text) == Some(&parts)).copied();
-        let text = match own {
+        let text = match self.programs_text(&parts, heap)? {
             Some(text) => text,
             None => heap.try_new_text(parts)?,
         };

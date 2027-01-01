@@ -736,3 +736,53 @@ fn a_kind_is_given_to_no_table_of_a_save_that_does_not_say_it_is_the_kind() {
 
     assert_eq!(above_the_sword(&other), levels);
 }
+
+#[test]
+fn a_check_and_a_load_read_the_same_of_what_a_constant_s_table_holds() {
+    let name = "run-again-where-the-story-wrote-to-a-constant-s-table";
+    let mut vm = case("program-updates", name);
+    vm.run(&RunOptions::default());
+    let text = vm.to_save("").unwrap();
+    let limits = json!({ "objid": 900, "anchor": r#"["LIMITS"]"#, "obj": {} });
+    let broken = json!("no value of any save");
+    let variable = |_| json!({ "^var": "v", "ci": 1, "cell": 1 });
+    let captures: serde_json::Map<String, Value> = (0..1000)
+        .map(|number| (number.to_string(), variable(number)))
+        .collect();
+    let function = json!({
+        "is": "closure",
+        "obj": {
+            "__closure_fn": { "^symsave": r#"{"gone":"f"}"# },
+            "__closure_upvals": { "objref": 901 },
+            "__closure_user_arity": 0,
+        },
+    });
+    let functions = vec![function; 500];
+    let entry = |values: &[Value]| {
+        let entry = [&[json!(0), json!(1)], values].concat();
+        json!([entry])
+    };
+    let members = [
+        json!({ "unnamed": entry(&[json!(2), broken.clone()]) }),
+        json!({ "unnamed": entry(core::slice::from_ref(&broken)) }),
+        json!({ "defself": "item", "mt": broken }),
+        json!({ "mt": broken }),
+        json!({ "obj": { "n": broken } }),
+        json!({ "unnamed": entry(&[&[json!(2)], &*functions].concat()) }),
+        json!({ "obj": { "n": { "objid": 902, "obj": { "1": functions[0] } } } }),
+        json!({ "obj": { "n": { "tuple": functions } } }),
+    ];
+
+    for (number, members) in members.into_iter().enumerate() {
+        let save = rewritten(&text, |save| {
+            let globals = &mut save["beats"][0]["variablesState"];
+            globals["oil"] = json!({ "objid": 901, "obj": captures });
+            globals["lit"] = limits.clone();
+            let said = members.as_object().unwrap().clone();
+            globals["lit"].as_object_mut().unwrap().extend(said);
+        });
+        let mut other = sibling(&vm);
+        let checked = other.check_save(&save).is_ok();
+        assert_eq!(other.load_save(&save).is_ok(), checked, "{number}");
+    }
+}

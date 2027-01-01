@@ -34,6 +34,7 @@ import {
   changedDefinitionOf,
   changedPaths,
   changesAt,
+  definitionMarksOf,
   definitionOf,
   holdsMember,
   metaText,
@@ -147,7 +148,10 @@ export class JsonSerialisation {
 
   private static _loadSessionTableTokens = new Map<number, Record<string, any>>();
 
-  public static SetLoadSessionBeats(beats: readonly Record<string, any>[]): void {
+  private static _loadSessionSaysMetatables = false;
+
+  public static SetLoadSessionBeats(beats: readonly Record<string, any>[], saysMetatables: boolean): void {
+    this._loadSessionSaysMetatables = saysMetatables;
     const rewrites = beats.flatMap((beat) => (Array.isArray(beat["tables"]) ? beat["tables"] : []));
     const rewritten = new Set(rewrites.map((token) => parseInt(String(token["objid"]))));
     const tokens = new Set(this.tableTokensIn(beats));
@@ -490,7 +494,7 @@ export class JsonSerialisation {
         }
       } else if (cls instanceof ObjectValue) {
         const held = changedDefinitionOf(obj) ? null : obj.metatable;
-        if (held?.value?.get("__index") === cls && this.saysIndexAlone(held)) continue;
+        if (held?.value?.get("__index") === cls && (!this._loadSessionSaysMetatables || this.saysIndexAlone(held))) continue;
         const mt = new Map<string, AbstractValue>();
         mt.set("__index", cls);
         obj.metatable = new ObjectValue(mt);
@@ -1060,7 +1064,9 @@ export class JsonSerialisation {
           const target = anchored.restore
             ? (table.value as Map<string, AbstractValue>)
             : new Map<string, AbstractValue>();
+          const marks = anchored.restore ? definitionMarksOf(table, objContent) : [];
           if (anchored.restore && (!isDefine || obj["changed"] !== undefined)) target.clear();
+          for (const [key, mark] of marks) target.set(key, mark);
           for (const key in objContent) {
             if (!Object.prototype.hasOwnProperty.call(objContent, key))
               continue;

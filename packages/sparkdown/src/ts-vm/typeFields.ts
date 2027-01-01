@@ -10,6 +10,12 @@ const CHANGES_MARKER = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
+const DEFINITION_MARKS = [DEFINE_MARKER, DEFINE_PARENT_MARKER, UNDECLARED, DISPLACED_FIELDS, RESTATED_FIELDS];
+
+export const definitionMarksOf = (metatable: ObjectValue, content: object): [string, AbstractValue][] =>
+  [...(metatable.value as Entries)].filter(
+    ([key]) => DEFINITION_MARKS.includes(key) && !Object.prototype.hasOwnProperty.call(content, DEFINE_MARKER),
+  );
 
 export const metaEntry = (table: ObjectValue, key: string): AbstractValue | undefined =>
   (table.metatable?.value as Entries | null | undefined)?.get(key);

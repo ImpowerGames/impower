@@ -7,7 +7,7 @@ import { CORPUS_HOST } from "../corpus/CasePlayer";
 import { CaseProgram } from "../corpus/CaseProgram";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { replayCase } from "../corpus/replayCase";
-import { expectShownAsBefore, SAVED_DEFINITIONS } from "../vm/savedDefinitions";
+import { expectFullerMetatablesKept, expectShownAsBefore, SAVED_DEFINITIONS } from "../vm/savedDefinitions";
 import { createVmUnderTest } from "../vmUnderTest";
 import { buildFolder, LISTED, loadRustVm, packedProgram, SKIPPED, surfaceOf, WASM_DIR } from "./rustVmUnderTest";
 
@@ -502,6 +502,11 @@ describe.skipIf(!WASM_DIR)(
           expectShownAsBefore(saved, writes, loads);
         }
       }
+    });
+
+    test("a save that says nothing of a fuller metatable leaves it to an instance that has one, in both VMs", () => {
+      expectFullerMetatablesKept(createVmUnderTest, createRustVm);
+      expectFullerMetatablesKept(createRustVm, createVmUnderTest);
     });
 
     test("a save of the Rust VM names the same format and engine as one of the TypeScript VM", () => {

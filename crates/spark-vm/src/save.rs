@@ -49,6 +49,12 @@ const WRITTEN_BY: &str = "vm";
 /// What that member holds.
 const RUST_VM: &str = "rust";
 
+/// The member of a save that says what is written of metatables. A save without it says nothing of a metatable that leads to a definition and holds more than that.
+const METATABLES: &str = "metatables";
+
+/// What that member holds where every metatable is written that says more than what its table inherits from.
+const ALL_METATABLES: &str = "all";
+
 /// The name of a key that is a string begins with this where the string could be read as another key.
 const STRING_MARK: &[u8] = b"\"";
 

@@ -17,8 +17,8 @@ use super::definitions::{Standing, is_the_programs, standing_of, stored_in, vers
 use super::form::{FormWriter, binding_text, count, text};
 use super::json::Writer;
 use super::{
-    ENGINE, ENGINE_VERSION, FORMAT, RUST_VM, STRING_MARK, WRITTEN_BY, add, gathered, key_text,
-    unspelled,
+    ALL_METATABLES, ENGINE, ENGINE_VERSION, FORMAT, METATABLES, RUST_VM, STRING_MARK, WRITTEN_BY,
+    add, gathered, key_text, unspelled,
 };
 use crate::heap::{
     CellId, Heap, IteratorId, NoMemory, StringId, TableId, TableVersionId, UserdataId, is_same,
@@ -266,6 +266,11 @@ impl<'story> SaveWriter<'story> {
             story.game_version.as_bytes(),
         )?;
         text(&mut self.json, WRITTEN_BY.as_bytes(), RUST_VM.as_bytes())?;
+        text(
+            &mut self.json,
+            METATABLES.as_bytes(),
+            ALL_METATABLES.as_bytes(),
+        )?;
         self.json.name(b"beats")?;
         self.json.open_list()?;
         let mut before = None;
@@ -1718,7 +1723,7 @@ fn mark_of(kind: &str, directive: Option<SurfaceValue>) -> SurfaceValue {
 }
 
 /// Writes story text as the list of its parts.
-fn parts(json: &mut Writer, parts: &[StoryPart]) -> Result<(), NoMemory> {
+pub(super) fn parts(json: &mut Writer, parts: &[StoryPart]) -> Result<(), NoMemory> {
     json.open_list()?;
     for part in parts {
         plain(json, &part.plain())?;

@@ -828,3 +828,34 @@ fn what_the_host_wrote_in_a_block_that_no_definition_leads_to_or_above_it_is_in_
         assert!(!text.contains("4242"), "{text}");
     }
 }
+
+#[test]
+fn a_definition_that_a_save_names_is_no_other_table_that_a_global_holds() {
+    let table = [Code::str("n"), Code::Int(1), Code::MakeTable { pairs: 1 }];
+    let mut packed = Packed::new();
+    packed.declare(declares("t", &table));
+    packed.declare(declares("u", &[Code::Nil]));
+    packed.scene(&[line("one"), line("two")]);
+    let mut vm = vm_with(&packed, with_namespace());
+    run(&mut vm);
+    let text = vm.to_save("").unwrap();
+    let own = held(&vm, "t");
+
+    for said in [
+        r#""defref":"t""#,
+        r#""defref":"t","changed":[]"#,
+        r#""within":["t","n"]"#,
+    ] {
+        let named = alloc::format!(r#""u":{{"objid":900,"obj":{{}},{said}}}"#);
+        assert!(text.contains(r#""u":"nil""#));
+        let text = text.replacen(r#""u":"nil""#, &named, 1);
+        let save = Save::parse(&text).unwrap();
+        let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
+        other.check_save(&save).unwrap();
+        other.load_save(&save).unwrap();
+
+        assert_eq!(table_in(&other, "u").metatable(), None, "{said}");
+        assert_eq!(table_in(&other, "t").entries().count(), 1, "{said}");
+    }
+    assert_eq!(held(&vm, "t"), own);
+}

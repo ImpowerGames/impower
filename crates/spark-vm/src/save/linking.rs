@@ -22,20 +22,20 @@ pub(super) enum Above {
     Block(Vec<u8>, Vec<Value>),
 }
 
-/// The table that a save calls `name`: a kind by its own name, and a definition by that of its kind, a dot and its own. A definition that the kind no longer holds under its name, since a script wrote something else there, is the one that the declarations made.
+/// The table that a save calls `name`: a kind by its own name, and a definition by that of its kind, a dot and its own. A definition that the kind no longer holds under its name, since a script wrote something else there, is the one that the declarations made. No other table is one, whatever global holds it.
 pub(super) fn named(anchors: &Anchors, heap: &Heap, name: &[u8]) -> Option<TableId> {
     let mut names = name.split(|byte| *byte == b'.');
     let kind = names.next()?;
     let table = anchors.global(kind)?.value().as_table()?;
+    let is_named = |table: &TableId| match heap.defined(*table) {
+        Some(own) => full_name(heap, own) == name,
+        None => heap.table(*table).is_some() && anchors.was_defined(*table),
+    };
     let Some(own) = names.next() else {
-        return Some(table);
+        return Some(table).filter(is_named);
     };
     let held = heap.find(own).map(Value::String);
     let held = held.and_then(|key| heap.table(table)?.get(key).as_table());
-    let is_named = |table: &TableId| {
-        let named = heap.defined(*table);
-        named.is_some_and(|own| full_name(heap, own) == name)
-    };
     held.filter(is_named).or_else(|| {
         let path = Vec::from([kind.to_vec(), [b".", own].concat()]);
         let made = anchors.object_at(&path, heap)?.object.value().as_table();
@@ -161,14 +161,21 @@ pub(super) fn put(heap: &mut Heap, table: TableId, mut held: Table, without: Wit
     heap.replace_table(table, held);
 }
 
-/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance that reads from the definition the save says, a definition with the very changes that it says, and a block that stands where it says one, do so already. Where the program does not have the definition, a changed definition reads from nothing, and an instance and a block read from what they read from before, which for a table that the save made is nothing. Returns whether the program has it.
-pub(super) fn link(heap: &mut Heap, anchors: &Anchors, table: TableId, above: &Above) -> bool {
+/// Has `table` read what it does not hold from `above`, once every table of the save holds what the save says. An instance that reads from the definition the save says, a definition with the very changes that it says, and a block that stands where it says one, do so already. Where the program does not have the definition, a changed definition reads from nothing, and an instance and a block read from what they read from before, which for a table that the save made is nothing. Where the save does not say `all_metatables`, one that leads to the definition already stays as it is, since it can hold more than the save says. Returns whether the program has the definition.
+pub(super) fn link(
+    heap: &mut Heap,
+    anchors: &Anchors,
+    table: TableId,
+    above: &Above,
+    all_metatables: bool,
+) -> bool {
     let (Above::Instance(name) | Above::Changed(name, _) | Above::Block(name, _)) = above;
     let from = named(anchors, heap, name);
     let metatable = match (above, from) {
         (Above::Instance(_), Some(definition)) => {
             let reads = heap.index_of(table) == Some(definition);
-            if !reads || heap.changed(table).is_some() || !says_index_alone(heap, table) {
+            let says_more = all_metatables && !says_index_alone(heap, table);
+            if !reads || heap.changed(table).is_some() || says_more {
                 derive(heap, table, definition);
             }
             return true;

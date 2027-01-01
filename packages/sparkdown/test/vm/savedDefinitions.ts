@@ -321,6 +321,238 @@ export const SAVED_DEFINITIONS: readonly { readonly what: string; readonly beats
       'end',
     ],
   },
+  {
+    what: "a metatable that a script wrote to where it is",
+    beats: 2,
+    script: [
+      'define weapon { power = 1, store worn = 3 }',
+      'store made = new weapon()',
+      'scene start',
+      '  One.',
+      '  & getmetatable(made).tag = 6',
+      '  Two.',
+      '  P {made.worn} {made.power} {getmetatable(made).tag}.',
+      'end',
+    ],
+  },
+  {
+    what: "an instance whose metatable a script pointed at another definition where it is",
+    beats: 2,
+    script: [
+      'define weapon { power = 1 }',
+      'define weapon.axe { power = 4 }',
+      'define weapon.sword { power = 9 }',
+      'store made = new weapon.axe()',
+      'scene start',
+      '  One.',
+      '  & getmetatable(made).__index = weapon.sword',
+      '  Two.',
+      '  P {made.power}.',
+      'end',
+    ],
+  },
+  {
+    what: "a metatable that a script froze",
+    beats: 2,
+    script: [
+      'define weapon { power = 1 }',
+      'store made = new weapon()',
+      'scene start',
+      '  One.',
+      '  & table.freeze(getmetatable(made))',
+      '  Two.',
+      '  P {table.isfrozen(getmetatable(made))} {made.power}.',
+      'end',
+    ],
+  },
+  {
+    what: "the metatable of an instance made in a scene, written to in a later beat",
+    beats: 3,
+    script: [
+      'define weapon { power = 1, store worn = 3 }',
+      'store made = nil',
+      'scene start',
+      '  One.',
+      '  & made = new weapon()',
+      '  Two.',
+      '  & getmetatable(made).tag = 6',
+      '  Three.',
+      '  P {made.worn} {made.power} {getmetatable(made).tag}.',
+      '  & getmetatable(made).tag = nil',
+      '  P {getmetatable(made).tag}.',
+      'end',
+    ],
+  },
+  {
+    what: "an instance that the declarations gave a fuller metatable",
+    beats: 1,
+    script: [
+      'define weapon { power = 1, store worn = 3 }',
+      'store made = setmetatable({}, { __index = weapon, tag = 6 })',
+      'store other = new weapon()',
+      'store meta = getmetatable(other)',
+      'scene start',
+      '  One.',
+      '  P {made.power} {getmetatable(made).tag} {meta == getmetatable(other)}.',
+      '  & setmetatable(made, { __index = weapon })',
+      '  Two.',
+      '  Q {made.power} {getmetatable(made).tag}.',
+      'end',
+    ],
+  },
+  {
+    what: "an instance that a script gave a plainer metatable than the declarations did",
+    beats: 2,
+    script: [
+      'define weapon { power = 1, store worn = 3 }',
+      'store made = setmetatable({}, { __index = weapon, tag = 6 })',
+      'scene start',
+      '  One.',
+      '  & setmetatable(made, { __index = weapon })',
+      '  Two.',
+      '  Q {made.power} {getmetatable(made).tag}.',
+      'end',
+    ],
+  },
+  {
+    what: "metatables that the declarations froze, gave a metatable and put in a store",
+    beats: 1,
+    script: [
+      'define weapon { power = 1, store worn = 3 }',
+      'function frozen()',
+      '  local t = setmetatable({}, { __index = weapon })',
+      '  table.freeze(getmetatable(t))',
+      '  return t',
+      'end',
+      'function deep()',
+      '  local t = setmetatable({}, { __index = weapon })',
+      '  setmetatable(getmetatable(t), { __index = { extra = 77 } })',
+      '  return t',
+      'end',
+      'store ice = frozen()',
+      'store far = deep()',
+      'store made = new weapon()',
+      'store meta = getmetatable(made)',
+      'scene start',
+      '  One.',
+      '  & meta.tag = 5',
+      '  & made.worn = 2',
+      '  P {table.isfrozen(getmetatable(ice))} {getmetatable(far).extra} {meta == getmetatable(made)} {getmetatable(made).tag} {made.worn}.',
+      '  R {table.isfrozen(getmetatable(ice))} {getmetatable(far).extra} {meta == getmetatable(made)} {getmetatable(made).tag} {made.worn}.',
+      'end',
+    ],
+  },
+  {
+    what: "instances before a script took the metatables of their definitions away",
+    beats: 2,
+    script: [
+      'define weapon { power = 1 }',
+      'define weapon.axe { power = 4 }',
+      'store made = nil',
+      'store other = nil',
+      'scene start',
+      '  One.',
+      '  & made = new weapon()',
+      '  & other = new weapon.axe()',
+      '  Two.',
+      '  P {made.power} {other.power}.',
+      '  & setmetatable(weapon.axe, nil)',
+      '  & setmetatable(weapon, nil)',
+      '  Q {made.power} {other.power}.',
+      'end',
+    ],
+  },
+  {
+    what: "the stored fields of a definition that is a constant's value",
+    beats: 2,
+    script: [
+      'define item { store count = 0 }',
+      'define item.axe { count = 1 }',
+      'function make() return item.axe end',
+      'const fav = make()',
+      'scene start',
+      '  One.',
+      '  & item.axe.count = 5',
+      '  Two.',
+      '  C {item.axe.count} {fav.count} {fav == item.axe}.',
+      '  & item.axe.count = 6',
+      '  C {fav.count}.',
+      'end',
+    ],
+  },
+  {
+    what: "the stored fields of a kind that is a constant's value",
+    beats: 2,
+    script: [
+      'define item { store count = 0 }',
+      'define item.axe { count = 1 }',
+      'function make() return item end',
+      'const items = make()',
+      'scene start',
+      '  One.',
+      '  & item.axe.count = 5',
+      '  & item.count = 8',
+      '  Two.',
+      '  C {item.count} {item.axe.count} {items.count}.',
+      'end',
+    ],
+  },
+  {
+    what: "the stored fields of a definition that the metatable of a constant alone holds",
+    beats: 2,
+    script: [
+      'define item { store count = 0 }',
+      'define item.axe { count = 1 }',
+      'function make()',
+      '  local u = newproxy(true)',
+      '  getmetatable(u).weapon = item.axe',
+      '  return u',
+      'end',
+      'const u = make()',
+      'store held = nil',
+      'scene start',
+      '  One.',
+      '  & held = u',
+      '  & getmetatable(u).weapon.count = 7',
+      '  & item.axe = nil',
+      '  & _G["$item_axe"] = nil',
+      '  Two.',
+      '  C {getmetatable(u).weapon.count}.',
+      'end',
+    ],
+  },
+  {
+    what: "the metatable of a definition that a store holds",
+    beats: 2,
+    script: [
+      'define weapon { power = 1 }',
+      'define weapon.axe { }',
+      'define weapon.bow { power = 7 }',
+      'store m = getmetatable(weapon.axe)',
+      'scene start',
+      '  One.',
+      '  & m.tag = 5',
+      '  Two.',
+      '  T {m.tag} {m == getmetatable(weapon.axe)} {getmetatable(weapon.axe).tag} {weapon.axe.power} {weapon.axe["$name"]}.',
+      'end',
+    ],
+  },
+  {
+    what: "a definition whose metatable a store holds and a script pointed at another",
+    beats: 2,
+    script: [
+      'define weapon { power = 1 }',
+      'define weapon.axe { }',
+      'define weapon.bow { power = 7 }',
+      'store m = getmetatable(weapon.axe)',
+      'scene start',
+      '  One.',
+      '  & m.__index = weapon.bow',
+      '  Two.',
+      '  T {m == getmetatable(weapon.axe)} {weapon.axe.power} {weapon.axe["$name"]}.',
+      'end',
+    ],
+  },
 ];
 
 const MOST_BEATS = 12;
@@ -366,4 +598,49 @@ export const expectShownAsBefore = (
       expect({ played, left: shown(other, left.length) }).toEqual({ played, left });
     }
   }
+};
+
+const FULLER_METATABLES = [
+  "define weapon { power = 1, store worn = 3 }",
+  "store made = setmetatable({}, { __index = weapon, tag = 6 })",
+  "store plain = new weapon()",
+  "store meta = getmetatable(plain)",
+  "scene start",
+  "  One.",
+  "  & meta.tag = 5",
+  "  & made.worn = 8",
+  "  Two.",
+  "  P {made.worn} {made.power} {getmetatable(made).tag} {meta == getmetatable(plain)} {getmetatable(plain).tag}.",
+  "end",
+  "",
+].join("\n");
+
+/** Writes a save as one that says nothing of a metatable which leads to a definition and holds more, loads it, and holds what the story shows to what it showed without. */
+export const expectFullerMetatablesKept = (writes: CreateVm, loads: CreateVm): void => {
+  const program = new CaseProgram(new Map([[MAIN_FILE, FULLER_METATABLES]])).whole;
+  const vmOf = (create: CreateVm): Vm => {
+    const made = create(program, CORPUS_HOST);
+    if (!made.ok) {
+      throw new Error(made.failure.message);
+    }
+    return made.vm;
+  };
+  const vm = vmOf(writes);
+  shown(vm, 2);
+  const saved = vm.toSaveAt(vm.captureBeat("keyframe"), "", "beat");
+  if (!saved.ok) {
+    throw new Error(saved.failure.kind);
+  }
+  const { metatables, ...save } = JSON.parse(saved.save);
+  expect(metatables).toBe("all");
+  const globals = save.beats[0].variablesState;
+  expect(globals.meta).toMatchObject({ objref: globals.plain.mt.objid });
+  globals.meta = globals.plain.mt;
+  for (const name of ["made", "plain"]) {
+    const { objid, anchor, obj } = globals[name];
+    globals[name] = { objid, anchor, obj: { worn: obj.worn }, defref: "weapon" };
+  }
+  const other = vmOf(loads);
+  expect(other.loadSave(JSON.stringify(save))).toMatchObject({ ok: true, report: { exact: true, warnings: [] } });
+  expect(shownBy(other)).toBe(shownBy(vm));
 };

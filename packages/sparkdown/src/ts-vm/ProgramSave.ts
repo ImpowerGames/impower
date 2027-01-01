@@ -67,6 +67,8 @@ export const SAVE_FORMAT = 3;
 
 export const PROGRAM_ENGINE_VERSION = "2";
 
+const ALL_METATABLES = "all";
+
 export const BEAT_WAITED = 1;
 export const BEAT_REWIND_FLOOR = 2;
 export const BEAT_DECISIONS_FIXED = 4;
@@ -1484,6 +1486,16 @@ class SaveWriter implements StateCodec {
     return `${value.constructor.name}:${scratch.toString()}`;
   }
 
+  protected metatableSignature(metatable: ObjectValue): readonly (string | number | boolean)[] {
+    return [
+      this.identity(metatable),
+      metatable.isFrozen,
+      metatable.metatable !== null,
+      metatable.value?.size ?? 0,
+      this.valueSignature(metatable.value?.get("__index")),
+    ];
+  }
+
   protected tableSignature(table: ObjectValue): string {
     const map = table.value as (Map<string, any> & { __luauCapacity?: number; __luauBoundary?: number }) | null;
     const entries: [string, string][] = [];
@@ -1492,7 +1504,7 @@ class SaveWriter implements StateCodec {
       entries.push([key, this.valueSignature(value)]);
     }
     return JSON.stringify([
-      table.metatable ? this.identity(table.metatable) : -1,
+      table.metatable ? this.metatableSignature(table.metatable) : -1,
       table.isFrozen,
       map?.__luauCapacity ?? null,
       map?.__luauBoundary ?? null,
@@ -1523,6 +1535,7 @@ class SaveWriter implements StateCodec {
     writer.WriteIntProperty("format", SAVE_FORMAT);
     writer.WriteProperty("engineVersion", PROGRAM_ENGINE_VERSION);
     writer.WriteProperty("gameVersion", this._gameVersion);
+    writer.WriteProperty("metatables", ALL_METATABLES);
     let globals = new Map<string, string>();
     let tables = new Map<number, string>();
     let cells = new Map<number, string>();
@@ -1989,7 +2002,7 @@ class SaveReader {
       return this._symbolValue(symbol);
     });
     const beats = this.beats;
-    JsonSerialisation.SetLoadSessionBeats(beats.slice(0, index + 1));
+    JsonSerialisation.SetLoadSessionBeats(beats.slice(0, index + 1), this._save["metatables"] === ALL_METATABLES);
     for (let j = 0; j <= index; j += 1) {
       const beat = beats[j]!;
       const plan = plans[j] ?? this.planBeat(beat);
