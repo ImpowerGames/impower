@@ -63,6 +63,16 @@ const withSources = (
   return { ...kept, key: keysOf(kept).sort().join(",") };
 };
 
+export const withoutPins = (
+  pinned: PinnedOptions,
+  keys: ReadonlySet<string>,
+): PinnedOptions =>
+  withSources(pinned, (source) =>
+    [...pinned.offers.get(source)!].some(
+      (offer) => !keys.has(pinnedOfferKey(source, offer)),
+    ),
+  );
+
 const placePins = (
   root: ProgramRoot,
   from: string,

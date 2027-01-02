@@ -6,7 +6,7 @@ import {
   PinnedRoutes,
   type RouteAhead,
 } from "./pinnedRoutes";
-import { pinsOnTheWay } from "./pinsOnTheWay";
+import { pinsOnTheWay, withoutPins } from "./pinsOnTheWay";
 import type { FaithfulBudget } from "./routeCandidates";
 import {
   NO_PINS,
@@ -111,17 +111,27 @@ export interface PinnedRouteSearch {
 export const pinnedNodes = (usualNodes: number): number =>
   Math.max(faithfulBudget.pinNodes, faithfulBudget.pinShare * usualNodes);
 
+interface FoundRoute {
+  readonly route: RouteAhead | undefined;
+  readonly refused: ReadonlySet<string>;
+}
+
+const findRoute = (start: StoryNode, edgesOf: EdgesOf): FoundRoute => {
+  const routes = new PinnedRoutes(edgesOf);
+  return { route: routes.from(start), refused: routes.refused };
+};
+
 const bestRoute = (
   graph: StoryGraph,
   start: StoryNode,
   edgesOf: EdgesOf,
-): RouteAhead | undefined => {
-  const route = new PinnedRoutes(edgesOf).from(start);
+): FoundRoute => {
+  const found = findRoute(start, edgesOf);
   if (!graph.isCut || graph.isFrozen) {
-    return route;
+    return found;
   }
   graph.freeze();
-  return new PinnedRoutes(edgesOf).from(start);
+  return findRoute(start, edgesOf);
 };
 
 const betterOf = (
@@ -168,7 +178,7 @@ export const followPins = (
   if (!landing) {
     return null;
   }
-  const direct = bestRoute(graph, landing.node, pinnedEdgeOnly);
+  const { route: direct } = bestRoute(graph, landing.node, pinnedEdgeOnly);
   const fewestStrays = pins.pinned.gates.size === 0 ? fewestForced : 0;
   if (
     direct &&
@@ -179,9 +189,10 @@ export const followPins = (
   }
   const full = bestRoute(graph, landing.node, everyEdge);
   const { isCut } = graph;
-  const route = isCut ? betterOf(full, direct) : full;
-  const meetsPin = firstPinMet(usual, pins.pinned) >= 0;
-  if (!route || (!route.followed && (isCut || !meetsPin))) {
+  const route = isCut ? betterOf(full.route, direct) : full.route;
+  const followable = withoutPins(pins.pinned, full.refused);
+  const passesPin = !isCut && firstPinMet(usual, followable) >= 0;
+  if (!route || (!route.followed && !passesPin)) {
     return null;
   }
   const plan = writePlan(usual, menus, landing.entry, route);

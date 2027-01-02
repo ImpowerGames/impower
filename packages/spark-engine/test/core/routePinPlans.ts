@@ -54,6 +54,7 @@ export const planners = [
 ] as const;
 
 interface Planned {
+  readonly decisions: PreviewRoute["decisions"];
   readonly route: readonly string[];
   readonly steps: number;
   readonly fallback: boolean;
@@ -89,6 +90,7 @@ export const planned = (
   };
   const route: PreviewRoute = game.previewRouteOf(game.plannedRoute, source);
   return {
+    decisions: route.decisions,
     route: route.decisions.map(({ kind, text }) => `${kind} ${text.trim()}`),
     steps: lastSearchStats.stepsUsed,
     fallback: game.plannedRoute.fallback === true,

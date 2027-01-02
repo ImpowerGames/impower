@@ -422,6 +422,7 @@ const buildRunResult = (
   hitTarget: boolean,
   terminal: boolean,
 ): RunResult => {
+  const clipped = ctx.work >= faithfulBudget.steps;
   if (!hitTarget) {
     return {
       hitTarget,
@@ -431,6 +432,7 @@ const buildRunResult = (
       conditions: [],
       choices: [],
       terminal,
+      clipped,
     };
   }
   const all = markOf(ctx);
@@ -446,6 +448,7 @@ const buildRunResult = (
     ),
     choices: flattenTrail(ctx.node.choices),
     terminal,
+    clipped,
   };
 };
 

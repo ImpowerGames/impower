@@ -189,6 +189,7 @@ export interface RunResult {
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
   terminal: boolean;
+  clipped: boolean;
 }
 
 export type SearchCutReason = "max-steps" | "max-nodes" | "timeout";

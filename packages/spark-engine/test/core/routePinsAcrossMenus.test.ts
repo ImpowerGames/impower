@@ -601,6 +601,88 @@ describe.each(planners)("%s", (_, budget) => {
     ]);
   }, 120_000);
 
+  test.each([
+    ["alone", [], ["[Dead.]"], ["auto First.", "auto Go one."]],
+    [
+      "beside one it can follow",
+      ["  choose", "    + [Stay.]", "    + [Hen.]", "  end"],
+      ["[Dead.]", "[Hen.]"],
+      ["auto First.", "auto Go one.", "pinned Hen."],
+    ],
+  ] as const)(
+    "keeps to the menu of a pin it cannot follow: %s",
+    (_, later, pins, route) => {
+      const lines = scene(
+        "  choose",
+        "    + [First.]",
+        "      choose",
+        "        * [Dead.]",
+        "          done",
+        "        + [Go one.]",
+        "      end",
+        "    + [Second.]",
+        "      choose",
+        "        + [Go two.]",
+        "      end",
+        "  end",
+        ...later,
+        "  Target.",
+      );
+      expect(routeOf(lines, "Target.", pins)).toEqual(route);
+    },
+    120_000,
+  );
+
+  test.each([
+    ["in the first menu", (menu: readonly string[]) => menu],
+    [
+      "after an earlier menu",
+      (menu: readonly string[]) => [
+        "  choose",
+        "    * [First.]",
+        ...menu.map((line) => `    ${line}`),
+        "  end",
+      ],
+    ],
+  ])(
+    "leaves a loop the pinned option clips at its last pass, %s",
+    (_, place) => {
+      const lines = [
+        "store clues = 0",
+        "store noise = 0",
+        ...scene(
+          ...place([
+            "  choose",
+            "    * [Other.]",
+            "      -> goal",
+            "    * [Horse.]",
+            "      for i = 1, 40000 do",
+            "        clues += 1",
+            "      end",
+            "      for k = 1, 40000 do",
+            "        noise += 1",
+            "      end",
+            "      -> goal",
+            "  end",
+          ]),
+          "  label goal",
+          "  Target.",
+        ),
+      ];
+      const { decisions } = planned(lines, "Target.", ["[Horse.]"], budget);
+      expect(
+        decisions
+          .filter(({ text }) => text.trim() !== "First.")
+          .map(({ kind, passes }) => [kind, (passes ?? 0) > 1_000]),
+      ).toEqual([
+        ["pinned", false],
+        ["clipped", true],
+        ["clipped", true],
+      ]);
+    },
+    120_000,
+  );
+
   test("takes the first-listed pin where the second leads to a third", () => {
     const lines = scene(
       "  choose",

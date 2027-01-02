@@ -13,7 +13,6 @@ export interface RouteAhead {
   readonly strays: number;
   readonly playedLeft: number;
   readonly menus: number;
-  readonly pinsLeft: number;
   readonly edge: StoryEdge | null;
   readonly entry: RouteTrails | null;
   readonly next: RouteAhead | null;
@@ -26,7 +25,6 @@ const arrivedAt = (node: StoryNode): RouteAhead => ({
   strays: node.owed,
   playedLeft: 0,
   menus: 0,
-  pinsLeft: 0,
   edge: null,
   entry: null,
   next: null,
@@ -44,7 +42,6 @@ const extend = (
   strays: next.strays + edge.strays,
   playedLeft: next.playedLeft + edge.playedLeft,
   menus: next.menus + (edge.choice ? 1 : 0),
-  pinsLeft: next.pinsLeft + edge.pinsLeft,
   edge,
   entry,
   next,
@@ -55,7 +52,6 @@ export const compareAhead = (a: RouteAhead, b: RouteAhead): number =>
   a.forced - b.forced ||
   a.playedLeft - b.playedLeft ||
   a.menus - b.menus ||
-  a.pinsLeft - b.pinsLeft ||
   (a.edge?.rank ?? 0) - (b.edge?.rank ?? 0);
 
 const passes = (
@@ -112,6 +108,8 @@ const firstReachedPin = (
   edges.find((edge) => edge.pin !== undefined && reachesAfter(edge, costs));
 
 export class PinnedRoutes {
+  readonly refused = new Set<string>();
+
   protected readonly _costs: StrayCosts;
 
   protected readonly _open = new Map<StoryNode, readonly StoryEdge[]>();
@@ -172,14 +170,24 @@ export class PinnedRoutes {
       const pinned = firstReachedPin(all, this._costs);
       edges = pinned
         ? [pinned]
-        : all.filter((edge) =>
-            edge.opens.length > 0
-              ? reachesAfter(edge, this._costs)
-              : this._costs.isCheapest(node, edge),
-          );
+        : all.filter((edge) => this.isOpen(node, edge));
       this._open.set(node, edges);
     }
     return edges;
+  }
+
+  protected isOpen(node: StoryNode, edge: StoryEdge): boolean {
+    if (edge.pin !== undefined) {
+      this.refused.add(edge.pin);
+    }
+    if (edge.opens.length === 0) {
+      return this._costs.isCheapest(node, edge);
+    }
+    const isReached = reachesAfter(edge, this._costs);
+    if (!isReached) {
+      edge.opens.forEach((pin) => this.refused.add(pin));
+    }
+    return isReached;
   }
 
   protected improve(node: StoryNode): boolean {
