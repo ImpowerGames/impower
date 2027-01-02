@@ -10,6 +10,7 @@ export interface StreamEntry {
   shown?: Record<string, number>;
   carried?: true;
   from?: string;
+  left?: readonly string[];
 }
 
 export interface StreamRestart {
@@ -25,6 +26,7 @@ export interface StreamState {
   next?: number;
   reserved?: number;
   cleared?: number;
+  emptied?: Readonly<Record<string, number>>;
   restart?: StreamRestart;
   key?: string;
   beat?: number;
@@ -35,6 +37,10 @@ export interface StreamState {
   stack?: "top" | "bottom";
   styles?: Record<number, SavedEntryValues>;
   attributes?: Record<number, SavedEntryValues>;
+}
+
+export interface DrawnStream extends StreamState {
+  emptiedHere?: number;
 }
 
 export interface StreamAheadLine {
