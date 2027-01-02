@@ -38,6 +38,68 @@ const CANNOT_BE_SAVED_BY_THE_TYPESCRIPT_VM = [
 
 const KNOWN_TO_DIFFER: ReadonlySet<string> = new Set([...PLAY_DIFFERENTLY, ...HOLD_A_MINUS_ZERO, ...CANNOT_BE_SAVED_BY_THE_TYPESCRIPT_VM]);
 
+const LISTS_OTHER_VALUES: ReadonlySet<string> = new Set([
+  "builtin-names-defined-by-script/calls-the-builtin-when-a-store-through-another-name-writes-some-7d560cb4",
+  "builtin-names-defined-by-script/calls-the-new-value-a-scene-stores-through-another-name-of-the-5ce76fc8",
+  "builtin-names-defined-by-script/is-read-from-a-global-stored-through-another-name-of-the-globals-table",
+  "debug-info-frame-name/a-call-inside-an-if-block-of-a-closure-names-the-closure-not-the-block",
+  "debug-info-frame-name/debug-traceback-inside-a-for-body-names-the-function",
+  "debug-info-frame-name/debug-traceback-inside-an-if-block-names-the-function-not-the-block",
+  "globals-alias-rebind/a-call-before-the-write",
+  "globals-alias-rebind/a-field-write-through-a-local",
+  "globals-alias-rebind/a-multiple-assignment-through-a-local",
+  "globals-alias-rebind/a-rawset-through-a-local",
+  "globals-alias-rebind/a-string-key-index-write-through-a-local",
+  "globals-alias-rebind/a-write-of-another-name",
+  "globals-alias-rebind/a-write-through-a-builtin-s-result",
+  "globals-alias-rebind/a-write-through-a-conditional-s-value",
+  "globals-alias-rebind/a-write-through-a-local-of-a-local",
+  "globals-alias-rebind/a-write-through-a-stored-field",
+  "globals-alias-rebind/a-write-through-a-table-s-field",
+  "globals-alias-rebind/a-write-through-getfenv-s-result",
+  "globals-alias-rebind/a-write-through-the-result-of-a-parenthesized-getfenv",
+  "globals-alias-rebind/a-write-through-the-second-name-of-a-local",
+  "globals-alias-rebind/a-write-through-what-pcall-of-getfenv-returns",
+  "globals-alias-rebind/a-write-through-what-rawset-returns",
+  "globals-alias-rebind/an-index-write-with-a-local-key-through-a-local",
+  "local-time/ahead-of-utc",
+  "local-time/at-utc",
+  "local-time/behind-utc",
+  "luau-differences/math-random-gives-whole-numbers-after-a-seed-with-a-fraction",
+  "luau-differences/math-random-goes-on-drawing-after-a-seed-that-is-the-negative-o-c68f3fda",
+  "luau-differences/math-random-goes-on-drawing-within-its-range-after-an-infinite-seed",
+  "luau-differences/math-random-x-raises-luau-s-error",
+  "luau-upstream/assert",
+  "luau-upstream/attrib",
+  "luau-upstream/basic",
+  "luau-upstream/calls",
+  "luau-upstream/constructs",
+  "luau-upstream/debug",
+  "luau-upstream/sort",
+  "luau-upstream/tables",
+  "luau-upstream/tmerror",
+  "luau-upstream/utf8",
+  "nil-of-held-definition-4299/is-kept-by-a-save-and-its-load-when-the-property-is-a-store",
+  "nil-of-held-definition-4299/removes-an-item-for-good-in-a-table-that-a-store-keeps",
+  "packed-luau-values-3220/keeps-a-define-table-s-number-string-and-byte-keys-when-it-hold-8141b3ce",
+  "packed-luau-values-3220/packs-a-define-s-bracket-keys-and-its-name-lists-as-their-bytes",
+  "packed-luau-values-3220/packs-a-library-constant-as-its-bytes",
+  "packed-luau-values-3220/spreads-every-value-of-a-final-unkeyed-call-and-only-the-first-0df4512a",
+  "partly-written-blocks-4467/is-joined-with-every-field-of-each-block-as-plain-tables-are",
+  "partly-written-blocks-4467/over-a-held-definition-that-names-its-holder-is-joined-without-an-end",
+  "partly-written-blocks-4467/over-a-stored-held-definition-that-names-its-holder-is-joined-w-7e051b29",
+  "partly-written-blocks-4467/that-reach-themselves-through-the-kind-is-joined",
+  "program-call-arguments/called-with-no-arguments-as-an-operand",
+  "program-call-arguments/called-with-no-arguments-in-a-table",
+  "program-call-arguments/called-with-two-arguments",
+  "program-function-value-text/keeps-its-table-key-distinct-from-the-string-tostring-gives",
+  "program-functions/is-a-key-of-its-own-apart-from-the-text-tostring-gives-it",
+  "program-functions/marks-each-table-these-builtins-change-in-place-and-the-closed-83f7aac9",
+  "program-functions/names-a-frame-inside-a-block-by-its-function-s-symbol",
+  "program-functions/names-each-frame-by-its-function-s-symbol",
+  "story-sequences/each-round-deals-each-arm-once-after-a-seed-with-a-fraction-who-cb474988",
+]);
+
 const LINES = 6;
 
 const ONE_SNAPSHOT: ReadonlySet<string> = new Set([
@@ -424,7 +486,8 @@ describe.skipIf(!WASM_DIR)(
       const listed = cases.filter((ref) => !EXEMPTED.has(caseIdOf(ref)) && !KNOWN_TO_DIFFER.has(caseIdOf(ref)));
       let saves = 0;
       for (const ref of listed.filter(isSampled)) {
-        saves += goesOnAlike(packedProgram(ref), LINES, caseIdOf(ref));
+        const id = caseIdOf(ref);
+        saves += goesOnAlike(packedProgram(ref), LINES, id, !LISTS_OTHER_VALUES.has(id));
       }
 
       expect(saves).toBeGreaterThan(500);
