@@ -1,0 +1,7 @@
+an-unfinished-local-in-a-function-leaves-its-caller-s-values-alone
+local-y-declares-the-local-nil-and-saves
+the-statements-after-it-still-run-and-assign
+x-reports-one-error-leaves-the-store-as-it-was-and-saves-24181874
+x-reports-one-error-leaves-the-store-as-it-was-and-saves-3e59d179
+x-reports-one-error-leaves-the-store-as-it-was-and-saves-eac1564d
+x-reports-one-error-leaves-the-store-as-it-was-and-saves-f2cb052c

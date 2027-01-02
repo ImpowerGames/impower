@@ -9,7 +9,7 @@ const FROM = "data-stream-from";
 
 const ORIGIN = "data-stream-origin";
 
-const source = (props: string, lines: string, styles = "") => `define character.MIA {
+const source = (props: string, lines: string, parts = "") => `define character.MIA {
   name = "MIA"
 }
 
@@ -42,9 +42,8 @@ define style.phone {
     (@initial) { opacity = 0, translate = "0 12px" }
     (@hide) { opacity = 0, transition_duration = "0.22s" }
   }
+${parts}
 }
-
-${styles}
 
 scene start
   [[open phone]]
@@ -247,9 +246,7 @@ MIA: later
   });
 });
 
-const PHONE_HIDE = `define style.phone {
-  (@hide) { opacity = 0 }
-}`;
+const PHONE_HIDE = "  (@hide) { opacity = 0 }";
 
 const presenceOf = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
   h.heldPresence().filter((message: any) =>
@@ -285,8 +282,6 @@ define image.PLAIN {
   src = "https://example.com/plain.svg"
 }
 
-define style.phone { (>> emblem) { image = "PLAIN" } }
-
 ${source(
   "#replace=run",
   `
@@ -295,6 +290,7 @@ MIA [receive]: one
 SAM [send]: reply >
 [[close phone]] [[open phone]] MIA [receive]: later
 `,
+  '  (>> emblem) { image = "PLAIN" }',
 ).replace("  handset {", "  emblem { image }\n  handset {")}`;
     const h = await startHeld(script, "reply");
     const held = () => JSON.stringify(ui(h)._state.styleImage ?? {});

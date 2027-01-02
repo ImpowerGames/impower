@@ -3,6 +3,8 @@ import type {
   RouteOverride,
   RouteStep,
 } from "@impower/sparkdown/src/route";
+import type { SnapshotId } from "@impower/sparkdown/src/vm";
+import type { KeptCheckpoints } from "../classes/KeptCheckpoints";
 
 export interface KeptRoute {
   readonly steps: readonly RouteStep[];
@@ -33,35 +35,40 @@ export const followsKeptRoute = (
   );
 };
 
-export const findKeptStep = (
-  kept: { from: number; length: number; route: KeptRoute },
+export const findKeptStep = <Mark>(
+  runs: readonly KeptCheckpoints<Mark, KeptRoute>[],
   route: KeptRoute,
   deeperThan: number,
-  checkpoints: {
-    takenAt(checkpoint: number): number;
-    canResume(checkpoint: number): boolean;
+  checks: {
+    takenAt(mark: Mark | undefined): number;
+    canResume(snapshot: SnapshotId): boolean;
   },
-): number | undefined => {
-  const { steps } = kept.route;
-  const end = kept.from + kept.length;
-  const last = Math.min(steps.length, route.steps.length) - 1;
-  for (let at = last; at > deeperThan; at -= 1) {
-    const { checkpoint, decision } = steps[at]!;
-    if (checkpoint == null || checkpoint >= end) {
-      continue;
-    }
-    if (checkpoint < kept.from) {
-      return undefined;
-    }
-    const taken = Math.max(decision + 1, checkpoints.takenAt(checkpoint));
-    if (
-      followsKeptRoute(kept.route, route, at, taken) &&
-      checkpoints.canResume(checkpoint)
-    ) {
-      return at;
+): { kept: KeptCheckpoints<Mark, KeptRoute>; at: number } | undefined => {
+  let found: { kept: KeptCheckpoints<Mark, KeptRoute>; at: number } | undefined;
+  for (const kept of runs) {
+    const { steps } = kept.route;
+    const last = Math.min(steps.length, route.steps.length) - 1;
+    for (let at = last; at > (found?.at ?? deeperThan); at -= 1) {
+      const { checkpoint, decision } = steps[at]!;
+      const snapshot =
+        checkpoint == null ? undefined : kept.snapshotOf(checkpoint);
+      if (checkpoint == null || snapshot === undefined) {
+        continue;
+      }
+      const taken = Math.max(
+        decision + 1,
+        checks.takenAt(kept.markOf(checkpoint)),
+      );
+      if (
+        followsKeptRoute(kept.route, route, at, taken) &&
+        checks.canResume(snapshot)
+      ) {
+        found = { kept, at };
+        break;
+      }
     }
   }
-  return undefined;
+  return found;
 };
 
 export const sameChunksSince = (

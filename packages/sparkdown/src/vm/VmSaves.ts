@@ -36,11 +36,14 @@ export type SaveFailure =
       readonly message: string;
     };
 
-export type SaveWriteFailure = { readonly kind: "noBeatStart" };
+export type SaveWriteFailure =
+  | { readonly kind: "noBeatStart" }
+  | { readonly kind: "outOfMemory" };
 
 export type SaveAtFailure =
   | { readonly kind: "staleSnapshot" }
-  | { readonly kind: "unrestorable" };
+  | { readonly kind: "unrestorable" }
+  | { readonly kind: "outOfMemory" };
 
 export type SaveHistory = "beat" | "history" | "reached";
 

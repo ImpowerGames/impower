@@ -1,8 +1,10 @@
 import { describe, expect, test, vi } from "vitest";
 vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }));
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { report } from "@impower/sparkdown/src/compiler/diagnostics";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import type { File } from "@impower/sparkdown/src/compiler/types";
+import bakeDiagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 import { changeLookName } from "@impower/sparkdown/src/morph/diagnostics";
 import type { MorphRef } from "@impower/sparkdown/src/morph/types";
 import { ImageVocabularyCache, imageFileForCompiler } from "@impower/sparkdown/src/workspace/utils/prepareImageFile";
@@ -22,7 +24,7 @@ const shows = (image: string) =>
   `\nscene start\n  [[show portrait ${image}:mouth.smile]]\n  First.\n  [[show portrait ${image}:mouth.frown]]\n  Second.\nend\n`;
 
 const MAIN = "inmemory:///main.sd";
-const PROBLEM = { code: "pairing-count", severity: "warning" as const, message: "a problem", morphs: ["bend"] };
+const PROBLEM = { morphs: ["bend"], report: report(bakeDiagnostics["pairing-count"], { label: "lip", drawings_fewer: 2, drawings_more: 3 }) };
 
 type Raw = { uri: string; name: string; text: string; version?: number };
 const path = (raw: Raw) => raw.uri.slice("inmemory:///".length);
@@ -110,7 +112,7 @@ function serverPublishes(script: string, files: File[], ref: MorphRef, source: s
   const published = new Map<string, string[]>();
   for (const [method, params] of vi.mocked(workspace.sendNotification).mock.calls as any[]) {
     if (method !== "textDocument/publishDiagnostics") continue;
-    published.set(params.uri, params.diagnostics.filter((d: any) => String(d.code).startsWith("morph-")).map((d: any) => d.message));
+    published.set(params.uri, params.diagnostics.filter((d: any) => d.code === PROBLEM.report.code).map((d: any) => d.message));
   }
   return published;
 }
@@ -141,7 +143,7 @@ describe("the engine's source token for a played change pair equals the language
         const [ref] = await engineRefs(c.script, playerFiles);
         expect(ref?.source).toEqual(expect.any(String));
         expect(serverPublishes(c.script, serverFiles, ref!, ref!.source).get(c.artwork)).toEqual([
-          `Morph \`bend\` on \`${changeLookName(ref!)}\`: a problem`,
+          `Morph \`bend\` on \`${changeLookName(ref!)}\`: ${PROBLEM.report.message.value}`,
         ]);
       });
     }

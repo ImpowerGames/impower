@@ -40,6 +40,7 @@ import {
   projectScripts,
 } from "./projectMembership";
 import { AmendedLoweringInputs } from "./amendedElementNames";
+import { RedefinedBlocks } from "./redefinedBlocks";
 import { resolveFileUsingImpliedExtension } from "./resolveFileUsingImpliedExtension";
 import { ScriptDeclarationIndex } from "./ScriptDeclarationIndex";
 
@@ -411,8 +412,20 @@ export class CompilerWorkspace {
     return stale;
   }
 
-  syncLayoutElementNames(scripts: readonly string[]): void {
-    if (!this._documents) return;
+  protected *compiledBlocksOf(scripts: readonly string[]) {
+    for (const uri of new Set(scripts)) {
+      if (!this.documents.has(uri)) continue;
+      const iter = this.documents.annotations(uri).compilations.iter();
+      while (iter.value) {
+        yield { uri, from: iter.from, block: iter.value.type };
+        iter.next();
+      }
+    }
+  }
+
+  syncLayoutElementNames(scripts: readonly string[]): RedefinedBlocks {
+    const isPreludeUsed = this._config.useBuiltinsPrelude === true;
+    const redefined = new RedefinedBlocks(this.compiledBlocksOf(scripts), isPreludeUsed ? this._prelude.compiled().context : undefined);
     const next = new Set<string>();
     let nextFallback =
       this._config.useBuiltinsPrelude === true
@@ -429,27 +442,22 @@ export class CompilerWorkspace {
     const amended = new AmendedLoweringInputs(
       this._config.useBuiltinsPrelude === true ? this._prelude.compiled().sparkle : undefined,
     );
-    for (const scriptUri of new Set(scripts)) {
-      if (!this._documents.has(scriptUri)) continue;
-      const iter = this._documents.annotations(scriptUri).compilations.iter();
-      while (iter.value) {
-        this.collectBlockLayoutElementNames(iter.value.type, next);
-        const fallback = this.blockTextFallback(iter.value.type.context);
-        if (fallback !== undefined) nextFallback = fallback;
-        amended.declare(iter.value.type.sparkle);
-        amended.amend(iter.value.type.amendment);
-        iter.next();
-      }
+    for (const { uri, from, block } of this.compiledBlocksOf(scripts)) {
+      if (redefined.has(uri, from)) continue;
+      this.collectBlockLayoutElementNames(block, next);
+      nextFallback = this.blockTextFallback(block.context) ?? nextFallback;
+      amended.declare(block.sparkle);
+      amended.amend(block.amendment);
     }
     amended.addElementNames(next);
     nextFallback = amended.textFallback(nextFallback, (context) => this.blockTextFallback(context));
     for (const uri of this._layoutElementNamesByUri.keys()) {
-      if (!this._documents.has(uri)) {
+      if (!this.documents.has(uri)) {
         this._layoutElementNamesByUri.delete(uri);
       }
     }
     for (const uri of this._textFallbackByUri.keys()) {
-      if (!this._documents.has(uri)) {
+      if (!this.documents.has(uri)) {
         this._textFallbackByUri.delete(uri);
       }
     }
@@ -458,12 +466,13 @@ export class CompilerWorkspace {
       this._textFallbackByUri.set(scriptUri, nextFallback);
     }
     for (const scriptUri of scripts) {
-      if (!this._documents.has(scriptUri)) continue;
+      if (!this.documents.has(scriptUri)) continue;
       const stale = this.staleLayoutElementRanges(scriptUri, next, nextFallback);
       if (stale.length > 0) {
-        this._documents.relowerCompilations(scriptUri, stale);
+        this.documents.relowerCompilations(scriptUri, stale);
       }
     }
+    return redefined;
   }
 
   builtinGlobalNames(): string[] {

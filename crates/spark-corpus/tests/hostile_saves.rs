@@ -1,0 +1,433 @@
+//! Loading over texts that no VM wrote: the stored saves of the corpus and saves written of its stories, cut short, with a bit changed or with a part changed for another, and texts that `proptest` makes up in the shape of a save. Each is refused with an error, which leaves the story as it stood, or it is loaded and the story plays on within limits, and none makes the VM panic.
+
+#![cfg(test)]
+
+extern crate alloc;
+
+use alloc::sync::Arc;
+use core::panic::AssertUnwindSafe;
+use std::panic::{catch_unwind, resume_unwind};
+
+use proptest::collection::vec;
+use proptest::prelude::{Just, ProptestConfig, Strategy, any, prop_oneof, proptest};
+use serde_json::{Map, Value, json};
+
+use spark_corpus::{Area, CorpusHost, areas, program};
+use spark_program::Program;
+use spark_vm::{RunOptions, Save, SaveHistory, SaveReadError, SnapshotKind, Status, Vm, VmOptions};
+
+/// How many places each text is cut at, how many of its bits are changed, and how many of its parts.
+const SAMPLES: usize = 24;
+
+/// How many instructions each run of a loaded story may execute.
+const STEPS: u64 = 200;
+
+/// A text and the packed program it is a save of.
+struct Saved {
+    case: String,
+    program: Vec<u8>,
+    text: String,
+}
+
+/// Some saves of every kind: the stored ones of the corpus, and one of every fiftieth of its stories.
+fn saves() -> Vec<Saved> {
+    let mut saves = Vec::new();
+    for area in areas().unwrap() {
+        let area = Area::read(&area).unwrap();
+        for (place, name) in area.case_names().enumerate() {
+            let case = format!("{}/{name}", area.name());
+            let written = area.case(name).unwrap().saves;
+            let is_played = place % 50 == 7;
+            if !is_played && written.is_empty() {
+                continue;
+            }
+            let packed = program(area.name(), name).unwrap();
+            saves.extend(written.into_values().map(|text| Saved {
+                case: case.clone(),
+                program: packed.clone(),
+                text,
+            }));
+            if let Some(mut vm) = vm(&packed).filter(|_| is_played) {
+                for _ in 0..3 {
+                    play(&mut vm);
+                }
+                let snapshot = vm.capture_beat(SnapshotKind::Delta);
+                let text = vm.to_save_at(snapshot, "", SaveHistory::History);
+                saves.push(Saved {
+                    case,
+                    program: packed,
+                    text: text.unwrap(),
+                });
+            }
+        }
+    }
+    saves
+}
+
+/// A VM of the program `packed`, or `None` for one that the VM does not run.
+fn vm(packed: &[u8]) -> Option<Vm<CorpusHost>> {
+    let program = Arc::new(Program::from_bytes(packed).unwrap());
+    let library = Arc::new(spark_stdlib::library());
+    let made = Vm::new(program, library, CorpusHost::new(), VmOptions::default());
+    made.ok().map(|(vm, _)| vm)
+}
+
+/// Runs the story, once a choice was taken where it shows a menu.
+fn play(vm: &mut Vm<CorpusHost>) {
+    if vm.standing().status == Status::Choosing {
+        vm.choose(0).unwrap();
+    }
+    let mut options = RunOptions::default();
+    options.steps = Some(STEPS);
+    options.callback_steps = Some(STEPS);
+    vm.run(&options);
+}
+
+/// Loads `text` into `vm`. Where it is loaded the story plays on and is saved again, and where it is refused the story has to stand as it stood. The answer is whether it was loaded.
+fn load(vm: &mut Vm<CorpusHost>, text: &str) -> bool {
+    let Ok(save) = Save::parse(text) else {
+        return false;
+    };
+    let (standing, stack, history) = (vm.standing(), vm.stack(), vm.history());
+    let checked = vm.check_save(&save);
+    let loaded = vm.load_save(&save);
+    assert_eq!(checked.err(), loaded.as_ref().err().cloned());
+    if loaded.is_err() {
+        assert_eq!((vm.standing(), vm.stack()), (standing, stack));
+        assert_eq!(vm.history(), history);
+        return false;
+    }
+    for _ in 0..3 {
+        play(vm);
+    }
+    if vm.standing().status != Status::Paused {
+        let again = vm.to_save("").unwrap();
+        Save::parse(&again).unwrap();
+    }
+    true
+}
+
+/// [`load`], which says of which text a panic came.
+fn load_of(vm: &mut Vm<CorpusHost>, case: &str, text: &str) -> bool {
+    let loaded = catch_unwind(AssertUnwindSafe(|| load(vm, text)));
+    loaded.unwrap_or_else(|panicked| {
+        eprintln!("{case}: {text}");
+        resume_unwind(panicked)
+    })
+}
+
+/// How many values `value` holds, itself included.
+fn count(value: &Value) -> usize {
+    1 + match value {
+        Value::Array(items) => items.iter().map(count).sum::<usize>(),
+        Value::Object(members) => members.values().map(count).sum(),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
+    }
+}
+
+/// The value at the place `at` of `value` and what it holds, counted in order.
+fn at_mut<'value>(value: &'value mut Value, at: &mut usize) -> Option<&'value mut Value> {
+    if *at == 0 {
+        return Some(value);
+    }
+    *at -= 1;
+    match value {
+        Value::Array(items) => items.iter_mut().find_map(|item| at_mut(item, at)),
+        Value::Object(members) => members.values_mut().find_map(|member| at_mut(member, at)),
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => None,
+    }
+}
+
+/// The form of the scene `start` as a save writes a value that names it.
+const START: &str = r#"{"n":"start"}"#;
+
+/// Values that a part of a save is changed for.
+fn odd_values() -> Vec<Value> {
+    Vec::from([
+        json!(null),
+        json!(true),
+        json!(-1),
+        json!(0),
+        json!(1),
+        json!(1e300),
+        json!(67_108_864),
+        json!(4_294_967_296_u64),
+        json!("^x"),
+        json!("nil"),
+        json!("void"),
+        json!("nanf"),
+        json!("str"),
+        json!("start"),
+        json!([]),
+        json!({}),
+        json!({ "objref": 1 }),
+        json!({ "objid": 1, "obj": { "1": { "objref": 1 } }, "mt": { "objref": 1 } }),
+        json!({ "^var": "x", "ci": 1, "cell": 1 }),
+        json!({ "^var": "x", "ci": 0 }),
+        json!({ "tuple": [{ "tuple": [] }] }),
+        json!({ "^symsave": START }),
+        json!({ "stdfn": "print" }),
+    ])
+}
+
+/// Texts that `saved` is cut short to, has one bit changed in, or has one part changed for another or taken out of, a number of each.
+fn changed(saved: &Saved) -> Vec<String> {
+    let bytes = saved.text.as_bytes();
+    let mut texts = Vec::new();
+    for sample in 0..SAMPLES {
+        let place = sample * bytes.len() / SAMPLES;
+        texts.extend(core::str::from_utf8(&bytes[..place]).map(str::to_owned));
+        let mut flipped = bytes.to_vec();
+        flipped[place] ^= 1 << (sample % 7);
+        texts.extend(String::from_utf8(flipped));
+    }
+    let Ok(whole) = serde_json::from_str::<Value>(&saved.text) else {
+        return texts;
+    };
+    let odd = odd_values();
+    let values = count(&whole);
+    for sample in 0..SAMPLES {
+        let mut other = whole.clone();
+        let mut at = (sample * 7919 + 1) % values;
+        if let Some(part) = at_mut(&mut other, &mut at) {
+            *part = odd[sample % odd.len()].clone();
+            texts.push(other.to_string());
+        }
+        let mut without = whole.clone();
+        let mut at = (sample * 6133) % values;
+        if let Some(Value::Object(members)) = at_mut(&mut without, &mut at)
+            && let Some(name) = members.keys().nth(sample % members.len().max(1)).cloned()
+        {
+            members.remove(&name);
+            texts.push(without.to_string());
+        }
+    }
+    texts
+}
+
+#[test]
+fn a_damaged_save_is_refused_or_loaded_and_never_makes_the_vm_panic() {
+    let saves = saves();
+    assert!(saves.len() > 150, "only {} saves", saves.len());
+    let (mut loaded, mut refused) = (0, 0);
+    for saved in &saves {
+        let Some(mut vm) = vm(&saved.program) else {
+            continue;
+        };
+        for text in changed(saved) {
+            if load_of(&mut vm, &saved.case, &text) {
+                loaded += 1;
+            } else {
+                refused += 1;
+            }
+        }
+    }
+    let counted = format!("{loaded} loaded, {refused} refused");
+    assert!(loaded > 1000 && refused > 1000, "{counted}");
+}
+
+#[test]
+fn a_save_cut_short_anywhere_is_refused_as_unreadable() {
+    let saves = saves();
+    let whole = saves.iter().map(|saved| &saved.text);
+    let whole = whole.filter(|text| Save::parse(text).is_ok());
+    let whole = whole.min_by_key(|text| text.len()).unwrap();
+    let cuts = (0..whole.len()).filter_map(|end| whole.get(..end));
+    for cut in cuts {
+        let refused = Save::parse(cut);
+        let is_unreadable = matches!(refused, Err(SaveReadError::Unreadable { .. }));
+        assert!(is_unreadable, "{cut}");
+    }
+}
+
+/// The programs that made-up saves are loaded into: one with variables, and one whose definitions hold others and change them.
+const PROGRAMS: [(&str, &str); 2] = [
+    (
+        "saves",
+        "continues-to-the-beats-and-state-the-story-had-when-it-was-written",
+    ),
+    (
+        "held-definition-saves-4443",
+        "loads-to-the-changed-values-and-leaves-the-definition-alone",
+    ),
+];
+
+/// Ways to what the declarations of those programs made, some of which lead nowhere.
+const ANCHORS: [&str; 8] = [
+    r#"["weapon"]"#,
+    r#"["$weapon_bow"]"#,
+    r#"["$weapon_bow","@mt"]"#,
+    r#"["$soldier_max"]"#,
+    r#"["$soldier_max",".held"]"#,
+    r#"["$soldier_max",".held","@mt",".__changes"]"#,
+    r#"["soldier",".held",".power"]"#,
+    "[]",
+];
+
+/// The functions of the library that take the steps of a walk.
+const STEPS_OF_WALKS: [&str; 5] = [
+    "__loop_step",
+    "__gmatch_step",
+    "__codes_step",
+    "__instances_step",
+    "__iinstances_step",
+];
+
+/// The members that say what a table is to a definition, or nearly.
+fn of_definitions() -> impl Strategy<Value = Map<String, Value>> {
+    let name = prop_oneof![
+        Just("weapon"),
+        Just("weapon.bow"),
+        Just("soldier.max"),
+        Just("bow"),
+        Just("weapon.power.x"),
+        Just(""),
+    ];
+    let keys = vec(prop_oneof![Just("held"), Just("power"), Just("1")], 0..4);
+    let within = (name.clone(), keys.clone(), any::<bool>());
+    let beside = prop_oneof![
+        name.clone().prop_map(|name| json!({ "defself": name })),
+        name.clone().prop_map(|name| json!({ "defref": name })),
+        (name, vec(keys, 0..3))
+            .prop_map(|(name, changed)| json!({ "defref": name, "changed": changed })),
+        within.prop_map(|(name, keys, is_named)| {
+            let names = is_named.then_some(name).into_iter().chain(keys);
+            json!({ "within": names.collect::<Vec<_>>() })
+        }),
+        Just(json!({ "library": "math" })),
+    ];
+    beside.prop_map(|beside| beside.as_object().unwrap().clone())
+}
+
+/// A value as a save writes one, or nearly.
+fn token() -> impl Strategy<Value = Value> {
+    let id = 0..6_i64;
+    let name = prop_oneof![
+        Just("a"),
+        Just("1"),
+        Just("\"1"),
+        Just("__closure_fn"),
+        Just("x~1"),
+        Just("held"),
+        Just("power"),
+        Just("__index"),
+    ];
+    let story_text = r#"[{"kind":"text","text":"a"}]"#;
+    let leaf = prop_oneof![
+        any::<i64>().prop_map(|number| json!(number)),
+        any::<f64>().prop_map(|number| json!(number)),
+        any::<bool>().prop_map(|boolean| json!(boolean)),
+        r#"[\^#/a-z0-9.~"-]{0,6}"#.prop_map(|text| json!(text)),
+        id.clone().prop_map(|id| json!({ "objref": id })),
+        id.clone()
+            .prop_map(|id| json!({ "^var": "x", "ci": 1, "cell": id })),
+        name.clone()
+            .prop_map(|name| json!({ "^var": name, "ci": 0 })),
+        Just(json!({ "^symsave": START })),
+        Just(json!({ "^runs": story_text })),
+    ];
+    leaf.prop_recursive(4, 40, 5, move |inner| {
+        let entries = vec((name.clone(), inner.clone()), 0..4);
+        let entries = entries.prop_map(|entries| {
+            let entries = entries.into_iter();
+            let entries = entries.map(|(name, value)| (name.to_owned(), value));
+            entries.collect::<Map<String, Value>>()
+        });
+        let sizes = (any::<u32>(), 0..5_u32, any::<u32>());
+        let unnamed = vec(vec(inner.clone(), 0..4), 0..3);
+        let table = (id.clone(), entries.clone(), inner.clone());
+        let sized = (id.clone(), entries.clone(), sizes, unnamed);
+        let defined = (id.clone(), entries, 0..ANCHORS.len());
+        let variable = (id.clone(), inner.clone());
+        let iterator = (id.clone(), vec(inner.clone(), 0..4));
+        prop_oneof![
+            table.prop_map(|(id, entries, mt)| json!({ "objid": id, "obj": entries, "mt": mt })),
+            sized.prop_map(|(id, entries, (cap, bnd, hash), unnamed)| {
+                json!({
+                    "objid": id, "obj": entries, "cap": cap, "bnd": bnd, "hash": hash,
+                    "unnamed": unnamed, "frz": 1,
+                })
+            }),
+            vec(inner.clone(), 0..4).prop_map(|values| json!({ "tuple": values })),
+            variable.prop_map(|(id, held)| {
+                json!({ "^var": "x", "ci": 1, "cell": id, "closed": 1, "cv": held })
+            }),
+            (iterator, 0..STEPS_OF_WALKS.len()).prop_map(|((id, state), step)| {
+                let step = format!("^{}", STEPS_OF_WALKS[step]);
+                json!({
+                    "objid": id, "is": "iterator",
+                    "obj": { "__iter_step": step, "__iter_state": { "tuple": state } },
+                })
+            }),
+            (defined, of_definitions()).prop_map(|((id, entries, anchor), beside)| {
+                let mut token = json!({ "objid": id, "anchor": ANCHORS[anchor], "obj": entries });
+                let members = token.as_object_mut().unwrap();
+                members.extend(beside);
+                token
+            }),
+            (id.clone(), inner)
+                .prop_map(|(id, mt)| json!({ "objid": id, "is": "userdata", "obj": {}, "mt": mt })),
+        ]
+    })
+}
+
+/// An entry of a beat's list of changed variables: one of a few variables that a frame holds or that has a value, itself or another's as well, or no entry of the list's form.
+fn changed_variable() -> impl Strategy<Value = Vec<Value>> {
+    let id = 1_i64..5;
+    prop_oneof![
+        vec(token(), 0..6),
+        (id.clone(), 0_i64..2, 0_i64..2).prop_map(|(id, depth, scope)| vec![id, 0, depth, scope]
+            .into_iter()
+            .map(Value::from)
+            .collect()),
+        (id.clone(), token()).prop_map(|(id, held)| vec![
+            json!(id),
+            json!(1),
+            json!(1),
+            json!(-1),
+            held
+        ]),
+        (id.clone(), token(), id).prop_map(|(id, held, other)| {
+            let other = json!({ "^var": "x", "ci": 1, "cell": other });
+            vec![json!(id), json!(1), json!(1), json!(-1), held, other]
+        }),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: 3000, failure_persistence: None, ..ProptestConfig::default() })]
+
+    #[test]
+    fn a_made_up_save_is_refused_or_loaded_and_never_makes_the_vm_panic(
+        stack in vec(token(), 0..3),
+        output in vec(token(), 0..3),
+        globals in vec(token(), 2),
+        locals in vec(token(), 2),
+        borrowed in vec(token(), 0..2),
+        unnamed in token(),
+        changes in vec(changed_variable(), 0..4),
+        is_typed in any::<bool>(),
+        played in 0..PROGRAMS.len(),
+    ) {
+        let (area, name) = PROGRAMS[played];
+        let packed = program(area, name).unwrap();
+        let mut vm = vm(&packed).unwrap();
+        vm.run(&RunOptions::default());
+        let text = vm.to_save("").unwrap();
+        let mut save: Value = serde_json::from_str(&text).unwrap();
+        if !is_typed {
+            save.as_object_mut().unwrap().remove("vm");
+        }
+        let newest = save["beats"].as_array_mut().unwrap().last_mut().unwrap();
+        newest["evalStack"] = json!(stack);
+        newest["output"] = json!(output);
+        newest["globals"] = json!({ "a": globals[0], "b": globals[1] });
+        newest["frames"][0]["temps"] = json!([{ "x": locals[0] }, { "x": locals[1] }]);
+        newest["frames"][0]["upvalues"] = json!([{ "^var": "x", "ci": 1, "cell": 1, "si": 1 }]);
+        newest["frames"][0]["borrowedUpvalues"] = json!(borrowed);
+        newest["globalsTable"] = json!({ "obj": {}, "unnamed": [[0, unnamed, true]] });
+        newest["tables"] = json!([globals[1]]);
+        newest["cells"] = json!(changes);
+        load_of(&mut vm, "a made-up save", &save.to_string());
+    }
+}

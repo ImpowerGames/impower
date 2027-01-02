@@ -260,13 +260,13 @@ export class LiveClears {
     return new Map(placed.map((place, index) => [place, entriesOf(drawn[index]!)]));
   }
 
-  waits({ name, path }: ElementPlace): boolean {
+  contentSlots(): ReadonlySet<string> {
+    return this._reads.catalog().contentSlots;
+  }
+
+  waits({ path }: ElementPlace, inSlot: boolean): boolean {
     const catalog = this._reads.catalog();
-    return (
-      path !== undefined &&
-      (catalog.isMarked(path) ||
-        (catalog.isSlotPath(path) && [...catalog.contentSlots].some((slot) => name !== undefined && covers(name, slot))))
-    );
+    return path !== undefined && (catalog.isMarked(path) || (inSlot && catalog.isSlotPath(path)));
   }
 
   protected drawnElements(places: readonly ElementPlace[]): DrawnElement[] {

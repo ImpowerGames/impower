@@ -17,7 +17,7 @@ function nodeAt(tree: Tree, offset: number, name: string): SyntaxNode | null {
   return node;
 }
 
-const propertyAt = (tree: Tree, { keySpan }: Exclude<ConfigField, { kind: "item" }>): SyntaxNode | null => nodeAt(tree, keySpan.from, "LuauPropertyDefinition");
+const propertyAt = (tree: Tree, field: ConfigField): SyntaxNode | null => nodeAt(tree, field.kind === "item" ? field.line.from : field.keySpan.from, "LuauPropertyDefinition");
 
 function levelIn(tree: Tree, field: ConfigField): SyntaxNode | null {
   if (field.kind === "pending" || field.value.kind !== "table" || field.value.form !== "block") return null;
@@ -34,7 +34,7 @@ export function fieldAnnotations(define: SyntaxNode, level: FieldLevel, tree: Tr
     const [open] = node ? levelOpenAnnotations(node) : [];
     if (open) ofLevels.set(fields, open);
     for (const field of fields) {
-      const property = field.kind !== "item" && field.typeTo !== undefined ? propertyAt(tree, field) : null;
+      const property = field.typeTo !== undefined ? propertyAt(tree, field) : null;
       const annotation = property && propertyAnnotation(property);
       if (annotation) ofFields.set(field, annotation);
       if (field.kind !== "pending" && field.value.kind === "table") readLevel(field.value, () => levelIn(tree, field));

@@ -1,13 +1,12 @@
 import type { RangeValue } from "@codemirror/state";
 import type { AmendMode } from "./definitionTypes";
-import type { ErrorType, SourceMetadata } from "./Error";
+import type { SourceMetadata } from "./Error";
 
 export const OUTSIDE_VARARG_MESSAGE = "Cannot use '...' outside of a vararg function";
 
-export const LOWERING_CODE = "lowering";
-export const VALIDATION_CODE = "validation";
 export const SYNTAX_ERROR_CODE = "SyntaxError";
 export const DUPLICATE_NAME_CODE = "duplicate-name";
+export const UNEXPECTED_END_CODE = "unexpected-end";
 
 export const ARGUMENT_COUNT_CODE = "argument-count";
 
@@ -82,6 +81,15 @@ export interface UnresolvedNameData {
 export const unresolvedNameOf = (data: unknown): string | undefined => {
   const name = (data as Partial<UnresolvedNameData> | null | undefined)?.unresolved;
   return typeof name === "string" ? name : undefined;
+};
+
+export interface NamedScriptData {
+  namedScript: string;
+}
+
+export const namedScriptOf = (data: unknown): string | undefined => {
+  const uri = (data as Partial<NamedScriptData> | null | undefined)?.namedScript;
+  return typeof uri === "string" ? uri : undefined;
 };
 
 export interface ArgumentCountData {
@@ -248,14 +256,6 @@ export interface Reported {
   readonly plain?: true;
 }
 
-export type UnconvertedText = string | MarkupContent;
-
-export type PlainText = Extract<UnconvertedText, string>;
-
-export type Worded<Unconverted extends object> =
-  | ({ report: Reported } & { [Field in keyof Unconverted]?: undefined })
-  | ({ report?: undefined } & Unconverted);
-
 export interface SparkDiagnostic {
   range: Range;
   severity?: DiagnosticSeverity;
@@ -289,14 +289,14 @@ export const mapScope = <A, B>({ within, spans, sameWords }: SuppressionScope<A>
 
 export interface RelatedPlace {
   location: Location;
-  message?: PlainText;
 }
 
 export type Outcome =
-  | ({
+  | {
       kind: "diagnostic";
       from: number;
       to: number;
+      report: Reported;
       supersedes?: readonly string[];
       onlySuperseding?: true;
       reportOverError?: Reported;
@@ -305,7 +305,7 @@ export type Outcome =
       relatedInformation?: RelatedPlace[];
       tags?: DiagnosticTag[];
       data?: object;
-    } & Worded<{ code: string; severity: DiagnosticSeverity; message: UnconvertedText }>)
+    }
   | { kind: "suppress"; from: number; to: number; code: string }
   | { kind: "color"; from: number; to: number };
 
@@ -316,7 +316,8 @@ export interface PlacedOutcome {
   outcome: Outcome;
 }
 
-export type RuleDiagnostic = {
+export interface RuleDiagnostic {
+  report: Reported;
   rule?: string;
   supersedes?: readonly string[];
   suppressedBy?: readonly string[];
@@ -324,24 +325,24 @@ export type RuleDiagnostic = {
   tags?: DiagnosticTag[];
   data?: object;
   messageLinesAbove?: number;
-} & Worded<{ severity: DiagnosticSeverity; message: UnconvertedText }>;
+}
 
 export interface AnnotatedRangeValue<T> extends RangeValue {
   type: T;
 }
 
-export type ValidationMark = { rule?: RuleDiagnostic } & Worded<{
-  message?: PlainText;
-  severity?: "error" | "warning" | "info";
-  code?: string;
-}>;
+export interface ValidationMark {
+  report: Reported;
+  rule?: RuleDiagnostic;
+}
 
-export type InkDiagnostic = {
+export interface InkDiagnostic {
+  report: Reported;
   source: SourceMetadata | null;
   tags?: number[];
   messageLinesInChunk?: true;
   data?: object;
-} & Worded<{ message: PlainText; code?: string; severity: ErrorType }>;
+}
 
 export interface LoweredBlockLike {
   diagnostics?: InkDiagnostic[];

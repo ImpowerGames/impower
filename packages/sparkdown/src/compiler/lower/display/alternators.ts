@@ -15,7 +15,7 @@ import {
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { report, reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { LOWERING_CODE } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 import { isReportedAt } from "../weave/debugMetadata";
 import diagnostics from "./alternators.diagnostics.ts";
 import {
@@ -109,7 +109,7 @@ import { lowerDivertPath } from "../weave/diverts";
 import { ArmOptions } from "./armOptions";
 import { buildDisplayCall, displayText, separateTags } from "./displayCall";
 import { DISPLAY_LINE_TYPES } from "./displayCalls";
-import { appendExprSegment, isInterpolation } from "./displaySegments";
+import { appendExprSegment, isBlankPieces, isInterpolation } from "./displaySegments";
 import { appendPiece, collectStoryParts, writePartRange, type PartCursor, type PartPiece } from "./displaySpans";
 import { pieceObjects } from "./partObjects";
 import { plainTagText } from "./tagContent";
@@ -650,7 +650,7 @@ function reportArmExits(root: AstNode, ctx: LowerContext): void {
 
 function reportExitsOutsideLoop(root: AstNode, ctx: LowerContext): void {
   visitArmExits(root, false, (exit, keyword) => {
-    if (keyword !== "return") reportExit(exit, keyword, reportUpstream(LOWERING_CODE, "error", `${keyword} statement must be inside a loop`), ctx);
+    if (keyword !== "return") reportExit(exit, keyword, reportUpstream(SYNTAX_ERROR_CODE, "error", `${keyword} statement must be inside a loop`), ctx);
   });
 }
 
@@ -876,7 +876,9 @@ function lowerArmContent(
       child = child.nextSibling;
       continue;
     } else if (child.name === "ArmDivert") {
-      flushText(true);
+      const mark = getDescendent(["DivertMark", "TunnelMark"], child);
+      if (mark) appendPiece(textBuf, ctx.read(child.from, mark.from));
+      flushText(line.length === 0 && isBlankPieces(textBuf));
       getDescendents("ArmTag", child).forEach(pushTag);
       const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
       forwardBlockDiagnostics(block, ctx);

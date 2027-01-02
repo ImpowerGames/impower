@@ -90,10 +90,9 @@ import {
 } from "../memo/statementShape";
 import { readsLocalAt, recordCaptureRead, scopeDeclaredLocals } from "./bindings";
 import { functionBodyReads } from "./functionBodyReads";
-import { report, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
+import { report, reportKey, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import functionDiagnostics from "./lowerFunction.diagnostics.ts";
-import { wordedText } from "../../diagnostics/wordedDiagnostics";
-import { LOWERING_CODE } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 
 const FUNCTION_BODY_SKIP: ReadonlySet<string> = nodeNameSet([
   "LuauFunctionDeclarationName",
@@ -164,7 +163,7 @@ export function reportSyntaxErrors(
   const diagnostics = ctx.diagnostics;
   if (!diagnostics) return;
   const reported = new Set(
-    diagnostics.map((d) => `${d.source?.startLineNumber}:${d.source?.startCharacterNumber} ${wordedText(d)}`),
+    diagnostics.map((d) => `${d.source?.startLineNumber}:${d.source?.startCharacterNumber} ${reportKey(d.report)}`),
   );
   for (const error of errors) {
     const { begin, end } = error.location;
@@ -183,11 +182,12 @@ export function reportSyntaxErrors(
       namesLine = true;
       return line - chunkLine;
     });
-    const key = `${source.startLineNumber}:${source.startCharacterNumber} ${message}`;
+    const worded = error.report ?? reportUpstream(SYNTAX_ERROR_CODE, "error", message);
+    const key = `${source.startLineNumber}:${source.startCharacterNumber} ${reportKey(worded)}`;
     if (reported.has(key)) continue;
     reported.add(key);
     diagnostics.push({
-      report: error.report ?? reportUpstream(LOWERING_CODE, "error", message),
+      report: worded,
       source,
       ...(namesLine ? { messageLinesInChunk: true as const } : {}),
     });
@@ -829,7 +829,7 @@ function reportNamedFunctionValue(nameNode: SyntaxNode, ctx: LowerContext) {
   if (!ctx.diagnostics) return;
   const name = ctx.read(nameNode.from, nameNode.to).trim();
   ctx.diagnostics.push({
-    report: reportUpstream(LOWERING_CODE, "error", `Expected '(' when parsing function, got '${name}'`),
+    report: reportUpstream(SYNTAX_ERROR_CODE, "error", `Expected '(' when parsing function, got '${name}'`),
     source: statementSource(nameNode, ctx),
   });
 }

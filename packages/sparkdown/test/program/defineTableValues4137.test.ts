@@ -71,8 +71,6 @@ const ROBOT = "define robot { }";
 const OWN_MATH = "store math = { pi = 3 }";
 const NAMED = "{tostring(robot.rob.n.slot['$type'])} {tostring(robot.rob.n.slot['$name'])}";
 
-const REDEFINED_GAME = coded("redefined-builtin", { definition: "`game`", form: "override game { … }" });
-
 type Row = [name: string, before: string[], value: string, read: string, shown: string];
 
 const shows = (rows: Row[]) =>
@@ -221,18 +219,11 @@ describe("a dotted name whose first word is a global of the script", () => {
     ["reads a library's function", BEFORE, "n = { f = math.floor, count = 1 + 2 }", "{robot.rob.n.f(2.5)}", "2"],
   ]);
 
-  test("reads a field of a built-in definition the script writes", (context) => {
-    const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { size = game.lives, count = 1 + 2 } }", ...scene("{robot.rob.n.size}")];
-    expect(warningsOf(compile(lines))).toContainEqual([0, REDEFINED_GAME]);
-    expect(play(lines, context)).toEqual(got("3"));
-  });
-
-  test.each([false, true])("reads a field of a built-in definition the script writes, with the built-ins seeded: %s", (seedBuiltinsIntoStory) => {
-    const lines = ["define game { lives = 3 }", ROBOT, "define robot.rob { n = { slot = game.lives, more = game.loading } }", ...scene("it")];
+  test.each([false, true])("stays a reference when an override adds the field to a built-in definition, with the built-ins seeded: %s", (seedBuiltinsIntoStory) => {
+    const lines = ["override game { declare lives = 3 }", ROBOT, "define robot.rob { n = { slot = game.lives, more = game.loading } }", ...scene("it")];
     const { program } = compileScript(script(lines), { seedBuiltinsIntoStory });
     expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toContainEqual([0, REDEFINED_GAME]);
-    expect(startingValue(program)).toEqual({ slot: 3, more: { $type: "game", $name: "loading" } });
+    expect(startingValue(program)).toEqual({ slot: { $type: "game", $name: "lives" }, more: { $type: "game", $name: "loading" } });
   });
 
   test("reads the global's field beside a definition whose kind and name join to the same letters", (context) => {
@@ -528,17 +519,16 @@ describe("what an edit elsewhere in the script changes", () => {
     expect(edit(3, added, "")).toEqual(first);
   });
 
-  test("follows a changed built-in definition gaining and losing the field", () => {
+  test("follows a changed definition gaining and losing the field", () => {
     const base = script([
       ROBOT,
-      "define robot.rob { n = { slot = image.sky, size = game.size } }",
+      "define robot.rob { n = { slot = image.sky, size = gadget.size } }",
       ...scene("it"),
-      "define game {",
+      "define gadget {",
       "  other = 1",
       "}",
     ]);
     const line = base.split("\n").indexOf("  other = 1");
-    expect(warningsOf(compileScript(base).program)).toContainEqual([line - 1, REDEFINED_GAME]);
     const session = programCompiler({ [MAIN_URI]: base });
     const first = view(session.compile());
     const rename = (version: number, before: string, text: string) => {

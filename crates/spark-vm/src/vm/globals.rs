@@ -65,12 +65,15 @@ const fn captured_in(value: Value) -> Option<CellId> {
 
 /// One global: its name, what it holds and whether it was ever assigned.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Global {
-    name: StringId,
-    value: Value,
-    assigned: bool,
+pub(crate) struct Global {
+    /// Its name.
+    pub(crate) name: StringId,
+    /// What it holds, or the reference to its cell where it was captured.
+    pub(crate) value: Value,
+    /// Whether it was ever assigned, except by a closure that captured it.
+    pub(crate) assigned: bool,
     /// How many globals were assigned before it was first, or `NEVER` for one that was not, or by a closure alone.
-    order: u32,
+    pub(crate) order: u32,
     /// Whether the slot is on the list of those that changed.
     noted: bool,
 }
@@ -94,13 +97,15 @@ impl Global {
 
 /// What a script did to the globals as a whole.
 #[derive(Clone, Copy, Debug, Default)]
-struct Access {
+pub(crate) struct Access {
     /// The bit of each namespace whose global was assigned or captured.
     shadowing: u64,
     /// The table a script reads the globals through.
-    table: Option<TableId>,
-    metatable_set: bool,
-    environment_given: bool,
+    pub(crate) table: Option<TableId>,
+    /// Whether a script gave that table a metatable, or took its metatable away.
+    pub(crate) metatable_set: bool,
+    /// Whether a script was given that table as the environment of its functions.
+    pub(crate) environment_given: bool,
     /// How many globals were assigned.
     ordered: u32,
 }
@@ -130,7 +135,34 @@ pub(super) struct KeptGlobals {
     access: Access,
 }
 
+impl Access {
+    /// The globals are read through `table`, where a script asked for one, which a script gave another metatable where `metatable_set` says so and was given as an environment where `environment_given` does.
+    pub(crate) const fn through(
+        table: Option<TableId>,
+        metatable_set: bool,
+        environment_given: bool,
+    ) -> Self {
+        Self {
+            shadowing: 0,
+            table,
+            metatable_set,
+            environment_given,
+            ordered: 0,
+        }
+    }
+}
+
 impl KeptGlobals {
+    /// Each global it holds, in the order the story gave them slots.
+    pub(super) fn each(&self) -> impl Iterator<Item = Global> + '_ {
+        self.slots.iter().map(|(_, global)| global)
+    }
+
+    /// What a script did to the globals as a whole.
+    pub(super) const fn access(&self) -> Access {
+        self.access
+    }
+
     /// Gives each symbol that a global names the number that `renumber` gives for it.
     pub(super) fn renumber(&mut self, renumber: &mut dyn FnMut(SymbolRef) -> SymbolRef) {
         for global in self.slots.values_mut() {
@@ -271,7 +303,6 @@ impl Globals {
     pub(crate) fn link(&mut self, names: &[GlobalName], heap: &mut Heap) {
         self.namespaces.clear();
         self.linked = Vec::with_capacity(names.len());
-        self.access.shadowing = 0;
         for named in names {
             let Some(slot) = self.slot_for(heap.intern(&named.name)) else {
                 break;
@@ -287,11 +318,25 @@ impl Globals {
             if let Some(held) = self.namespaces.get_mut(slot.index()) {
                 *held = Some(bit);
             }
-            let global = self.slots.get(slot.index());
-            if global.is_some_and(|global| global.assigned || captured_in(global.value).is_some()) {
-                self.access.shadowing |= 1 << bit;
-            }
         }
+        self.access.shadowing = self.shadowing();
+    }
+
+    /// The bit of each namespace whose global was assigned or captured.
+    fn shadowing(&self) -> u64 {
+        let bits = self.namespaces.iter().zip(&self.slots);
+        let bits = bits.filter_map(|(bit, global)| {
+            bit.filter(|_| global.assigned || captured_in(global.value).is_some())
+        });
+        bits.fold(0, |bits, bit| bits | 1 << bit)
+    }
+
+    /// How many slots there are up to the last that an instruction reaches or that one of `names` has.
+    pub(super) fn reached(&self, names: impl Iterator<Item = StringId>) -> usize {
+        let named = names.filter_map(|name| self.slot_of(name));
+        let reached = self.linked.iter().copied().chain(named);
+        let last = reached.map(|slot| slot.index().saturating_add(1)).max();
+        last.unwrap_or(0)
     }
 
     /// The slot of a global that linking found the name of.
@@ -500,8 +545,85 @@ impl Globals {
         self.access = to.access;
     }
 
+    /// Holds `value` as the global `name`, whatever the global was before: the reference to the global's own cell, or else what it holds. One that is not `assigned` never was, and is the next that is assigned once it is.
+    fn take(&mut self, name: StringId, value: Value, assigned: bool) {
+        let next = self.access.ordered;
+        let Some(global) = self.slot_for(name).and_then(|slot| self.changing(slot)) else {
+            return;
+        };
+        global.value = value;
+        global.assigned = assigned;
+        if !assigned {
+            global.order = NEVER;
+        } else if global.order == NEVER {
+            global.order = next;
+            self.access.ordered = next.saturating_add(1);
+        }
+    }
+
+    /// Has the globals named `names` be those that were assigned first, in that order, and every other one be assigned after them.
+    pub(super) fn assign_first(&mut self, names: impl Iterator<Item = StringId>) {
+        for global in &mut self.slots {
+            global.order = NEVER;
+        }
+        self.access.ordered = 0;
+        for name in names {
+            let next = self.access.ordered;
+            if let Some(global) = self.slot_of(name).and_then(|slot| self.changing(slot)) {
+                global.order = next;
+                self.access.ordered = next.saturating_add(1);
+            }
+        }
+    }
+
+    /// Has the global `name` hold `held`, where `None` is one that was never assigned, in its cell where it has one. A reference to a variable binds the global to that.
+    pub(super) fn give(&mut self, name: StringId, held: Option<Value>, heap: &mut Heap) {
+        let slot = self
+            .slot_of(name)
+            .and_then(|slot| self.slots.get(slot.index()));
+        let own = slot.map(|global| global.value);
+        let value = match (own, held) {
+            (Some(Value::VarPtr(cell)), held) => {
+                heap.set_cell(cell, held.unwrap_or(Value::Void));
+                Value::VarPtr(cell)
+            }
+            (_, Some(bound @ Value::VarPtr(_))) => Value::VarPtr(heap.new_cell(bound)),
+            (_, held) => held.unwrap_or(Value::Nil),
+        };
+        self.take(name, value, held.is_some());
+    }
+
+    /// Has the global `name` live in `cell` from now on, with what it holds.
+    pub(super) fn live_in(&mut self, name: StringId, cell: CellId, heap: &mut Heap) {
+        let slot = self
+            .slot_of(name)
+            .and_then(|slot| self.slots.get(slot.index()));
+        let held = match slot.map(|global| (global.value, global.assigned)) {
+            Some((Value::VarPtr(own), _)) if own == cell => return,
+            Some((Value::VarPtr(own), _)) => heap.cell(own).unwrap_or(Value::Void),
+            Some((held, true)) => held,
+            Some((_, false)) | None => Value::Void,
+        };
+        heap.set_cell(cell, held);
+        self.take(name, Value::VarPtr(cell), held != Value::Void);
+    }
+
+    /// Takes what a script did to the globals as a whole from `access`, whose namespaces are those of the globals that are assigned or that a closure captured.
+    pub(super) fn take_access(&mut self, access: Access) {
+        self.access = Access {
+            shadowing: self.shadowing(),
+            ordered: self.access.ordered,
+            ..access
+        };
+    }
+
+    /// The name of each global that has a slot.
+    pub(super) fn names(&self) -> Vec<StringId> {
+        self.slots.iter().map(|global| global.name).collect()
+    }
+
     /// Drops every slot past the first `count`.
-    fn keep_first(&mut self, count: usize) {
+    pub(super) fn keep_first(&mut self, count: usize) {
         for dropped in self.slots.drain(count.min(self.slots.len())..) {
             self.by_name.remove(&dropped.name);
         }

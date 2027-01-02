@@ -113,6 +113,15 @@ const bendsNoFurtherThanItsFade = ({ wide, opacity }: BendSample, from: Shape, t
   return wide > SHAPES[from] - 1 && wide < faded + 1;
 };
 
+const fromTheBeatsStart = (frames: BendSample[][]) => {
+  const start = firstWhere(frames, (sample) => reads(sample, "speech"));
+  expect(start, told(frames)).toBeGreaterThanOrEqual(0);
+  const ended = frames.at(-1)![0]!.width;
+  expect(frames.slice(0, start).every(([still]) => reads(still, "action") && still!.width === ended && still!.letters > 0), told(frames)).toBe(true);
+  expect(frames[start]![0]!.width, told(frames)).toBeGreaterThan(ended + 50);
+  return frames.slice(start);
+};
+
 const arrives = ({ presence, leaving }: BendSample) => presence === "show" && !leaving;
 
 const copies = (frames: BendSample[][], leaving: boolean) => frames.flatMap((boxes) => boxes.filter((sample) => sample.leaving === leaving));
@@ -136,8 +145,7 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
     await played(
       source,
       async (probe) => {
-        const frames: BendSample[][] = await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900);
-        expect(reads(frames[0]![0], "speech"), told(frames)).toBe(true);
+        const frames = fromTheBeatsStart(await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900));
         expectBendsWithSize(frames);
         await expectEnds(probe, frames, "action");
       },
@@ -156,7 +164,7 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
         await probe("makeStartsLate", 12);
         const frames: BendSample[][] = play
           ? await probe("advance", ".box", ".frame", 900)
-          : await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900);
+          : fromTheBeatsStart(await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900));
         expect(await probe("lateStarts")).toBeGreaterThan(0);
         expectBendsWithSize(frames);
         await expectEnds(probe, frames, "action");

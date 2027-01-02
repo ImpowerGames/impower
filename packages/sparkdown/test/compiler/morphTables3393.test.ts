@@ -13,6 +13,7 @@ const PORTRAIT_LOOK = { uri: MAIN, find: "[[hero_concerned:gloves]]", by: "[[her
 const UNRELATED_DEFINITION = { uri: DEFINITIONS, find: '  height = "100%"', by: '  height = "90%"' };
 const NEW_TYPE = { uri: DEFINITIONS, find: "define morph.talk {", by: "define gadget.lamp {\n  glow = 1\n}\n\ndefine morph.talk {" };
 const SQUINT = "\ndefine morph.squint as blink {\n  unless = \"mouth.wide\"\n}\n";
+const TITTER = "\ndefine morph.titter as blink {\n  blend = \"crossfade\"\n}\n";
 const UNWRITTEN_PARENT = "define morph.shrug as wobble {\n  blend = \"cut\"\n}\n";
 
 type Edit = { uri: string; find: string; by: string };
@@ -207,12 +208,12 @@ describe("a preview compile and the morph tables (#3393)", () => {
   });
 });
 
-describe("a morph written twice (#3393)", () => {
-  test("inherits through the parent an earlier definition names when a later one names none", () => {
-    const run = session({ [DEFINITIONS]: `${SQUINT}\ndefine morph.squint {\n  blend = "cut"\n}\n` });
-    expect(run.program.context!["morph"]!["squint"]!["blend"]).toBe("cut");
+describe("a morph that an override changes (#3393)", () => {
+  test("inherits through the parent that its definition names", () => {
+    const run = session({ [DEFINITIONS]: `${TITTER}\noverride morph.titter {\n  blend = "cut"\n}\n` });
+    expect(run.program.context!["morph"]!["titter"]!["blend"]).toBe("cut");
     expect(run.program.morphs?.conditions?.["blink"]).toEqual({ unless: ["mouth.open"] });
-    expect(run.program.morphs?.conditions?.["squint"]).toEqual({ unless: ["mouth.open"] });
+    expect(run.program.morphs?.conditions?.["titter"]).toEqual({ unless: ["mouth.open"] });
     expect(diagnosticsOf(run.program)).toEqual(diagnosticsOf(run.cold()));
   });
 });
@@ -280,12 +281,12 @@ describe("a morph naming a parent no definition has (#3393)", () => {
   });
 });
 
-describe("a morph written twice, edited (#3393)", () => {
-  test("keeps the earlier parent through an edit of the later definition, as a cold compile does", () => {
-    const run = session({ [DEFINITIONS]: `${SQUINT}\ndefine morph.squint {\n  blend = "cut"\n}\n` });
+describe("a morph that an override changes, edited (#3393)", () => {
+  test("keeps its parent through an edit of the override, as a cold compile does", () => {
+    const run = session({ [DEFINITIONS]: `${TITTER}\noverride morph.titter {\n  blend = "cut"\n}\n` });
     const edited = run.apply({ uri: DEFINITIONS, find: '  blend = "cut"\n}\n', by: '  blend = "crossfade"\n}\n' });
-    expect(edited.context!["morph"]!["squint"]!["blend"]).toBe("crossfade");
-    expect(edited.morphs?.conditions?.["squint"]).toEqual({ unless: ["mouth.open"] });
+    expect(edited.context!["morph"]!["titter"]!["blend"]).toBe("crossfade");
+    expect(edited.morphs?.conditions?.["titter"]).toEqual({ unless: ["mouth.open"] });
     expect(diagnosticsOf(edited)).toEqual(diagnosticsOf(run.cold()));
   });
 });

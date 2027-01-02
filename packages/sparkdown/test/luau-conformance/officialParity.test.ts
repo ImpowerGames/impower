@@ -10,7 +10,6 @@ import {
 } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "./officialCheck";
 import type { LuauMode } from "./typecheckTestHarness";
-import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 vi.setConfig({ testTimeout: 60000 });
 afterEach(async () => {
@@ -82,8 +81,8 @@ async function integrated(
         diagnostic.start.character,
         diagnostic.end.line - HEADER_LINES,
         diagnostic.end.character,
-        wordedCode(diagnostic),
-        wordedText(diagnostic),
+        diagnostic.report.code,
+        diagnostic.report.message.value,
       ),
     ),
     types,
