@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { ImageInstruction } from "../../src/game/core/types/Instruction";
 import { ImageChannel } from "../../src/game/modules/ui/channels/ImageChannel";
+import { pictureShown } from "../../src/game/modules/ui/utils/pictureSequence";
 import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { PictureResolver, type UIContext } from "../../src/game/modules/ui/media/PictureResolver";
 import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
@@ -154,7 +155,7 @@ function channelOf(places: Record<string, string[]>) {
       pictureEmptied: (el, emptied) => (emptied ? emptied.includes(el.id) : now.emptied.has(el.id)),
       withoutEmptiedLive: (target) => reach(target).filter((el) => !now.emptied.has(el.id)),
       holdsRoom: (el) => now.room.has(el.id),
-      holdsOwnPicture: () => false,
+      showsPicture: (target) => pictureShown(store.state.image?.[target]),
       keptHidden: () => false,
       noteHidden: (el, hidden) => log.push(`${hidden ? "hidden" : "seen"} ${el.id}`),
       noteTaken: () => {},
