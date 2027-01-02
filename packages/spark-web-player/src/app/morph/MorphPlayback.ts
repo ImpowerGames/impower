@@ -56,6 +56,8 @@ import {
 } from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { fadeBegun } from "./fadeBegun";
+import { STYLE_KEYS, positioningArea, styleSnapshot } from "./pictureStyle";
+import { pictureHider, type PictureHider } from "./pictureHider";
 import { FRAME_SECONDS, ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
 import { planOffsets, posePlan, type PosePlan } from "./posePlan";
@@ -423,6 +425,10 @@ const SETTLE_MS = 250;
 
 const SLICE_POSE_SETTLE_MS = 120;
 
+const LOOK_SECONDS = 0.1;
+
+const LOOK_FRAMES = 6;
+
 const LATEST_POSE_FRAMES = 1.5;
 
 const LONGEST_FRAME_SECONDS = 0.05;
@@ -442,33 +448,6 @@ interface StillSegment {
   layers: number[];
 }
 
-const STYLE_KEYS = [
-  "width",
-  "height",
-  "box-sizing",
-  "padding-top",
-  "padding-right",
-  "padding-bottom",
-  "padding-left",
-  "border-top-width",
-  "border-right-width",
-  "border-bottom-width",
-  "border-left-width",
-  "border-top-left-radius",
-  "border-top-right-radius",
-  "border-bottom-right-radius",
-  "border-bottom-left-radius",
-  "background-size",
-  "background-position",
-  "background-repeat",
-  "background-origin",
-  "background-clip",
-  "background-blend-mode",
-  "background-color",
-  "background-attachment",
-  "image-rendering",
-];
-
 interface StillCanvas {
   box: HTMLElement;
   canvas: HTMLCanvasElement;
@@ -477,6 +456,7 @@ interface StillCanvas {
   segment: StillSegment;
   smooth?: boolean;
   painted?: string;
+  owed?: boolean;
   still?: StillPaint;
   boxSize?: string;
 }
@@ -486,6 +466,7 @@ interface CanvasView {
   canvas: HTMLCanvasElement;
   context: PictureCanvasContext;
   painted?: string;
+  owed?: boolean;
   files: MorphPictureFiles;
   drawn: LayeredMorphDrawn[];
   standIns: Map<string, StandIn>;
@@ -893,7 +874,11 @@ export class MorphPlayback {
     const Observer = (view as (Window & typeof globalThis) | null)?.ResizeObserver;
     if (Observer) {
       this.resizeObserver = new Observer((entries) => {
-        for (const entry of entries) (entry.target as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.layout();
+        for (const entry of entries) {
+          const layer = (entry.target as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph;
+          layer?.catchUp();
+          layer?.layout();
+        }
       });
     }
   }
@@ -1322,6 +1307,7 @@ export class MorphPlayback {
           layer.dispose();
           continue;
         }
+        layer.catchUp();
         if (layer.restyled()) layer.layout();
       }
       this.watchShown();
@@ -1335,7 +1321,11 @@ export class MorphPlayback {
     this.relayoutQueued = true;
     queueMicrotask(() => {
       this.relayoutQueued = false;
-      for (const layer of this.layers) layer.layout();
+      for (const layer of this.layers) {
+        layer.look(true);
+        layer.layout();
+        layer.paintOwed();
+      }
     });
     this.watchShown();
   }
@@ -1711,7 +1701,10 @@ export class MorphPlayback {
   }
 
   freezeWithin(root: Element) {
-    for (const layer of this.layersWithin(root)) layer.freeze();
+    for (const layer of this.layersWithin(root)) {
+      layer.paintOwed(true);
+      layer.freeze();
+    }
   }
 
   releaseWithin(root: Element) {
@@ -1763,7 +1756,9 @@ export class MorphPlayback {
         layer.dispose();
         continue;
       }
+      layer.look();
       layer.render();
+      layer.paintOwed();
     }
   }
 
@@ -2209,6 +2204,7 @@ export class MorphLayer {
       return still && this.awaitingAt(still, index) ? still.departs?.get(index)?.frame : undefined;
     }
     if (view.painted === undefined) return undefined;
+    if (view.owed) this.paintOwed(true);
     const { width, height } = view.canvas;
     const canvas = this.span.ownerDocument.createElement("canvas");
     const context = this.playback.pictureCanvas(canvas);
@@ -3005,6 +3001,44 @@ export class MorphLayer {
     );
   }
 
+  protected hider?: PictureHider;
+
+  protected lookAt = -Infinity;
+
+  protected catchUps = 0;
+
+  look(anew = false) {
+    if (this.frozen || this.disposed || this.kind !== "background") return;
+    if (this.holdsChange()) {
+      this.hider = undefined;
+      return;
+    }
+    const { now } = this.playback;
+    if (!anew && now < this.lookAt && (!this.hider || this.hider.hides())) return;
+    this.hider = this.live ? pictureHider(this.span) : undefined;
+    this.lookAt = now + LOOK_SECONDS;
+  }
+
+  catchUp() {
+    if (!this.hider) return;
+    this.look(++this.catchUps % LOOK_FRAMES === 0);
+    this.paintOwed();
+  }
+
+  protected putsOff(view: StillCanvas | CanvasView): boolean {
+    view.owed = !!this.hider && view.painted !== undefined;
+    return view.owed;
+  }
+
+  paintOwed(unseen = false) {
+    if ((this.hider && !unseen) || this.frozen || this.disposed) return;
+    this.hider = undefined;
+    for (const still of this.stills) {
+      for (const view of still.canvases ?? []) if (view.owed && view.still) this.paintStill(view, view.still, still);
+    }
+    for (const { canvas } of this.images) if (canvas?.owed) this.paint(canvas);
+  }
+
   protected hidden(): boolean {
     if (this.held || !this.span.isConnected) return true;
     const view = this.span.ownerDocument.defaultView;
@@ -3699,7 +3733,7 @@ export class MorphLayer {
     const sliceSpec = this.imageSlice();
     const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
     const pieces = this.stillPieces(view, still, picture);
-    if (!pieces) return;
+    if (!pieces || this.putsOff(view)) return;
     const { sources, sizes, reslices, drawn } = pieces;
     if (canvas.width !== still.backing.w || canvas.height !== still.backing.h) {
       canvas.width = still.backing.w;
@@ -4756,6 +4790,7 @@ export class MorphLayer {
   }
 
   protected paint(view: CanvasView) {
+    if (this.putsOff(view)) return;
     const inner = this.images.find((entry) => entry.canvas === view)?.inner ?? [];
     const sliceSpec = this.imageSlice();
     const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
@@ -5336,40 +5371,6 @@ function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, s
   context.globalAlpha = 1;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = smooth;
-}
-
-function styleSnapshot(computed: CSSStyleDeclaration, settled: boolean): CSSStyleDeclaration {
-  const values = new Map(STYLE_KEYS.map((name) => [name, computed.getPropertyValue(name)]));
-  return {
-    getPropertyValue: (name: string) => {
-      let value = values.get(name);
-      if (value === undefined) {
-        value = computed.getPropertyValue(name);
-        if (settled) values.set(name, value);
-      }
-      return value;
-    },
-  } as unknown as CSSStyleDeclaration;
-}
-
-function positioningArea(span: HTMLElement, computed: CSSStyleDeclaration | undefined) {
-  const px = (name: string) => Number.parseFloat(computed?.getPropertyValue(name) ?? "");
-  const width = px("width");
-  const height = px("height");
-  if (!Number.isFinite(width) || !Number.isFinite(height)) {
-    return { width: span.clientWidth, height: span.clientHeight };
-  }
-  const sum = (...names: string[]) => names.reduce((total, name) => total + (px(name) || 0), 0);
-  const borderBox = computed?.getPropertyValue("box-sizing") === "border-box";
-  return borderBox
-    ? {
-        width: width - sum("border-left-width", "border-right-width"),
-        height: height - sum("border-top-width", "border-bottom-width"),
-      }
-    : {
-        width: width + sum("padding-left", "padding-right"),
-        height: height + sum("padding-top", "padding-bottom"),
-      };
 }
 
 const EXECUTABLE = new Set(["script", "iframe", "object", "embed"]);
