@@ -1,5 +1,9 @@
+import { own as ownEntry } from "../../morph/own";
+import { setStructField } from "../../program/StructDefinition";
 import { takesStyle } from "../syntax/uniqueNames";
-import type { SparkProgram, StyleOrigins } from "../types/programTypes";
+import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
+import { deepMerge } from "./buildContextFromStory";
+import { parentNameOf } from "./styleOrigins";
 
 type Declarations = Pick<SparkProgram, "components" | "context" | "layouts" | "sparkle">;
 
@@ -33,4 +37,26 @@ export function shownOrigins(origins: StyleOrigins, program: Declarations): Styl
   const shown = { builtin, authored };
   keptOrigins.set(origins, shown);
   return shown;
+}
+
+const keptParents = new WeakMap<StyleOrigins, StyleTable>();
+
+export function hiddenParents(origins: StyleOrigins, shown: StyleOrigins): StyleTable | undefined {
+  if (shown === origins) return undefined;
+  let parents = keptParents.get(shown);
+  if (!parents) {
+    parents = {};
+    const styleIn = ({ builtin, authored }: StyleOrigins, name: string) => deepMerge(ownEntry(builtin, name) ?? {}, ownEntry(authored, name) ?? {}, true);
+    const isIn = ({ builtin, authored }: StyleOrigins, name: string) => Object.hasOwn(builtin, name) || Object.hasOwn(authored, name);
+    for (const child of new Set([...Object.keys(shown.builtin), ...Object.keys(shown.authored)])) {
+      let name = parentNameOf(styleIn(origins, child));
+      while (name && isIn(origins, name) && !isIn(shown, name) && !Object.hasOwn(parents, name)) {
+        const style = styleIn(origins, name);
+        setStructField(parents, name, style);
+        name = parentNameOf(style);
+      }
+    }
+    keptParents.set(shown, parents);
+  }
+  return Object.keys(parents).length > 0 ? parents : undefined;
 }

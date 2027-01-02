@@ -89,6 +89,7 @@ export class ProgramView {
   protected _overlaidStyles?: {
     compiled: Record<string, unknown> | undefined;
     origins: StyleOrigins | undefined;
+    parents: Record<string, unknown> | undefined;
     declared: DeclaredStyles;
     styles: Record<string, unknown>;
   };
@@ -277,18 +278,18 @@ export class ProgramView {
   }
 
   protected styles(): Record<string, unknown> | undefined {
-    const { styles: compiled, styleOrigins: origins } = this._program;
+    const { styles: compiled, styleOrigins: origins, styleParents: parents } = this._program;
     const declared = this.shownDeclaredStyles();
     if (!declared) {
       this._overlaidStyles = undefined;
       return compiled;
     }
     const cached = this._overlaidStyles;
-    if (cached && cached.compiled === compiled && cached.origins === origins && cached.declared === declared) {
+    if (cached && cached.compiled === compiled && cached.origins === origins && cached.parents === parents && cached.declared === declared) {
       return cached.styles;
     }
     const styles = mergedStyles(compiledStylesOf(this._program), declared, this._declaredStyles);
-    this._overlaidStyles = { compiled, origins, declared, styles };
+    this._overlaidStyles = { compiled, origins, parents, declared, styles };
     return styles;
   }
 
@@ -298,7 +299,7 @@ export class ProgramView {
   }
 
   styleOrigins(): StyleOrigins {
-    return shownStyleOrigins(compiledStylesOf(this._program), this.shownDeclaredStyles());
+    return shownStyleOrigins(compiledStylesOf(this._program), this.shownDeclaredStyles(), this._declaredStyles);
   }
 
   protected assignRuntimeDefines(
