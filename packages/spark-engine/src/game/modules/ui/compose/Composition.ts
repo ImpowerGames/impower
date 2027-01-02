@@ -71,6 +71,7 @@ export interface Composition {
   sweep?: boolean;
   swap?: boolean;
   settled?: boolean;
+  passes?: boolean;
   after?: string[];
   source?: ScriptLocation;
   standing?: StandingScreen;

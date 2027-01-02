@@ -76,7 +76,7 @@ The layers are not an import direction: `BeatComposer` in layer 1 takes the styl
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/classes/UIModule.ts` | `_reactive`, `_presentation`. Holds the collaborators and names the ones other code reaches (`text`, `image`, `style`, `attributes`, `page`, `streams`, `casts` and a few more). Its public members pass a call on. It implements the hooks the game calls. |
+| `packages/spark-engine/src/game/modules/ui/classes/UIModule.ts` | `_reactive`, `_presentation`, `_sendingPassedLine`. The last one is set while a line that a click passes is being sent, so that its batch tells the page to wait for the last line. The module holds the collaborators and names the ones other code reaches (`text`, `image`, `style`, `attributes`, `page`, `streams`, `casts` and a few more). Its public members pass a call on. It implements the hooks the game calls. |
 | `packages/spark-engine/src/game/modules/ui/wiring/UICollaborators.ts` | No state. Declares `UICollaborators`, the list of collaborators, and `UIHost`, everything they need of the module and the game. |
 | `packages/spark-engine/src/game/modules/ui/wiring/createUICollaborators.ts` | No state. Calls the builders below in their order. |
 | `packages/spark-engine/src/game/modules/ui/wiring/storyWiring.ts` | No state. Builds what reads the story and the layouts. |
