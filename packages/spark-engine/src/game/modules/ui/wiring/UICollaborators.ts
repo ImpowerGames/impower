@@ -121,8 +121,8 @@ export interface UICollaborators {
   closedLayouts: ClosedLayouts;
   screenLayouts: ScreenLayouts;
   playback: BeatPlayback;
-  cutscenes: Cutscenes;
   cutsceneScreen: CutsceneScreen;
+  cutscenes: Cutscenes;
   text: TextChannel;
   page: PageChannel;
   standing: StandingElements;
