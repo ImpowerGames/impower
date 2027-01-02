@@ -337,7 +337,7 @@ const checkpointHost = (
   captureBeat: (kind) => vm.captureBeat(kind),
   releaseSnapshot: (snapshot) => vm.releaseSnapshot(snapshot),
   snapshotNeeds: (snapshot) => vm.snapshotNeeds(snapshot),
-  snapshotsSize: (snapshots) => vm.snapshotsSize(snapshots),
+  snapshotsSize: (snapshots, within) => vm.snapshotsSize(snapshots, within),
   saveWithoutStory: () => {
     if (game.replaying) {
       game.module.ui.keepReplay();
