@@ -57,6 +57,7 @@ function recorderOf(sparkle = PLAIN) {
       catalog: () => new LayoutCatalog({ sparkle: () => now.sparkle, context: () => undefined }),
     } as never),
     {
+      drawingsAt: () => [],
       drawnTimes: () => new Set([0]),
       drawsWithin: () => true,
       envOf: (_layout, _node, mounted) => mounted ?? {},

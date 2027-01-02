@@ -13,12 +13,12 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Standing } from "@impower/sparkdown/src/vm";
 import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/types";
-import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
-import { streamKey, writesWords, type StreamAt } from "../../../modules/ui/utils/streamTemplate";
+import { streamKey, type StreamAt } from "../../../modules/ui/utils/streamTemplate";
 import type { LiveValue } from "../../../modules/ui/utils/templatedScopes";
 import { showingName } from "../../../modules/ui/navigation/layoutPaths";
-import { layoutEvents, routeLine, type GameStage } from "./textLayouts";
+import { lineTakes, runLines, type RunLine } from "./runLines";
+import { layoutEvents, type GameStage } from "./textLayouts";
 
 export interface RefusedSetting {
   name: StreamPropName;
@@ -161,31 +161,10 @@ export function readSettings(
 
 export const streamSettings = (node: ElementNode): StreamSettings => readSettings(node, () => undefined).settings;
 
-const showsWords = (game: GameStage, routed: Instructions): boolean =>
-  writesWords(routed.text, game.context?.config?.["interpreter"]?.fallbacks?.text_cue);
-
-const takesLine = (game: GameStage, { node, at }: Pick<StreamGathering, "node" | "at">, routed: Instructions): boolean =>
-  game.module.ui.scopes.forLine(routed, () => game.module.ui.streams.templateFor(node, routed, at) >= 0);
-
-function routeAhead(game: GameStage, beat: Instructions, prior?: readonly LayoutInstruction[]): Instructions {
-  const { scopes } = game.module.ui;
-  const routed = scopes.forLine(beat, () => routeLine(game, beat, prior));
-  scopes.sameLine(routed, beat);
-  return routed;
-}
-
 interface GatheredLine {
   streams: StreamGathering[];
   taking: StreamGathering[];
   pacing: StreamGathering[];
-}
-
-interface RunLine {
-  routed: Instructions;
-  own: LayoutInstruction[];
-  after: LayoutInstruction[];
-  open: string[];
-  closed: ReadonlySet<string>;
 }
 
 const anyWaits = (pacing: readonly Pick<StreamReading, "settings">[]): boolean =>
@@ -221,22 +200,6 @@ export function gathersAhead(
   );
 }
 
-function runLines(game: GameStage, beats: readonly Instructions[]): (index: number) => RunLine {
-  const lines: RunLine[] = [];
-  return (index) => {
-    for (let at = lines.length; at <= index; at += 1) {
-      const prior = lines[at - 1]?.after;
-      const routed = routeAhead(game, beats[at]!, prior);
-      const own = layoutEvents(routed);
-      const after = prior ? [...prior, ...own] : own;
-      const { ui } = game.module;
-      const open = showsWords(game, routed) ? ui.lineShowingsAfter(after) : [];
-      lines.push({ routed, own, after, open, closed: ui.showingsClosedBy(own, prior) });
-    }
-    return lines[index]!;
-  };
-}
-
 type ShowsElsewhere = (layout: string, index: number, end: number) => boolean;
 
 function showsElsewhereIn(
@@ -257,7 +220,7 @@ function showsElsewhereIn(
       return known;
     }
     const found = layoutStreams(sparkle, showingName(layout)).filter((node, at) =>
-      takesLine(game, { node, at: { layout, index: at } }, line(index).routed),
+      lineTakes(game, { node, at: { layout, index: at } }, line(index)),
     );
     taken.set(key, found);
     return found;
@@ -290,12 +253,15 @@ function gatheringOf(
         !unfinished(index) &&
         line(index).open.includes(layout) &&
         (index === 0 || !restarts(line(index), layout)) &&
-        takesLine(game, stream, line(index).routed),
+        lineTakes(game, stream, line(index)),
     ));
-  const readings: StreamReading[][] = [];
   const readNow = () => nodes.map(({ node, at }) => ui.streamSettings.readingOf(node, at));
-  const read = (index: number): StreamReading[] =>
-    (readings[index] ??= ui.scopes.forLine(beats[index]!, readNow));
+  const read = (index: number): StreamReading[] => {
+    const { readings } = line(index);
+    const reading = readings.get(layout) ?? ui.scopes.forLine(beats[index]!, readNow);
+    readings.set(layout, reading);
+    return reading;
+  };
   const pacing = <T extends { at: StreamAt; node: StreamNode }>(taking: T[], index: number, end: number): T[] => {
     if (!showsElsewhere) {
       return taking;

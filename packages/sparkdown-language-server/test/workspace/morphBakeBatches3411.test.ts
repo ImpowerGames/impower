@@ -581,7 +581,9 @@ describe("a picture's problems while the project's morphs are baking (I-3517)", 
     expect(publishes(RABBIT).flat()).toEqual([]);
     open();
     await idle();
-    expect(codes(publishes(RABBIT).at(-1))).toEqual(["morph-source-unreadable"]);
+    expect(publishes(RABBIT).at(-1)).toEqual([
+      expect.objectContaining({ code: "morph-source-unreadable", severity: 2, data: { values: { failure: expect.stringContaining("rabbit") } } }),
+    ]);
     expect(codes(publishes(BUNNY).at(-1))).toEqual(["resource-missing"]);
   }, 60_000);
 
