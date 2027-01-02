@@ -419,9 +419,11 @@ The snapshots this one cannot be restored or saved without: the keyframe and del
 
 - **Returns:** their ids, or `null` for a stale id.
 
-#### `snapshotsSize(snapshots)`
+#### `snapshotsSize(snapshots, within?)`
 
 An estimate, in bytes, of what the listed snapshots hold together, counting once what several of them share. The figure is comparable only with other answers of the same VM.
+
+`within` is for a caller that only asks whether the snapshots fit in that many bytes, again and again while it adds to the end of the list. An answer up to `within` may then be above the estimate, never below it, and an answer over `within` is the estimate itself. That lets the VM count only what was added or changed since the last such question. A VM may ignore `within`.
 
 - **Returns:** the estimate, or `null` when one of the ids is stale.
 

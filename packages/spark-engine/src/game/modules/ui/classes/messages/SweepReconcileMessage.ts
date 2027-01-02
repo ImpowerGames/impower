@@ -1,3 +1,4 @@
+import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/classes/MessageProtocolNotificationType";
 
 export type SweepReconcileMethod = typeof SweepReconcileMessage.method;
@@ -5,6 +6,7 @@ export type SweepReconcileMethod = typeof SweepReconcileMessage.method;
 export interface SweepReconcileParams {
   settled?: boolean;
   beforeBeat?: boolean;
+  openingPictures?: IMessage[];
 }
 
 export class SweepReconcileMessage {

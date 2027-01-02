@@ -14,6 +14,7 @@ import { WriteImageMessage, type WriteImageInstruction, type WriteImageParams } 
 import { PRESENCE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { readCssPictureName } from "../../../../sparkle-style-transformer/src/utils/transformers";
 import { probed } from "../utils/probed";
+import { closesStartingScreen } from "../utils/startingScreen";
 
 
 type Effect = PresenceElementsParams["effects"][number];
@@ -23,6 +24,7 @@ type ImageWrite = Pick<WriteImageParams, "target" | "instructions" | "elements">
 export interface HiddenPage {
   cloneRoot(): HTMLElement;
   byId(id: string | null | undefined): HTMLElement | undefined;
+  targets(target: string, elements?: readonly string[]): HTMLElement[];
 }
 
 export interface StyleBendsHost {
@@ -195,6 +197,7 @@ export class StyleBends implements PresenceTurns {
   drawnAhead(page: HiddenPage | undefined, ops: readonly IMessage[]): { write: ImageWrite; later: boolean }[] {
     return this.probed(page, (root, view) => {
       const found: { write: ImageWrite; later: boolean }[] = [];
+      const standing = this.standingBefore(page!, ops);
       const read = (choices: readonly StylePictureChoice[], starts: ReadonlyMap<string, string>, later: (choice: StylePictureChoice) => boolean) => {
         for (const choice of choices) {
           const twin = page!.byId(choice.element);
@@ -203,7 +206,7 @@ export class StyleBends implements PresenceTurns {
           }
           const start = startNamed(choice, starts.get(choice.element));
           const picture = pictureNamed(view, twin);
-          const write = choice.initial ? writeOf(choice, picture, start?.picture) : lineWriteOf(choice, picture, this.standing(choice.element));
+          const write = choice.initial ? writeOf(choice, picture, start?.picture) : lineWriteOf(choice, picture, standing(choice.element, twin));
           for (const each of [start, write]) {
             if (each) {
               found.push({ write: { target: choice.target, elements: [choice.element], instructions: each.instructions }, later: later(choice) });
@@ -262,8 +265,26 @@ export class StyleBends implements PresenceTurns {
     });
   }
 
+  chooseStarting(page: HiddenPage | undefined, ops: IMessage[], op: IMessage): RequestMessage<string, WriteImageParams>[] {
+    const writes = closesStartingScreen(op) ? this.chooseSettled(page, op.params?.openingPictures ?? []) : [];
+    ops.splice(ops.indexOf(op), 0, ...writes);
+    return writes;
+  }
+
   chose(op: IMessage): boolean {
     return this._chosen.has(op);
+  }
+
+  protected standingBefore(page: HiddenPage, ops: readonly IMessage[]): (id: string, twin: HTMLElement) => string | undefined {
+    const closes = ops.findIndex(closesStartingScreen);
+    if (closes < 0) {
+      return (id) => this.standing(id);
+    }
+    const writes = ops.slice(0, closes).map(requestOf).filter((op) => WriteImageMessage.type.isRequest(op)) as RequestMessage<string, WriteImageParams>[];
+    return (_, twin) => {
+      const written = writes.findLast(({ params }) => page.targets(params.target, params.elements).includes(twin));
+      return written?.params.instructions.findLast(({ control, content }) => control !== "hide" && content)?.content?.imageNames;
+    };
   }
 
   protected probed<T>(page: HiddenPage | undefined, read: (root: HTMLElement, view: Window) => T[]): T[] {

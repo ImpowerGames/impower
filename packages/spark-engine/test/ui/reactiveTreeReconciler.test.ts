@@ -246,6 +246,8 @@ function layoutOf(initial: Record<string, Stored>, components: ComponentNode[] =
     rewritten,
     reported,
     bindings,
+    set,
+    log,
     mount: (...children: BodyNode[]) => reconciler.mountChildren(root, children, scope, null),
     change: (values: Record<string, Stored> = {}) => {
       set(values);
@@ -401,6 +403,19 @@ describe("ReactiveTreeReconciler builds and updates the groups of a layout", () 
     expect(reconciler.refreshesAll).toBe(true);
     expect(change()).toEqual(["write sad"]);
     expect(reconciler.refreshesAll).toBe(false);
+    expect(change()).toEqual([]);
+  });
+
+  test("a refresh that reads everything again draws what differs from what stands, though no change was noted", () => {
+    const { reconciler, scope, bindings, mount, change, set, shown, log } = layoutOf({ open: true, mood: "sad", calm: "calm" });
+    mount(text(reads("calm")), text(reads("mood")), when("open", [text(says("here"))]));
+    set({ open: false, mood: "glad" });
+    bindings.takeChanges();
+    expect(change()).toEqual([]);
+    reconciler.refresh((refreshScope) => refreshScope(scope), true);
+    expect([shown(), log]).toEqual([["calm", "glad"], ["write glad", "destroy here", "remounted "]]);
+    set({ mood: "sad" });
+    bindings.takeChanges();
     expect(change()).toEqual([]);
   });
 
