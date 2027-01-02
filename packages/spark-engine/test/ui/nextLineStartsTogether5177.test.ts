@@ -6,6 +6,7 @@ import { ShowingMessage } from "../../src/game/modules/ui/classes/messages/Showi
 import { UpdateElementMessage } from "../../src/game/modules/ui/classes/messages/UpdateElementMessage";
 import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
 import { PassingLines } from "../../src/game/modules/ui/compose/PassingLines";
+import { styleBendRequests } from "./harness/stylePicturePage";
 import { TimedPage } from "./harness/timedPage";
 import { flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
@@ -121,6 +122,50 @@ ${lines
 end
 `;
 
+const withBendingBox = (speaker: string) => `override config.ui {
+  layouts_initial = { }
+}
+
+define character.mia {
+  name = "MIA"
+}
+
+define morph.box_shape {
+  method = "match"
+  timing {
+    trigger = "change"
+    duration = 0.6
+  }
+}
+
+replace layout textbox {
+  frame {
+    box { image }
+    slot { dialogue | action | title | heading | transitional | exchange }
+  }
+}
+
+replace layout dialogue {
+  content #clear { text }
+}
+
+replace layout action {
+  content #clear { text }
+}
+
+define style.box {
+  image = "ui_box"
+  (@showing(dialogue)) { image = "ui_box:shape.action" }
+  (@speaker(mia)) { image = "ui_box" }
+}
+
+scene start
+  First.
+  [[open textbox to dialogue]]
+  ${speaker}: Words.
+end
+`;
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
@@ -233,6 +278,20 @@ describe("a line with only directives starts together with the line after it (#5
     expect(line.page.typedAt("Words.") ?? line.page.typedAt("Words. ")).toBe(start);
     expect(line.page.sounds[sounds]).toBe(start);
     expect(cut).toBeUndefined();
+  });
+
+  test("a sound on the line of the directives plays with their motion, and the sound of the next line with its words", async () => {
+    const line = await LinePage.open(`${PHONE} ((play sound beep))\nWords. ((play sound beep))`);
+    const sounds = line.page.sounds.length;
+    await line.click();
+    await line.page.run(300);
+    const { start } = line.motion("fadein");
+    expect(line.page.sounds.slice(sounds)).toEqual([start]);
+    await line.click();
+    await line.page.run(300);
+    const typed = line.page.typedAt("Words.") ?? line.page.typedAt("Words. ");
+    expect(typed).toBeGreaterThan(start);
+    expect(line.page.sounds.slice(sounds)).toEqual([start, typed]);
   });
 
   test("a picture the next line shows is not drawn over by the one its style named", async () => {
@@ -514,6 +573,20 @@ describe("what keeps its own start (#5177)", () => {
     expect(line.sent("Words.")).toBe(false);
   });
 
+  test.each([
+    ["the box bends from the picture of the directive when the line changes it again", "MIA", false],
+    ["the box bends beside the words when only the directive changes it", "SAM", true],
+  ])("%s", async (_, speaker, together) => {
+    const line = await LinePage.play(withBendingBox(speaker));
+    const [box] = line.page.h.game.module.ui.findIds("box");
+    line.page.h.game.connection.receive({ jsonrpc: "2.0", method: "ui/style-image", params: { element: box!, image: "ui_box" } } as never);
+    await line.click();
+    await line.page.run(200);
+    const bends = line.batches.map(({ params }) => styleBendRequests(wire([{ method: "ui/batch", params }])).length);
+    expect(bends.filter((count) => count > 0)).toEqual(together ? [1] : [1, 1]);
+    expect(bends[line.batches.indexOf(line.batchWith("Words."))]).toBe(1);
+  });
+
   test("a page that waits for the one before it to leave does not share its batch with the words", async () => {
     const line = await LinePage.open("[[open menu to settings using fade over 1s]]\nWords.", { before: "[[open menu to home]]", swap: "#swap=wait" });
     await line.click();
@@ -526,8 +599,8 @@ describe("what keeps its own start (#5177)", () => {
 });
 
 describe("the files of the next line (#5177)", () => {
-  const waiting = async () => {
-    const line = await LinePage.open(`${PHONE}\n[[show backdrop dusk]] Words.\nNext.`, { holdAssets: true });
+  const waiting = async (sound = "") => {
+    const line = await LinePage.open(`${PHONE}\n[[show backdrop dusk]] Words.${sound}\nNext.`, { holdAssets: true });
     await line.click();
     await line.page.run(500);
     expect(line.page.h.heldAssetLoadCount()).toBeGreaterThan(0);
@@ -550,6 +623,17 @@ describe("the files of the next line (#5177)", () => {
     const from = line.page.now;
     line.page.h.releaseAssets();
     await startsTogether(line, from);
+  });
+
+  test("the sound of the line waits with it and plays when both start", async () => {
+    const line = await waiting(" ((play sound beep))");
+    const sounds = line.page.sounds.length;
+    line.page.h.releaseAssets();
+    await flushMicrotasks(30);
+    await line.page.run(100);
+    const { start } = line.motion("fadein");
+    expect(line.page.sounds.slice(sounds)).toEqual([start]);
+    expect(line.page.typedAt("Words.") ?? line.page.typedAt("Words. ")).toBe(start);
   });
 
   test("a file that cannot be loaded lets both start", async () => {

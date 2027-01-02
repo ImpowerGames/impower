@@ -63,6 +63,13 @@ const liftsMade = (first: BatchElementsParams, next: BatchElementsParams): boole
   );
 };
 
+const bendsAgain = (first: BatchElementsParams, next: BatchElementsParams): boolean => {
+  const bending = new Set(carriedBends(opsOf(first.messages)));
+  return [...carriedBends(opsOf(next.messages))].some((element) => bending.has(element));
+};
+
+const staysApart = (first: BatchElementsParams, next: BatchElementsParams): boolean => startsLate(next) || liftsMade(first, next) || bendsAgain(first, next);
+
 interface NamingParams {
   element?: string;
   name?: string;
@@ -173,7 +180,7 @@ export class PassingLines {
   }
 
   sendLine(params: BatchElementsParams, beat: BeatWait | undefined, asks: boolean): void {
-    if (this._port.groupsWait() || (this._passing && (startsLate(params) || liftsMade(this._passing.params, params)))) {
+    if (this._port.groupsWait() || (this._passing && staysApart(this._passing.params, params))) {
       this.release(params.time);
     }
     const before = this._passing;
