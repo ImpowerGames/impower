@@ -68,6 +68,9 @@ export const wireNavigator = (host: UIHost, ui: UICollaborators): void => {
       recordOpen: (instructions) => {
         ui.openShowings.note(instructions);
         ui.lineTexts.prune();
+        if (game().replaying) {
+          ui.replayedBranches.follow();
+        }
       },
       toggle: (name, shown) => ui.screenLayouts.toggle([name], shown),
       updateElement: (element, state) => ui.elements.updateElement(element, state),
@@ -151,6 +154,7 @@ export const wireLayouts = (host: UIHost, ui: UICollaborators): void => {
       catalog: ui.catalog,
       layouts: ui.layouts,
       showings: ui.openShowings,
+      replayed: ui.replayedBranches,
       mounts: ui.mounts,
       navigator: ui.navigator,
       build: ui.screenBuild,

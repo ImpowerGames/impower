@@ -35,7 +35,8 @@ describe("a picture replaced by its redrawn copy keeps its framing and its moves
     env.overlay.append(old, next);
     placePicture(old, { x: 0.5, y: 0.5, zoom: 1 });
     const travel = played();
-    const start = scheduleTravel(old, { x: 0.5, y: 0.5, zoom: 2 }, travel, {});
+    const destination = { framing: { x: 0.5, y: 0.5, zoom: 2 } };
+    const start = scheduleTravel(old, destination, travel, [destination]);
     movePictureState(old, next);
     expect(pictureZoomReach(old)).toBe(1);
     expect(pictureZoomReach(next)).toBe(2);

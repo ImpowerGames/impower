@@ -52,7 +52,7 @@ const MENUS: Menu[] = [
   { name: "what follows in the `choose`", held: ["& local a = 1", `+ Held ${READ}`, `  Picked ${READ}.`], beside: [`+ Beside ${READ}`, `  Beside ${READ}.`] },
   { name: "a `then` clause", held: ["& local a = 1", "+ Held", `  Picked ${READ}.`], beside: ["then", `  Then ${READ}.`] },
   { name: "an assignment in an option's body", held: ["& local a = 1", "+ Held", "  & a = a + 1", `  Picked ${READ}.`] },
-  { name: "an option that has a label", held: ["& local a = 1", `+ (held) Held ${READ}`, `  Picked ${READ}.`, "  if held < 3 then", "    -> held", "  end"] },
+  { name: "an option that has a label", held: ["& local a = 1", `+ label held`, `  Held ${READ}`, `  Picked ${READ}.`, "  if held < 3 then", "    -> held", "  end"] },
   {
     name: "a label in an option's body",
     top: ["store passes = 0"],

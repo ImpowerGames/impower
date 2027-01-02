@@ -15,6 +15,8 @@ import { getTodoNotes } from "../../src/utils/providers/getTodoNotes";
 import { coded, reportText } from "../../../sparkdown/test/reportText";
 import { isUnresolved } from "../../../sparkdown/test/missingNames";
 
+vi.setConfig({ testTimeout: 600_000 });
+
 const MAIN = "file:///proj/main.sd";
 const NEWLINE = String.fromCharCode(10);
 

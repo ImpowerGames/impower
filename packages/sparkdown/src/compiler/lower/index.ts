@@ -25,7 +25,8 @@ export {
   type StoryPartCodes,
 } from "./display/displaySpans";
 export { storyTextRun } from "./expression/lowerStoryText";
-export { INCLUDE_LINE_MESSAGE } from "./lowerers/lowerInclude";
+export { default as includeDiagnostics } from "./lowerers/lowerInclude.diagnostics.ts";
+export { default as runDiagnostics } from "./lowerers/lowerRun.diagnostics.ts";
 export { libraryDeprecation } from "./luau/libraryDeprecations";
 export { isStatementNodeName } from "./luau/lineContinuation";
 export {

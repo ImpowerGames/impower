@@ -74,7 +74,7 @@ const LINE_ENDS: Script[] = [
   { name: "keeps it after a chain mark with no blank before it in a block", written: inDialogue("    A.\\ \n    B.") },
   { name: "keeps it after a chain mark alone on a line of a block", written: inDialogue("    A.\n    \\ \n    B.") },
   { name: "keeps it after an option's cue", written: inChoose("* GUIDE: ") },
-  { name: "keeps it after the cue of an option with a label", written: inChoose("+ (again) GUIDE: ") },
+  { name: "keeps it after the cue of an option with a label", written: inChoose("+ label again\n      GUIDE: ") },
   { name: "keeps one of several after an option's cue", written: inChoose("* GUIDE:   "), formatted: inChoose("* GUIDE: ") },
   { name: "adds none after an option's text that ends in a colon", written: inChoose("* GUIDE:") },
   { name: "trims it after an option's text", written: inChoose("* One. "), formatted: inChoose("* One.") },

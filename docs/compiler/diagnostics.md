@@ -4,7 +4,7 @@ The text of a diagnostic Sparkdown words itself is declared in a table beside th
 
 ## Where a table goes
 
-A table is a file named `<check>.diagnostics.ts` next to the code that reports it. Its default export is one `defineDiagnostics` call on an object literal. The import paths end in `.ts`, because the scripts below load the tables in plain Node.
+A table is a file named `<check>.diagnostics.ts` next to the code that reports it. Its default export is one `defineDiagnostics` call on an object literal. The import paths end in `.ts`, because the scripts below load the tables in plain Node. A table in another package imports `defineDiagnostics` from `@impower/sparkdown/src/compiler/diagnostics/defineDiagnostics.ts`.
 
 ```ts
 import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
@@ -29,7 +29,7 @@ validationDiagnostic(report(diagnostics["unknown-mark"], { mark, marks: ["show",
 
 `report` returns a `Reported`, which nothing else can make. Every type a check reports through takes one in its `report` field, or as the argument of `validationDiagnostic` and of the morph context's `push`: `Outcome`, `RuleDiagnostic`, `ValidationMark`, `InkDiagnostic`, `LuauSyntaxDiagnostic`, `MorphIssue`, `MorphBakeDiagnostic`, `AttributeDiagnostic` and `TypecheckDiagnostic`. `LuauSyntaxDiagnostic` and `TypecheckDiagnostic` take nothing else. The others also accept plain text through the alias `UnconvertedText`, for a check that has no table. A new diagnostic goes in a table.
 
-The published diagnostic has the entry's key as its `code` and the values of its blanks as `data.values`, beside whatever else the check puts in `data`.
+The published diagnostic has the entry's key as its `code` and the values of its blanks as `data.values`, beside whatever else the check puts in `data`. The language server chooses a quick fix by that code and reads what it needs from `data`, never from the message: a client may receive the message stripped of its Markdown, and a rewording must not lose a fix. A code with a fix has an entry in `QUICK_FIXES` (`packages/sparkdown-language-server/src/utils/providers/getCodeActions.ts`), unless a typed field of `data` carries the fix.
 
 ## Rules for an entry
 

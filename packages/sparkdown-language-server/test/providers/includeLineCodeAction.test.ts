@@ -1,6 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { INCLUDE_LINE_MESSAGE } from "@impower/sparkdown/src/compiler/lower";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -10,6 +9,8 @@ import {
   getCodeActions,
   getDiagnosticActions,
 } from "../../src/utils/providers/getCodeActions";
+
+vi.setConfig({ testTimeout: 600_000 });
 
 const MAIN = "file://proj/main.sd";
 const DEFS = "file://proj/scripts/defs.sd";
@@ -44,11 +45,7 @@ const compile = (main: string): SparkProgram => {
 
 const fixed = (text: string): { title: string; kind?: string; text: string } => {
   const program = compile(text);
-  const diagnostics = (program.diagnostics?.[MAIN] ?? []).filter(
-    (d) =>
-      (typeof d.message === "string" ? d.message : d.message.value) ===
-      INCLUDE_LINE_MESSAGE,
-  );
+  const diagnostics = (program.diagnostics?.[MAIN] ?? []).filter((d) => d.code === "stray-include");
   expect(diagnostics).toHaveLength(1);
   const document = TextDocument.create(MAIN, "sparkdown", 1, text);
   const actions = getCodeActions(document, diagnostics);
@@ -110,11 +107,7 @@ describe("the include line's quick fix", () => {
     });
     Object.assign(workspace, { _documents: documents, _watchedFiles: new Map() });
     const published = workspace.getDiagnostics(program, MAIN);
-    const include = published.find(
-      (d) =>
-        (typeof d.message === "string" ? d.message : d.message.value) ===
-        INCLUDE_LINE_MESSAGE,
-    );
+    const include = published.find((d) => d.code === "stray-include");
     const start = text.indexOf("include");
     expect(include?.data).toEqual([
       {

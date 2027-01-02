@@ -17,10 +17,6 @@ export const DECLARATION_PLACEMENT_CODES: readonly string[] = Object.keys(diagno
 
 export const PLACEMENT_CODES: ReadonlySet<string> = new Set([...Object.keys(statementDiagnostics), ...DECLARATION_PLACEMENT_CODES]);
 
-export const STORE_INSIDE_FLOW_MESSAGE = diagnostics["store-inside-flow"].text;
-
-export const STORE_INSIDE_FUNCTION_MESSAGE = diagnostics["store-inside-function"].text;
-
 const hoistedInsideFlow = (keyword: string): Reported =>
   keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
     ? report(diagnostics["definition-inside-flow"], { keyword })
