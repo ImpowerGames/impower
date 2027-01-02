@@ -330,7 +330,9 @@ export class GameSaveStore {
       watchedCells = this._breakpoints.watchedCells(saved.watched);
     } else {
       host.reportUnsavable(
-        "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
+        saved.failure.kind === "outOfMemory"
+          ? "There is not enough memory to save the story."
+          : "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
       );
     }
     const runtime = host.runtimeState.toJSON((executed) =>

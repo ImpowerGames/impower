@@ -1,0 +1,5 @@
+at-the-end-of-the-file-reports-one-error-at-the-end-of-its-line-ff3c778b
+declares-the-store-nil-and-a-later-assignment-assigns-it-lf
+followed-by-story-lines-reports-one-error-at-the-end-of-its-lin-6149033d
+store-p-q-1-leaves-the-missing-slot-nil
+store-p-q-declares-both-stores-nil-and-runs

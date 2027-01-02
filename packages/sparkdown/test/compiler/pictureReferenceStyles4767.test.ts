@@ -634,9 +634,9 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
     }
   });
 
-  test.each(given)("in play, a second `define` with a stored table replaces `%s` whole", (picture) => {
-    const text = lines("store faded = { opacity = 0.5 }") + placed(picture, "define style.box") + placed("faded", "define style.box");
-    for (const { drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) expect(drawn).toEqual({ opacity: 0.5 });
+  test.each(given)("in play, an `override` with a stored table replaces `%s` whole", (picture) => {
+    const text = lines("store faded = { opacity = 0.5 }") + placed(picture, "define style.box") + placed("faded", "override style.box");
+    for (const { drawn } of playing(text)) expect(drawn).toEqual({ opacity: 0.5 });
   });
 
   const FRAME = { $type: "image", $name: "framed", color: "red" };
@@ -648,7 +648,7 @@ describe("a nested block over a style's picture replaces it, as it replaces a qu
   test.each(byHand)("in play, %s written by hand beside a variable stays whole after a second `define`", (_, table, whole) => {
     for (const value of ["image.paper", '"none"', "{ opacity = 0.5 }", "image.ui_box:shape.dialogue"]) {
       const text = placed(table, "define style.box") + placed(value, "define style.box");
-      for (const { held, drawn } of playing(text, ["image"], SCENE, ["merged-redefinition"])) {
+      for (const { held, drawn } of playing(text, ["image"], SCENE, ["redefinition"])) {
         expect(held, value).toEqual(whole);
         expect(drawn, value).toEqual(whole);
       }

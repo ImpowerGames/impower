@@ -69,12 +69,12 @@ describe("the framing keyword (I-2479)", () => {
     });
   });
 
-  test("an author's framing with a built-in's name merges over the built-in, as a redeclared built-in animation does", () => {
-    const { program, found } = compiled(`define animation.shake {
+  test("an author's override of a built-in framing merges over it, as an override of a built-in animation does", () => {
+    const { program, found } = compiled(`override animation.shake {
   target = layer.self
 }
 
-define framing.topleft {
+override framing.topleft {
   x = "10%"
 }
 ` + scene());
@@ -82,9 +82,24 @@ define framing.topleft {
     expect(shake.target).toMatchObject({ $name: "self" });
     expect(shake.keyframes.length).toBeGreaterThan(0);
     expect(program.context?.["framing"]?.["topleft"]).toMatchObject({ x: "10%", y: "0%", zoom: 1 });
+    expect(found).toEqual([]);
+  });
+
+  test("an author's framing or animation with a built-in's name is an error and leaves the built-in", () => {
+    const { program, found } = compiled(`define animation.shake {
+  target = layer.portrait
+}
+
+define framing.topleft {
+  x = "10%"
+}
+` + scene());
+    const builtin = compiled(scene()).program.context!;
+    expect(program.context!["animation"]!["shake"]).toEqual(builtin["animation"]!["shake"]);
+    expect(program.context!["framing"]!["topleft"]).toEqual(builtin["framing"]!["topleft"]);
     expect(found.map(({ severity, line, word, message }) => [severity, line, word, message])).toEqual([
-      [2, 0, "animation.shake", coded("redefined-builtin", { definition: "animation `shake`", form: "override animation.shake { … }" })],
-      [2, 4, "framing.topleft", coded("redefined-builtin", { definition: "framing `topleft`", form: "override framing.topleft { … }" })],
+      [1, 0, "animation.shake", coded("redefined-builtin", { definition: "animation `shake`", form: "override animation.shake { … }" })],
+      [1, 4, "framing.topleft", coded("redefined-builtin", { definition: "framing `topleft`", form: "override framing.topleft { … }" })],
     ]);
   });
 

@@ -1,1 +1,4 @@
 a-constant-is-still-an-inspectable-runtime-global
+a-stale-save-cannot-overwrite-a-compiled-constant-2
+a-stale-save-s-value-of-a-constant-still-defines-the-table-anot-b5dbf0bc
+a-stale-save-s-value-of-a-constant-still-defines-the-table-anot-b5dbf0bc-2

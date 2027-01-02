@@ -32,7 +32,7 @@ const LOST: u32 = u32::MAX;
 
 /// The symbols that a value of the story names and that a program's tables no longer hold. The place of one that no value names any longer, or that a version has again, is free for another.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Lost(Vec<Option<LostSymbol>>);
+pub(crate) struct Lost(Vec<Option<LostSymbol>>);
 
 /// A symbol that a program's tables no longer hold.
 #[derive(Clone, Debug)]
@@ -50,25 +50,54 @@ impl Lost {
     fn lose(&mut self, program: &Program, symbol: SymbolId) -> SymbolRef {
         let name = program.symbol_name(symbol);
         let name = name.filter(|name| !name.starts_with(&[0]));
+        let lost = LostSymbol {
+            name: name.map(Box::from),
+            label: program.symbol_label(symbol).unwrap_or_default().into(),
+            shown: program.shown_label(symbol).unwrap_or_default(),
+        };
+        let place = name.and_then(|name| self.named(name));
+        place.map_or_else(|| self.hold(lost), Self::reference)
+    }
+
+    /// The reference that stands for a symbol that a save says the program of its story had: one of the name `name`, or an anonymous one, which its label tells from others.
+    pub(crate) fn read(&mut self, name: Option<&[u8]>, label: &[u8]) -> SymbolRef {
         let mut held = self.0.iter();
-        let place = held.position(|held| {
-            let held = held.as_ref().and_then(|held| held.name.as_deref());
-            name.is_some() && held == name
-        });
-        if let Some(place) = place {
-            return Self::reference(place);
-        }
+        let place = match name {
+            Some(name) => self.named(name),
+            None => held.position(|held| {
+                let held = held.as_ref().filter(|held| held.name.is_none());
+                held.is_some_and(|held| *held.label == *label)
+            }),
+        };
+        let lost = LostSymbol {
+            name: name.map(Box::from),
+            label: label.into(),
+            shown: label.to_vec(),
+        };
+        place.map_or_else(|| self.hold(lost), Self::reference)
+    }
+
+    /// The name of the symbol that `symbol` stands for, or its label where it has none, as a save writes it. `None` for a symbol that is not lost.
+    pub(crate) fn written(&self, symbol: SymbolRef) -> Option<(Option<&[u8]>, &[u8])> {
+        let lost = self.get(symbol)?;
+        Some((lost.name.as_deref(), &lost.label))
+    }
+
+    /// The place of the symbol of the name `name`.
+    fn named(&self, name: &[u8]) -> Option<usize> {
+        let mut held = self.0.iter();
+        held.position(|held| held.as_ref().and_then(|held| held.name.as_deref()) == Some(name))
+    }
+
+    /// Holds `lost` where a place is free, and gives the reference that stands for it.
+    fn hold(&mut self, lost: LostSymbol) -> SymbolRef {
         let place = self.0.iter().position(Option::is_none);
         let place = place.unwrap_or_else(|| {
             self.0.push(None);
             self.0.len().saturating_sub(1)
         });
         if let Some(free) = self.0.get_mut(place) {
-            *free = Some(LostSymbol {
-                name: name.map(Box::from),
-                label: program.symbol_label(symbol).unwrap_or_default().into(),
-                shown: program.shown_label(symbol).unwrap_or_default(),
-            });
+            *free = Some(lost);
         }
         Self::reference(place)
     }

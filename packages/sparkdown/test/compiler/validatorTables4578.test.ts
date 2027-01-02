@@ -71,20 +71,11 @@ describe("the picture checks report each text at the severity its entry declares
   });
 });
 
-describe("a second definition is reported by the code of its severity (I-4578)", () => {
-  const twice = (body: string) => leveled(reportsOf(`${body}${body}store seen = 1\n${SCENE}`));
-
-  test("two styles that merge are a warning", () => {
-    expect(twice("define style.box {\n  opacity = 1\n}\n")).toEqual([
-      [DiagnosticSeverity.Warning, coded("merged-redefinition", { definition: "style `box`", form: "override style.box { … }", line: 1 })],
-    ]);
-  });
-
-  test("two styles that read the script are an error", () => {
-    expect(twice("define style.box {\n  opacity = seen\n}\n")).toEqual([
-      [DiagnosticSeverity.Error, coded("redefinition", { definition: "style `box`", form: "override style.box { … }", line: 1 })],
-    ]);
-  });
+test.each(["1", "seen"])("a second definition of a style whose value is `%s` is an error (I-4578)", (value) => {
+  const body = `define style.box {\n  opacity = ${value}\n}\n`;
+  expect(leveled(reportsOf(`${body}${body}store seen = 1\n${SCENE}`))).toEqual([
+    [DiagnosticSeverity.Error, coded("redefinition", { definition: "style `box`", form: "override style.box { … }", line: 1 })],
+  ]);
 });
 
 test("a path that names nothing has one code where the program can be made and another where it can not (I-4578)", () => {
