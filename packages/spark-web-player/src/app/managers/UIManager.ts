@@ -77,11 +77,7 @@ import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
-import {
-  SetThemeMessage,
-  type ScreenMatchMode,
-  type UIReferenceResolution,
-} from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import {
   type ShowingParams,
   ShowingMessage,
@@ -118,6 +114,7 @@ import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { applyAttribute, applyAttributes } from "../utils/applyAttributes";
 import { endLayerSteps, layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { setShown, shownOf, shownPicture, type ShownPicture } from "../utils/shownPictures";
@@ -125,6 +122,7 @@ import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
+import { computeUIScale, scalingConfigOf, type UIScalingConfig } from "../utils/uiScale";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -639,91 +637,6 @@ export function pendingBatchImageSrcs(
       ),
     ]),
   ];
-}
-
-function applyAttribute(element: Element, k: string, v: string | null): void {
-  const tag = element.tagName;
-  if (k === "checked" && tag === "INPUT") {
-    (element as HTMLInputElement).checked = v != null;
-    return;
-  }
-  if (k === "value" && (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA")) {
-    if (element.ownerDocument.activeElement !== element) {
-      (element as HTMLInputElement).value = v ?? "";
-    }
-    return;
-  }
-  if (v == null) {
-    element.removeAttribute(k);
-  } else {
-    element.setAttribute(k, v);
-  }
-}
-
-function applyAttributes(
-  element: Element,
-  attributes: Record<string, string | null>,
-): void {
-  const deferred: [string, string | null][] = [];
-  Object.entries(attributes).forEach(([k, v]) => {
-    if (k === "value" || k === "checked") {
-      deferred.push([k, v]);
-    } else {
-      applyAttribute(element, k, v);
-    }
-  });
-  deferred.forEach(([k, v]) => applyAttribute(element, k, v));
-}
-
-export interface UIScalingConfig {
-  scale_with_screen_size: boolean;
-  reference_resolution: UIReferenceResolution;
-  screen_match_mode: ScreenMatchMode;
-  match: number;
-}
-
-const DEFAULT_REFERENCE_RESOLUTION: UIReferenceResolution = { width: 1920, height: 1080 };
-
-export function computeUIScale(
-  viewportWidth: number,
-  viewportHeight: number,
-  config: Partial<UIScalingConfig>,
-): number {
-  if (config.scale_with_screen_size === false) {
-    return 1;
-  }
-  if (!(viewportWidth > 0) || !(viewportHeight > 0)) {
-    return 1;
-  }
-  const rawWidth = config.reference_resolution?.width;
-  const rawHeight = config.reference_resolution?.height;
-  const refWidth =
-    typeof rawWidth === "number" && Number.isFinite(rawWidth) && rawWidth > 0
-      ? rawWidth
-      : DEFAULT_REFERENCE_RESOLUTION.width;
-  const refHeight =
-    typeof rawHeight === "number" && Number.isFinite(rawHeight) && rawHeight > 0
-      ? rawHeight
-      : DEFAULT_REFERENCE_RESOLUTION.height;
-  const rx = viewportWidth / refWidth;
-  const ry = viewportHeight / refHeight;
-  const mode = config.screen_match_mode ?? "match";
-  if (mode === "expand") {
-    return Math.min(rx, ry);
-  }
-  if (mode === "shrink") {
-    return Math.max(rx, ry);
-  }
-  const rawMatch =
-    typeof config.match === "number" && Number.isFinite(config.match) ? config.match : 1;
-  const m = Math.min(1, Math.max(0, rawMatch));
-  if (m === 0) {
-    return rx;
-  }
-  if (m === 1) {
-    return ry;
-  }
-  return Math.pow(rx, 1 - m) * Math.pow(ry, m);
 }
 
 export default class UIManager extends Manager {
@@ -2830,7 +2743,7 @@ export default class UIManager extends Manager {
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
               schemeOf: (setting) => ColorSchemeHost.for(overlay).schemeOf(setting),
               applyScale: (root, params) =>
-                this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
+                this.applyScaleStyles(root, overlay.parentElement, scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
             }
           : {}),
@@ -3970,20 +3883,6 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected scalingConfigOf(params: {
-    scale_with_screen_size?: boolean;
-    reference_resolution?: UIReferenceResolution;
-    screen_match_mode?: ScreenMatchMode;
-    match?: number;
-  }): UIScalingConfig {
-    return {
-      scale_with_screen_size: params.scale_with_screen_size ?? true,
-      reference_resolution: params.reference_resolution ?? DEFAULT_REFERENCE_RESOLUTION,
-      screen_match_mode: params.screen_match_mode ?? "match",
-      match: params.match ?? 1,
-    };
-  }
-
   protected resolveUIScale(
     host: HTMLElement | null,
     config: UIScalingConfig | undefined,
@@ -4631,7 +4530,7 @@ export default class UIManager extends Manager {
       this._breakpoints = params.breakpoints;
       this._theme = new Set(params.variables);
       this._themeKey = getThemeKey(params.variables);
-      this._scaling = this.scalingConfigOf(params);
+      this._scaling = scalingConfigOf(params);
       this.applyDocumentTheme(params.color_scheme ?? "system");
       this.observeScaleHost();
       this.applyUIScale();

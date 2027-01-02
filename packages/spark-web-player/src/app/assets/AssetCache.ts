@@ -80,7 +80,7 @@ interface Tracked {
 }
 
 export const isSvgFile = (src: string): boolean =>
-  /\.svg(\?|$)/i.test(src) || src.includes("attributes=");
+  /\.svg(\?|$)|^data:image\/svg\+xml[;,]/i.test(src) || src.includes("attributes=");
 
 const isSvg = (item: AssetItem): boolean =>
   item.kind === "image" && isSvgFile(item.src);

@@ -1019,5 +1019,6 @@ describe("painting a listed picture's bitmaps ahead (I-5176)", () => {
     };
     expect(visibility("/smile.png")).toBe("visible");
     expect(visibility("/smile.svg")).toBe("");
+    expect(visibility("data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E")).toBe("");
   });
 });
