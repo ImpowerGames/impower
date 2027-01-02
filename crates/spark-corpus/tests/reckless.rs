@@ -446,7 +446,7 @@ fn watch_everything(vm: &mut Vm<Impatient>, assigned: f64) -> usize {
     watched
 }
 
-/// Runs `vm` from where it stands as a debugger does, one instruction at a time and then to a breakpoint, watching every variable it comes to, and reads and assigns the variables of every frame of every thread at each stop. A run that lists what it executes does what a plain one does. The story then goes back to where it began.
+/// Runs `vm` from where it stands as a debugger does, one instruction at a time and then to a breakpoint, watching every variable it comes to, and reads and assigns the variables of every frame of every thread at each stop. A run that lists what it executes does what a plain one does, where neither reads what the story does not hold, as the number a table is written by. The story then goes back to where it began.
 fn debug(vm: &mut Vm<Impatient>) {
     let before = vm.capture(SnapshotKind::Keyframe);
     let plain = vm.run(&limits());
@@ -454,8 +454,10 @@ fn debug(vm: &mut Vm<Impatient>) {
     let mut options = limits();
     options.record_executed = true;
     let listed = vm.run(&options);
-    assert_eq!((&listed.stop, listed.steps), (&plain.stop, plain.steps));
-    assert_eq!(listed.diagnostics, plain.diagnostics);
+    if plain.ambient_reads == 0 {
+        assert_eq!((&listed.stop, listed.steps), (&plain.stop, plain.steps));
+        assert_eq!(listed.diagnostics, plain.diagnostics);
+    }
     assert!(listed.executed.len() as u64 <= listed.steps);
     let starts = &listed.instruction_starts;
     assert_eq!(starts.executed.len(), starts.diagnostics.len());

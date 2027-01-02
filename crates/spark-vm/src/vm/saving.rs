@@ -487,6 +487,7 @@ impl<H: Host> Vm<H> {
         if let (Some(chosen), Some(menu)) = (plan.chosen, menu) {
             self.choose_again(chosen, menu, &mut loaded);
         }
+        self.story.find_watched();
         Ok(loaded)
     }
 

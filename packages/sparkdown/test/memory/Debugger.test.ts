@@ -171,6 +171,59 @@ const THREADED = lines(
 const COUNT = "main.sd:6:3";
 const ADD_ONE = "main.sd:21:5";
 const ADD_STEP = "main.sd:22:5";
+const SAME_NAMES = lines(
+  "scene start",
+  "  & local x = 1",
+  "  First.",
+  "  do",
+  "    local x = 2",
+  "    Inner {x}.",
+  "    & x = 3",
+  "    Inner again {x}.",
+  "  end",
+  "  & x = 4",
+  "  Outer {x}.",
+  "  -> other",
+  "end",
+  "",
+  "scene other",
+  "  & local x = 10",
+  "  Other {x}.",
+  "  & x = 20",
+  "  Other again {x}.",
+  "  done",
+  "end",
+);
+
+const SHARED_WITH_A_TUNNEL = lines(
+  "scene start",
+  "  & local x = 1",
+  "  & local raise = function(c) x = x + 1 return c end",
+  "  First.",
+  "  -> start.nested ->",
+  "  Back {x}.",
+  '  & local raised = string.gsub("a", "%a", raise)',
+  "  Again {x}.",
+  "  done",
+  "  branch nested",
+  "    Nested {x}.",
+  "    Deeper {x}.",
+  "    ->->",
+  "  end",
+  "end",
+);
+
+const CHOSEN = lines(
+  "store score = 0",
+  "scene start",
+  "  & local own = 1",
+  "  choose",
+  "    + [Go]",
+  "      Went {score} {own}.",
+  "  end",
+  "end",
+);
+
 const DEEP = "main.sd:26:1";
 const NESTED = "main.sd:11:1";
 const RAISE = "main.sd:3:30";
@@ -451,5 +504,46 @@ describe("a debugged run", () => {
     expect(x(2, "function")).toEqual({ kind: "value", value: 5 });
     expect(set(2, 6)).toMatchObject({ failure: { kind: "boundElsewhere" } });
     expect([runText(story), runText(story)]).toEqual(["Nested 6.", "Again 6."]);
+  });
+
+  test("keeps a watch to the scope it found while runs check none, whatever takes the place of the local", (context) => {
+    const story = memoryStory(SAME_NAMES, context);
+    const check = () => story.perform({ op: "run", options: { watches: "check" } });
+    run(story);
+    story.perform({ op: "setWatches", watches: [{ scope: "start", name: "x" }] });
+    expect(runText(story)).toBe("Inner 2.");
+    const inner = check();
+    expect([inner.stop.kind, inner.breaks]).toEqual(["beat", []]);
+    expect(check().breaks).toEqual(HIT);
+    expect([runText(story), runText(story)]).toEqual(["Outer 4.", "Other 10."]);
+    const other = check();
+    expect([other.stop.kind, other.breaks]).toEqual(["beat", []]);
+  });
+
+  test("finds a watch's variable again when a save is loaded that hands no watch back", (context) => {
+    const story = memoryStory(SHARED_WITH_A_TUNNEL, context);
+    expect([runText(story), runText(story)]).toEqual(["First.", "Nested 1."]);
+    story.perform({ op: "toSave", gameVersion: "", as: "nested" });
+    story.perform({ op: "setWatches", watches: [{ scope: "start.nested", name: "x" }] });
+    story.perform({ op: "loadSave", save: "nested" });
+    expect([runText(story), runText(story)]).toEqual(["Deeper 1.", "Back 1."]);
+    expect(story.perform({ op: "run", options: { watches: "check" } }).breaks).toEqual(HIT);
+    expect(runText(story)).toBe("Again 2.");
+  });
+
+  test("keeps in a save what a caller set right after a choice", (context) => {
+    const story = memoryStory(CHOSEN, context);
+    expect(run(story).stop.kind).toBe("choices");
+    story.perform({ op: "choose", index: 0 });
+    story.perform({ op: "threads" });
+    const scope = { kind: "frame", thread: 0, frame: 0 } as const;
+    expect(story.perform({ op: "setVariable", scope: { kind: "globals" }, name: "score", value: 42 })).toMatchObject({ ok: true });
+    expect(story.perform({ op: "setVariable", scope, name: "own", value: 7 })).toMatchObject({ ok: true });
+    story.perform({ op: "toSave", gameVersion: "", as: "chosen" });
+    story.perform({ op: "captureBeat", kind: "delta", as: "here" });
+    expect(story.perform({ op: "loadSnapshot", snapshot: "here" })).toEqual({ op: "loadSnapshot", ok: true });
+    expect(runText(story)).toBe("Went 42 7.");
+    expect(story.perform({ op: "loadSave", save: "chosen" })).toMatchObject({ ok: true, chose: null });
+    expect(runText(story)).toBe("Went 42 7.");
   });
 });

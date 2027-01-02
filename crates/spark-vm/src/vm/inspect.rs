@@ -168,7 +168,7 @@ impl<H: Host> Vm<H> {
                 story.assign_local(thread, place, value);
             }
         }
-        story.untouched = false;
+        story.note_changed_by_caller();
         Ok(())
     }
 

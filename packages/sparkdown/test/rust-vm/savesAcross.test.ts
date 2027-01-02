@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from "vitest";
 import { hash32 } from "../../src/program/hash64";
-import type { CreateVm, Failed, Host, PackedProgram, ProgramUpdate, RunResult, SaveHeader, SnapshotId, Verdict, Vm, VmOptions } from "../../src/vm";
+import type { CreateVm, Failed, Host, LoadOptions, PackedProgram, ProgramUpdate, RunResult, SaveHeader, SnapshotId, Verdict, Vm, VmOptions, WatchedCapture } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { readCase, readExemptions, type CaseRef } from "../corpus/caseFiles";
 import { caseIdOf, MAIN_FILE, type CorpusCase, type Step } from "../corpus/caseFormat";
@@ -213,6 +213,7 @@ type Operation = (...args: unknown[]) => unknown;
 interface Saving {
   readonly ok: boolean;
   readonly save?: string;
+  readonly watched?: readonly WatchedCapture[];
 }
 
 interface WrittenSave {
@@ -245,6 +246,19 @@ const operation = (vm: Vm, name: string): Operation => {
 const exchanging = (loads: Vm, writes: Vm, written: (save: string, updates: readonly ProgramUpdate[]) => void): Vm => {
   const updates: ProgramUpdate[] = [];
   const twins = new Map<SnapshotId, SnapshotId>();
+  const lineages = new Map<number, number>();
+  const ofTheText = (watched: readonly WatchedCapture[], inTheText: readonly WatchedCapture[]): WatchedCapture[] => {
+    expect(inTheText.map(({ watch }) => watch)).toEqual(watched.map(({ watch }) => watch));
+    return watched.map((entry, index) => {
+      const { savedAs, lineage } = inTheText[index]!;
+      lineages.set(entry.lineage, lineage);
+      return { ...entry, savedAs };
+    });
+  };
+  const ofTheWriter = ({ watched = [], ...rest }: LoadOptions = {}): LoadOptions => ({
+    ...rest,
+    watched: watched.map((entry) => ({ ...entry, lineage: lineages.get(entry.lineage) ?? entry.lineage })),
+  });
   const twin = (snapshot: unknown): unknown => twins.get(snapshot as SnapshotId) ?? snapshot;
   const perform = (name: string, args: readonly unknown[]): unknown => {
     const answer = operation(loads, name)(...args);
@@ -253,7 +267,9 @@ const exchanging = (loads: Vm, writes: Vm, written: (save: string, updates: read
       ? [twin(first), ...rest]
       : name === "snapshotsSize"
         ? [(first as SnapshotId[]).map(twin)]
-        : args;
+        : name === "loadSave"
+          ? [first, ofTheWriter(rest[0] as LoadOptions | undefined)]
+          : args;
     const other = operation(writes, name)(...mapped);
     if (name === "setProgram") {
       updates.push(first as ProgramUpdate);
@@ -267,7 +283,8 @@ const exchanging = (loads: Vm, writes: Vm, written: (save: string, updates: read
       expect(saving.ok).toBe((answer as Saving).ok);
       if (saving.save !== undefined) {
         written(saving.save, [...updates]);
-        return { ...(answer as Saving), save: saving.save };
+        const { watched = [] } = answer as Saving;
+        return { ...(answer as Saving), save: saving.save, watched: ofTheText(watched, saving.watched ?? []) };
       }
     }
     return answer;

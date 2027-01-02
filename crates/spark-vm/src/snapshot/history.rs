@@ -519,7 +519,8 @@ impl BeatHistory {
         self.chosen = Some(chosen);
     }
 
-    fn forget_choice<S>(&mut self, snapshots: &mut Snapshots<S>) {
+    /// Notes that the story is no longer as the choice it took last left it, as where a caller wrote to it, so that a save and a snapshot hold it as it stands.
+    pub(crate) fn forget_choice<S>(&mut self, snapshots: &mut Snapshots<S>) {
         if let Some(chosen) = self.chosen.take() {
             snapshots.let_go(chosen.menu);
         }

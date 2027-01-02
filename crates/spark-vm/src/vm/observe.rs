@@ -68,8 +68,9 @@ impl Story {
         }
     }
 
-    /// Adds the watches that the instruction which has run hit to its breaks, and says whether it has any.
+    /// Adds the watches that the instruction which has run hit to its breaks, and says whether it has any. A run that checks no watch has each let go of a local whose scope the instruction closed.
     pub(super) fn settle_breaks(&mut self) -> bool {
+        self.leave_closed_scopes();
         let Some(mut observed) = self.observed.take() else {
             return false;
         };

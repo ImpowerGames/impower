@@ -2,7 +2,7 @@
 //!
 //! [`Vm::run`] executes one instruction after another until a line ends, a limit is reached, something the run asked to stop at comes or the story stops. Each instruction has a handler, a small function of [`Story`] that takes the instruction's operands and returns `Result<(), Fault>`, and [`Story::execute`] is the one `match` that picks it: it lists every instruction, so an instruction added to the program cannot be left without a handler. A handler that returns a [`Fault`] ends the story with an error diagnostic at the address of the instruction that was executing. Nothing a program holds makes a handler panic.
 //!
-//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one asks before each instruction whether the run stops there, as a search does that pauses at decisions or stays within a scene, and after it what it hit, as a debugger does that set breakpoints or watches, so a run that watches nothing pays for none of it.
+//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one asks before each instruction whether the run stops there, as a search does that pauses at decisions or stays within a scene, and after it what it hit, as a debugger does that set breakpoints or watches, so a run that watches nothing pays for none of it. A run that begins while a watch follows a local takes it too, and has the watch let go of the local where its scope closes.
 //!
 //! A run stops only between two instructions of the story's own code. A library function that calls back into the script, and an operator that calls a metamethod, run what they call as part of the one instruction that called them: [`Story::run_callback`] executes those instructions, which count towards the run's steps and against the instruction's own allowance, `callback_steps`.
 
@@ -230,7 +230,8 @@ impl<H: Host> Vm<H> {
             };
             let checks = options.watches == WatchCheck::Check && !story.watches.is_empty();
             story.observed = Observed::of(options, checks);
-            let stop = if limits.watched.is_nothing() && story.observed.is_none() {
+            let is_plain = limits.watched.is_nothing() && story.observed.is_none();
+            let stop = if is_plain && !story.watches.has_local() {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
             } else {
                 if checks {

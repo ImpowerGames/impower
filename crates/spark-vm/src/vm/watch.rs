@@ -1,6 +1,6 @@
 //! The variables a caller watches, and which of them an instruction assigned.
 //!
-//! [`Watches`] holds the caller's watches in their order, each with the variable it follows now: a global, a local of a frame, or the variable that a frame's local refers to, as a closure's locals refer to the variables it captured. A watch that found its variable through such a reference goes on following it once the frame is gone, though no frame may hold the variable by then. A watch finds its variable by name when it is set, when a run that checks watches begins and after each instruction of the story's own code, and keeps the one it has for as long as that is in scope. Only a run that checks watches notes what is assigned, so an assignment costs any other run one test.
+//! [`Watches`] holds the caller's watches in their order, each with the variable it follows now: a global, a local of a frame, or the variable that a frame's local refers to, as a closure's locals refer to the variables it captured. A watch that found its variable through such a reference goes on following it once the frame is gone, though no frame may hold the variable by then. A watch finds its variable by name when it is set, when a run that checks watches begins and after each instruction of the story's own code, and keeps the one it has for as long as that is in scope. Only a run that checks watches notes what is assigned, so an assignment costs any other run one test. A run that checks none still has a watch let go of a local whose scope closes, since another local can then stand in its place.
 //!
 //! Watches are the caller's and no part of the story: no snapshot and no save holds them, and everything that puts the story elsewhere leaves them set. Going back to a snapshot has a watch find its local again and leaves it at a captured variable, which is the same variable afterwards. Where the story's variables are replaced, by a reset, by the next version of the program or by a save, a watch finds its variable anew, except that a captured variable can be followed into a save and out of it again. What ties the two is the variable's lineage, a number that [`Vm::to_save`] hands out and [`Vm::load_save`] takes back. It has to differ from that of any variable of another VM, and the host is asked for nothing while no script runs, so it is made of the time at which the VM was made, where in memory the VM keeps its strings, and a count. Nothing but a lineage follows from those.
 
@@ -8,6 +8,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::mem;
 
+use super::frame::Frames;
 use super::globals::referred;
 use super::link::GlobalSlot;
 use super::{Story, Vm};
@@ -132,6 +133,21 @@ impl Watches {
     /// Whether a run that checks them has any to check.
     pub(super) const fn is_empty(&self) -> bool {
         self.followed.is_empty()
+    }
+
+    /// Whether a watch follows a local of a frame, which a run has to let go of where its scope closes, whether or not the run checks watches.
+    pub(super) fn has_local(&self) -> bool {
+        let mut followed = self.followed.iter();
+        followed.any(|followed| followed.local.is_some())
+    }
+
+    /// Has each watch let go of its local where `frames`, the call stack once an instruction has run, no longer reaches it. Another local can have its place from then on. No instruction closes a scope and declares a local after that, so a place that is taken again was seen empty before.
+    fn leave_closed(&mut self, frames: &Frames) {
+        for followed in &mut self.followed {
+            followed.local = followed
+                .local
+                .filter(|local| frames.at(local.place).is_some());
+        }
     }
 
     /// Has each watch look for its local again, since the frames are others now.
@@ -264,6 +280,13 @@ impl Story {
         self.watches.checks = false;
     }
 
+    /// Notes for a run that checks no watch that an instruction of the story's own code has run, which may have closed the scope of a watched local.
+    pub(super) fn leave_closed_scopes(&mut self) {
+        if !self.watches.checks {
+            self.watches.leave_closed(&self.frames);
+        }
+    }
+
     /// Adds a break to `breaks` for each watch whose variable the instruction that has run assigned, in the order of the watches, and has each watch find its variable again.
     pub(super) fn take_watch_hits(&mut self, breaks: &mut Vec<Break>) {
         if !self.watches.checks {
@@ -276,7 +299,7 @@ impl Story {
     }
 
     /// Has each watch find the variable it follows, and notes what the variable holds.
-    fn find_watched(&mut self) {
+    pub(super) fn find_watched(&mut self) {
         let mut followed = mem::take(&mut self.watches.followed);
         for followed in &mut followed {
             self.find_variable(followed);
@@ -376,11 +399,23 @@ impl Story {
         }
     }
 
-    /// Notes that the global in `slot` is declared with `value`, where a run checks watches. Where the declaration binds it to another variable, that one is not assigned.
+    /// Notes that the global in `slot` is declared with `value`, where a run checks watches. Where the declaration binds it to another variable, that one is not assigned. A watch that found the global through the local of a closure is told by the global's own cell.
     #[inline]
     pub(super) fn note_global_declared(&mut self, slot: GlobalSlot, value: Value) {
         if self.watches.checks {
             self.note_slot_assigned(slot, value);
+            if let Some(own) = self.globals.own_cell(slot) {
+                self.note_own_cell_assigned(own, value);
+            }
+        }
+    }
+
+    #[cold]
+    fn note_own_cell_assigned(&mut self, own: CellId, value: Value) {
+        for followed in &mut self.watches.followed {
+            if followed.cell == Some(own) {
+                followed.written = Some(value);
+            }
         }
     }
 
@@ -551,6 +586,23 @@ mod tests {
 
         assert_eq!(hits(&mut vm), [[0]]);
         assert_eq!(vm.global("bound"), Ok(number(2.0)));
+    }
+
+    /// `f` captures the global `g`, and the scene calls `f` and then declares `g` anew while a watch follows `g` through the local of `f`.
+    #[test]
+    fn a_declaration_of_a_global_hits_the_watch_that_found_it_through_a_closure() {
+        let mut packed = Packed::new();
+        packed.scene(&[
+            Statement::new(&[Code::Int(1), Code::global("g")]),
+            local_function("f", "start.f", &[], &["g"], &[Code::get("g"), Code::Pop]),
+            Statement::new(&[Code::get("f"), Code::call_value(0), Code::Pop]),
+            Statement::new(&[Code::Int(2), Code::global("g"), Code::Done]),
+        ]);
+        let mut vm = vm(&packed);
+        vm.set_watches(vec![watch(Some("start.f"), "g")]);
+
+        assert_eq!(hits(&mut vm), [[0]]);
+        assert_eq!(vm.global("g"), Ok(number(2.0)));
     }
 
     /// A scene that declares `x` and assigns it, inside and after a scope that declares another `x`.

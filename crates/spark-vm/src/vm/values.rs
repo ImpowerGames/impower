@@ -37,7 +37,7 @@ impl<H: Host> Vm<H> {
         let slot = story.settable_global(name)?;
         let value = story.heap.copy_in(value);
         story.assign_global(slot, value);
-        story.untouched = false;
+        story.note_changed_by_caller();
         Ok(())
     }
 
@@ -121,7 +121,7 @@ impl<H: Host> Vm<H> {
         } else {
             story.refs.set_entry(&mut story.heap, table, key, value)?;
         }
-        story.untouched = false;
+        story.note_changed_by_caller();
         Ok(())
     }
 
@@ -137,6 +137,13 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
+    /// Notes that a caller wrote to the story as the script could have: it is no longer untouched, and no longer as the choice it took last left it.
+    pub(super) fn note_changed_by_caller(&mut self) {
+        self.untouched = false;
+        self.history.forget_choice(&mut self.snapshots);
+        self.let_go_of_freed();
+    }
+
     /// The slot of the global `name`, where a caller can assign it.
     pub(super) fn settable_global(&self, name: &str) -> Result<GlobalSlot, SetGlobalError> {
         let slot = self.heap.find(name.as_bytes());
