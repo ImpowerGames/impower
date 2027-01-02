@@ -176,6 +176,7 @@ variants:
 
   # lookaround: as for `KeywordValueRest`.
   Arms:
+    node: ArmsKeywordValueRest
     of: KeywordValueRest
     match: (?={{KEYWORD_LINE_CLOSED_COMMENTS}}?{{WS}}*[|])(?<!^{{WS}}*){{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>[|]{{KEYWORD_LINE_TO_TAIL}})(?<#SparkdownBlockComment|#SparkdownInlineComment>{{BLOCK_COMMENT_ON_LINE}}*{{LINE_COMMENT_TO_END}}?)
 
