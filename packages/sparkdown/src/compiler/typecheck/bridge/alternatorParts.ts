@@ -5,7 +5,7 @@ import {
   headSeparator,
 } from "../../syntax/alternators";
 import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
-import { ATTRIBUTES, containsUnreadToken, isExplicitRuleName, nodeNameSet, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
+import { ATTRIBUTES, commaLineBreakValue, containsUnreadToken, isExplicitRuleName, isListCommaName, nodeNameSet, STATEMENT_SEPARATOR } from "../../syntax/ruleNames";
 import { enclosingUnclosedIslandEnd, REPEAT_LOOPS } from "../../syntax/storyBlocks";
 import { isFunctionValue, LUAU_STATEMENTS } from "./LuauUnitNodes";
 
@@ -49,6 +49,8 @@ const ARM_ASSIGNMENTS = nodeNameSet([
 ]);
 
 const ASSIGNMENTS = nodeNameSet(["LuauReassignment"]);
+
+const ARMS_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
 
 export function contentNodes(node: SyntaxNode): SyntaxNode[] {
   const children: SyntaxNode[] = [];
@@ -146,8 +148,10 @@ function addAssignment(parts: ArmPartNodes[], node: SyntaxNode): void {
   let value = contentNodes(content[i]!).filter(({ name }) => name !== "LuauAssignmentOperator");
   while (++i < content.length) {
     const next = content[i]!;
-    if (next.name === "LuauCommaSeparator") value = [];
-    else if (value.length === 0 || continuesValue(value, next)) value.push(next);
+    if (isListCommaName(next.name)) {
+      const carried = commaLineBreakValue(next);
+      value = carried ? [carried] : [];
+    } else if (value.length === 0 || continuesValue(value, next)) value.push(next);
     else break;
   }
   if (i === content.length) return;
@@ -183,6 +187,36 @@ export function armParts(nodes: readonly SyntaxNode[], functionValues = false): 
     }
   }
   return parts;
+}
+
+const mayContinuePart = ({ name }: SyntaxNode): boolean =>
+  CALL_PARTS.has(name) || CONTINUATIONS.has(name) || isExplicitRuleName(name, "LuauUntilCondition");
+
+function partUpTo(last: SyntaxNode): SyntaxNode[] {
+  const nodes = [last];
+  for (let node = last.prevSibling; node && node.name !== "LuauAlternatorSeparator"; node = node.prevSibling) {
+    if (isTrivia(node)) continue;
+    nodes.push(node);
+    if (!mayContinuePart(node)) break;
+  }
+  return nodes.reverse();
+}
+
+function partsAround(node: SyntaxNode): ArmPartNodes[] {
+  const content = node.parent;
+  if (content && ARMS_CONTENT.has(content.name)) return armParts(partUpTo(node), true);
+  const statement = content?.parent;
+  if (!statement?.parent || !ARMS_CONTENT.has(statement.parent.name)) return [];
+  if (ASSIGNMENTS.has(statement.name)) return armParts([statement], true);
+  return isExplicitRuleName(statement.name, "LuauUntilCondition") ? armParts(partUpTo(statement), true) : [];
+}
+
+export function startsNextArmPart(token: SyntaxNode): boolean {
+  let node = token;
+  while (node.parent?.from === token.from) node = node.parent;
+  return partsAround(node)
+    .slice(1)
+    .some(({ nodes }) => nodes[0]?.from === token.from);
 }
 
 export interface ArmNodes {

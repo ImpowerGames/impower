@@ -25,14 +25,19 @@ import {
   inheritedFrom,
   isBlock,
   isDefineTable,
+  isInStyle,
+  isJoinedTable,
   isMergeable,
+  isMergeableIn,
   isPlacedAt,
   isPlainTable,
   isRecordTable,
+  isStyleBlock,
   isWrittenInPlace,
   keepBlocksLinked,
   markWritten,
   nameFieldOf,
+  namesDefinition,
   settleWritten,
   storeCopies,
 } from "./definitionBlocks";
@@ -2256,7 +2261,7 @@ function inheritChanges(changes: ObjectValue, own: ObjectValue, from: Inheritanc
     const place = { root, path: [...path, key] };
     const held = changes.value!.get(key);
     const definition = held instanceof ObjectValue ? definitionNamedBy(held) : null;
-    const isFilled = isRecordTable(value) && isWrittenInPlace(value) && isMergeable(held) && (definition || !held.metatable);
+    const isFilled = isJoinedTable(value) && isWrittenInPlace(value) && isMergeable(held) && (definition || !held.metatable);
     if (!isFilled) {
       changes.value!.set(key, value);
     } else if (definition) {
@@ -2323,9 +2328,9 @@ function inheritBlocks(
     }
     const change = definitions.changeAt(holder, key, value);
     const stated = change?.stated ?? value;
-    if (!isRecordTable(stated)) continue;
+    if (!isJoinedTable(stated) || (isInStyle(holder) && namesDefinition(stated))) continue;
     const field = above && fieldOf(above, key);
-    const held = isMergeable(field) && field !== stated ? field : null;
+    const held = isMergeableIn(holder, field) && field !== stated ? field : null;
     if (change && change.held === held && isDefinition(held) && isStored(key)) continue;
     const isOwn = isWrittenInPlace(stated) || isPlacedAt(stated, holder, key);
     const isMerged = mergesGiven && held !== null && writtenFields(above!).has(key);
@@ -2410,61 +2415,20 @@ function typeTableNamed(story: any, name: string): ObjectValue | null {
   return isDefineTable(flat) ? flat : null;
 }
 
-function linksMovedTo(
-  earlier: ObjectValue,
-  definition: ObjectValue,
-  story: any,
-  type: ObjectValue,
-  written: Written,
-): void {
-  const children = structuralChildren.get(definition);
-  if (children) {
-    structuralChildren.delete(definition);
-    structuralChildren.set(earlier, children);
-  }
-  for (const child of children ?? []) {
-    written(child.metatable);
-    metatableMap(child)?.set("__index", earlier);
-  }
-  const copied = storeCopies.get(definition);
-  if (copied) storeCopies.set(earlier, copied);
-  storeCopies.delete(definition);
-  const parent = metatableMap(earlier)?.get("__index");
-  const siblings = parent instanceof ObjectValue ? structuralChildren.get(parent) : undefined;
-  for (const listed of [siblings ?? [], ...(pendingStructuralParents.get(type)?.values() ?? [])]) {
-    const at = listed.indexOf(definition);
-    if (at >= 0) listed[at] = earlier;
-  }
-  for (const waiting of pendingConfigParents.get(story) ?? []) {
-    if (waiting.child === definition) waiting.child = earlier;
-  }
-}
-
 function definedAs(
   story: any,
-  type: ObjectValue,
   kindName: string,
   name: string,
   table: ObjectValue,
   written: Written,
-): { definition: ObjectValue; replaced: ObjectValue | null; awaited: boolean } {
-  const held = type.value!.get(name);
-  const defined = isMemberNamed(type, held, name) && held !== table && isDeclaredUnder(type, held, name) ? held : null;
-  const definition = defined ?? story.namedDefinitions.take(kindName, name);
-  if (!definition) return { definition: table, replaced: null, awaited: false };
-  let replaced: ObjectValue | null = null;
-  if (defined) {
-    replaced = new ObjectValue(new Map(defined.value));
-    replaced.metatable = defined.metatable;
-    linksMovedTo(replaced, defined, story, type, written);
-    for (const [key, value] of replaced.value!) replaced.value!.set(key, statedIn(defined, key, value, story.namedDefinitions));
-    inheritBlocks(replaced, inheritance(story.namedDefinitions, written));
-  }
+): { definition: ObjectValue; awaited: boolean } {
+  const definition = story.namedDefinitions.take(kindName, name);
+  if (!definition) return { definition: table, awaited: false };
   written(definition);
   definition.value!.clear();
   for (const [key, value] of table.value!) definition.value!.set(key, value);
   Object.assign(definition.value!, table.value);
-  return { definition, replaced, awaited: !defined };
+  return { definition, awaited: true };
 }
 
 function configParentIn(
@@ -2552,8 +2516,6 @@ function rootTableFor(
     : null;
 }
 
-const WHOLE_BLOCK_TYPES: ReadonlySet<string> = new Set(["layout", "component"]);
-
 function copyRecords(
   value: AbstractValue,
   copies = new Map<ObjectValue, ObjectValue>(),
@@ -2578,7 +2540,7 @@ function restateMemberField(
 ): void {
   const held = shadowedField(type, key);
   const merged =
-    isMergeable(held) && isRecordTable(value)
+    isMergeable(held) && isJoinedTable(value)
       ? mergedRecord(held, copyRecords(value) as ObjectValue, written, active, definitions)
       : null;
   if (displacedField(type, key) !== undefined || isUndeclared(type)) {
@@ -2717,9 +2679,9 @@ function mergeEntries(
     if (into.metatable && isMemberNamed(into, held, key)) {
       const displaced = isUndeclared(into) || displacedField(into, key) !== undefined;
       restateMemberField(into, key, value, written, active, definitions);
-      if (displaced || !isRecordTable(value)) continue;
+      if (displaced || !isJoinedTable(value)) continue;
     }
-    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isRecordTable(value)) {
+    if (!(held instanceof ObjectValue) || held === value || active.has(held) || !isJoinedTable(value)) {
       map.set(key, given);
     } else if (isMemberNamed(into, held, key)) {
       active.add(held);
@@ -2739,6 +2701,7 @@ function fillMissingEntries(
   active: Set<ObjectValue>,
   definitions: NamedDefinitions,
   holder = from,
+  isStyled = isInStyle(holder),
 ): void {
   const map = into.value!;
   for (const [key, held] of from.value!) {
@@ -2747,22 +2710,23 @@ function fillMissingEntries(
     if (given === held) continue;
     const value = statedIn(holder, key, held, definitions);
     const own = given && unlinked(given);
+    if (own !== undefined && !isJoinedTable(own)) continue;
+    if (own !== undefined && isStyled && [own, value].some((side) => side instanceof ObjectValue && namesDefinition(side))) continue;
     if (own === undefined) {
       written(into);
       map.set(key, value);
-    } else if (isPlainRecord(own) && isMergeable(value) && (holdsDefinition(from, value, key) || isChangedDefinition(value))) {
+    } else if (!own.metatable && isMergeable(value) && (holdsDefinition(from, value, key) || isChangedDefinition(value))) {
       written(into);
       map.set(key, mergedRecord(value, own, written, active, definitions));
     } else if (
-      !active.has(own as ObjectValue) &&
-      isRecordTable(own) &&
+      !active.has(own) &&
       !isChangedDefinition(own) &&
       isMergeable(value)
     ) {
       const below = unlinked(value) as ObjectValue;
       const filled = newRecord(own, own, below);
       active.add(own);
-      fillMissingEntries(filled, below, written, active, definitions);
+      fillMissingEntries(filled, below, written, active, definitions, below, isStyled);
       active.delete(own);
       written(into);
       map.set(key, keptInPlace(filled, value));
@@ -2849,7 +2813,7 @@ function holdsWritten(
   if ((held.metatable && !isBlock(held)) || value.metatable) return false;
   const fields = writtenFields(held);
   const isReference = value === earlier;
-  const isWhole = replaces || !isRecordTable(value);
+  const isWhole = replaces || !isJoinedTable(value);
   if (isWhole && (isReference || fields.size !== value.value!.size)) return false;
   const written = isPlainTable(earlier) ? earlier.value : null;
   return [...value.value!].every(([key, entry]) => {
@@ -2922,7 +2886,7 @@ function withoutCleared(own: ObjectValue, given: ObjectValue, cleared: ClearedEn
   for (const [key, inner] of cleared) {
     const held = fields.get(key);
     if (!inner) fields.delete(key);
-    else if (isRecordTable(held)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner));
+    else if (isRecordTable(held) && isMergeable(held)) fields.set(key, withoutCleared(held, given.value!.get(key) as ObjectValue, inner));
   }
   if (isList(fields) && !isList(given.value!)) {
     for (const [key, item] of fields) if (!given.value!.has(key)) given.value!.set(key, item);
@@ -2940,7 +2904,9 @@ function clearOwn(target: ObjectValue, given: ObjectValue, cleared: ClearedEntri
       continue;
     }
     const stated = statedIn(target, key, own, definitions);
-    if (isRecordTable(stated)) setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner), written);
+    if (isRecordTable(stated) && isMergeable(stated)) {
+      setOwnField(target, key, withoutCleared(stated, given.value!.get(key) as ObjectValue, inner), written);
+    }
   }
 }
 
@@ -2967,8 +2933,9 @@ type StyleKeys = { [key: string]: StyleKeys | number | true };
 function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
   const keys: StyleKeys = {};
   for (const [key, field] of table?.value ?? []) {
-    const value = isBlock(field) && !isPlacedAt(field, table!, key) ? new ObjectValue(new Map(blockFields(field))) : field;
-    setStructField(keys, key, isRecordTable(value) ? styleKeys(value, values) : values.push(value) - 1);
+    const isElsewhere = isBlock(field) && !isPlacedAt(field, table!, key) && !namesDefinition(field);
+    const value = isElsewhere ? new ObjectValue(new Map(blockFields(field))) : field;
+    setStructField(keys, key, isStyleBlock(value) ? styleKeys(value, values) : values.push(value) - 1);
   }
   return keys;
 }
@@ -2983,14 +2950,14 @@ function styleName(table: ObjectValue | null, key: string): string {
 
 function styleBlock(table: ObjectValue | null, name: string): ObjectValue | null {
   const value = table?.value!.get(name);
-  return isRecordTable(value) ? value : null;
+  return isStyleBlock(value) ? value : null;
 }
 
 function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
   const keys: StyleKeys = {};
   if (!(table instanceof ObjectValue)) return keys;
   for (const [key, value] of table.value!) {
-    setStructField(keys, key, isRecordTable(value) ? literalStyleKeys(value) : true);
+    setStructField(keys, key, isStyleBlock(value) ? literalStyleKeys(value) : true);
   }
   return keys;
 }
@@ -3016,7 +2983,7 @@ function holdsStyle(table: ObjectValue, keys: StyleKeys, values: readonly Abstra
   return fields.size === entries.length && entries.every(([key, entry]) => {
     const field = fields.get(key);
     if (typeof entry === "number") return values[entry] === field;
-    return entry !== true && isRecordTable(field) && holdsStyle(field, entry, values);
+    return entry !== true && isStyleBlock(field) && holdsStyle(field, entry, values);
   });
 }
 
@@ -4742,23 +4709,15 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       mt.set("__index", kind);
     }
     const written = writtenIn(story);
-    const { definition: table, replaced: rewritten, awaited } = kind
-      ? definedAs(story, kind, kindName, name, tableArg, written)
-      : { definition: tableArg, replaced: null, awaited: false };
+    const { definition: table, awaited } = kind
+      ? definedAs(story, kindName, name, tableArg, written)
+      : { definition: tableArg, awaited: false };
     written(table);
     table.metatable = new ObjectValue(mt);
 
     if (kind) {
-      const replaced = rewritten ?? kind.value!.get(name);
-      if (
-        replaced !== table &&
-        isPlainTable(replaced) &&
-        isMemberNamed(kind, replaced, name)
-      ) {
-        fillMissingEntries(table, replaced, written, new Set([table]), story.namedDefinitions);
-      }
       if (parentName) {
-        const parent = (parentName === name ? replaced : kind.value!.get(parentName)) ?? null;
+        const parent = kind.value!.get(parentName) ?? null;
         if (isMemberNamed(kind, parent, parentName) && parent !== table) {
           linkStructuralParent(table, parent, written);
         } else {
@@ -4803,7 +4762,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     mt.set(DEFINE_PARENT_MARKER, new StringValue(typeName));
     mt.set("__index", typeTable);
     const written = writtenIn(story);
-    const { definition: table, replaced: rewritten, awaited } = definedAs(story, typeTable, typeName, name, tableArg, written);
+    const { definition: table, awaited } = definedAs(story, typeName, name, tableArg, written);
     written(table);
     table.metatable = new ObjectValue(mt);
 
@@ -4814,14 +4773,6 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
       } else {
         waitForConfigParent(story, typeName, typeTable, parentName, table);
       }
-    }
-    const replaced = rewritten ?? typeTable.value!.get(name);
-    if (
-      !WHOLE_BLOCK_TYPES.has(typeName) &&
-      replaced !== table &&
-      isMemberNamed(typeTable, replaced, name)
-    ) {
-      fillMissingEntries(table, replaced, written, new Set([table]), story.namedDefinitions);
     }
     copyStructuralStoreDefaults(table, story.namedDefinitions, written);
 

@@ -13,7 +13,8 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
-use super::{Digest, Digester, Heap, StringId, Table, TableId};
+use super::{Digest, Digester, Heap, StringId, Table, TableId, TextId};
+use crate::story_part::StoryPart;
 use crate::value::{SymbolRef, Value};
 
 /// How many tables a read of a field goes through before it gives up, which also ends one that leads round in a circle.
@@ -22,11 +23,20 @@ pub(crate) const MOST_LEVELS: usize = 32;
 /// How many tables the way from a definition to its kind has at most.
 const MOST_ANCESTORS: usize = 10_000;
 
+/// How many tables the levels above a definition are read through.
+pub(crate) const MOST_ABOVE: usize = 64;
+
 /// The key of a definition's kind, as a field that no table holds.
-const KIND_FIELD: &[u8] = b"$type";
+pub(crate) const KIND_FIELD: &[u8] = b"$type";
 
 /// The key of a definition's name.
-const NAME_FIELD: &[u8] = b"$name";
+pub(crate) const NAME_FIELD: &[u8] = b"$name";
+
+/// The kind that the name of a picture with options has.
+const LOOK_KIND: &[u8] = b"filteredimage";
+
+/// The kind of the styles.
+const STYLE_KIND: &[u8] = b"style";
 
 /// The key under which a definition lists the names of the fields that an instance gets a copy of.
 const STORED_FIELDS: &[u8] = b"__storeProps";
@@ -58,6 +68,25 @@ pub(crate) struct Defined {
     pub(crate) displaced: Option<TableId>,
     /// The fields that were given under the name of a definition later.
     pub(crate) restated: Option<TableId>,
+}
+
+impl Defined {
+    /// Has the kind keep the table `fields` beside its definitions, as `beside` says.
+    const fn set_beside(&mut self, beside: Beside, fields: TableId) {
+        match beside {
+            Beside::Displaced => self.displaced = Some(fields),
+            Beside::Restated => self.restated = Some(fields),
+        }
+    }
+}
+
+/// Which of the fields that a kind keeps beside a definition of their name.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Beside {
+    /// One that stood there before the definition came.
+    Displaced,
+    /// One that was given later.
+    Restated,
 }
 
 /// Where a block is: the table that states it, and the field it is stated under.
@@ -212,15 +241,30 @@ pub(crate) struct Compared {
     pub(crate) changes: Option<TableId>,
 }
 
-impl Heap {
+/// The tables of a story and the strings that they are keyed by, and what each table is to the story's definitions.
+///
+/// The heap gives a table as it stands, and a [`Moment`](crate::vm::Moment) as one snapshot holds it.
+pub(crate) trait HoldsTables {
+    /// The table `table`, or `None` where there is none any longer.
+    fn table(&self, table: TableId) -> Option<&Table>;
+
+    /// The bytes of `string`.
+    fn string(&self, string: StringId) -> Option<&[u8]>;
+
+    /// The parts of the story text `text`.
+    fn text(&self, text: TextId) -> Option<&[StoryPart]>;
+
+    /// The string of `bytes`, where the heap holds one.
+    fn find(&self, bytes: &[u8]) -> Option<StringId>;
+
     /// The role of `table`, which its metatable's notes say.
-    pub(crate) fn role(&self, table: TableId) -> Option<&Role> {
+    fn role(&self, table: TableId) -> Option<&Role> {
         let metatable = self.table(table)?.metatable()?;
         self.table(metatable)?.notes()?.role.as_ref()
     }
 
     /// The name that makes `table` a kind or a definition, or `None` for any other table.
-    pub(crate) fn defined(&self, table: TableId) -> Option<Defined> {
+    fn defined(&self, table: TableId) -> Option<Defined> {
         match self.role(table)? {
             Role::Defined(defined) => Some(*defined),
             Role::Block(_) | Role::Changed { .. } => None,
@@ -228,17 +272,17 @@ impl Heap {
     }
 
     /// Whether `value` is a kind or a definition.
-    pub(crate) fn is_defined(&self, value: Value) -> bool {
+    fn is_defined(&self, value: Value) -> bool {
         matches!(value, Value::Table(table) if self.defined(table).is_some())
     }
 
     /// Whether `table` is a definition, which has a kind.
-    pub(crate) fn is_definition(&self, table: TableId) -> bool {
+    fn is_definition(&self, table: TableId) -> bool {
         self.defined(table).is_some_and(|own| own.kind.is_some())
     }
 
     /// Where `table` is a block, or `None` for any other table.
-    pub(crate) fn block_place(&self, table: TableId) -> Option<BlockPlace> {
+    fn block_place(&self, table: TableId) -> Option<BlockPlace> {
         match self.role(table)? {
             Role::Block(place) => Some(*place),
             Role::Defined(_) | Role::Changed { .. } => None,
@@ -246,12 +290,12 @@ impl Heap {
     }
 
     /// Whether `table` is a block.
-    pub(crate) fn is_block(&self, table: TableId) -> bool {
+    fn is_block(&self, table: TableId) -> bool {
         self.block_place(table).is_some()
     }
 
     /// The block that `value` is where it stands under `field` of `holder`.
-    pub(crate) fn placed_at(&self, value: Value, holder: TableId, field: Value) -> Option<TableId> {
+    fn placed_at(&self, value: Value, holder: TableId, field: Value) -> Option<TableId> {
         let Value::Table(table) = value else {
             return None;
         };
@@ -260,14 +304,14 @@ impl Heap {
     }
 
     /// The table that the `__index` of the metatable of `table` is.
-    pub(crate) fn index_of(&self, table: TableId) -> Option<TableId> {
+    fn index_of(&self, table: TableId) -> Option<TableId> {
         let metatable = self.table(table)?.metatable()?;
         let index = Value::String(self.find(b"__index")?);
         self.table(metatable)?.get(index).as_table()
     }
 
     /// The definition that `table` changes and the table of its changes, or `None` for one that is no changed definition.
-    pub(crate) fn changed(&self, table: TableId) -> Option<(TableId, TableId)> {
+    fn changed(&self, table: TableId) -> Option<(TableId, TableId)> {
         match self.role(table)? {
             Role::Changed { changes } => Some((self.index_of(table)?, *changes)),
             Role::Defined(_) | Role::Block(_) => None,
@@ -275,7 +319,7 @@ impl Heap {
     }
 
     /// The definition that `table` is, or that it changes.
-    pub(crate) fn definition_of(&self, table: TableId) -> Option<TableId> {
+    fn definition_of(&self, table: TableId) -> Option<TableId> {
         if self.is_definition(table) {
             Some(table)
         } else {
@@ -284,7 +328,7 @@ impl Heap {
     }
 
     /// Whether `value` is a definition named `key` that leads to the kind `kind`, so that the kind's entry under `key` is its own listing of it.
-    pub(crate) fn is_member(&self, kind: TableId, value: Value, key: Value) -> bool {
+    fn is_member(&self, kind: TableId, value: Value, key: Value) -> bool {
         let Value::Table(member) = value else {
             return false;
         };
@@ -304,7 +348,7 @@ impl Heap {
     }
 
     /// Whether `value` is a definition named `key` whose kind has the name of `kind`.
-    pub(crate) fn is_declared_under(&self, kind: TableId, value: Value, key: Value) -> bool {
+    fn is_declared_under(&self, kind: TableId, value: Value, key: Value) -> bool {
         let Value::Table(member) = value else {
             return false;
         };
@@ -316,37 +360,37 @@ impl Heap {
     }
 
     /// Whether `value` is a definition that `holder` holds as the value of a field, and does not list.
-    pub(crate) fn holds_definition(&self, holder: TableId, value: Value, key: Value) -> bool {
+    fn holds_definition(&self, holder: TableId, value: Value, key: Value) -> bool {
         matches!(value, Value::Table(table) if self.is_definition(table))
             && !self.is_member(holder, value, key)
             && !self.is_declared_under(holder, value, key)
     }
 
     /// Whether `value` is a definition that a field of `holder` holds, whether or not the holder lists one of that name.
-    pub(crate) fn is_definition_field(&self, holder: TableId, value: Value, key: Value) -> bool {
+    fn is_definition_field(&self, holder: TableId, value: Value, key: Value) -> bool {
         self.holds_definition(holder, value, key)
             || (matches!(value, Value::Table(table) if self.is_definition(table))
                 && self.shadowed(holder, key) == Some(value))
     }
 
     /// What `table` itself holds under `key`, which is nil where it holds nil of its own there, or `None` where it holds nothing.
-    pub(crate) fn held(&self, table: TableId, key: Value) -> Option<Value> {
+    fn held(&self, table: TableId, key: Value) -> Option<Value> {
         self.table(table)?.held(key)
     }
 
     /// The field that stood under `key` of `kind` before a definition of that name came.
-    pub(crate) fn displaced(&self, kind: TableId, key: Value) -> Option<Value> {
+    fn displaced(&self, kind: TableId, key: Value) -> Option<Value> {
         self.held(self.defined(kind)?.displaced?, key)
     }
 
     /// The field of `kind` that its listing of the definition named `key` hides.
-    pub(crate) fn shadowed(&self, kind: TableId, key: Value) -> Option<Value> {
+    fn shadowed(&self, kind: TableId, key: Value) -> Option<Value> {
         let displaced = self.displaced(kind, key);
         displaced.or_else(|| self.held(self.defined(kind)?.restated?, key))
     }
 
     /// What `table` gives a table that inherits from it under `key`: what it holds, or, where that is its listing of a definition, the field that the listing hides.
-    pub(crate) fn inherited_entry(&self, table: TableId, key: Value) -> Option<Value> {
+    fn inherited_entry(&self, table: TableId, key: Value) -> Option<Value> {
         let held = self.held(table, key)?;
         if !self.is_member(table, held, key) {
             return Some(held);
@@ -358,13 +402,13 @@ impl Heap {
     }
 
     /// Every entry of `table` itself, those that hold nil of their own last.
-    pub(crate) fn own_entries(&self, table: TableId) -> Vec<(Value, Value)> {
+    fn own_entries(&self, table: TableId) -> Vec<(Value, Value)> {
         let held = self.table(table);
         held.map_or_else(Vec::new, Table::held_entries)
     }
 
     /// What each entry of `table` gives a table that inherits from it.
-    pub(crate) fn inherited_entries(&self, table: TableId) -> Vec<(Value, Value)> {
+    fn inherited_entries(&self, table: TableId) -> Vec<(Value, Value)> {
         let entries = self.own_entries(table).into_iter();
         entries
             .filter_map(|(key, _)| Some((key, self.inherited_entry(table, key)?)))
@@ -372,7 +416,7 @@ impl Heap {
     }
 
     /// Whether `table` holds values under the keys 1 to n and nothing else, and holds one at least.
-    pub(crate) fn is_list(&self, table: TableId) -> bool {
+    fn is_list(&self, table: TableId) -> bool {
         let Some(held) = self.table(table) else {
             return false;
         };
@@ -381,22 +425,110 @@ impl Heap {
     }
 
     /// The table that `value` is where it has fields of its own to join: it is no kind, no definition and no list.
-    pub(crate) fn as_record(&self, value: Value) -> Option<TableId> {
+    fn as_record(&self, value: Value) -> Option<TableId> {
         let table = value.as_table()?;
         (self.defined(table).is_none() && !self.is_list(table)).then_some(table)
     }
 
-    /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block.
-    pub(crate) fn as_mergeable(&self, value: Value) -> Option<TableId> {
+    /// The record that `value` is where its fields join those of another. One that holds a `$type` and a `$name` alone names a definition, so it takes the place of what is there.
+    fn as_joined(&self, value: Value) -> Option<TableId> {
+        let record = self.as_record(value)?;
+        (!self.only_names_definition(record)).then_some(record)
+    }
+
+    /// Whether `table` holds a `$type` and a `$name`, or one of them, and nothing else. A table with a metatable, such as a block, only holds copies of them.
+    fn only_names_definition(&self, table: TableId) -> bool {
+        let entries = self.own_entries(table);
+        self.table(table).and_then(Table::metatable).is_none()
+            && !entries.is_empty()
+            && entries.iter().all(|(key, _)| self.is_name_field(*key))
+    }
+
+    /// Whether `table` only names a picture with options, such as `mia:face.sad`. That is no definition, so it has no fields to join another table to.
+    fn names_look(&self, table: TableId) -> bool {
+        let entries = self.own_entries(table);
+        let text = |field: &[u8]| {
+            entries.iter().find_map(|(key, value)| {
+                let (Value::String(key), Value::String(text)) = (*key, *value) else {
+                    return None;
+                };
+                (self.string(key) == Some(field)).then(|| self.string(text))?
+            })
+        };
+        text(KIND_FIELD) == Some(LOOK_KIND)
+            && text(NAME_FIELD).is_some_and(|name| name.contains(&b':'))
+            && self.only_names_definition(table)
+    }
+
+    /// Whether `key` is `$type` or `$name`.
+    fn is_name_field(&self, key: Value) -> bool {
+        let Value::String(key) = key else {
+            return false;
+        };
+        matches!(self.string(key), Some(KIND_FIELD | NAME_FIELD))
+    }
+
+    /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block, but not the name of a picture with options.
+    fn as_mergeable(&self, value: Value) -> Option<TableId> {
         let Value::Table(table) = value else {
             return None;
         };
-        let joins = self.defined(table).is_some() || !self.is_list(table) || self.is_block(table);
+        let is_record = !self.is_list(table) && !self.names_look(table);
+        let joins = self.defined(table).is_some() || is_record || self.is_block(table);
         joins.then_some(table)
     }
 
+    /// The table that `value` is where a table that `holder` states can be joined into it. In a style, a block replaces what names a definition, as it replaces a text.
+    fn as_mergeable_in(&self, holder: TableId, value: Value) -> Option<TableId> {
+        let table = self.as_mergeable(value)?;
+        (!self.is_in_style(holder) || !self.names_definition(table)).then_some(table)
+    }
+
+    /// The block of properties that `value` is in a style. A table that names a definition is a value there.
+    fn as_style_block(&self, value: Value) -> Option<TableId> {
+        let record = self.as_record(value)?;
+        (!self.names_definition(record)).then_some(record)
+    }
+
+    /// Whether `table` names a kind or a definition: it is one, changes one, was made from one with `new`, or holds a `$type` or a `$name`, which a block can inherit. A block of a style names none, whatever the block above it is.
+    fn names_definition(&self, table: TableId) -> bool {
+        let is_block = self.is_block(table);
+        if is_block && self.is_in_style(table) {
+            return false;
+        }
+        let is_plain = self.table(table).and_then(Table::metatable).is_none();
+        let fields = if is_plain || is_block {
+            self.block_fields(table)
+        } else {
+            Vec::new()
+        };
+        fields.iter().any(|(key, _)| self.is_name_field(*key))
+            || self.defined_above(table).is_some()
+    }
+
+    /// The kind or the definition that `table` was made from with `new`.
+    fn instance_origin(&self, table: TableId) -> Option<TableId> {
+        if self.is_block(table) || self.defined(table).is_some() {
+            return None;
+        }
+        self.defined_above(table)
+    }
+
+    /// Whether `table` is a style, the kind of the styles, or a block that one of them states.
+    fn is_in_style(&self, table: TableId) -> bool {
+        let mut holder = table;
+        for _ in 0..=MOST_LEVELS {
+            let Some(place) = self.block_place(holder) else {
+                break;
+            };
+            holder = place.holder;
+        }
+        let defined = self.defined(holder);
+        defined.is_some_and(|own| self.string(own.kind.unwrap_or(own.name)) == Some(STYLE_KIND))
+    }
+
     /// The table that `table` reads the fields from that it does not hold.
-    pub(crate) fn inherited_from(&self, table: TableId) -> Option<TableId> {
+    fn inherited_from(&self, table: TableId) -> Option<TableId> {
         self.inherited_past(table, 0)
     }
 
@@ -410,11 +542,12 @@ impl Heap {
         let deeper = depth.saturating_add(1);
         let from = self.inherited_past(place.holder, deeper)?;
         let above = self.field_past(from, place.field, deeper)?;
-        self.as_mergeable(above).filter(|above| *above != table)
+        self.as_mergeable_in(place.holder, above)
+            .filter(|above| *above != table)
     }
 
     /// Every table that decides what `table` gives of the fields it inherits, itself among them: the tables it reads from, the holder of a block with those the holder reads from, and the metatable of each, which says what it is.
-    pub(crate) fn inheritance(&self, table: TableId) -> BTreeSet<TableId> {
+    fn inheritance(&self, table: TableId) -> BTreeSet<TableId> {
         let mut read = BTreeSet::new();
         let mut waiting = Vec::from([table]);
         while let Some(level) = waiting.pop() {
@@ -433,7 +566,7 @@ impl Heap {
     }
 
     /// What `table` holds under `key` or inherits there, which is nil where nil is held. `None` where it has nothing.
-    pub(crate) fn field(&self, table: TableId, key: Value) -> Option<Value> {
+    fn field(&self, table: TableId, key: Value) -> Option<Value> {
         self.field_past(table, key, 0)
     }
 
@@ -449,7 +582,7 @@ impl Heap {
     }
 
     /// The definition that `table` is, that it changes, or that the block it is reads its fields from.
-    pub(crate) fn definition_named_by(&self, table: TableId) -> Option<TableId> {
+    fn definition_named_by(&self, table: TableId) -> Option<TableId> {
         let mut level = table;
         for _ in 0..=MOST_LEVELS {
             let definition = self.definition_of(level);
@@ -462,7 +595,7 @@ impl Heap {
     }
 
     /// What `table` gives for `$type` and `$name`, which name the definition it is or holds with changes. `None` for any other key, and for a table that names none.
-    pub(crate) fn name_field(&self, table: TableId, key: Value) -> Option<Value> {
+    fn name_field(&self, table: TableId, key: Value) -> Option<Value> {
         let Value::String(key) = key else {
             return None;
         };
@@ -499,7 +632,7 @@ impl Heap {
     }
 
     /// The fields that a walk through `table` comes to: its own entries, and for a block those that it inherits as well, up to the kind or the definition it reads from.
-    pub(crate) fn block_fields(&self, table: TableId) -> Vec<(Value, Value)> {
+    fn block_fields(&self, table: TableId) -> Vec<(Value, Value)> {
         if !self.is_block(table) {
             return self.own_entries(table);
         }
@@ -513,7 +646,7 @@ impl Heap {
     }
 
     /// The names of the fields that an instance of `definition` gets copies of, those of the definitions above it with them.
-    pub(crate) fn stored_fields(&self, definition: TableId, levels: usize) -> Vec<Value> {
+    fn stored_fields(&self, definition: TableId, levels: usize) -> Vec<Value> {
         let mut names = Vec::new();
         let Some(list) = self.find(STORED_FIELDS).map(Value::String) else {
             return names;
@@ -536,18 +669,18 @@ impl Heap {
     }
 
     /// Whether `key` begins with two underscores, which is a key of the compiler's own.
-    pub(crate) fn is_hidden(&self, key: Value) -> bool {
+    fn is_hidden(&self, key: Value) -> bool {
         matches!(key, Value::String(key) if self.string(key).is_some_and(|key| key.starts_with(b"__")))
     }
 
-    /// The table of changes that a change `change` of a field holds, where it changes a table within.
-    pub(crate) fn changes_within(&self, change: Option<Value>) -> Option<TableId> {
+    /// The table of changes that a change `change` of a field holds, where it changes a table within. One that only names a definition is a value.
+    fn changes_within(&self, change: Option<Value>) -> Option<TableId> {
         let Some(Value::Table(change)) = change else {
             return None;
         };
         let metatable = self.table(change)?.metatable();
         if metatable.is_none() {
-            return Some(change);
+            return (!self.only_names_definition(change)).then_some(change);
         }
         self.changed(change).map(|(_, changes)| changes)
     }
@@ -602,7 +735,7 @@ impl Heap {
     /// Whether `value` is a record that is part of a definition: a plain one, a block or a changed definition.
     fn is_part_record(&self, table: TableId) -> bool {
         let metatable = self.table(table).and_then(Table::metatable);
-        self.as_record(Value::Table(table)).is_some()
+        self.as_joined(Value::Table(table)).is_some()
             && (metatable.is_none() || self.is_block(table) || self.changed(table).is_some())
     }
 
@@ -664,7 +797,7 @@ impl Heap {
     }
 
     /// The fields in which `record` differs from `source`, where `changes` lists what was stated of it, if anything does.
-    pub(crate) fn field_changes(&self, compared: Compared) -> Vec<FieldChange> {
+    fn field_changes(&self, compared: Compared) -> Vec<FieldChange> {
         let Compared {
             record,
             source,
@@ -686,12 +819,14 @@ impl Heap {
                 }
                 let listed = own.or(changes).and_then(|changes| self.held(changes, key));
                 let nested = self.changes_within(listed);
+                let joined =
+                    original.filter(|value| self.as_mergeable_in(record, *value).is_some());
                 let change = FieldChange {
                     key,
                     value,
                     is_written,
                     is_placed: self.placed_at(value, level, key).is_some(),
-                    within: self.compared_within(value, original, is_written, nested),
+                    within: self.compared_within(value, joined, is_written, nested),
                 };
                 match fields.iter_mut().find(|field| field.key == key) {
                     Some(field) => *field = change,
@@ -726,7 +861,7 @@ impl Heap {
     }
 
     /// The table `above` is, where `table` is a block that reads its fields from it.
-    pub(crate) fn continues(&self, table: TableId, above: Option<Value>) -> Option<TableId> {
+    fn continues(&self, table: TableId, above: Option<Value>) -> Option<TableId> {
         let Some(Value::Table(above)) = above else {
             return None;
         };
@@ -734,7 +869,7 @@ impl Heap {
     }
 
     /// The kind or the definition that `table` is, or the nearest one it inherits from.
-    pub(crate) fn defined_above(&self, table: TableId) -> Option<TableId> {
+    fn defined_above(&self, table: TableId) -> Option<TableId> {
         let mut level = table;
         for _ in 0..=MOST_LEVELS {
             if self.defined(level).is_some() {
@@ -745,11 +880,132 @@ impl Heap {
         None
     }
 
+    /// The tables that `table` inherits from in turn, itself first.
+    fn above(&self, table: TableId) -> Vec<TableId> {
+        let mut levels = Vec::from([table]);
+        while levels.len() < MOST_ABOVE
+            && let Some(above) = levels.last().and_then(|level| self.index_of(*level))
+        {
+            levels.push(above);
+        }
+        levels
+    }
+
+    /// Whether the way up from `table` comes to `target`.
+    fn leads_to(&self, table: TableId, target: TableId) -> bool {
+        let mut seen = Vec::new();
+        let mut level = Some(table);
+        while let Some(reached) = level {
+            if reached == target {
+                return true;
+            }
+            if seen.contains(&reached) {
+                return false;
+            }
+            seen.push(reached);
+            level = self.index_of(reached);
+        }
+        false
+    }
+
+    /// The definitions that a loop over `kind` goes through, each with its name: those that the kind at the top of the way up from `kind` lists and that inherit from it, in the order they were defined.
+    fn instances_of(&self, kind: TableId) -> Vec<(Value, Value)> {
+        let home = self.above(kind).last().copied().unwrap_or(kind);
+        let entries = self.own_entries(home).into_iter();
+        entries
+            .filter(|(key, member)| {
+                let Value::Table(table) = *member else {
+                    return false;
+                };
+                self.is_declared_under(home, *member, *key)
+                    && table != kind
+                    && (home == kind || self.leads_to(table, kind))
+            })
+            .collect()
+    }
+}
+
+impl HoldsTables for Heap {
+    fn table(&self, table: TableId) -> Option<&Table> {
+        self.table(table)
+    }
+
+    fn string(&self, string: StringId) -> Option<&[u8]> {
+        self.string(string)
+    }
+
+    fn text(&self, text: TextId) -> Option<&[StoryPart]> {
+        self.text(text)
+    }
+
+    fn find(&self, bytes: &[u8]) -> Option<StringId> {
+        self.find(bytes)
+    }
+}
+
+impl Heap {
     /// Notes something of `table`, which is written as the story writes a table. A table that is gone or frozen is left as it is.
     pub(crate) fn note(&mut self, table: TableId, note: impl FnOnce(&mut Notes)) {
         if let Ok(mut held) = self.table_mut(table) {
             note(held.notes_mut());
         }
+    }
+
+    /// Changes the name that makes `table` a kind or a definition.
+    pub(crate) fn change_defined(&mut self, table: TableId, change: impl FnOnce(&mut Defined)) {
+        if let Some(metatable) = self.table(table).and_then(Table::metatable) {
+            self.note(metatable, |notes| {
+                if let Some(Role::Defined(defined)) = &mut notes.role {
+                    change(defined);
+                }
+            });
+        }
+    }
+
+    /// Keeps `value` beside the definition that `kind` lists under `key`, as the field of that name.
+    pub(crate) fn keep_beside(&mut self, kind: TableId, beside: Beside, key: Value, value: Value) {
+        let fields = self.fields_beside(kind, beside, key, value);
+        self.change_defined(kind, |own| own.set_beside(beside, fields));
+    }
+
+    /// Keeps what a save says beside a definition, as [`Heap::keep_beside`] keeps what the story writes there, in a kind whose metatable is frozen too.
+    pub(crate) fn keep_loaded_beside(
+        &mut self,
+        kind: TableId,
+        beside: Beside,
+        key: Value,
+        value: Value,
+    ) {
+        let fields = self.fields_beside(kind, beside, key, value);
+        let metatable = self.table(kind).and_then(Table::metatable);
+        let metatable = metatable.and_then(|metatable| self.loaded_table_mut(metatable));
+        if let Some(mut held) = metatable
+            && let Some(Role::Defined(own)) = &mut held.notes_mut().role
+        {
+            own.set_beside(beside, fields);
+        }
+    }
+
+    /// A table of the fields that `kind` keeps beside its definitions as `beside` says, with `value` under `key`.
+    fn fields_beside(
+        &mut self,
+        kind: TableId,
+        beside: Beside,
+        key: Value,
+        value: Value,
+    ) -> TableId {
+        let own = self.defined(kind);
+        let fields = own.and_then(|own| match beside {
+            Beside::Displaced => own.displaced,
+            Beside::Restated => own.restated,
+        });
+        let mut fields = fields.map_or_else(Vec::new, |fields| self.own_entries(fields));
+        put_in(&mut fields, key, value);
+        let mut table = Table::new();
+        for (key, value) in fields {
+            table.hold(key, value);
+        }
+        self.new_table(table)
     }
 
     /// A new table with the role `role`, for the metatable of a table that is to have it, which leads to `index` where there is one.
@@ -818,6 +1074,16 @@ impl Table {
         }
     }
 
+    /// Has the table be noted as `earlier` is, with its own nils.
+    pub(crate) fn keep_notes(&mut self, earlier: &Self) {
+        let cleared = self.notes.take().map(|notes| notes.cleared);
+        let cleared = cleared.unwrap_or_default();
+        self.notes.clone_from(&earlier.notes);
+        if self.notes.is_some() || !cleared.is_empty() {
+            self.notes_mut().cleared = cleared;
+        }
+    }
+
     /// Takes `key` out of the table, a nil of its own as well.
     pub(crate) fn remove(&mut self, key: Value) {
         if self.held(key).is_some() {
@@ -829,7 +1095,7 @@ impl Table {
 
 #[cfg(test)]
 mod tests {
-    use super::{BlockPlace, Defined, Role};
+    use super::{BlockPlace, Defined, HoldsTables, Role};
     use crate::heap::{Heap, Table, TableId};
     use crate::value::Value;
 

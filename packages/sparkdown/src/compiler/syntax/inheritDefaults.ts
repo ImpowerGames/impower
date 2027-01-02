@@ -2,15 +2,18 @@ import { getSparklePropertyName } from "../../../../sparkle-style-transformer/sr
 import { setStructField } from "../../program/StructDefinition";
 import type { ClearedKeys } from "../types/definitionTypes";
 import { ResolvedContextValue } from "./contextEntries";
-import { mergedBlock } from "../types/mergedBlock";
+import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 
 export const isStructMap = (value: unknown): value is Record<string, any> =>
   value != null && typeof value === "object" && !Array.isArray(value);
 
+const isNestedBlock = (value: unknown): value is Record<string, unknown> =>
+  isStructMap(value) && !(value instanceof ResolvedContextValue) && !namesDefinition(value);
+
 export function writtenKeys(struct: Record<string, unknown>): Record<string, unknown> {
   const keys: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(struct)) {
-    if (!key.startsWith("$")) setStructField(keys, key, isStructMap(value) && !(value instanceof ResolvedContextValue) ? writtenKeys(value) : true);
+    if (!key.startsWith("$")) setStructField(keys, key, isNestedBlock(value) ? writtenKeys(value) : true);
   }
   return keys;
 }
@@ -66,11 +69,7 @@ const respelled = (
 const plainPropertyNames = (struct: Record<string, any>): Set<string> =>
   new Set(
     Object.entries(struct)
-      .filter(
-        ([k, v]) =>
-          !k.startsWith("$") &&
-          (v == null || typeof v !== "object" || Array.isArray(v)),
-      )
+      .filter(([k, v]) => !k.startsWith("$") && !isNestedBlock(v))
       .map(([k]) => getSparklePropertyName(k)),
   );
 
@@ -133,7 +132,7 @@ const yieldSchemeVariants = (
   }
 };
 
-export const inheritDefaults = (base: any, override: any, styled = false): any => {
+export const inheritDefaults = (base: any, override: any, styled = false, ofStyle = styled): any => {
   if (!isStructMap(base) || !isStructMap(override)) {
     return override;
   }
@@ -166,7 +165,7 @@ export const inheritDefaults = (base: any, override: any, styled = false): any =
     const bv = inherited !== null ? base[inherited] : undefined;
     if (isStructMap(bv) && isStructMap(v)) {
       delete result[k];
-      setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled)));
+      setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled, ofStyle), ofStyle));
     } else {
       setStructField(result, k, v);
     }

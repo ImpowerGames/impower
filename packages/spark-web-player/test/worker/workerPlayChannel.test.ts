@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ConnectPlayMessage } from "../../src/main/workers/messages/ConnectPlayMessage";
 import { createPlayerHarness, MAIN_URI, settle } from "./playerHarness";
 
 const SOURCE = `-> start
@@ -43,6 +44,50 @@ describe("PLAY's stream from the worker", () => {
       expect(fromGame.length).toBeGreaterThan(0);
       expect(fromGame.filter((m) => !onChannel.has(m))).toEqual([]);
     } finally {
+      h.dispose();
+    }
+  }, 60_000);
+
+  it("sends nothing on the channel it left when the page reconnects before a click's messages go", async () => {
+    const h = await createPlayerHarness({
+      files: [{ uri: MAIN_URI, text: SOURCE }],
+      startFrom: { file: MAIN_URI, line: FIRST },
+      manualClock: true,
+    });
+    framesForStop(h);
+    let connected: any;
+    const request = h.link.request.bind(h.link);
+    (h.link as any).request = (type: any, params: any) => {
+      if (params?.channel) connected = params;
+      return request(type, params);
+    };
+    const channels = BroadcastChannel.prototype;
+    const post = channels.postMessage;
+    try {
+      await h.compile();
+      await h.select(FIRST);
+      await settle(40);
+      expect(await h.controller.startGameAndApp()).toBe(true);
+      await settle(40);
+      await h.tick(1000 / 60, 10);
+
+      const used: string[] = [];
+      channels.postMessage = function (message) {
+        used.push(this.name);
+        if (this.name !== connected.channel) post.call(this, message);
+      };
+      const connection = h.workerState.gameState.running!.connection as any;
+      const reconnected = request(ConnectPlayMessage.type, { ...connected, channel: "reconnected" });
+      connection.together(() =>
+        connection.send({ jsonrpc: "2.0", method: "ui/update", params: {} }),
+      );
+      expect(used).toEqual([]);
+      await reconnected;
+      await settle(10);
+      expect(used).toContain("reconnected");
+      expect(used).not.toContain(connected.channel);
+    } finally {
+      channels.postMessage = post;
       h.dispose();
     }
   }, 60_000);

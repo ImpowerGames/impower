@@ -37,11 +37,8 @@ import {
   runMeetings,
   runMenus,
 } from "../route/PreviewRoutePresenter";
-import {
-  RoutePlanner,
-  type ExpectedStep,
-  type RouteCheckpointMark,
-} from "../route/RoutePlanner";
+import type { RouteCheckpointMark } from "../route/routeCheckpointMark";
+import { RoutePlanner, type ExpectedStep } from "../route/RoutePlanner";
 import type { GameSaveStore } from "../saves/GameSaveStore";
 import type { SaveValueEditor } from "../saves/SaveValueEditor";
 import type { DocumentLocation } from "../types/DocumentLocation";
@@ -306,7 +303,7 @@ export abstract class GameSurface {
   }
 
   save(): string {
-    return this._saves.buildSave(false);
+    return this._saves.buildSave();
   }
 
   load(saveJSON: string) {
@@ -527,8 +524,12 @@ export abstract class GameSurface {
     return this._planner.replaying;
   }
 
-  get routeStepsPassed(): number {
-    return this._planner?.routeStepsPassed ?? 0;
+  get routeHeadway(): number {
+    return this._planner?.routeHeadway ?? 0;
+  }
+
+  noteProgress(): void {
+    this._planner?.noteProgress();
   }
 
   get routeErrors(): SimulationError[] {

@@ -17,6 +17,7 @@ import type {
 import { rangesMeet } from "@impower/sparkdown/src/compiler/diagnostics";
 import { DiagnosticSeverity } from "@impower/sparkdown/src/compiler/types";
 import { rootLocator } from "@impower/sparkdown/src/compiler/workspace";
+import { chunkOfAddress } from "@impower/sparkdown/src/program/ProgramChunk";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import { START_FLOW_NAME } from "@impower/sparkdown/src/program/ProgramSymbols";
 import { authoredLocation } from "@impower/sparkdown/src/program/runDocument";
@@ -131,6 +132,25 @@ export class ProgramView {
       ];
     }
     return undefined;
+  }
+
+  statementLineOf(
+    address: ProgramAddress,
+  ): { script: number; line: number } | undefined {
+    const at = this.root.position(chunkOfAddress(address));
+    if (!at) {
+      return undefined;
+    }
+    const line = this.root.lineOf(at.sequence, at.entry);
+    const { uri, startLine } = authoredLocation({
+      uri: at.sequence.uri,
+      startLine: line,
+      endLine: line,
+    });
+    return {
+      script: Math.max(0, this._scripts.indexOf(uri)),
+      line: startLine,
+    };
   }
 
   documentLocation(
@@ -267,7 +287,7 @@ export class ProgramView {
     if (cached && cached.compiled === compiled && cached.origins === origins && cached.declared === declared) {
       return cached.styles;
     }
-    const styles = mergedStyles(compiledStylesOf(this._program), declared);
+    const styles = mergedStyles(compiledStylesOf(this._program), declared, this._declaredStyles);
     this._overlaidStyles = { compiled, origins, declared, styles };
     return styles;
   }

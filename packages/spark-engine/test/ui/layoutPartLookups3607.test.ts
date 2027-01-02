@@ -1,9 +1,7 @@
-import { imageHolders, parseStyleSubject } from "@impower/sparkdown/src/compiler/syntax";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { describe, expect, test } from "vitest";
-import { savedShowingNames } from "../../src/game/modules/ui/utils/styleSubjects";
+import { start, ui } from "./harness/showings";
 import { fadesIn, letters, looks, marked, openStage, play, settle } from "./harness/swapStage";
-import { compileUI } from "./harness/uiTestHarness";
 
 const branch = (styles: string) => `store shown = false
 
@@ -96,8 +94,8 @@ layout tile {
     expect(ui.parts.stateStore.state.styleImage?.[photo.id]).toMatchObject({ held: true, shows: [{ control: "show", assets: ["special"] }] });
   });
 
-  test("counts as showing while the game runs ahead without a screen", () => {
-    const { program } = compileUI(`${PICTURES}
+  test("counts as showing while the game runs ahead without a screen", async () => {
+    const h = await start(`${PICTURES}
 replace layout textbox {
   frame {
     slot { dialogue | action | title | heading | transitional | exchange }
@@ -109,14 +107,21 @@ override style.textbox {
   (>> continuemark) { image = "usual" }
 }
 
+override style.stage {
+  (@showing(textbox)) { image = "special" }
+  (@showing(frame)) { image = "special" }
+  (@showing(continuemark)) { image = "special" }
+}
+
 scene start
   Hello.
 end
 `);
-    const subjects = Object.entries(program.styleImages ?? {}).flatMap(([key, list]) =>
-      [list].flat().map((conditions) => ({ subject: parseStyleSubject(key), conditions })),
-    );
-    const names = savedShowingNames({ layout: [{ path: ["textbox", "action"] }] } as never, subjects as never, imageHolders(program));
-    expect([...names]).toEqual(expect.arrayContaining(["textbox", "frame", "continuemark"]));
+    h.game.context.system.simulating = "start";
+    expect(ui(h).styleImages.styleConditionTruth()).toMatchObject({
+      "showing:textbox": true,
+      "showing:frame": true,
+      "showing:continuemark": true,
+    });
   });
 });

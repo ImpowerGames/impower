@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { boot, LONG, onPage, openWordsPage, SHORT, SOURCE } from "./harness/wordsWaitBrowser";
-import type { Tried } from "./harness/wordsWaitPage";
+import type { Click, Tried } from "./harness/wordsWaitPage";
 
 openWordsPage();
 
@@ -121,7 +121,7 @@ const APPEARS = SOURCE({
   line: `MIA: [[mia]] ${SHORT}`,
 });
 
-const PULSES = `define animation.pulse {
+const PULSES = `override animation.pulse {
   keyframes = { { opacity = 0 }, { opacity = 1 } }
   timing {
     duration = 5
@@ -132,13 +132,26 @@ const PULSES = `define animation.pulse {
 
 const TYPED = line("letter_pause = 0.02", SHORT);
 
-const tryClicks = (source: string, clicks: number[], frames: number, busy = 0, selector = ".box .content"): Promise<Tried> =>
+const CLICKS: Omit<Click, "line">[] = [
+  { when: "begun" },
+  { when: "asked" },
+  { when: "asked", later: 1 },
+  { when: "asked", later: 2 },
+  { when: "painted" },
+  { when: "painted", later: 1 },
+  { when: "painted", later: 2 },
+  { when: "painted", later: 3 },
+];
+
+const TYPED_CLICKS: Omit<Click, "line">[] = [{ when: "begun" }, { when: "asked" }, { when: "painted" }, { when: "over" }];
+
+const tryClick = (source: string, frames: number, { busy = 0, selector = ".box .content", next }: { busy?: number; selector?: string; next?: Click } = {}): Promise<Tried> =>
   onPage(async (page) => {
     await boot(page, source);
-    return page.evaluate(([selector, clicks, frames, busy]) => (window as any).wordsProbe.tryClicks(selector, clicks, frames, busy), [selector, clicks, frames, busy] as const);
+    return page.evaluate(([selector, frames, busy, next]) => (window as any).wordsProbe.tryClick(selector, frames, busy, next), [selector, frames, busy, next] as const);
   });
 
-const tell = ({ seen }: Tried) => seen.map(({ at, text, whole, finished }, i) => `${i}: ${Math.round(at)} ${whole ? "whole" : "not whole"}${finished ? " finished" : ""} ${text.slice(0, 20)}`).join("\n");
+const tell = ({ seen }: Tried) => seen.map(({ at, text, whole, asked, finished }, i) => `${i}: ${Math.round(at)} ${whole ? "whole" : "not whole"}${asked ? " asked" : ""}${finished ? " finished" : ""} ${text.slice(0, 20)}`).join("\n");
 
 const paintedAt = ({ seen }: Tried, text: string) => seen.findIndex((frame) => frame.whole && frame.text.includes(text));
 
@@ -153,16 +166,16 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
     ["words in two boxes", TWICE, LONG, 0, ".said"],
     ["words in a box an animation of its style fades in later", APPEARS, SHORT, 0, ".box .content"],
   ])("a click before %s are painted shows them, and one after moves on", async (_, source, text, busy, selector) => {
-    const unclicked = await tryClicks(source, [], 60, busy, selector);
-    const painted = paintedAt(unclicked, text);
-    expect(painted, tell(unclicked)).toBeGreaterThan(0);
     const sides = new Set<string>();
-    for (const from of source === TYPED ? [-2, -1, 0, 6] : [-3, -2, -1, 0, 1, 2, 3]) {
-      const at = Math.max(1, painted + from);
-      const tried = await tryClicks(source, [at], painted + 40, busy, selector);
-      const told = `click after frame ${at}\n${tell(tried)}`;
+    for (const click of source === TYPED ? TYPED_CLICKS : CLICKS) {
+      const tried = await tryClick(source, 40, { busy, selector, next: { line: text, ...click } });
+      const at = tried.clicked;
+      const told = `click after frame ${at}, ${click.later ?? 0} after ${click.when}\n${tell(tried)}`;
+      expect(at, told).toBeGreaterThan(0);
       const ink = paintedAt(tried, text);
       expect(ink, told).toBeGreaterThan(0);
+      const begun = tried.seen.findIndex((frame) => frame.asked || frame.text.includes(text));
+      expect(tried.seen.slice(begun, Math.min(ink, at) + 1).some(({ finished }) => finished), told).toBe(false);
       const last = tried.seen.at(-1)!;
       if (ink > at) {
         sides.add("before");
@@ -178,7 +191,7 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
   }, 180_000);
 
   test("each line of a stream that goes on by itself is over without the words of the lines after it", async () => {
-    const tried = await tryClicks(AUTO, [], 90, 0, ".bubble");
+    const tried = await tryClick(AUTO, 90, { selector: ".bubble" });
     const painted = ["One.", "Two.", "Three."].map((text) => tried.seen.findIndex((frame) => frame.painted.includes(text)));
     expect(painted[0], tell(tried)).toBeGreaterThan(0);
     expect(painted[1], tell(tried)).toBeGreaterThan(painted[0]!);
@@ -187,7 +200,7 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
 
   test("of two clicks with no frame between them, the first shows the line and the second moves on", async () => {
     const source = line('letter_pause = 0 start_after = "resize"');
-    const tried = await tryClicks(source, [8, 8], 60);
+    const tried = await tryClick(source, 60, { next: { line: LONG, when: "begun", times: 2 } });
     expect(paintedAt(tried, NEXT), tell(tried)).toBeGreaterThan(0);
   }, 120_000);
 
@@ -201,7 +214,7 @@ describe("in Chromium, a line is over only once its words have been painted (I-4
   ])("a line whose words %s is over all the same", async (_, typewriter, box, extra) => {
     const plain = SOURCE({ typewriter, box, extra, line: `MIA: [[mia]] ${SHORT}` });
     const source = extra ? plain.replace('font_size = "16px"', 'font_size = "16px"\n  animation = "pulse"') : plain;
-    const tried = await tryClicks(source, [], 30);
+    const tried = await tryClick(source, 30);
     expect(tried.seen.some(({ whole }) => whole), tell(tried)).toBe(false);
     expect(tried.asked).toBe(1);
     expect(tried.seen.at(-1)!.finished, tell(tried)).toBe(true);

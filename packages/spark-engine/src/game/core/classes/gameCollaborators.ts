@@ -21,11 +21,8 @@ import {
 } from "../preview/GamePreviewController";
 import type { ProgramView } from "../program/ProgramView";
 import type { KeptRoute } from "../route/keptRoute";
-import {
-  RoutePlanner,
-  type PlannerHost,
-  type RouteCheckpointMark,
-} from "../route/RoutePlanner";
+import type { RouteCheckpointMark } from "../route/routeCheckpointMark";
+import { RoutePlanner, type PlannerHost } from "../route/RoutePlanner";
 import { GameSaveStore, type SaveHost } from "../saves/GameSaveStore";
 import { SaveValueEditor } from "../saves/SaveValueEditor";
 import type { GameConfiguration } from "../types/GameConfiguration";
@@ -200,6 +197,7 @@ const beatHost = (
       parts.view.documentLocationOf(parts.planner.startAddress),
     checkpoint: () => game.checkpoint(),
     pause: () => game.pause(),
+    sendTogether: (work) => game.connection.together(work),
     notifyAwaitingInteraction: (choices) =>
       parts.reporter.awaitingInteraction(choices),
     notifyFinished: (ending) => parts.reporter.finished(ending),
@@ -302,9 +300,14 @@ const plannerHost = (
   },
   replayEnded: () =>
     eachModule((module) => module.onReplayEnd()),
-  restoreCheckpoint: (index) => game.restoreCheckpoint(index),
+  simulationFailed: () => game.module.ui.forgetReplay(),
+  restoreCheckpoint: (index) =>
+    game.restoreCheckpoint(index) && !game.module.ui.replayOutdated,
   checkpoint: () => game.checkpoint(),
-  play: () => game.continue(true),
+  play: () => {
+    game.module.ui.followReplay();
+    game.continue(true);
+  },
 });
 
 const debugHost = (
@@ -335,7 +338,12 @@ const checkpointHost = (
   releaseSnapshot: (snapshot) => vm.releaseSnapshot(snapshot),
   snapshotNeeds: (snapshot) => vm.snapshotNeeds(snapshot),
   snapshotsSize: (snapshots) => vm.snapshotsSize(snapshots),
-  saveWithoutStory: () => parts.saves.buildSave(true, false),
+  saveWithoutStory: () => {
+    if (game.replaying) {
+      game.module.ui.keepReplay();
+    }
+    return parts.saves.buildCheckpoint();
+  },
   saveOf: (snapshot) => {
     const routed =
       parts.planner.plannedRoute !== null && game.state !== "running";

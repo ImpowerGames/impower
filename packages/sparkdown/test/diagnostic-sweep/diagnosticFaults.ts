@@ -55,9 +55,10 @@ export class ScriptSweeper {
     this._compiler.configure({ seedBuiltinsIntoStory: seeded });
   }
 
-  async reports(text: string): Promise<ScriptReports> {
+  async reports(text: string, useBuiltinsPrelude = true): Promise<ScriptReports> {
     this._version += 1;
     this._compiler.configure({
+      useBuiltinsPrelude,
       files: [
         {
           uri: SCRIPT_URI,
@@ -88,7 +89,7 @@ export class ScriptSweeper {
     }
   }
 
-  async faults(text: string): Promise<string[]> {
-    return faultsIn(text, await this.reports(text));
+  async faults(text: string, useBuiltinsPrelude = true): Promise<string[]> {
+    return faultsIn(text, await this.reports(text, useBuiltinsPrelude));
   }
 }

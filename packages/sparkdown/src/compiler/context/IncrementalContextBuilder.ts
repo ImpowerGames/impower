@@ -754,7 +754,7 @@ export class IncrementalContextBuilder {
       const [unreadHere, unreadAbove] = [name, parent].map((each) => getContextEntry(unread, kind, each));
       const result = isStructMap(base)
         ? run.value(`ancestor:${key}`, key, [base, own, JSON.stringify([unreadHere, unreadAbove])], () =>
-            inheritParent(withoutGivenLists(base, unreadAbove), own, unreadHere, kind === "style"),
+            inheritParent(withoutGivenLists(base, unreadAbove, kind === "style"), own, unreadHere, kind === "style"),
           )
         : own;
       effective.set(key, result);

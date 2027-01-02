@@ -65,7 +65,7 @@ interface CastBeat {
   readonly showing: CastLine[];
   readonly opened: readonly string[];
   readonly context: AnimationContext;
-  readonly created: Set<number>;
+  readonly arrived: Set<number>;
   readonly hidden: Set<number>;
   readonly touched: Set<string>;
   readonly framings: Looks<string>;
@@ -105,8 +105,8 @@ export class CastRecorder {
     protected readonly _store: UIStateStore,
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
-    protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "placesOf">,
-    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
+    protected readonly _clears: Pick<LiveClears, "clearsCast" | "drawingAt" | "emptiedAt" | "emptyCast" | "placesOf">,
+    protected readonly _scopes: Pick<TemplatedScopes, "drawingsAt" | "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
 
@@ -210,7 +210,7 @@ export class CastRecorder {
       speaker: instructions.speaker?.character || undefined,
       texts: Object.entries(instructions.text ?? {}).filter(([target]) => !instructions.choices?.includes(target)),
       context: this._port.context() as AnimationContext,
-      created: new Set(),
+      arrived: new Set(),
       hidden: new Set(),
       touched: new Set(),
       framings: structuredClone(cast.framings ?? {}),
@@ -352,7 +352,7 @@ export class CastRecorder {
   }
 
   protected recordPictures(beat: CastBeat): void {
-    const { key, context, framings, poses, pictures, writes } = beat;
+    const { key, context, framings, poses, pictures, arrived, writes } = beat;
     for (const [target, sequences] of pictures) {
       for (const [entry, sequence] of sequences) {
         const before = ownEntry(entry.image, target) ?? [];
@@ -366,6 +366,9 @@ export class CastRecorder {
           keepLook(poses, entry.speaker, target, pose.length > 0 ? pose : undefined);
         }
         setOwnEntry((entry.image ??= {}), target, after);
+        if (sequence.some(showsAsset) && pictureShown(after)) {
+          arrived.add(entry.id);
+        }
         this.noteWritten(beat, entry, "image", target);
         writes.push({
           key,
@@ -396,7 +399,7 @@ export class CastRecorder {
   }
 
   protected recordWords(beat: CastBeat): void {
-    const { key, instructions, speaker, texts, writes } = beat;
+    const { key, instructions, speaker, texts, arrived, writes } = beat;
     if (!speaker || this.passes(beat)) {
       return;
     }
@@ -409,6 +412,9 @@ export class CastRecorder {
       }
       const entry = this.entryOf(beat, speaker);
       setOwnEntry((entry.text ??= {}), target, events);
+      if (holdsWords(events)) {
+        arrived.add(entry.id);
+      }
       this.noteWritten(beat, entry, "text", target);
       writes.push({
         key,
@@ -457,21 +463,72 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ key, cast, created, hidden, touched, writes }: CastBeat): void {
+  protected dropEntries({ key, cast, node, arrived, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
     const before = cast.entries;
     cast.entries = before.filter((entry) =>
       hidden.has(entry.id)
         ? this.showsPicture(entry) || spoke(entry)
-        : !this.empty(entry) || created.size === 0 || created.has(entry.id),
+        : !this.empty(entry) || arrived.size === 0 || arrived.has(entry.id),
     );
+    if (arrived.size > 0) {
+      for (const entry of cast.entries.filter(({ id }) => !arrived.has(id))) {
+        this.leaveDrawings(entry, node, key);
+      }
+    }
     for (const write of writes) {
       const dropped = before.find((entry) => write.key === key && entry.id === write.id && !cast.entries.includes(entry));
       if (dropped) {
         write.dropped = dropped;
       }
     }
+  }
+
+  protected leaveDrawings(entry: CastEntry, node: StreamNode, key: string): void {
+    if (!entry.emptied && !entry.places) {
+      return;
+    }
+    const template = this.templateOf(node, entry, key);
+    const { layout } = streamAt(key);
+    const emptied = new Map<string, boolean>();
+    for (const kind of ["image", "text"] as const) {
+      for (const target of Object.keys(entry[kind] ?? {}).filter((held) => this.holdsContent(entry, kind, held))) {
+        for (const [drawing, passes] of this.takersByDrawing(template, target, key, kind)) {
+          const drawn = takersDrawn([...passes.keys()], target, (element) => passes.get(element)!.length > 0).filter(
+            (element) => passes.get(element)!.length > 0,
+          );
+          if (drawn.length > 0) {
+            const gone = drawn.every((element) =>
+              this._clears.emptiedAt(entry, `${kind}|${target}`, element, layout, passes.get(element)!),
+            );
+            emptied.set(drawing, gone && emptied.get(drawing) !== false);
+          }
+        }
+      }
+    }
+    const left = emptied.size > 1 ? [...emptied].flatMap(([drawing, gone]) => (gone ? [drawing] : [])) : [];
+    if (left.length > 0) {
+      entry.left = [...new Set([...(entry.left ?? []), ...left])];
+    }
+  }
+
+  protected takersByDrawing(
+    template: ElementNode | undefined,
+    target: string,
+    key: string,
+    content: CastContent,
+  ): Map<string, Map<CastElement, string[]>> {
+    const drawings = new Map<string, Map<CastElement, string[]>>();
+    for (const element of this.takers(template, target, key, content)) {
+      const { path, owner } = element;
+      for (const { pass, within } of this._scopes.drawingsAt(path, owner)) {
+        const drawing = this._clears.drawingAt(path.slice(0, owner), pass);
+        const passes = drawings.get(drawing) ?? new Map<CastElement, string[]>();
+        drawings.set(drawing, passes.set(element, [...(passes.get(element) ?? []), ...within]));
+      }
+    }
+    return drawings;
   }
 
   protected labelEntries(cast: CastState): void {
@@ -485,20 +542,23 @@ export class CastRecorder {
     }
   }
 
-  protected entryOf({ key, cast, node, created }: CastBeat, owner: string): CastEntry {
+  protected entryOf({ key, cast, node, arrived }: CastBeat, owner: string): CastEntry {
     let entry = cast.entries.find((e) => e.speaker === owner);
     if (!entry) {
       const template = this.chosen(node, owner, key);
       entry = { id: cast.next, speaker: owner, template, templateKey: templateSignature(node.templates[template]!) };
       cast.next += 1;
       cast.entries.push(entry);
-      created.add(entry.id);
+      arrived.add(entry.id);
     }
     return entry;
   }
 
   protected noteWritten({ showing, touched }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
     touched.add(`${entry.id}|${kind}|${target}`);
+    if (entry.left && this.holdsContent(entry, kind, target)) {
+      delete entry.left;
+    }
     refillCast(entry, `${kind}|${target}`);
     if (showing.length > 0) {
       setOwnEntry((entry.lines ??= {}), target, showing);

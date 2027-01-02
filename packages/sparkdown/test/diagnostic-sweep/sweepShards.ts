@@ -10,6 +10,8 @@ export const SWEEP_SHARD_COUNT = 16;
 
 const SCRIPT_TIMEOUT_MS = 300_000;
 
+const BUILTINS_FILE = "packages/sparkdown/src/compiler/builtins/builtins.sd";
+
 const SWEEP_FILE = /^diagnosticSweep(\d+)\.test\.ts$/;
 
 export const sweepFileIndices = (): number[] =>
@@ -32,7 +34,8 @@ export const sweepShardOf = (fileUrl: string): void => {
   const seeded = new ScriptSweeper(true);
   for (const { path, text } of shardScripts(distinctScripts(repositoryScripts(REPO_ROOT)), index)) {
     test(path, async () => {
-      expect({ unseeded: await unseeded.faults(text), seeded: await seeded.faults(text) }, path).toEqual({
+      const useBuiltinsPrelude = path !== BUILTINS_FILE;
+      expect({ unseeded: await unseeded.faults(text, useBuiltinsPrelude), seeded: await seeded.faults(text, useBuiltinsPrelude) }, path).toEqual({
         unseeded: [],
         seeded: [],
       });

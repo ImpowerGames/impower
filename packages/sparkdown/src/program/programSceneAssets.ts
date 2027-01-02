@@ -131,34 +131,12 @@ class DisplayCallReader {
   private built = "";
   private builtShows = false;
   private unknown = false;
+  private canResume = false;
   private result: boolean | undefined;
 
   read(op: number, aux: number, arg: number, text: string | undefined): boolean {
     if (this.depth > 0) {
-      if (op === Op.BeginString) {
-        this.depth += 1;
-      } else if (op === Op.EndString) {
-        this.depth -= 1;
-        if (this.depth === 0) {
-          this.directiveDepth = 0;
-          this.stack.push({ text: this.built, shows: this.builtShows });
-          this.built = "";
-          this.builtShows = false;
-        }
-      } else if (op === Op.Run && aux === RunKind.DirectiveOpen) {
-        this.directiveDepth += 1;
-      } else if (op === Op.Run && aux === RunKind.DirectiveClose) {
-        if (this.directiveDepth > 0) this.directiveDepth -= 1;
-      } else if (this.directiveDepth > 0) {
-        return true;
-      } else if (op === Op.Str || op === Op.Text) {
-        this.built += text ?? "";
-        this.builtShows ||= textShows(text);
-      } else if (op === Op.Out) {
-        this.builtShows = true;
-      } else if (op === Op.Run && aux === RunKind.Raw) {
-        this.builtShows ||= textShows(text);
-      }
+      this.readInString(op, aux, text);
       return true;
     }
     switch (op) {
@@ -174,13 +152,27 @@ class DisplayCallReader {
         return true;
       case Op.MakeTable:
         return this.makeTable(arg);
+      case Op.SetVar:
+        this.canResume ||= this.stack.length === 1 && !this.stack[0]!.table;
+        if (!this.canResume) break;
+        this.stack.pop();
+        return true;
+      case Op.GetVar:
+      case Op.JumpIfFalse:
+        if (!this.canResume) break;
+        return true;
+      case Op.Jump:
+        if (!this.canResume) break;
+        this.stack.pop();
+        return true;
       case Op.CallStd:
         if (text === "display") {
           this.result = this.displays(this.stack.at(-1));
-          return false;
+          return !this.result;
         }
         break;
     }
+    if (this.result !== undefined) return true;
     this.unknown = true;
     return false;
   }
@@ -189,8 +181,39 @@ class DisplayCallReader {
     return this.unknown || (this.result ?? true);
   }
 
+  private readInString(op: number, aux: number, text: string | undefined): void {
+    if (op === Op.BeginString) {
+      this.depth += 1;
+    } else if (op === Op.EndString) {
+      this.depth -= 1;
+      if (this.depth === 0) {
+        this.directiveDepth = 0;
+        this.stack.push({ text: this.built, shows: this.builtShows });
+        this.built = "";
+        this.builtShows = false;
+      }
+    } else if (op === Op.Run && aux === RunKind.DirectiveOpen) {
+      this.directiveDepth += 1;
+    } else if (op === Op.Run && aux === RunKind.DirectiveClose) {
+      if (this.directiveDepth > 0) this.directiveDepth -= 1;
+    } else if (this.directiveDepth > 0) {
+      return;
+    } else if (op === Op.Str || op === Op.Text) {
+      this.built += text ?? "";
+      this.builtShows ||= textShows(text);
+    } else if (op === Op.Out) {
+      this.builtShows = true;
+    } else if (op === Op.Run && aux === RunKind.Raw) {
+      this.builtShows ||= textShows(text);
+    }
+  }
+
   private makeTable(pairs: number): boolean {
     if (this.stack.length < pairs * 2) {
+      if (this.result !== undefined) {
+        this.stack.splice(0, this.stack.length, { shows: false });
+        return true;
+      }
       this.unknown = true;
       return false;
     }

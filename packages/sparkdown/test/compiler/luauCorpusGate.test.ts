@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
+import { withShallowerSnippets } from "../luau-conformance/typecheck/shallowerSnippets";
 import { expectWithinPin, reportStalePin } from "./knownDifferences";
 import { parseSource } from "./grammarSnapshot";
 import { fixtureUnits, sdFixtures, type FixtureUnit } from "./luauFixtureUnits";
@@ -29,7 +30,7 @@ const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../luau-conformance/typecheck/portedCases")>()),
   portUpstreamFile: (file: string, cases: PortedCase[]) => {
-    ports.set(file, cases);
+    ports.set(file, withShallowerSnippets(file, cases));
   },
 }));
 const PORTS = join(dirname(fileURLToPath(import.meta.url)), "..", "luau-conformance", "typecheck");
@@ -225,6 +226,9 @@ describe("Luau corpus gate", () => {
     ["a statement that runs into the next", "local a = b (c)()", "local a = b;(c)()", /the tree ends the VariableDefinition 1:0 "local a = b \(c\)\(\)" where Luau ends it as 1:0 "local a = b"/],
     ["a declaration that ends before its value does", "local a = 1 ;+b()", "local a = 1  +b()", /the tree ends the VariableDefinition 1:0 "local a = 1" before the end Luau gives it, 1:0/],
     ["a declaration that ends before its last operand", "local a = 1 < b >;c()", "local a = 1 < b > c()", /the tree ends the VariableDefinition 1:0 "local a = 1 < b >" before the end Luau gives it, 1:0/],
+    ["a return that ends before its list's next value", "return a ; b", "return a , b", /the tree ends the ReturnStatement 1:0 "return a" before the end Luau gives it, 1:0/],
+    ["a declaration that ends before its call's next argument", "local a = f 'x' ;{}", "local a = f 'x'  {}", /the tree ends the VariableDefinition 1:0 "local a = f 'x'" before the end Luau gives it, 1:0/],
+    ["an assignment on two lines that ends before its list does", "a, b\n= 1 ;2", "a, b\n= 1 ,2", /the tree ends the Reassignment 1:0 "a, b\\n= 1" before the end Luau gives it, 1:0/],
     ["a path that runs from one statement into the next", "aa.b.c(d)", "a()b.c(d)", /the tree's \w+ runs past the end of Luau's AstStatExpr 1:0 "aa\."/],
     ["a value the tree gives to a declaration that Luau ends before it", "local g\n: any = 5", "local g\nh.any = 5", /the tree ends the VariableDefinition 1:0 "local g\\n: any = 5" where Luau ends it as 1:0 "local g"/],
     ["a target the tree begins on a later line than Luau", "t\nu\n= 2", "t\n \n= 2", /the tree begins no Reassignment where Luau begins its AstStatAssign, 1:0/],

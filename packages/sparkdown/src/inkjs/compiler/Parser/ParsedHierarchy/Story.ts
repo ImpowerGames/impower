@@ -34,7 +34,6 @@ import { ClosestFlowBase } from "./Flow/ClosestFlowBase";
 import { FunctionCall } from "./FunctionCall";
 import { Path } from "./Path";
 import { inSetupOrder } from "./Variable/SetupOrder";
-import { overriddenBuiltinKey, rootOverrideKey } from "./Variable/OverrideKeys";
 import { ANY_GLOBAL, StorePropertyAssignment } from "./Variable/StorePropertyAssignment";
 import { FieldReads, fieldsAmendedBy, type FieldPath } from "./Variable/StartingReads";
 import {
@@ -52,7 +51,6 @@ import { ObjectExpression } from "./Expression/ObjectExpression";
 import { PictureExpression } from "./Expression/PictureExpression";
 import { GLOBALS_TABLE_NAME, VariableReference } from "./Variable/VariableReference";
 import { definitionIn, defines, writesField } from "./Variable/definedFields";
-import { initialReads } from "./Variable/InitialReads";
 import {
   type BuiltinDefinitions,
   definitionHoldsField,
@@ -409,7 +407,7 @@ export class Story extends FlowBase {
 
   private DefinitionNamed(kind: string, name: string): VariableAssignment | null {
     const joined = `$${kind}_${name}`;
-    for (const key of [rootOverrideKey(joined), joined, `$${kind}_${joined}`, `$${joined}_${joined}`]) {
+    for (const key of [joined, `$${kind}_${joined}`, `$${joined}_${joined}`]) {
       const declaration = this.variableDeclarations.get(key);
       if (declaration && defines(declaration, kind, name)) return declaration;
     }
@@ -823,7 +821,7 @@ export class Story extends FlowBase {
       const definition = this.DefinitionNamed(name, member);
       return { name: `${name}.${member}`, declarations: definition ? [definition, ...amendments] : amendments };
     }
-    const declaration = this.variableDeclarations.get(rootOverrideKey(name)) ?? this.variableDeclarations.get(name);
+    const declaration = this.variableDeclarations.get(name);
     if (!declaration?.isGlobalDeclaration) return null;
     if (!declaration.isDefineDeclaration) return { name, declarations: [declaration] };
     const amendments = this.AmendmentsWriting(name, null, path.slice(1));
@@ -852,15 +850,7 @@ export class Story extends FlowBase {
   }
 
   public GivesFirstValue(declaration: VariableAssignment): boolean {
-    return !declaration.amends && !(declaration.isDefineDeclaration && this.RestatesBuiltin(declaration));
-  }
-
-  private RestatesBuiltin(declaration: VariableAssignment): boolean {
-    const { variableName } = declaration;
-    if (this.builtinGlobalNames.has(variableName)) return true;
-    if ([rootOverrideKey, overriddenBuiltinKey].some((keyOf) => this.variableDeclarations.has(keyOf(variableName)))) return true;
-    const { defines: target } = initialReads(declaration);
-    return !!target?.member && isBuiltinDefinition(this.definitionFacts, target.kind, target.member);
+    return !declaration.amends && !(declaration.isDefineDeclaration && declaration.isPreludeDeclaration);
   }
 
   private LineageOf(kind: string, member: string | null): Set<string> {
@@ -876,7 +866,7 @@ export class Story extends FlowBase {
   public FieldsReadAt([kind, member, ...rest]: FieldPath): HeldRead[] {
     if (typeof kind !== "string") return [];
     const isMember = typeof member === "string" && this.HoldsDefinition(kind, member);
-    const root = this.variableDeclarations.get(rootOverrideKey(kind)) ?? this.variableDeclarations.get(kind);
+    const root = this.variableDeclarations.get(kind);
     if (!isMember && !root?.isDefineDeclaration) return [];
     const lineage = this.LineageOf(kind, isMember ? member : null);
     const amended = new Set<string>();
@@ -1020,6 +1010,14 @@ export class Story extends FlowBase {
    */
   public unregisterableConstants: Set<string> = new RecordingSet<string>();
 
+  public IsRegisteredConstant(constDecl: ConstantDeclaration): boolean {
+    const name = constDecl.constantName!;
+    return (
+      this.constants.get(name) === constDecl &&
+      !this.unregisterableConstants.has(name)
+    );
+  }
+
   public readonly NonConstantInitializerRefs = (
     constDecl: ConstantDeclaration,
   ): string[] => [
@@ -1032,6 +1030,7 @@ export class Story extends FlowBase {
   protected readonly RegisterConstantGlobals = (): void => {
     const visited = new Set<string>();
     const onStack = new Set<string>();
+    const reported = new Set<string>();
 
     const visit = (name: string): void => {
       if (visited.has(name)) {
@@ -1042,7 +1041,10 @@ export class Story extends FlowBase {
         return;
       }
       if (onStack.has(name)) {
-        this.Report(report(diagnostics["circular-const"], { name }), constDecl);
+        if (!reported.has(name)) {
+          reported.add(name);
+          this.Report(report(diagnostics["circular-const"], { name }), constDecl.identifier);
+        }
         // Poison EVERY member of the cycle, not just the name we re-entered:
         // registering any of them emits an initializer that reads one of the
         // others before it exists, and the resulting nil arithmetic throws
@@ -1224,10 +1226,7 @@ export class Story extends FlowBase {
   protected authoredRootDefineNamed(
     name: string | undefined,
   ): VariableAssignment | null {
-    const declared = name
-      ? (this.variableDeclarations.get(rootOverrideKey(name)) ??
-        this.variableDeclarations.get(name))
-      : undefined;
+    const declared = name ? this.variableDeclarations.get(name) : undefined;
     return declared?.isDefineDeclaration &&
       !declared.isPreludeDeclaration &&
       declared.expression
@@ -1262,7 +1261,7 @@ export class Story extends FlowBase {
     // Luau's keywords are reserved for Luau's names: a local, a parameter, a
     // global, a struct and a function. A scene, a branch, a choice or a
     // gather label is the story's own name, diverted to, which its
-    // construct's shape recognizes, so it may be any word (`+ (then)`).
+    // construct's shape recognizes, so it may be any word (`label then`).
     const luauName =
       symbolType === SymbolType.Temp ||
       symbolType === SymbolType.Arg ||

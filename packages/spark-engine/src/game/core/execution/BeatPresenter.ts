@@ -72,6 +72,7 @@ export interface BeatHost {
   endingLocation(): DocumentLocation | null;
   checkpoint(): void;
   pause(): void;
+  sendTogether(work: () => void): void;
   notifyAwaitingInteraction(choices: boolean): void;
   notifyFinished(ending: GameEnding): void;
 }
@@ -173,6 +174,7 @@ export class BeatPresenter {
         ? interpreter.joinLayoutBefore(beat, screenLine)
         : undefined;
     if (joined) {
+      this.ui.followReplay(screenLine.layout);
       interpreter.flush();
       interpreter.requeue(joined);
       return;
@@ -227,6 +229,7 @@ export class BeatPresenter {
     audio: Record<string, AudioInstruction[]>,
   ): boolean {
     if (!instructions.auto || instructions.gatherEnds) {
+      this.ui.streams.holdEachLine();
       this.showBeat(instructions, "whole");
       return true;
     }
@@ -241,11 +244,15 @@ export class BeatPresenter {
 
   finishRun(play: () => void): void {
     this._finishingRun = { audio: {} };
-    try {
-      play();
-    } finally {
-      this._finishingRun = null;
-    }
+    this._host.sendTogether(() => {
+      this.ui.streams.holdOnce();
+      try {
+        play();
+      } finally {
+        this._finishingRun = null;
+        this.ui.streams.holdEachLine();
+      }
+    });
   }
 
   passStoppedBeat(): void {

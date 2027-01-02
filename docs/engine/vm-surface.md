@@ -90,7 +90,7 @@ A value copied out of the VM follows these rules:
 - A table with at least one entry, whose keys are exactly the whole numbers from 1 to n, copies as a list of n values.
 - Any other table, the empty table included, copies as a map. An entry is kept when its key is a string, a number or a boolean. A number or boolean key becomes the text `tostring` gives it. When two keys give the same text, the string key's entry is kept.
 - A copy holds a table's own entries. Its metatable, and what `__index` would supply, are not copied.
-- An entry that holds a define copies as a map of its `$type` and `$name`, not as a copy of the define. Where a block changed fields of the define for that entry alone, the map has those fields too. A type's own entry for each of its defines is the exception, and copies as any table does.
+- An entry that holds a define copies as a map of its `$type` and `$name`, not as a copy of the define. Where a block changed fields of the define for that entry alone, the map has those fields too. In a style, a table that `new` made from a define copies as a map of that define's `$type` and `$name` and its own fields, since a style holds it as a value and never as a block of properties; one made from a type has the type's name as its `$type` and a null `$name`. Anywhere else such a table copies as its own fields. A type's own entry for each of its defines is the exception, and copies as any table does.
 - A table met again inside its own copy is not copied a second time. Nor is anything with no plain form: a function, or a reference to a scene or label. Such a value is `null` where it is an element of a list, is left out where it is an entry of a map, and is nil on its own. One case differs: a reference to a scene or label that a call returns as its own result comes back as text (see [`call`](#callname-args)).
 - A table reached twice without containing itself is copied at each place.
 
@@ -356,12 +356,12 @@ The current VM differs. It copies a table into a snapshot or a save whole, so a 
 
 Every define a global holds or lists, as plain data. A define has `type`, the name of the type it is an instance of, or `null` for a type's own table; `name`; `within`, the names of the defines whose tables list it, a set, which holds its type, unless the script set the type's entry for the define to something else, and never a define that only holds it in a field; and `levels`, its own fields first and then the fields of each table it inherits from, nearest first. When its parents lead to another type than its own, its own type's levels come last. A level is a copy of that table's fields, leaving out a type's entries for its own defines, and each table, in a block too, where a nearer level has a list or a table that is not a block under the same name, since that one takes its place. A block that a define writes in part is in its level with the fields that it writes. So is a block for a define that a farther level holds, whose `$type` and `$name` the reader keeps; where the property keeps the define it started with, the block's level names that define itself. A field that holds a define is in the copy, by the define's `$type` and `$name`. The engine lists a define under each name in `within` and merges the levels, because how they merge depends on the engine's schema.
 
-#### `defineOf(path)`
+#### `defineOf(table)`
 
-Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `path`, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
+Names the define a table belongs to: the define the table is, when the table is one, or else the nearest define the table inherits its fields from, as an instance made with `new` inherits from the define it was made from. The walk through `__index` goes no further than a script's field read does, so a define the script cannot reach is not named. `table` is a table's id, as a `ValueRef` holds it, or a path to the table. A path, a `GlobalPath`, is a global's name followed by any number of field names, each read as a table's own field, and the table is the value it reaches.
 
 - **Returns:** `type` and `name`, as `defines()` gives them for that define.
-- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `notDefined`, when the value the path reaches is not a table or inherits from no define.
+- **Fails:** `unknownGlobal`; `notTable`, with `depth`, how many names of the path led to a table before one did not; `staleTable`, for a stale id; `notDefined`, when the value the path reaches is not a table, or the table inherits from no define.
 
 #### `entries(table)`
 
@@ -438,18 +438,18 @@ Declared in `VmSaves.ts`. A save is text. Saves are compared by what they load, 
 Writes a save of the story: the newest `saveHistory` records of the beat history, each with its positions in the saved form. While the story is `paused` or `choosing`, the save holds the beat it is in from that beat's start. After a choice is taken, the save holds the menu's beat with the choice taken, which `loadSave` takes again, so that a program whose menu no longer offers the choice finds that out at the menu. How long after the choice that holds, and what a save holds when the menu's beat had no start kept, are for [the corpus](#what-the-corpus-settles).
 
 - **Returns:** `save`, and `watched`, for [watches that follow captured variables](#debug), in the order of the watch list.
-- **Fails:** `noBeatStart`, when the story is `paused` or `choosing` in a beat whose start is not kept, as after a run that skipped history (see [`run`](#runoptions)).
+- **Fails:** `noBeatStart`, when the story is `paused` or `choosing` in a beat whose start is not kept, as after a run that skipped history (see [`run`](#runoptions)); `outOfMemory`, when there is no memory for the text.
 
 #### `toSaveAt(snapshot, gameVersion, history)`
 
 Writes a save of the beat a snapshot holds and leaves the story as it stands. `history` is `"beat"` for that beat alone, `"history"` for the beat history up to it, or `"reached"` for that beat alone without the choices made from it after the snapshot was taken. A `"reached"` save's decisions are empty, or exactly the choice taken when the snapshot was taken after one, and nothing the story does after the snapshot changes them. Its flags are those of the beat's record as it is now, and they can change after the snapshot: a snapshot taken by `capture`, or after a run that skipped history, stands for no record, and has no flag set, until a later `run` starts from it and makes it the snapshot of the newest record, whose flags it then has. The snapshot that stands for a choice is the one `captureBeat` takes right after it; when a `capture` was taken at that same point first, `captureBeat` returns that snapshot and it stands for the choice from then on. `"beat"` and `"history"`, in contrast, write the decisions of the beat's record as it is now, so they keep a choice made from that beat later. For a snapshot after a choice, the save holds the menu's beat with the choice taken, which `loadSave` takes again.
 
 - **Returns:** `save`.
-- **Fails:** `staleSnapshot`; `unrestorable`, when the snapshot cannot be restored in the program the VM holds.
+- **Fails:** `staleSnapshot`; `unrestorable`, when the snapshot cannot be restored in the program the VM holds; `outOfMemory`, when there is no memory for the text.
 
 #### `canSaveAt(snapshot)`
 
-Whether `toSaveAt` would succeed for the snapshot now.
+Whether `toSaveAt` would succeed for the snapshot now, where there is memory for the text.
 
 #### `parseSave(save)`
 
@@ -466,7 +466,7 @@ Whether `loadSave` would accept the save, without changing the story.
 
 #### `loadSave(save, options?)`
 
-Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. A choice recorded after a newer beat than the one loaded is not replayed. Which beat an edited program places a save at is recorded case by case by [the corpus](#what-the-corpus-settles).
+Replaces the story with a beat of the save: the newest one whose every position the program can place exactly, or failing that the newest it can place at all. The beat history becomes the save's beats up to that one, leaving out any the program cannot place, so nothing after the loaded beat is kept. When the loaded beat is the save's newest and the save recorded a choice taken after it, the VM runs the story to that menu and takes the choice again. That run takes the condition verdicts waiting at the sites it meets, and a menu verdict goes on waiting. A choice recorded after a newer beat than the one loaded is not replayed. Which beat an edited program places a save at is recorded case by case by [the corpus](#what-the-corpus-settles).
 
 - **Returns:** `report`: `header`; `beats`, how many beats the save holds, and `beat`, which of them was loaded; `exact`; `warnings`, in the order raised; and `chosen`, `"taken"` when a recorded choice was taken again, `"unplaced"` when it could not be placed or its menu no longer offers it, and `null` otherwise. And `chose`, the menu the load ran to and the choice it took again, as a `chose` stop carries them (`site`, `caption`, `choices` and `index`), or `null` when it took none; a caller that records the menus a story passed records this one. And `diagnostics`, what the story raised while it ran to the menu. When the choice is not taken, whether the menu no longer offers it or the story raised an error on the way, the story stands at the loaded beat as if the save had recorded no choice.
 - **Fails:** `unreadable`; `newerFormat`; `unplaced`, with `flow`, when no beat of the save can be placed. Each carries a `message`.
@@ -932,7 +932,7 @@ A snapshot captured while the story is `paused` restores into the same line, so 
 
 ### An instance names its define
 
-**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189.
+**Decision:** `defineOf` names the define a table belongs to, and the engine lists an instance's store fields in the order the define that `defineOf` names gives them in `defines()`. Checkpoint decision 9a013628 on I-3017 adds the operation, following the fallback of maintainer request I-3189. It also takes a table's id, with which the engine tells that a live layout value is a picture a define declares (I-4767).
 
 **Reason:** which define an instance was made from is the VM's knowledge. Worked out outside the VM, from the field names a VM accepts and the globals a declaration reads, it comes out wrong whenever two defines declare the same fields in different orders and the instance comes from a function call or a conditional.
 

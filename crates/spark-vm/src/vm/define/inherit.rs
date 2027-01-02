@@ -8,7 +8,9 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use super::{Changed, FieldPlace, HeldChange, Update};
-use crate::heap::{BlockPlace, Compared, MOST_LEVELS, Role, Table, TableId, found_in, put_in};
+use crate::heap::{
+    BlockPlace, Compared, HoldsTables, MOST_LEVELS, Role, Table, TableId, found_in, put_in,
+};
 use crate::value::Value;
 use crate::vm::Story;
 
@@ -103,7 +105,7 @@ impl Story {
         }
         let own = self.heap.own_entries(table);
         self.inherit_all(table);
-        let above = self.above(table);
+        let above = self.heap.above(table);
         self.copy_stored(above.get(1..).unwrap_or_default(), table);
         let entries = self.heap.own_entries(table).into_iter();
         let copied: Vec<Value> = entries
@@ -283,7 +285,7 @@ impl Story {
             merges_given: from.merges_given,
         };
         self.follow(held, block, &update);
-        for level in self.above(definition) {
+        for level in self.heap.above(definition) {
             self.follow(level, block, &update);
         }
         self.wrote(block);
@@ -342,7 +344,7 @@ impl Story {
             let held = self.heap.held(changes, key).unwrap_or(Value::Nil);
             let stated = self
                 .heap
-                .as_record(value)
+                .as_joined(value)
                 .filter(|_| self.is_written(value));
             let (Some(stated), Some(held)) = (stated, self.heap.as_mergeable(held)) else {
                 self.hold(changes, key, value);
@@ -410,7 +412,7 @@ impl Story {
         } = changed;
         let update = Update::Changed(changed);
         self.follow(held, record, &update);
-        let levels = self.above(definition);
+        let levels = self.heap.above(definition);
         for level in &levels {
             self.follow(*level, record, &update);
         }
@@ -650,7 +652,7 @@ impl Story {
         }
     }
 
-    /// Brings the table that `holder` states in one field, whose key and value are `field`, together with what `above` has there.
+    /// Brings the table that `holder` states in one field, whose key and value are `field`, together with what `above` has there. In a style, a table that names a definition is a value, so it stays as it is.
     fn inherit_field(
         &mut self,
         holder: TableId,
@@ -662,11 +664,14 @@ impl Story {
         let (key, value) = field;
         let change = self.change_at(holder, key, value);
         let stated = change.map_or(value, |change| Value::Table(change.stated));
-        let Some(stated) = self.heap.as_record(stated) else {
+        let Some(stated) = self.heap.as_joined(stated) else {
             return;
         };
+        if self.heap.is_in_style(holder) && self.heap.names_definition(stated) {
+            return;
+        }
         let held = above.and_then(|above| self.heap.field(above, key));
-        let held = held.and_then(|held| self.heap.as_mergeable(held));
+        let held = held.and_then(|held| self.heap.as_mergeable_in(holder, held));
         let held = held.filter(|held| *held != stated);
         if let Some(change) = change
             && Some(change.held) == held

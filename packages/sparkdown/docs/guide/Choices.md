@@ -27,7 +27,7 @@ end
 
 Square brackets split an option's text between the menu and the echo. Text before the brackets is in both, text inside them is only in the menu, and text after them is only in the echo. So `* Hello[ there]!` shows `Hello there` in the menu and echoes `Hello!`. An option whose text is all inside the brackets, such as `* [Say nothing]`, echoes nothing.
 
-A value in the text before the brackets, such as `{gold}`, a function call or an alternator, is worked out once, when the menu shows the option, and the echo shows that same value. So `+ Go {cycle | 'left' | 'right' end}` echoes `Go left` when the menu showed `Go left`, and shows `Go right` the next time the menu comes up.
+A value in the text before the brackets, such as `{gold}`, a function call or an alternator, is worked out once, when the menu shows the option, and the echo shows that same value. So `+ Go {cycle | 'left' | 'right' end}` echoes `Go left` when the menu showed `Go left`, and shows `Go right` the next time the menu comes up. The text of an option cannot hold a divert of its own: `+ Go {cycle | -> left | 'right' end}` is an error, and the divert goes on a line under the option.
 
 ## Options that are not always offered
 
@@ -81,7 +81,8 @@ The name of a scene, a branch or a label stands for the number of times the stor
 ```sparkdown
 scene start
   choose
-    * (inn) Stay at the inn
+    * label inn
+      Stay at the inn
       -> town
     if inn > 0 then
       * Ask about last night
@@ -116,13 +117,86 @@ scene start
 end
 ```
 
+## Labels name a place or an option
+
+`label NAME` on a line of its own names the place where it stands. `-> NAME` goes there and plays what comes after the label, and `count.visits(-> NAME)` is the number of times the story has reached it.
+
+A label names an option too, in one of two places:
+
+```sparkdown
+scene start
+  choose
+    * label sore
+      "Damn right[."] I'm sore.
+      He nods.
+    * ["Fine."]
+      label fine
+      "I'm fine," I reply.
+  end
+  if count.visited(-> sore) then
+    He hands me the ice.
+  end
+end
+```
+
+- After the option's mark, with the option's text on the next line. `-> sore` plays the option's echo and then its lines, as picking it does.
+- Under the option. `-> fine` plays only what follows the label.
+
+Either label counts how often the option was picked. An option can have both, and one pick counts once for each.
+
+### The text of an option with a label
+
+Only a `//` comment may follow the label's name on its line, as after every [keyword](./Keywords.md). The option's text is the first line of text below, and empty lines and `//` lines before it are skipped. Brackets, tags and a cue work there as they do after the mark:
+
+```sparkdown
+define character.bunny {
+  name = "BUNNY"
+}
+
+scene start
+  choose
+    * label lock // the quiet way
+      BUNNY [send]: Pick the lock
+    * label shout
+      [Shout for help.]
+      Nobody comes.
+  end
+end
+```
+
+An option with a label and no text below it is an error, and the line that follows is read as it would be without the option. That is the case when the next line is another option, an `end`, a `then`, an `else`, the `|` of an arm, a keyword line or a line of code. A jump is the exception: `* label home` with `-> town` below it is an option that never shows in the menu and that the story takes when no other option is left.
+
+The text starts its line, so a `\` goes before text that begins with a keyword: `\if you dare`.
+
+An option whose text begins with the word "label" needs the `\` as well: `* \label maker` shows `label maker`. No other keyword is read after an option's mark.
+
+### A label between two options
+
+Indent a label further than the option it belongs to. Between two options, a label at the options' own level is an error, because it could mean either of them. That holds wherever the menu stands, and when the next option is inside an `if`, a loop or an alternator. After the last option there is no second option it could mean, so there a label at the options' level belongs to the last one.
+
+### A label where the options meet
+
+To name the place where the story goes on after every option, write the label below `then`:
+
+```sparkdown
+scene start
+  choose
+    * Tea
+    * Coffee
+  then
+    label served
+    The cup is hot.
+  end
+end
+```
+
 ## An option spoken by a character
 
 An option can start with a speaker cue, written as on a dialogue line: the character's name, then optionally a parenthetical such as `(O.S.)` and a variant in brackets such as `[send]`, then a colon and a space. The menu shows the option's text without the cue. When the option is picked, its echo plays as that character's dialogue line, with the cue's variant, so layouts and styles that look at a line's speaker or variant treat it as they treat that character's other lines. An option without a cue echoes as narration.
 
 In the example at the start of this chapter, the first option shows `Pick the lock` in the menu, and picking it plays `BUNNY [send]: Pick the lock`. The brackets work on the text after the cue: the second option shows `Wait` in the menu and plays `BUNNY [send]: Let's just wait for help.`. The third option has no cue and echoes nothing.
 
-A label comes before the cue: `* (lock) BUNNY: Pick the lock`.
+When the option has a [label](#labels-name-a-place-or-an-option) after its mark, its cue starts the next line.
 
 The option's text starts with a cue wherever a colon followed by a space comes after a name, as on a dialogue line, so `* Note: the door is open` is an option spoken by a character named `Note`. Write `\:` to keep such a colon in the option's text: `* Note\: the door is open` shows and echoes `Note: the door is open`. A colon with no space after it, as in `* Meet at 10:30`, or a space before it, as in `* Wait : I have an idea`, starts no cue.
 

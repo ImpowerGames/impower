@@ -15,7 +15,7 @@
 //! | entry | the key, which is a value that is a number or a string, and the value as a literal |
 //! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //!
-//! A snapshot's id and a table's are each given as a number by itself, which [`snapshot`] and [`table`] read. The number of an id that no VM gives, as 0, names nothing, so it is read as an id that is stale. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values and no verdicts, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+//! A snapshot's id and a table's are each given as a number by itself, which [`snapshot`] and [`table`] read, and how much of the beat history a save of a snapshot holds as a byte by itself, which [`save_history`] reads. The number of an id that no VM gives, as 0, names nothing, so it is read as an id that is stale. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values and no verdicts, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -25,8 +25,8 @@ use core::fmt;
 use spark_program::Address;
 use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
 use spark_vm::{
-    Beats, Decisions, Deps, History, Literal, LiteralEntry, LiteralTable, RunOptions, SnapshotId,
-    StartTarget, StoryPart, SurfaceValue, TunnelAtBase, Verdict, VmOptions,
+    Beats, Decisions, Deps, History, Literal, LiteralEntry, LiteralTable, RunOptions, SaveHistory,
+    SnapshotId, StartTarget, StoryPart, SurfaceValue, TunnelAtBase, Verdict, VmOptions,
 };
 
 /// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
@@ -207,6 +207,29 @@ pub fn snapshot(number: f64) -> Option<SnapshotId> {
     let bits = number as u64;
     let is_whole = bits as f64 == number;
     SnapshotId::from_bits(bits).filter(|_| is_whole)
+}
+
+/// How much of the beat history a save of a snapshot holds, where `kind` is 0 for the beat alone, 1 for the history up to it and 2 for the beat without the choices made after the snapshot.
+///
+/// ```
+/// use spark_vm::SaveHistory;
+/// use spark_wire::input;
+///
+/// assert_eq!(input::save_history(1)?, SaveHistory::History);
+/// assert_eq!(input::save_history(3), Err(input::InputError));
+/// # Ok::<(), input::InputError>(())
+/// ```
+///
+/// # Errors
+///
+/// [`InputError`] for any other number.
+pub const fn save_history(kind: u8) -> Result<SaveHistory, InputError> {
+    match kind {
+        0 => Ok(SaveHistory::Beat),
+        1 => Ok(SaveHistory::History),
+        2 => Ok(SaveHistory::Reached),
+        _ => Err(InputError),
+    }
 }
 
 /// The number of an id that no VM gives, since a VM's slots run out of memory long before the last of them.

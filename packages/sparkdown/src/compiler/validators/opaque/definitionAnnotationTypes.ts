@@ -18,7 +18,7 @@ import { sparkdownValue } from "../../typecheck/luau/AstUtils";
 import { AstStatStoreAssign } from "../../typecheck/bridge/SparkdownReading";
 import { readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
-import { type DeclaredValue, ITEM, OPEN_KEY, type WrittenTypes } from "../tables/definitionProperties";
+import { type DeclaredValue, ITEM, ITEM_TYPE, OPEN_KEY, type WrittenTypes } from "../tables/definitionProperties";
 import { definitionReading } from "./definitionReadings";
 
 const placeOf = (type: string, name: string, path: readonly string[], amended: boolean): string => JSON.stringify([type, name, amended, ...path]);
@@ -45,7 +45,7 @@ export function annotationsIn(tree: Tree, text: string, cache: LuauDocumentCache
         if (field.kind === "pending") continue;
         const at = [...path, field.kind === "field" ? field.key : ITEM];
         const annotation = reading.annotations.get(field);
-        const place = placeOf(target.type, target.name, at, amends);
+        const place = placeOf(target.type, target.name, field.kind === "item" && field.number !== 0 ? [...at, ITEM_TYPE] : at, amends);
         if (annotation && !annotations.has(place)) annotations.set(place, annotation.text);
         if (field.value.kind === "table") readFields(field.value.fields, at);
       }

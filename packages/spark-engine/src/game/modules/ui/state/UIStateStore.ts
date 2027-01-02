@@ -1,3 +1,4 @@
+import type { HeldPart, HeldState } from "../../../core/saves/checkpointBody";
 import type { StartingDisplayMode } from "../../../core/types/StartingDisplayMode";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { CastState } from "../types/CastState";
@@ -33,6 +34,17 @@ export const lineAt = (line: CurrentLine | undefined, target: string): LineLabel
 export interface LineText extends LineLabels {
   text: TextState[];
   emptied?: string[];
+}
+
+export interface SavedBranch {
+  chosen?: number;
+  globals?: string[];
+  tables?: true;
+}
+
+export interface SavedBranches {
+  source: string;
+  showings: Record<string, (SavedBranch | null)[]>;
 }
 
 export interface OpenLayout {
@@ -79,6 +91,7 @@ export interface UIState {
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
+  replayedBranches?: SavedBranches;
   displayMode?: StartingDisplayMode;
   page?: PageState;
   streams?: Record<string, StreamState>;
@@ -100,7 +113,7 @@ export type ContentStateKey =
   | "loopItems"
   | "image";
 
-export type ScreenState = Omit<UIState, ContentStateKey | "page"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
+export type ScreenState = Omit<UIState, ContentStateKey | "page" | "replayedBranches"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
 
 export type ContentRecords = Pick<UIState, ContentStateKey>;
 
@@ -167,6 +180,7 @@ const screenStateOf = (state: UIState): ScreenState => {
     loopItems,
     image,
     page,
+    replayedBranches,
     ...screen
   } = state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };
@@ -210,6 +224,35 @@ export class UIStateStore {
     const styleImage = { ...records };
     this.putBack(styleImage);
     return { ...this.state, styleImage };
+  }
+
+  held(): HeldState {
+    const state = { ...this.saved() };
+    const parts: HeldPart[] = [];
+    if (state.page) {
+      parts.push({ path: ["page", "entries"], items: state.page.entries });
+      state.page = { ...state.page, entries: [] };
+    }
+    if (state.streams) {
+      const streams = { ...state.streams };
+      for (const [key, stream] of Object.entries(streams)) {
+        const rest = { ...stream, entries: [] };
+        parts.push({ path: ["streams", key, "entries"], items: stream.entries });
+        for (const field of ["styles", "attributes"] as const) {
+          if (stream[field]) {
+            parts.push({ path: ["streams", key, field], items: { ...stream[field] } });
+            rest[field] = {};
+          }
+        }
+        streams[key] = rest;
+      }
+      state.streams = streams;
+    }
+    if (state.streamAhead) {
+      parts.push(...Object.entries(state.streamAhead).map(([key, items]) => ({ path: ["streamAhead", key], items })));
+      state.streamAhead = {};
+    }
+    return { state, parts };
   }
 
   saveTargetState(

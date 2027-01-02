@@ -18,6 +18,7 @@ export interface PictureFraming {
 }
 
 export interface PictureTravel {
+  instruction: number;
   framing?: PictureFraming;
   timing: { delay: string; duration: string; easing: string };
 }
@@ -28,7 +29,6 @@ export interface WriteImageInstruction {
   control: "show" | "hide" | "animate";
   place?: "hold" | "take";
   framing?: PictureFraming;
-  travel?: PictureTravel;
   targetAnimations?: LineAnimation[];
   arrivals?: { element: string; id: number }[];
   content?: {
@@ -96,6 +96,7 @@ export type WriteImageMethod = typeof WriteImageMessage.method;
 export interface WriteImageParams {
   target: string;
   instructions: WriteImageInstruction[];
+  travels?: PictureTravel[];
   instant: boolean;
   time?: number;
   elements?: string[];

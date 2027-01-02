@@ -175,7 +175,16 @@ export class VmBindingRuntime {
     if (!isStoryRef(collection) || collection.kind !== "table") {
       return [];
     }
+    this.noteReads({ globals: [], tables: [collection.table] });
     return (this._port.vm().entries(collection.table) ?? []).map(({ key, value }) => [String(key), resultOf(value)]);
+  }
+
+  namesOf(ref: StoryRef): Record<string, unknown> {
+    if (ref.kind !== "table") {
+      return {};
+    }
+    const define = this._port.vm().defineOf(ref.table);
+    return define.ok ? { $type: define.type, $name: define.name } : Object.fromEntries(this.entries(ref));
   }
 
   global(name: string): ReturnType<Vm["global"]> {

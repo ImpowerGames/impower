@@ -36,7 +36,6 @@ describe("a default that `override style { … }` sets for every style (#5067)",
   const kinds: [string, string][] = [
     ["fixed", "override style { border = '77.5px' }"],
     ["read from a variable", "override style { border = wide }"],
-    ["fixed, with a plain `define`", "define style { border = '77.5px' }"],
   ];
   const styles: [string, string][] = [
     ["fixed", "define style.box { color = 'red' }"],

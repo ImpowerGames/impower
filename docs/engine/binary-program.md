@@ -129,7 +129,7 @@ An identifier an author writes matches `LUAU_IDENTIFIER`, `[a-zA-Z_][a-zA-Z0-9_]
 
 | Family | Form |
 | --- | --- |
-| A name a lowering makes from a place (`syntheticId`): a function written inside a statement, a `define`'s method, a redefinition, a method call's receiver, a property or multiple assignment's temporaries, a loop's temporaries and labels | `__anon_fn_<document tag>$<offset>`, `__while_<document tag>$<offset>_loop` and the like |
+| A name a lowering makes from a place (`syntheticId`): a function written inside a statement, a `define`'s method, a method call's receiver, a property or multiple assignment's temporaries, a loop's temporaries and labels | `__anon_fn_<document tag>$<offset>`, `__while_<document tag>$<offset>_loop` and the like |
 | The same names numbered by document order within the top-level flow each first stands in (`canonicalizeSyntheticFlowNames`, #851), with the flow's name empty for the top-level content | `__synth$<flow>$<n>` |
 | A continuation's group, numbered the same way | `__group$<flow>$<n>` |
 | A UI binding's evaluator | `__binding$<document tag><kind>_<name>_<offset>` |
@@ -296,7 +296,8 @@ choose
   end
   * Knock
     Nobody answers.
-then (hallway)
+then
+  label hallway
   You step back.
 end
 ```
@@ -325,11 +326,10 @@ B:    Visit #2
       Newline
       EnterBlock 1
       Jump T
-T:    Visit ACT_TWO.hallway
-      EnterBlock 2
+T:    EnterBlock 2
 ```
 
-The chunk exports `ACT_TWO.hallway` at `T`. A `Choice` holds its target in its 32-bit operand, so a `choose` of any size reaches its entry code, and it holds no symbol: the count a once-only choice reads is the symbol of the `Visit` its target opens with (`#1` and `#2` above are the two choices' anonymous symbols). Blocks 0 and 1 are the choices' bodies and block 2 is the `then` clause. Their statements are chunks of their own in the three sequences, so a plain line inside the clause does not depend on the choices before it, and a line after the `choose` block is the next entry of the parent sequence.
+A `Choice` holds its target in its 32-bit operand, so a `choose` of any size reaches its entry code, and it holds no symbol: the count a once-only choice reads is the symbol of the `Visit` its target opens with (`#1` and `#2` above are the two choices' anonymous symbols). Blocks 0 and 1 are the choices' bodies and block 2 is the `then` clause, whose first statement, the label, exports `ACT_TWO.hallway`. Their statements are chunks of their own in the three sequences, so a plain line inside the clause does not depend on the choices before it, and a line after the `choose` block is the next entry of the parent sequence.
 
 What the current weave computes as a fold over siblings falls out of the structure. A loose end is the end of a block: a choice's body ends, its owner resumes at `Jump T`, and with no `then` clause the owner's code ends and the parent sequence continues. A nested `choose` passes its loose ends to its ancestors the same way, by running out. A gather replaces no container, because a statement is never inside one. An `if` that gates a choice inside a `choose` block is a relative jump around that choice's code in the same chunk, and so is each arm's test in an alternator whose arms offer choices.
 
@@ -439,6 +439,83 @@ A save is JSON with a header that names the format's version and the engine's, a
 A save holds the last `saveHistory` beats the player passed (16 by default, a `GameConfiguration` field), written as the oldest keyframe those beats need and every delta after it, so the loader can step back through them (section 8); just after a keyframe that means the keyframe before it as well, since the newest keyframe has few beats after it. That costs at most `baseInterval` plus `saveHistory` small deltas beside one keyframe, which is the size a save has in any case. Each beat is written with its positions in the durable form of section 8. Values go through the existing `JsonSerialisation` round trip, which keeps table identity with `objref` and relinks instances of a define, with two additions. That round trip writes a variable pointer as its name and context index alone (`JsonSerialisation.ts:463-468`), so a closed upvalue loads open and empty and a closure loses what it captured; the save format writes a closed cell once, with its value, under a reference that every closure sharing the cell names, as `objref` does for a table, so a loaded closure keeps its captured value and two closures that shared a cell share it again. And the round trip writes one state of the heap where a save holds several: the keyframe writes every reachable table and cell whole under an `objid`, and a delta writes each table or cell written since the snapshot before it under the `objid` the keyframe or an earlier delta gave it, whole (the entries, metatable, frozen flag and length hints of a table, the value of a cell), with a table or cell created after the keyframe written whole under a new `objid` (one that had an `objid` at the keyframe and is first written after it keeps that `objid`, and every variable that referred to it still does). Restoring a beat loads the keyframe's tables and replays the deltas up to that beat onto them in place, so a table two variables refer to is one table at every beat and two closures that share a cell share it at every beat. Positions and counted symbols are written in the durable form (section 8): a frame's position as the chain of sequences that holds it, each with a window of its listing, and an anchor in its statement; a count under its symbol's qualified name or under its statement and part; a symbol value by its name or by its statement and part. A beat at which choices are waiting is written as the snapshot of the beat before it, or the initial snapshot when nothing was displayed yet, which holds the choices raised before that beat's newline with their threads (section 8) and none of the choices the continue after it raised: running that continue again raises the rest, from every thread that contributes one, and runs their conditions' effects once. A checkpoint taken after a choice was made adds the chosen choice, by its statement and part. The header names the format's version, the engine's, and the game's own version string (`GameConfiguration.version`, empty when the game sets none), which a load keeps for the after-load hook below. The loader takes a save of an older format through a migration per version and refuses a newer one, naming the version; a fixture save of each format version that shipped stays in the tests.
 
 Two things a released game needs beside the format are author-facing and so belong to a Feature of their own: a hook run after a load with the version the game saved under, so that a script can migrate its variables, and a hook that names where to start when no beat of a save can be placed, which Ren'Py has as its `_after_load` label with the `_version` field of a save and as `config.load_failed_label`. Until it exists, a load that cannot be placed is refused and names the flow (section 8).
+
+### What the Rust VM writes
+
+The Rust VM writes the same format, version 3, and a save that either VM writes loads in the other, where the story goes on alike. `crates/spark-vm/src/save.rs` and its modules are the only code of that VM that knows the text. The two texts of one story differ, since the two VMs hold numbers, table keys, functions and iterators differently, and a reader is not to compare them. This section gives the text as the Rust VM writes it. What the section above says of a beat, a delta, a position, a listing and a count holds of both.
+
+The header is that of the format with one member more, `"vm": "rust"`. It says that the members below that belong to the Rust VM are there and that the name of a member of a table is read by [the Rust VM's rule](rust-vm.md#table-keys-in-a-save). A save without it is read as the TypeScript VM writes one: a function with captured variables is a table with the fields `__closure_fn`, `__closure_upvals` and `__closure_user_arity`, a number can be written with an `f` after it (`3.0f`), and a table's key is the number whose text it is. The TypeScript VM passes over a member that it does not know, so what the Rust VM writes for itself stands in members of its own names.
+
+#### What a save holds of a story
+
+| Of the story | In a save |
+| --- | --- |
+| Where it stands, the values on its stack, its line with what waits for the next one, the turn, the seed, the last draw and the flow it was in last | Each beat, whole. The turn is counted from 0 and is -1 before the first |
+| The call stacks of the thread that runs, of the threads that wait and of each choice that was raised, with their locals | Each beat, whole, in `frames`, `threads` and `choices` |
+| A line that a limit stopped, for a snapshot that was taken inside one | `paused`, `lineCut` and `heldAddresses`, which are the Rust VM's. The TypeScript VM loads such a beat as one that stands between two lines |
+| The visits and the turn of each counted symbol | The oldest beat holds those above 0, and each later one those that changed |
+| The globals | The oldest beat holds every one that was assigned, and each later one those that hold another value and, in `gone`, those that are assigned no longer. A constant is left out, and so is a global that holds the definition it was declared as, where that stores no field |
+| Tables, functions, iterators, userdata and captured variables | Those that the beat's values reach, each once and then by its number. A later beat writes again each one that changed, in `tables` and `cells` |
+| What a script did to the globals as a whole | `globalsTable`, which is the Rust VM's, where a script read them as a table: that table's metatable, whether a script gave it one and whether one gave the story's functions an environment |
+| The program's definitions | The fields each stores, as [Definitions in a save](#definitions-in-a-save) says |
+| The beat history | The newest `saveHistory` records, each with its flags and the choices taken from it |
+
+Left out are the fields a host wrote, the tables the library is read through, which are written by their names, the numbers that text names tables by, the instruction that was executed last, the holds of the caller, a table or a function that the caller alone holds, and the captured variables that a caller watches, which the Rust VM has none of until I-3050.
+
+#### Values
+
+| Value | Text |
+| --- | --- |
+| Nil, and no value | `"nil"`, `"void"` |
+| A boolean | `true`, `false` |
+| A number | A JSON number, in the digits Luau writes for it. Minus zero is `"-0.0f"`, and `"inff"`, `"-inff"` and `"nanf"` are the others that JSON has no number for |
+| A string | `"^"` and the string, or a line end alone. A byte that is no part of UTF-8 is the surrogate that [Strings that are not UTF-8](rust-vm.md#strings-that-are-not-utf-8) gives it |
+| Story text | `{"^runs": …}`, the text of its parts |
+| Several values held at once | `{"tuple": […]}` |
+| A function of the script | `{"^symsave": …}`, the text of its symbol's saved form. One that the program does not have is its name, `{"n": …}`, or its label where it has no name, `{"gone": …}` |
+| A function of the library | `{"stdfn": …}`, its name |
+| A reference to a variable | `{"^var": …, "ci": …, "cell": …}`: its name, the number of the frame it is declared in and the number of its cell. A global has a name and the frame 0 alone |
+| A table | `{"objid": …, "obj": {…}}`, with `mt`, `frz`, `cap` and `bnd` for its metatable, whether it is frozen, the slots of its array part and the border it keeps |
+| A function with captured variables | A table with the fields that the TypeScript VM gives one, and `"is": "closure"` |
+| The table of globals, `_G` | A table with the field `__globals_proxy`, and `"is": "globals"`. What it holds is the globals |
+| A function of the library that takes the steps of `pairs`, `ipairs` or `utf8.codes` | An iterator without a number and without values, since that is what the TypeScript VM's calls give |
+| An iterator | A table with the fields that the TypeScript VM steps, and beside them `__iter_step` and `__iter_state`, the name of the library's function that takes the steps and the values it takes them over, and `"is": "iterator"` |
+| A userdata | A table with the field `__userdata`, and `"is": "userdata"` |
+| An object that the text holds already | `{"objref": …}`, its number |
+
+`is` is the Rust VM's, so that a table of a script's that has a field of one of those names is still a table. A table has two members more of the Rust VM's: `hash`, the places of its hash part, since a table that has grown visits its keys as one of its size does, and `unnamed`, the entries that no name of a member says. Those are the entries whose key is a table, a function, a userdata or another object, and the keys that were cleared and still have a place. Each is a list of its place among all of the table's entries, its key, and its value where it has one. The TypeScript VM's tables have text keys alone, so a table loads there without its entries under objects.
+
+A table with the member `library` is one that the library is read through, by the name that leads to it: `math`, the empty string for the table that holds all of them, and `getmetatable("")` for the metatable of every string. A script of the TypeScript VM reads `math` as nil, so its own stories never hold such a table, but a story it loads can, and it reads and writes the member too (`libraryTables.ts`). A frame of a function that was called through a closure has the member `closure`, which `debug.info` gives again after a load.
+
+Several cells can be one variable: two functions that captured a thread's local through different threads share it once a choice of that thread is taken. While a frame holds the variable, `upvalues` lists each of its cells, as the TypeScript VM's text does. Once none does, an entry of `cells` for such a cell gives the value and, as a sixth item that the Rust VM alone reads, the reference to the cell it shares the variable with, so the two stay one there. The TypeScript VM gives each its own value at that point.
+
+An object that is written first inside a member of the Rust VM's is written again where the TypeScript VM reads it, under the same number, since that VM has not come across it.
+
+#### Definitions in a save
+
+Everything a program's declarations made has an `anchor`: the way to it from a global, as `["$item_axe", ".stats"]`. A load gives what a save says of such a table to the table that the program's own declarations made there, and so the definitions that hold it, and the save, go on holding one table. What belongs to a constant keeps what it holds. A kind or a definition that a constant is or leads to does not belong to it, and takes what the save says of the fields it stores.
+
+| Table | Text |
+| --- | --- |
+| A kind or a definition | `defself`, its name, with the fields it stores alone. A field that bears the name of one of the kind's definitions is the field, and not the definition |
+| An instance, which is any table whose metatable holds an `__index` that is a definition and nothing else | `defref`, the definition's name with its kind's and a dot before it, with the fields it stores alone |
+| A changed definition | `defref` and `changed`, the keys that lead to each field that was stated, with everything it holds. A nil of its own is a member that holds `"nil"` |
+| A block | `within`, the name of the definition that its holder inherits from and the keys that lead to the block from there, with the fields it holds itself |
+| A block that a script gave no metatable in the place of its own | An empty `within` |
+
+What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it. What it does to a definition's metatable is none either, unless the story holds that metatable, as `store meta = getmetatable(weapon.axe)` does. Then it is a table like any other, and a load gives the program's own what the save says. What is said of a field goes for an instance as well, and a table that a script makes an instance with `setmetatable` is one from then on.
+
+A program can lack a definition that a save names, where an edit removed it. The definition and a changed one of it then load as plain tables of the saved fields, with the kind and the name as the fields `$type` and `$name`. An instance and a block that the program's own declarations made at that place go on reading from what they read from there, and any other reads from nothing.
+
+#### Where the two texts differ
+
+- A save spells a story text out wherever the story holds it, with nothing to say that two are one. The Rust VM makes one of those that are spelled alike as it loads, so a text stays the key of a table that it was. The TypeScript VM makes each anew. A script sees it in `rawequal`, which is false for two texts that show the same, and in the Rust VM in a table's key.
+- The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both. Minus zero keeps its sign in the Rust VM's text and is 0 in the other.
+- A string key that could be read as a number or a boolean has a `"` before it in a Rust VM's save. The TypeScript VM reads that as part of the key, so a story that keys one table by a number and by the string of its digits keeps the two apart in the Rust VM alone.
+- A stored field that a definition does not hold any longer has no member in the oldest beat. The Rust VM takes it out of the definition as it loads a save of its own. The TypeScript VM leaves the value that the declarations gave it, and so does the Rust VM with a save of the TypeScript VM's, which can write a field under another name than the definition stores it by.
+- `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut` and `heldAddresses` are the Rust VM's.
+
+The Rust VM reads version 3 alone, and refuses an earlier version as it refuses any text it does not read. It places a beat where every statement around it reads as it did when the save was written, and has a place for no other until I-3048.
 
 ### Rewind and roll forward
 
@@ -927,7 +1004,7 @@ A `choose` block is one statement too (#697), laid out as section 4 lays it out:
 | `StorePropertyAssignment` | base, key, value, `StoreIndex` |
 | `Conditional` | one chunk: a `match`'s value (`Const` nil for one the compiler could not read), each branch, and a `Pop` of the value when no branch took it |
 | `ConditionalSingleBranch` | for a `match` arm, `Dup`, its key and `Native ==`; the branch's test (for a test or a key the compiler could not read, `Const` false alone), a `JumpIfFalse` with the decision flag, the `Newline` a branch that is not inline starts with, a `match` arm's `Pop` of the value, the branch's content with its body entered by `EnterBlock`, and a `Jump` to the end |
-| `Wrap` | `BeginScope` or `EndScope`; for a legacy tag, which an inline alternator's arm writes inside the string of its line, `Tag` with its text |
+| `Wrap` | `BeginScope` or `EndScope`; for a legacy tag, which an inline alternator's arm writes inside the string of its line, `Tag` with its text, or, in the start text or the choice-only text of a `Choice`, `BeginTag`, `Text` with its text and `EndTag`, which leave the tag where the `Choice` takes the tags of its menu entry |
 | `Divert` | `Done` or `End` for the two built-in targets; `Leave`, with the continue flag for a `continue`, for the generated label of an enclosing loop; `JumpSym` of its target's symbol, or `JumpVar` of the variable that holds one; for a tunnel, `Call` or `CallVar` with the tunnel flag; for a thread, `Thread` around the jump |
 | `TunnelOnwards` | `Const` void, or the `Sym` or `GetVar` of the target it goes on to, then `TunnelReturn` |
 | `Gather` | for a `label`, a chunk that exports the label's symbol at its `Visit`; an unnamed gather outside a `choose` block emits only what it holds |
@@ -935,8 +1012,8 @@ A `choose` block is one statement too (#697), laid out as section 4 lays it out:
 | `ContentList` | its content's code |
 | `Weave` that is a `choose` block | the block's chunk, as above |
 | `Choice` | in its block's presentation, its start text and its choice-only text, each captured between `BeginString` and `EndString` when it has any, and `Choice`; at its entry, `Visit` of its count symbol, its chosen line and `EnterBlock` of its body |
-| `ChoiceStartValue` | a part of a choice's start text that the story works out, an interpolation or an alternator: its code between `BeginString` and `EndString` (with the runs flag outside a tag), `SetVar` of a generated local, then `GetVar` of that local and `Out`. Each legacy tag its arms can write has a generated local too, which is set to false before the value's code and to true after the tag's `Tag` |
-| `ChoiceStartValueRead` | where the chosen line repeats that part: for each such tag, `GetVar` of its local and a `JumpIfFalse` past its `Tag`, then `GetVar` of the value's local and `Out`. The code of the start text therefore runs once, for the menu, and the chosen line shows what the menu showed, since the fork of the thread the choice holds keeps the locals as they were when it was raised |
+| `ChoiceStartValue` | a part of a choice's start text that the story works out, an interpolation or an alternator: its code between `BeginString` and `EndString` (with the runs flag outside a tag), `SetVar` of a generated local, then `GetVar` of that local and `Out`. Each legacy tag its arms can write has a generated local too, which is set to false before the value's code and to true after the tag's code |
+| `ChoiceStartValueRead` | where the chosen line repeats that part: for each such tag, `GetVar` of its local and a `JumpIfFalse` past a `Tag` with its text, then `GetVar` of the value's local and `Out`. The code of the start text therefore runs once, for the menu, and the chosen line shows what the menu showed, since the fork of the thread the choice holds keeps the locals as they were when it was raised |
 | `Weave` that is not a `choose` block | its content's code, with a `do` block's body entered by `EnterBlock` |
 | `ConstantDeclaration`, `AuthorWarning` | nothing |
 
@@ -958,7 +1035,7 @@ A divert is `JumpSym` of its target's symbol, `JumpVar` of the variable that hol
 
 Visits are a `Uint32Array` and the turn of the last visit an `Int32Array` in the engine's state, indexed by count id and grown as ids arrive, and every counted symbol counts. A `Visit` counts a label and an alternator at their start, whether the flow falls through it or jumps to it. A jump, a tunnel, `ChoosePathString` and a call count the flows they enter from the position they leave (the flow entry rule of section 5; a `ChoosePathString` that keeps the call stack counts from the flow the last instruction ran in, which the state keeps as `previousFlow` for each thread, suspended with the thread a fork suspends and restored when it resumes, written by name for each thread a save holds, and cleared by a reset or a forced end, as the current engine's thread keeps its previous pointer): a flow and, for a branch, its scene, each the position left is not in; a call counts the function it enters unless the frame calling it runs that function. A read count is `GetCount`, so a read added in one flow emits nothing of the flow it counts, and reads every visit made before it existed. The current engine's weave nests a label as the first content of a label written right before it, and a divert counts each label container it enters at its start, so a jump to a label counts too the labels written right before it with nothing between; a jump here does the same (`countLabelsAbove`), which a `Visit` at the label's position alone would not. A declaration whose chunk has no code and no export (`const`, `store`) is nothing between, as the current engine makes no runtime object of it; a line, a `local` or a function is something. A label's chunk is no function's, so an edit to a label runs no declaration again. `toJson` writes the counts by their symbols' names, or `#<id>` for an anonymous symbol of the root's generation, which `LoadJson` takes through the reseeds since then, dropping a count whose symbol the loading root does not define (the compiler's table keeps a removed name until its next reseed). A test injects one stream of draws into the shuffles (`shuffleDraws`), so that a shuffle picks the arms the test expects.
 
-`Tag` writes a tag object to the output, the legacy tag an inline alternator's arm writes inside the string of its line, which the string's `EndString` moves out to the line's tags; section 3's table has no instruction for it.
+`Tag` writes a tag object to the output, the legacy tag an inline alternator's arm writes inside the string of its line, which the string's `EndString` moves out to the line's tags (an arm in a choice's menu text writes `BeginTag` and `EndTag` in its place); section 3's table has no instruction for it.
 
 The chunk store interns into the compiler's `_binaryTable` and keeps no table of its own, and `maybeReseedBinaryTable`, which runs after every build that makes a root, reseeds it through `ChunkStore.reseed`. A root holds the table's arrays as its generation had them (`snapshotTable`); a reseed installs new arrays on the table, so a root built before it, and every engine on that root, goes on reading the strings, numbers and symbols its chunks were minted with. The next compile finds every chunk of an older generation stale and emits it again, and a previous root's flows are found by name, since its ids are an older generation's.
 

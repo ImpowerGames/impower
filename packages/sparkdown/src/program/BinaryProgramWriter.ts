@@ -11,7 +11,9 @@ import {
   type LoopShape,
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import { emitLeavingLine, LeavableTable, leavesLine } from "../compiler/lower/display/leavableTable";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+import { tagsWrittenBy } from "../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
 import type { ConditionalSingleBranch } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/ConditionalSingleBranch";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
@@ -457,6 +459,17 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.alignScopes(before);
   }
 
+  get openScopes(): number {
+    return this._scopes;
+  }
+
+  jumpOutOfScopes(label: ProgramLabel, scopes: number): void {
+    const before = this._scopes;
+    this.alignScopes(scopes);
+    this.jumpBack(Op.Jump, label);
+    this.alignScopes(before);
+  }
+
   protected here(): ProgramLabel {
     return { offset: this._code.length };
   }
@@ -726,7 +739,10 @@ export class BinaryProgramWriter implements ProgramEmitter {
           loop.objects.every((part, k) => objects[i + k] === part),
           "a loop",
         );
-        this.emitLoop(loop);
+        this.withRange(
+          this._choose ? (obj.ownDebugMetadata as DebugMetadata | null) : null,
+          () => this.emitLoop(loop),
+        );
         i += loop.objects.length - 1;
         afterClick = false;
         continue;
@@ -749,6 +765,16 @@ export class BinaryProgramWriter implements ProgramEmitter {
         afterClick = false;
         continue;
       }
+      if (leavesLine(obj)) {
+        let end = i + 1;
+        while (end < objects.length && leavesLine(objects[end]!)) end += 1;
+        const run = objects.slice(i, end);
+        if (emitLeavingLine(this, run, () => run.forEach((divert) => this.emitObject(divert)))) {
+          i = end - 1;
+          afterClick = false;
+          continue;
+        }
+      }
       if (!(obj instanceof FunctionCall && obj.name === "display")) {
         const at = this._code.length;
         this.emitObject(obj);
@@ -763,6 +789,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
             ? LINE_START_CONTINUES
             : undefined,
       );
+      if (obj.args[0] instanceof LeavableTable) obj.args[0].emitAfterCall(this);
       afterClick =
         displayTableFlag(obj.args, "pause") || displayTableFlag(obj.args, "onward");
     }
@@ -843,12 +870,6 @@ export class BinaryProgramWriter implements ProgramEmitter {
 
   protected emitThenClause(gather: Gather): void {
     this.withRange(this.clauseRangeOf(gather), () => {
-      if (gather.name) {
-        this.recordResolution(gather.programResolutionKey);
-        const symbol = this.labelSymbol(gather);
-        this.exportHere(symbol);
-        this.emit(Op.Visit, symbol);
-      }
       this.emitWithBody(
         gather.content,
         choiceBodyOf.get(gather),
@@ -920,6 +941,9 @@ export class BinaryProgramWriter implements ProgramEmitter {
     );
     this.withRange(choice.ownDebugMetadata as DebugMetadata | null, () => {
       let flags = 0;
+      for (const content of [choice.startContent, choice.choiceOnlyContent]) {
+        for (const tag of tagsWrittenBy(content)) tag.offered = true;
+      }
       if (choice.startContent.content.length > 0) {
         this.emit(Op.BeginString);
         this.emitObjects(choice.startContent.content);

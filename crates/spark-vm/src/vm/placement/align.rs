@@ -9,7 +9,7 @@ use alloc::vec::Vec;
 use core::ops::Range;
 
 /// The hash of a source, as its two words.
-pub(in crate::vm) type Print = [i32; 2];
+pub(crate) type Print = [i32; 2];
 
 /// The multiplier of the hash's first word.
 const PRIME: u32 = 0x0100_0193;

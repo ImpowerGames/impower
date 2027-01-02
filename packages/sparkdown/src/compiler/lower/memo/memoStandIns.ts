@@ -265,12 +265,8 @@ export const placeInOrder = (items: PlacedObject[]): ParsedObject[] =>
 
 const buildHolderObject = (holder: MemoHolder, name: Identifier): ParsedObject => {
   switch (holder.kind) {
-    case "label": {
-      const gather = new Gather(name, holder.depth);
-      gather.endsChooseBlock = holder.endsChooseBlock;
-      gather.endLinesAfterBody = holder.endLinesAfterBody;
-      return gather;
-    }
+    case "label":
+      return new Gather(name, holder.depth);
     case "choice": {
       const choice = new Choice(
         null as unknown as ContentList,
@@ -559,8 +555,6 @@ const holdersOf = (
               : "assign",
       name: parsedName,
       depth: obj instanceof Gather || obj instanceof Choice ? obj.indentationDepth : 0,
-      endsChooseBlock: obj instanceof Gather && obj.endsChooseBlock,
-      endLinesAfterBody: obj instanceof Gather ? obj.endLinesAfterBody : 0,
       onceOnly: obj instanceof Choice && obj.onceOnly,
       anchor: anchorOf(atOf(part)),
       place: first

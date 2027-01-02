@@ -26,7 +26,7 @@ define character.toby {
   name = "TOBY"
 }
 
-define config.ui {
+override config.ui {
   layouts_initial = { "stage" }
 }
 
@@ -47,8 +47,8 @@ replace layout dialogue {
   content #clear { text }
 }
 
-define animation.bounce {
-  keyframes = { { translate = "0px 0px" } { translate = "30px 0px" } }
+override animation.bounce {
+  keyframes = { { translate = "0px 0px" }, { translate = "30px 0px" } }
   timing {
     duration = 0.5
     easing = "linear"
@@ -68,7 +68,7 @@ override style.stage {
     animation = "bounce"
     (@initial) { animation_state = "paused" }
   }
-  (@variant(shout)) { (>> portrait) { animation_state = "paused" letter_spacing = "7px" } }
+  (@variant(shout)) { (>> portrait) { animation_state = "paused", letter_spacing = "7px" } }
 }
 
 override style.textbox {
@@ -77,7 +77,7 @@ override style.textbox {
     height = "100px"
     animation = "bounce"
   }
-  (@variant(shout)) { (>> frame) { animation_state = "paused" letter_spacing = "6px" } }
+  (@variant(shout)) { (>> frame) { animation_state = "paused", letter_spacing = "6px" } }
 }
 
 scene start

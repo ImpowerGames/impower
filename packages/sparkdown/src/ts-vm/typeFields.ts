@@ -10,6 +10,12 @@ const CHANGES_MARKER = "__changes";
 const UNDECLARED = "__undeclared";
 const DISPLACED_FIELDS = "__displacedFields";
 const RESTATED_FIELDS = "__restatedFields";
+const DEFINITION_MARKS = [DEFINE_MARKER, DEFINE_PARENT_MARKER, UNDECLARED, DISPLACED_FIELDS, RESTATED_FIELDS];
+
+export const isDefinitionMark = (key: string): boolean => DEFINITION_MARKS.includes(key);
+
+export const definitionMarksOf = (metatable: ObjectValue): [string, AbstractValue][] =>
+  [...(metatable.value as Entries)].filter(([key]) => isDefinitionMark(key));
 
 export const metaEntry = (table: ObjectValue, key: string): AbstractValue | undefined =>
   (table.metatable?.value as Entries | null | undefined)?.get(key);
@@ -24,10 +30,11 @@ const changeMeta = (
   change: (meta: Entries) => void,
   written: Written,
 ): void => {
-  const meta: Entries = new Map(type.metatable?.value as Entries | null | undefined);
-  change(meta);
+  const metatable = type.metatable ?? new ObjectValue(new Map());
   written(type);
-  type.metatable = new ObjectValue(meta);
+  written(metatable);
+  change(metatable.value as Entries);
+  type.metatable = metatable;
 };
 
 const fieldIn = (type: ObjectValue, kind: string, key: string): AbstractValue | undefined => {
@@ -97,8 +104,12 @@ export const definitionOf = (table: ObjectValue): ObjectValue | null =>
 
 export type FieldPath = readonly string[];
 
+export const onlyNamesDefinition = ({ value, metatable }: ObjectValue): boolean =>
+  !metatable &&
+  value!.size > 0 && [...value!.keys()].every((key) => key === "$type" || key === "$name");
+
 export const changesWithin = (change: AbstractValue | undefined): ObjectValue | null => {
-  if (!(change instanceof ObjectValue)) return null;
+  if (!(change instanceof ObjectValue) || onlyNamesDefinition(change)) return null;
   return change.metatable ? (changedDefinitionOf(change)?.changes ?? null) : change;
 };
 
@@ -161,6 +172,11 @@ export const markDeclared = (type: ObjectValue, written: Written): void => {
 
 export const displacedField = (type: ObjectValue, key: string): AbstractValue | undefined =>
   fieldIn(type, DISPLACED_FIELDS, key);
+
+export const fieldsBeside = (type: ObjectValue): ObjectValue[] =>
+  [DISPLACED_FIELDS, RESTATED_FIELDS]
+    .map((kind) => metaEntry(type, kind))
+    .filter((fields): fields is ObjectValue => fields instanceof ObjectValue);
 
 export const setDisplacedField = (
   type: ObjectValue,

@@ -57,7 +57,8 @@ scene A
         -> B
       * Stay
         -> Other ->
-    then (after)
+    then
+      label after
       done
     end
   end

@@ -1,4 +1,5 @@
 import { armsBeside, isAlternatorExpr } from "../typecheck/bridge/readLuauAst";
+import type { AstExprAlternator } from "../typecheck/bridge/luauReadTypes";
 import {
   AstExprCall,
   AstExprFunction,
@@ -72,13 +73,17 @@ function targetsOf(stat: AstStat): readonly AstExpr[] {
   return stat instanceof AstStatFunction ? [stat.name] : [];
 }
 
+type Step = AstNode | (() => void);
+
 export class FunctionWrites {
   readonly namesWrittenLater = new Set<string>();
   readonly forgotten: ForgottenAt[] = [];
   readonly assigned: { local: AstLocal; after: Site; offset: number }[] = [];
   readonly writtenLater = new Map<AstLocal, Site[]>();
+  readonly targets: { local: AstLocal; isLater: boolean }[] = [];
   readonly declared = new Map<AstLocal, { frame: number; loops: number }>();
   private readonly frames: Frame[];
+  private readonly steps: Step[] = [];
   private isInValueArm = false;
 
   constructor(
@@ -87,6 +92,25 @@ export class FunctionWrites {
   ) {
     this.frames = [{ site: { block: root, at: 0, offset: 0 }, loops: [], isCalledAtOnce: false }];
     this.block(root);
+    for (let step = this.steps.pop(); step; step = this.steps.pop()) {
+      if (typeof step === "function") step();
+      else this.within(step);
+    }
+  }
+
+  private next(steps: readonly Step[]): void {
+    for (let at = steps.length - 1; at >= 0; at--) this.steps.push(steps[at]!);
+  }
+
+  private children(node: AstNode): void {
+    const children: AstNode[] = [];
+    visitAst(node, {
+      visit: (inner) => {
+        if (inner !== node) children.push(inner);
+        return inner === node;
+      },
+    });
+    this.next(children);
   }
 
   private get frame(): Frame {
@@ -101,11 +125,11 @@ export class FunctionWrites {
   private block(block: AstStatBlock): void {
     const { frame } = this;
     const { site } = frame;
-    block.body.forEach((stat, at) => {
+    const statements = block.body.map((stat, at) => () => {
       if (!this.isInValueArm) frame.site = { block, at, offset: this.offsets.of(stat.location.begin) };
       this.statement(stat);
     });
-    frame.site = site;
+    this.next([...statements, () => void (frame.site = site)]);
   }
 
   private statement(stat: AstStat): void {
@@ -118,55 +142,63 @@ export class FunctionWrites {
       this.declare([stat.name]);
       if (!this.isInValueArm) frame.site = { ...site, at: site.at + 1 };
     }
-    if (stat instanceof AstStatRepeat) {
-      this.block(stat.body);
-      if (!this.isInValueArm) frame.site = { block: stat.body, at: stat.body.body.length, offset: this.offsets.of(stat.condition.location.begin) };
-      this.within(stat.condition);
-    } else this.within(stat);
-    if (stat instanceof AstStatLocal) this.declare(stat.vars);
-    frame.site = site;
-    if (entersLoop) frame.loops.pop();
-    for (const target of targetsOf(stat)) this.assign(target, stat);
+    const leave = () => {
+      if (stat instanceof AstStatLocal) this.declare(stat.vars);
+      frame.site = site;
+      if (entersLoop) frame.loops.pop();
+      for (const target of targetsOf(stat)) this.assign(target, stat);
+    };
+    this.next([...(stat instanceof AstStatRepeat ? this.repeated(stat, frame) : [this.entered(stat)]), leave]);
+  }
+
+  private entered(stat: AstStat): Step {
+    const arms = armFlowOf(stat)?.blocks;
+    return arms ? () => this.alternator((stat as AstStatExpr).expr as AstExprAlternator, arms, false) : stat;
+  }
+
+  private repeated({ body, condition }: AstStatRepeat, frame: Frame): Step[] {
+    return [
+      body,
+      () => {
+        if (!this.isInValueArm) frame.site = { block: body, at: body.body.length, offset: this.offsets.of(condition.location.begin) };
+      },
+      condition,
+    ];
   }
 
   private within(node: AstNode): void {
-    const blocks = armFlowOf(node as AstStat)?.blocks;
-    visitAst(node, {
-      visit: (inner) => {
-        if (inner instanceof AstStatBlock) this.block(inner);
-        else if (inner instanceof AstExprFunction) this.function(inner, false);
-        else if (inner instanceof AstExprCall) return this.call(inner);
-        else if (isAlternatorExpr(inner)) this.alternator(armsBeside(inner)?.condition?.expr, blocks ?? armsBeside(inner)?.arms.map(({ block }) => block) ?? [], !blocks);
-        else return true;
-        return false;
-      },
-    });
+    if (node instanceof AstStatBlock) this.block(node);
+    else if (node instanceof AstExprFunction) this.function(node, false);
+    else if (node instanceof AstExprCall) this.call(node);
+    else if (isAlternatorExpr(node)) this.alternator(node, armsBeside(node)?.arms.map(({ block }) => block) ?? [], true);
+    else this.children(node);
   }
 
-  private call(call: AstExprCall): boolean {
+  private call(call: AstExprCall): void {
     const func = calledAtOnce(call);
-    if (!func) return true;
-    this.function(func, true);
-    for (const argument of call.args) this.within(argument);
-    return false;
+    if (func) this.next([() => this.function(func, true), ...call.args]);
+    else this.children(call);
   }
 
-  private alternator(condition: AstExpr | undefined, arms: readonly AstStatBlock[], isValue: boolean): void {
-    if (condition) this.within(condition);
+  private alternator(expr: AstExprAlternator, arms: readonly AstStatBlock[], isValue: boolean): void {
     const { isInValueArm } = this;
-    this.isInValueArm ||= isValue;
-    for (const arm of arms) this.block(arm);
-    this.isInValueArm = isInValueArm;
+    const condition = armsBeside(expr)?.condition?.expr;
+    this.next([
+      ...(condition ? [condition] : []),
+      () => void (this.isInValueArm ||= isValue),
+      ...arms,
+      () => void (this.isInValueArm = isInValueArm),
+    ]);
   }
 
   private function(func: AstExprFunction, isCalledAtOnce: boolean): void {
     this.frames.push({ site: this.frame.site, loops: [], isCalledAtOnce });
     this.declare([...(func.self ? [func.self] : []), ...func.args]);
-    this.block(func.body);
-    this.frames.pop();
+    this.next([func.body, () => void this.frames.pop()]);
   }
 
   private assign(target: AstExpr, stat: AstStat): void {
+    if (target instanceof AstExprLocal) this.targets.push({ local: target.local, isLater: this.frames.slice(2).some(({ isCalledAtOnce }) => !isCalledAtOnce) });
     if (target instanceof AstExprGlobal && this.frames.some(({ isCalledAtOnce }, depth) => depth > 0 && !isCalledAtOnce)) this.namesWrittenLater.add(target.name);
     const declared = target instanceof AstExprLocal ? this.declared.get(target.local) : undefined;
     if (!(target instanceof AstExprLocal) || !declared) return;

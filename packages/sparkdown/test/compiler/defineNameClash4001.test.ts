@@ -29,7 +29,7 @@ const FUNCTION = "function x()\n  return 1\nend\n";
 const START = "scene start\n  Hi.\nend\n";
 const BRANCH = "scene start\n  -> x\n  branch x\n    Hi.\n  end\nend\n";
 const LABEL = "scene start\n  label x\n  Hi.\nend\n";
-const CHOICE = "scene start\n  choose\n    + (x) Pick\n      Hi.\n  end\nend\n";
+const CHOICE = "scene start\n  choose\n    + label x\n      Pick\n      Hi.\n  end\nend\n";
 const LOCAL = "scene start\n  & local x = 4\n  Hi {x}.\nend\n";
 const PARAMETER = `function f(x)\n  return x\nend\n${START}`;
 
@@ -77,7 +77,7 @@ describe.each([
   test.each([
     ["branch", BRANCH, 2, 9],
     ["label", LABEL, 1, 8],
-    ["choice", CHOICE, 2, 7],
+    ["choice", CHOICE, 2, 12],
   ])("a plain define and a %s of its name report once, on the second", (kind, text, line, column) => {
     expectReports(PLAIN, text, [duplicate(line + 3, column, "x", "define", 1)]);
     expectReports(text, PLAIN, [
@@ -121,13 +121,12 @@ describe.each([
     ]);
   });
 
-  test("a define the script writes over a builtin type clashes with a label of its name", () => {
+  test("a define the script writes over a builtin type is a redefinition and does not clash with a label of its name", () => {
     const define = "define color {\n  prop = 3\n}\n";
     const label = "scene start\n  label color\n  Hi.\nend\n";
-    const { program } = programCompiler({ [MAIN_URI]: define }, { seedBuiltinsIntoStory: seeded }).compile();
-    expect(reports(program, 2)).toEqual([`0:7-0:12 ${coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })}`]);
-    expectReports(define, label, [duplicate(4, 8, "color", "define", 1)]);
-    expectReports(label, define, [duplicate(4, 7, "color", "label", 2)]);
+    const redefined = (line: number) => `${line}:7-${line}:12 ${coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })}`;
+    expectReports(define, label, [redefined(0)]);
+    expectReports(label, define, [redefined(4)]);
     expect(cold(label)).toEqual([]);
   });
 });

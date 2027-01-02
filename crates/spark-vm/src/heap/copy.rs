@@ -5,7 +5,7 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use super::{Compared, Heap, Table, TableId, found_in};
+use super::{Compared, Heap, HoldsTables, Table, TableId, found_in};
 use crate::num::number_text;
 use crate::story_part::StoryPart;
 use crate::value::{SurfaceValue, Value};
@@ -164,7 +164,7 @@ impl Heap {
         entries
     }
 
-    /// The copy of one field of `holder`. A definition is copied as its two names, one with changes as its names and the fields that are changed, and a block that reads from the same field of `above` as the fields that it states.
+    /// The copy of one field of `holder`. A definition is copied as its two names, one with changes as its names and the fields that are changed, and a block that reads from the same field of `above` as the fields that it states. In a style, a table that `new` made from a definition is copied as the names of that definition and its own fields.
     fn copy_field(
         &self,
         holder: TableId,
@@ -194,7 +194,20 @@ impl Heap {
         }
         let definition = self.definition_named_by(table);
         match definition.filter(|definition| *definition != table) {
-            None => self.copy(value, within),
+            None => {
+                let copy = self.copy(value, within)?;
+                let origin = self.instance_origin(table);
+                let origin = origin.filter(|_| self.is_within_style(within));
+                Some(match (origin, copy) {
+                    (Some(origin), SurfaceValue::Map(fields)) => {
+                        let mut named = self.copy_origin(origin);
+                        named.retain(|(name, _)| !fields.iter().any(|(own, _)| own == name));
+                        named.extend(fields);
+                        SurfaceValue::Map(named)
+                    }
+                    (_, copy) => copy,
+                })
+            }
             Some(source) => {
                 let mut fields = self.copy_names(source);
                 let changes = self.changed(table).map(|(_, changes)| changes);
@@ -207,6 +220,30 @@ impl Heap {
                 Some(SurfaceValue::Map(fields))
             }
         }
+    }
+
+    /// Whether the innermost of the tables `within` that is a part of a style or names a definition is a part of a style.
+    fn is_within_style(&self, within: &[TableId]) -> bool {
+        for table in within.iter().rev() {
+            if self.is_in_style(*table) {
+                return true;
+            }
+            if self.names_definition(*table) {
+                return false;
+            }
+        }
+        false
+    }
+
+    /// The names of `origin`, which `new` made a table from. A kind gives its name as the type and no name.
+    fn copy_origin(&self, origin: TableId) -> Vec<(Box<[u8]>, SurfaceValue)> {
+        let mut names = self.copy_names(origin);
+        if let [(_, kind), (_, name)] = names.as_mut_slice()
+            && *kind == SurfaceValue::Nil
+        {
+            core::mem::swap(kind, name);
+        }
+        names
     }
 
     /// The names of the definition `table`, under the keys that a script reads them by.

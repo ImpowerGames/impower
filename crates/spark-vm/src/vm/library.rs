@@ -11,7 +11,7 @@ use core::iter;
 use super::Story;
 use super::link::{GLOBALS_TABLE, is_script_name};
 use super::meta::Event;
-use crate::heap::{Heap, Marker, NextError, StringId, Table, TableId, Trace};
+use crate::heap::{Heap, HoldsTables, Marker, NextError, StringId, Table, TableId, Trace};
 use crate::native::{Library, LibraryConstant};
 use crate::value::Value;
 
@@ -26,10 +26,27 @@ pub(super) struct LibraryTables {
     /// The table of each namespace.
     namespaces: Vec<TableId>,
     /// The metatable of every string, where the library has a namespace `string`.
-    strings: Option<TableId>,
+    pub(super) strings: Option<TableId>,
 }
 
 impl LibraryTables {
+    /// Makes the tables of `library` in `heap`.
+    pub(super) fn of(library: &Library, heap: &mut Heap) -> Self {
+        let members = members_of(library, heap);
+        let mut namespaces = Vec::new();
+        let names = table_of(&members, &mut namespaces, heap);
+        let key = Value::String(heap.intern(STRINGS));
+        let strings = heap.table(names).map(|held| held.get(key));
+        let strings = strings
+            .filter(|strings| matches!(strings, Value::Table(_)))
+            .map(|strings| indexing(strings, heap));
+        Self {
+            names,
+            namespaces,
+            strings,
+        }
+    }
+
     /// Every one of the tables, in an order that is the same for as long as the VM lives.
     pub(super) fn all(&self) -> impl Iterator<Item = TableId> {
         let first = [Some(self.names), self.strings].into_iter().flatten();
@@ -117,25 +134,25 @@ fn table_of(members: &Members<'_>, namespaces: &mut Vec<TableId>, heap: &mut Hea
     heap.new_table(table)
 }
 
+/// Makes a read-only table that holds `library` under `__index`, as the metatable of what leads to a table of the library.
+fn indexing(library: Value, heap: &mut Heap) -> TableId {
+    let index = Value::String(heap.intern(Event::Index.key().as_bytes()));
+    let mut metatable = Table::new();
+    if metatable.set(index, library).is_ok() {
+        metatable.freeze();
+    }
+    heap.new_table(metatable)
+}
+
 impl Story {
     /// The table of the library's names that have no dot, each function, constant and namespace, which a script reaches through the metatable of the table of globals.
     fn library_table(&mut self) -> TableId {
         if let Some(tables) = &self.library_tables {
             return tables.names;
         }
-        let members = members_of(&self.library, &mut self.heap);
-        let mut namespaces = Vec::new();
-        let names = table_of(&members, &mut namespaces, &mut self.heap);
-        let key = Value::String(self.heap.intern(STRINGS));
-        let strings = self.heap.table(names).map(|held| held.get(key));
-        let strings = strings
-            .filter(|strings| matches!(strings, Value::Table(_)))
-            .map(|strings| self.indexing(strings));
-        self.library_tables = Some(LibraryTables {
-            names,
-            namespaces,
-            strings,
-        });
+        let tables = LibraryTables::of(&self.library, &mut self.heap);
+        let names = tables.names;
+        self.library_tables = Some(tables);
         names
     }
 
@@ -143,16 +160,6 @@ impl Story {
     pub(crate) fn string_metatable(&mut self) -> Option<TableId> {
         self.library_table();
         self.library_tables.as_ref()?.strings
-    }
-
-    /// Makes a read-only table that holds `library` under `__index`, as the metatable of what leads to a table of the library.
-    fn indexing(&mut self, library: Value) -> TableId {
-        let index = Value::String(self.heap.intern(Event::Index.key().as_bytes()));
-        let mut metatable = Table::new();
-        if metatable.set(index, library).is_ok() {
-            metatable.freeze();
-        }
-        self.heap.new_table(metatable)
     }
 
     /// Whether `value` is the table of a namespace of the library.
@@ -194,13 +201,19 @@ impl Story {
         if let Some(table) = self.globals.table() {
             return table;
         }
-        let library = Value::Table(self.library_table());
-        let metatable = self.indexing(library);
-        let mut table = Table::new();
-        table.set_metatable(Some(metatable));
-        let table = self.heap.new_table(table);
+        let table = self.new_globals_table(true);
         self.globals.set_table(table);
         table
+    }
+
+    /// Makes a table such as [`Story::globals_table`] gives, through which the story does not read its globals yet. Where it is not `is_read`, nothing will be read through it, and the library's tables are not made for it.
+    pub(super) fn new_globals_table(&mut self, is_read: bool) -> TableId {
+        let mut table = Table::new();
+        if is_read {
+            let library = Value::Table(self.library_table());
+            table.set_metatable(Some(indexing(library, &mut self.heap)));
+        }
+        self.heap.new_table(table)
     }
 
     /// The entry of `table` itself after the one under `key`, or its first where `key` is nil, as [`Table::next`] gives it. The table of globals gives each global that holds a value.

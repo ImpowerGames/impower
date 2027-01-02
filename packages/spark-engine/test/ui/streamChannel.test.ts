@@ -202,6 +202,8 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
   );
   const rooms = {
     hold: (el?: Element) => void log.push(["hold", el?.id]),
+    holdOnce: () => void log.push(["hold once"]),
+    holdEachLine: () => void log.push(["hold each line"]),
     keeps: (el: Element) => el === draft,
     rewriteNext: (affected?: (el: Element) => boolean) => void log.push(["rewrite rooms", affected?.(draft)]),
   };
@@ -346,7 +348,7 @@ describe("what a stream draws", () => {
     t.channel.show(false, 0);
     const [one] = mount.element.children;
     expect(t.sets("data-latest").at(-1)).toEqual([one!.id, ""]);
-    t.state.entries.push(entryOf(1, "two"));
+    t.state.entries = [...t.state.entries, entryOf(1, "two")];
     t.state.current = 1;
     t.channel.show(false, 1);
     const two = mount.element.children[1]!;
@@ -445,7 +447,7 @@ describe("what a stream draws", () => {
     t.channel.show(false);
     expect(t.took("present")).toEqual([["present", "show", mount.element.children[0]!.id]]);
     t.now.beat = {};
-    t.state.entries.push(entryOf(1, "two"));
+    t.state.entries = [...t.state.entries, entryOf(1, "two")];
     t.state.current = 1;
     t.channel.show(false);
     const two = mount.element.children[1]!.id;
@@ -455,7 +457,7 @@ describe("what a stream draws", () => {
     expect(t.sets("data-presence")).toEqual([[two, null]]);
     await t.run();
     expect(t.took("present")).toEqual([["present", "show", two]]);
-    t.state.entries.push(entryOf(2, "three"));
+    t.state.entries = [...t.state.entries, entryOf(2, "three")];
     t.state.current = 2;
     t.channel.show(true);
     expect([t.owned, t.wrote()]).toEqual([[], ["three: whole"]]);

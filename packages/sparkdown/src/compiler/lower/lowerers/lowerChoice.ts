@@ -1,5 +1,6 @@
 import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeAfter } from "../../syntax/cstTraversal";
+import { holdsLineUnderLabel, optionLabelLine } from "../../syntax/optionLabel";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BETWEEN_STATEMENTS,
@@ -46,6 +47,8 @@ import {
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
 } from "../display/displaySegments";
+import { interpolationsIn } from "../display/alternators";
+import { refusesGluedOptionDivert, refusingShownTargets } from "../display/choiceTargets";
 import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
@@ -128,7 +131,9 @@ function collectChoiceDiagnostics(
     startContent.content.length === 0 && choiceOnlyContent.content.length === 0;
   const allContentEmpty =
     headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
-  if (allContentEmpty && !divertNode) {
+  const labelLine = optionLabelLine(node);
+  const hasNoTextLine = labelLine !== null && !holdsLineUnderLabel(labelLine);
+  if (allContentEmpty && !divertNode && !hasNoTextLine) {
     diagnostics.push({
       report: report(messages["empty-choice"]),
       source: statementSource(node, ctx),
@@ -190,7 +195,8 @@ export function lowerChoice(
   const onceOnly = markText.includes("*");
   // value-level: count nesting marks in the isolated ChoiceMark token.
   const depth = (markText.match(/[*+]/g) ?? []).length || 1;
-  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
+  const labelLine = optionLabelLine(nodeRef.node);
+  const labelName = labelLine && getDescendent("LabelDeclarationName", labelLine);
   const identifier = labelName ? identifierAt(labelName, ctx) : null;
 
   const text = readChoiceText(nodeRef.node);
@@ -199,7 +205,11 @@ export function lowerChoice(
   const { startContent, choiceOnlyContent, carry } = populated;
   let { innerContent } = populated;
 
-  const divertNode = getDescendent("Divert", nodeRef.node);
+  const divertAfterText = getDescendent("Divert", nodeRef.node);
+  const divertNode =
+    divertAfterText && !refusesGluedOptionDivert(nodeRef.node, divertAfterText, ctx)
+      ? divertAfterText
+      : undefined;
   const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
   recordEndsFlow(ctx, endsFlow);
   const hasVisibleText =
@@ -437,12 +447,13 @@ function appendNodeContent(
     flushText(m.from);
     flushBuffer();
     if (m.kind === "alt") {
-      for (const obj of lowerInlineGluedAlternator(m.node, ctx)) {
+      const interpolations = interpolationsIn(m.node);
+      for (const obj of refusingShownTargets(interpolations, ctx, () => lowerInlineGluedAlternator(m.node, ctx))) {
         list.AddContent(obj);
         appended = true;
       }
     } else if (m.kind === "expr") {
-      const expr = lowerExpressionFromContainer(m.node, ctx, "expression");
+      const expr = refusingShownTargets([m.node], ctx, () => lowerExpressionFromContainer(m.node, ctx, "expression"));
       if (expr) {
         expr.outputWhenComplete = true;
         list.AddContent(expr);

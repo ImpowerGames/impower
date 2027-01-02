@@ -15,7 +15,7 @@ flowchart TD
 
   subgraph L5["Layer 5: navigation/"]
     NAV["LayoutNavigator, ScreenLayouts, ClosedLayouts: opening, closing and restoring layouts"]
-    OPEN["OpenShowings, LineClaims, MountedLayouts: which layouts stand open, and which one shows a line"]
+    OPEN["OpenShowings, ReplayedBranches, LineClaims, MountedLayouts: which layouts stand open, and which one shows a line"]
   end
 
   subgraph L4["Layer 4: channels/"]
@@ -113,7 +113,7 @@ A hook is a list of calls on the collaborators, and the order of the calls is it
 | `wireVmReads` | `layouts`, `pictures`, `morphs`, `themeSettings`, `bindings`, `screenBuild`, `props`, `flow` |
 | `wireDeclarations` | `dom`, `catalog`, `undeclaredTargets` |
 | `wireScopes` | `scopes`, `clears`, `elementTree`, `streamSettings` |
-| `wireLayoutRecords` | `stateStore`, `openShowings`, `lineClaims`, `slotCallers` |
+| `wireLayoutRecords` | `stateStore`, `openShowings`, `replayedBranches`, `lineClaims`, `slotCallers` |
 | `wireStyleImages` | `styleImages` |
 | `wireContentRecords` | `savedContent`, `lineTexts`, `settledPictures` |
 | `wireBeat` | `composer`, `motions`, `swaps`, `timeline` |
@@ -137,7 +137,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts` | `state`, `_passing`, `_imageRecordsBeforeWrite`. The `UIState` that saves and checkpoints hold, and the records of passing style pictures, which they leave out. |
+| `packages/spark-engine/src/game/modules/ui/state/UIStateStore.ts` | `state`, `_passing`, `_imageRecordsBeforeWrite`. The `UIState` that saves and checkpoints hold, and the records of passing style pictures, which they leave out. `held` names the parts that grow with the scene (the entries of the page and of each stream, the lines ahead of each stream, and the styles and attributes saved for each entry), so that a checkpoint shares them instead of writing them out at each beat; an entry, a line ahead, or the values saved for an entry, is replaced and never edited. |
 | `packages/spark-engine/src/game/modules/ui/inspect/LayoutCatalog.ts` | `_contentSlots`, `_clearOnContinue`, `_mayClear`, `_slotPaths`, `_ownPaths`, `_clearPaths`, `_unmarkedKeys`, `_nodePaths`, `_roots`, `_placements`, `_showingStyles`, `_showingWatched`, `_lineWatched`, `_markedPathsOf`, `_fullyMarkedOf`, `_allMarkedPaths`, `_clearKeysByWord`, `_unmarkedKeysByWord`, `_placeTrees`, `_placesOf`, `tree`. What the compiled layouts say before anything is mounted: their tree, where a target is drawn, which targets a line clears, which fonts a layout uses. |
 | `packages/spark-engine/src/game/modules/ui/inspect/UndeclaredTargets.ts` | `_warned`. Warns once for a write to a target that no layout declares. |
 
@@ -184,23 +184,23 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | File | Owned state and responsibilities |
 | --- | --- |
 | `packages/spark-engine/src/game/modules/ui/channels/TextChannel.ts` | `overwritten`, `#presented`. Writes, clears, retimes and restores the texts of a target. |
-| `packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts` | `overwritten`, `emptied`, `_clearedPictures`, `_clearedStyleShows`, `_sent`. Shows, hides, animates, clears and restores the pictures of a target. |
+| `packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts` | `overwritten`, `emptied`, `_cleared`, `_sent`. Shows, hides, animates, clears and restores the pictures of a target. |
 | `packages/spark-engine/src/game/modules/ui/channels/SentPictures.ts` | `_undrawn`, `_sent`. What each target was sent and when each picture is due, so that a picture the player has not seen yet is taken back when the next line hides its place. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts` | No state. Holds `StyleChannel` and `AttributesChannel`: the styles and attributes a script sets on a target. |
 | `packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts` | `_column`, `_elements`, `_rendered`, `_options`, `_choose`, `_loaded`, `_resumed`, `_presented`. The page of a story shown as running text, with its choices. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts` | `_line`, `_closing`, `_loaded`, `_resumed`. Which entries each stream holds after a line. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamChannel.ts` | `_mounted`, `_reveals`, `_typing`, `_typed`, `_presented`. Draws the entries of the mounted streams and types them. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts` | `_origins`. Builds, marks and moves the elements of one stream entry. |
-| `packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts` | `_rooms`. Keeps room in a stream for lines that wait to be shown. |
+| `packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts` | `_rooms`, `_putOff`. Keeps room in a stream for lines that wait to be shown. While one click shows a whole run, `holdOnce` and `holdEachLine` make it look for the rooms once rather than for each line. |
 | `packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts` | `_before`, `_loaded`, `_resumed`, `_layers`. Which characters each cast holds after a line, and what each one shows. |
-| `packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts` | `_mounted`, `_pending`, `_hides`. Draws the characters of the mounted casts, and keeps a card until a timed hide of its picture has ended. |
+| `packages/spark-engine/src/game/modules/ui/channels/CastChannel.ts` | `_mounted`, `_pending`, `_hides`. Draws the characters of the mounted casts, leaves out of one drawing a card that drawing has emptied, and keeps a card until a timed hide of its picture has ended. |
 | `packages/spark-engine/src/game/modules/ui/channels/TemplatedMounts.ts` | No state. Mounts the element of a stream or a cast and hands it to its channel. |
 | `packages/spark-engine/src/game/modules/ui/channels/WriteTargets.ts` | No state. Whether a write must name its elements, because the target's name alone would reach others. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetVisibility.ts` | `_indicator`. Shows and hides targets, choices and the waiting indicator. |
 | `packages/spark-engine/src/game/modules/ui/channels/BeatPlayback.ts` | `_playing`, `_speaking`, `_voicedSpeech`. Whether a beat plays, and who speaks in it. Asks the page when a played beat's motions have ended (`ui/motion-ended`) and when a line's words have been painted (`ui/words-painted`). |
 | `packages/spark-engine/src/game/modules/ui/channels/Cutscenes.ts` | No state. Plays and skips a movie. |
 | `packages/spark-engine/src/game/modules/ui/channels/GameScreens.ts` | `_loading`, `_reported`. Opens the ending, and opens, updates and closes the loading layout. |
-| `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | No state. Keeps and drops the saved texts of the line on screen. |
+| `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | `_source`, the script place of the line on screen, which the warning for a line written to no element names. Keeps and drops the saved texts of that line. |
 | `packages/spark-engine/src/game/modules/ui/channels/SavedContent.ts` | No state. Which saved text or picture an element shows. |
 | `packages/spark-engine/src/game/modules/ui/channels/LoadedContent.ts` | No state. Whether the screen holds the content that a loaded state saved. |
 | `packages/spark-engine/src/game/modules/ui/channels/UnwrittenTargets.ts` | `_kept`. Empties and hides the targets that a redraw leaves without content. |
@@ -215,6 +215,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/navigation/LayoutMounts.ts` | No state. Mounts one layout, in the slot of the layout that lists it when it is inside one, and draws the mounted ones again. |
 | `packages/spark-engine/src/game/modules/ui/navigation/MountedLayouts.ts` | `_showings`, `_roots`. The layouts that are mounted. |
 | `packages/spark-engine/src/game/modules/ui/navigation/OpenShowings.ts` | `_afterBeat`. Which layouts the state says are open, and which will be after some instructions. |
+| `packages/spark-engine/src/game/modules/ui/navigation/ReplayedBranches.ts` | `_standing`, `_changes`, `_source`, `_resumed`, `_outdated`. Which branch each open layout shows around the elements that take lines, while a route is replayed and no layout is mounted, until the first line after the replay is shown. Saved with the route's checkpoint, with what each branch read. A route carried on from a checkpoint keeps the saved branches; where a layout or a component was edited since, the route is replayed from its start instead. |
 | `packages/spark-engine/src/game/modules/ui/navigation/LineClaims.ts` | No state. Whether an open layout, or a closed one, shows a line with these labels in an element. |
 | `packages/spark-engine/src/game/modules/ui/navigation/ScreenLayouts.ts` | No state. Mounts the first layouts, opens the starting ones, mounts the open ones again after a load, and refreshes them when the story's values change. |
 | `packages/spark-engine/src/game/modules/ui/navigation/ClosedLayouts.ts` | No state. Forgets the saved texts, pictures and style pictures of layouts that a beat closes. |
@@ -225,6 +226,7 @@ Three collaborators read the story for lines that have not been shown yet. They 
 
 | File | Owned state and responsibilities |
 | --- | --- |
+| `packages/spark-engine/src/game/modules/ui/utils/standingBranches.ts` | `_kept`, `_bound`. One reading of the branches around a layout's line elements, in which each condition, argument and list is read once. |
 | `packages/spark-engine/src/game/modules/ui/utils/templatedScopes.ts` | `_failed`, `_shown`, `_now`, `_ahead`, `_lines`, `_loaded`. The scopes in which streams, casts and conditions on a line are read, kept for each line that waits. |
 | `packages/spark-engine/src/game/modules/ui/utils/liveClears.ts` | `_refused`, `_known`, `_items`, `_now`, `_on`, `_written`, `_mounted`. Which targets a line clears when `#clear` holds a script value. |
 | `packages/spark-engine/src/game/modules/ui/utils/liveStreamSettings.ts` | `_refused`, `entryProps`. The settings of a stream whose props hold script values. |

@@ -64,7 +64,7 @@ export function pushStylePictureReferences(
   if (nodeRef.name === "LuauSparklePropAttribute" && props[0]?.property !== "image") {
     pushPropAssetPath(annotations, nodeRef.node, read);
   }
-  const pictures = props.filter((prop) => prop.property === "image");
+  const pictures = props.filter(({ property, value }) => property === "image" && !value?.reference);
   const shownValues =
     pictures.length > 0
       ? pictures.map((prop) => ({ value: prop.value, declaresFiltered: true }))

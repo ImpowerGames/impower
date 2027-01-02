@@ -1,6 +1,7 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { expect, test } from "vitest";
-import { resolveFormattingConflicts } from "../../src/utils/providers/getDocumentFormattingEdits";
+import { applyTextEdits } from "../../src/utils/providers/getFormatDirtyRange";
+import { resolveFormattingConflicts } from "../../src/utils/providers/formatting/settleEdits";
 
 const source = "local s = 'x'  .. 'y'\n";
 const doc = new SparkdownDocument("test://fold.sd", "sparkdown", 1, source);
@@ -13,18 +14,7 @@ function edit(from: number, to: number, newText: string, type: string) {
   };
 }
 
-function apply(edits: ReturnType<typeof resolveFormattingConflicts>) {
-  let text = source;
-  for (const e of [...edits].sort(
-    (a, b) => doc.offsetAt(b.range.start) - doc.offsetAt(a.range.start),
-  )) {
-    text =
-      text.slice(0, doc.offsetAt(e.range.start)) +
-      e.newText +
-      text.slice(doc.offsetAt(e.range.end));
-  }
-  return text;
-}
+const apply = (edits: ReturnType<typeof resolveFormattingConflicts>) => applyTextEdits(doc, edits);
 
 test("whitespace edits at one boundary are merged before a quote rewrite joins them", () => {
   const resolved = resolveFormattingConflicts(
