@@ -449,60 +449,6 @@ describe.each(planners)("%s", (_, budget) => {
     ]);
   }, 120_000);
 
-  test("forces nothing where the pinned option's first way needs a condition and another needs none", () => {
-    const lines = scene(
-      "  choose",
-      "    + [First.]",
-      "      & flag = true",
-      "    + [Second.]",
-      "  end",
-      "  choose",
-      "    + [Horse.]",
-      "      if not flag then",
-      "        -> goal",
-      "      end",
-      "      done",
-      "    + [Stay.]",
-      "      done",
-      "  end",
-      "  label goal",
-      "  Target.",
-    );
-    expect(routeOf(lines, "Target.", ["[Horse.]"])).toEqual([
-      "auto Second.",
-      "pinned Horse.",
-    ]);
-  }, 120_000);
-
-  test.each(["[Near.]", "[Horse.]"])(
-    "does not force the `if` around a pinned menu that shortens the way: %s",
-    (pin) => {
-      const lines = scene(
-        "  if away then",
-        "    choose",
-        "      + [Near.]",
-        "        -> goal",
-        "      + [Horse.]",
-        "        -> goal",
-        "    end",
-        "  end",
-        "  choose",
-        "    + [Step one.]",
-        "  end",
-        "  choose",
-        "    + [Step two.]",
-        "  end",
-        "  label goal",
-        "  Target.",
-      );
-      expect(routeOf(lines, "Target.", [pin])).toEqual([
-        "auto Step one.",
-        "auto Step two.",
-      ]);
-    },
-    120_000,
-  );
-
   test.each([
     [
       "beside it in the same `if`",

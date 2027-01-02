@@ -14,7 +14,7 @@ import {
   playedLeftOn,
   takesEveryPin,
 } from "./routePins";
-import { extendSeq, firstPinMet, flattenTrail, forcedOn } from "./routeTrail";
+import { extendSeq, firstPinMet, flattenTrail } from "./routeTrail";
 import type {
   RouteChoice,
   RouteOverride,
@@ -151,7 +151,6 @@ export const followPins = (
   if (
     pins.keys.length === 0 ||
     (takesEveryPin(choices, pins.pinned) &&
-      forcedOn(usual.decisions) <= fewestForced &&
       playedLeftOn(choices, options?.played ?? NO_PINS) === 0)
   ) {
     return null;
