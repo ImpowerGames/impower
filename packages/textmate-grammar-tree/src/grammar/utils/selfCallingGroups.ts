@@ -32,7 +32,7 @@ const endOfGroup = (source: string, from: number): number => {
   return source.length;
 };
 
-const splitDefinitions = (pattern: string) => {
+export const splitDefinitions = (pattern: string) => {
   const bodies = new Map<string, string>();
   let rest = "";
   let from = 0;

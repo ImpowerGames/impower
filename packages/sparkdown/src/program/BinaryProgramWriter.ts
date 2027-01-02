@@ -11,6 +11,7 @@ import {
   type LoopShape,
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
+import { emitLeavingLine, LeavableTable, leavesLine } from "../compiler/lower/display/leavableTable";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import { tagsWrittenBy } from "../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Conditional } from "../inkjs/compiler/Parser/ParsedHierarchy/Conditional/Conditional";
@@ -458,6 +459,17 @@ export class BinaryProgramWriter implements ProgramEmitter {
     this.alignScopes(before);
   }
 
+  get openScopes(): number {
+    return this._scopes;
+  }
+
+  jumpOutOfScopes(label: ProgramLabel, scopes: number): void {
+    const before = this._scopes;
+    this.alignScopes(scopes);
+    this.jumpBack(Op.Jump, label);
+    this.alignScopes(before);
+  }
+
   protected here(): ProgramLabel {
     return { offset: this._code.length };
   }
@@ -753,6 +765,16 @@ export class BinaryProgramWriter implements ProgramEmitter {
         afterClick = false;
         continue;
       }
+      if (leavesLine(obj)) {
+        let end = i + 1;
+        while (end < objects.length && leavesLine(objects[end]!)) end += 1;
+        const run = objects.slice(i, end);
+        if (emitLeavingLine(this, run, () => run.forEach((divert) => this.emitObject(divert)))) {
+          i = end - 1;
+          afterClick = false;
+          continue;
+        }
+      }
       if (!(obj instanceof FunctionCall && obj.name === "display")) {
         const at = this._code.length;
         this.emitObject(obj);
@@ -767,6 +789,7 @@ export class BinaryProgramWriter implements ProgramEmitter {
             ? LINE_START_CONTINUES
             : undefined,
       );
+      if (obj.args[0] instanceof LeavableTable) obj.args[0].emitAfterCall(this);
       afterClick =
         displayTableFlag(obj.args, "pause") || displayTableFlag(obj.args, "onward");
     }

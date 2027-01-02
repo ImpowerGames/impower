@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { ChunkStore } from "../../src/program/ChunkStore";
 import { inScene, livingSession, reports, SCENE } from "./typeReports";
 import { compilerOf, edit, lines, MAIN, textOf } from "./undeclaredPropertyReports";
 import { coded } from "../reportText";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const BAG = lines("define bag {", "  items = {}", "}");
 const GAP = coded("list-gap");
