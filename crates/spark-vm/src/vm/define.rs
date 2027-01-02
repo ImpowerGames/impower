@@ -855,6 +855,34 @@ impl Story {
         }
     }
 
+    /// Gives `table` the field `key` as [`Story::set_field`] does, where the story's caller writes it: whether or not a script froze the table.
+    pub(super) fn edit_field(&mut self, table: TableId, key: Value, value: Value) {
+        let is_frozen = |table: Option<TableId>| {
+            let held = table.and_then(|table| self.heap.table(table));
+            held.is_some_and(Table::is_frozen)
+        };
+        if self.lists(table, key) {
+            let metatable = self.heap.table(table).and_then(Table::metatable);
+            if is_frozen(metatable) {
+                let is_displaced = self.heap.displaced(table, key).is_some();
+                let beside = if is_displaced {
+                    Beside::Displaced
+                } else {
+                    Beside::Restated
+                };
+                self.heap.keep_loaded_beside(table, beside, key, value);
+            } else {
+                self.set_field(table, key, value);
+            }
+        } else if let Some(mut held) = self.heap.edited_table_mut(table) {
+            if value.is_nil() {
+                held.remove(key);
+            } else {
+                held.hold(key, value);
+            }
+        }
+    }
+
     /// `override name { … }`, or `override kind.name { … }`: joins what `table` states to the kind or the definition, or puts it in its place. A name that nothing is defined under is left alone, except that an override of a style makes the style. `literals` is the table as the script writes it, for the properties of a style whose value the script works out. `clears` says whether the table marks properties that it clears.
     pub(crate) fn amend(
         &mut self,

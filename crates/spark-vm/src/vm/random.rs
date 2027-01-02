@@ -19,16 +19,14 @@ pub(crate) struct Random {
     seed: i64,
     previous: u32,
     draws: u32,
+    /// Whether the running operation gave it a seed.
+    seeded: bool,
 }
 
 impl Random {
     /// The generator of a story that begins with the seed `seed`.
     pub(crate) const fn new(seed: i64) -> Self {
-        Self {
-            seed,
-            previous: 0,
-            draws: 0,
-        }
+        Self::after(seed, 0)
     }
 
     /// The generator of a story that goes on from the draw `previous` under the seed `seed`.
@@ -37,6 +35,7 @@ impl Random {
             seed,
             previous,
             draws: 0,
+            seeded: false,
         }
     }
 
@@ -87,6 +86,12 @@ impl Random {
     pub(crate) const fn seed(&mut self, seed: i64) {
         self.seed = seed;
         self.previous = 0;
+        self.seeded = true;
+    }
+
+    /// Goes on from the draw `previous` under the seed it has.
+    pub(crate) const fn go_on_from(&mut self, previous: u32) {
+        self.previous = previous;
     }
 
     /// The seed and the last draw, which say what every later draw is.
@@ -97,6 +102,12 @@ impl Random {
     /// Begins an operation, whose draws are counted from none.
     pub(crate) const fn begin_count(&mut self) {
         self.draws = 0;
+        self.seeded = false;
+    }
+
+    /// Whether the running operation drew or gave the generator a seed.
+    pub(crate) const fn was_used(&self) -> bool {
+        self.draws > 0 || self.seeded
     }
 
     /// How often the running operation drew.

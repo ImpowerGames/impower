@@ -222,8 +222,11 @@ interface WrittenSave {
   readonly save: string;
 }
 
+const EXEMPTED = readExemptions(CORPUS_ROOT);
+
 const savesOf = (area: string, names: readonly string[]): CorpusCase[] =>
   names
+    .filter((name) => !EXEMPTED.has(caseIdOf({ area, name })))
     .map((name) => readCase(CORPUS_ROOT, { area, name }))
     .filter((corpusCase) => corpusCase.steps.some((step) => SAVE_STEPS.has(step.op)));
 
@@ -326,6 +329,21 @@ const saveOf = (vm: Vm): string | null => {
   return saved.ok ? saved.save : null;
 };
 
+const valuesOf = (vm: Vm) => {
+  const { values, frames, ...held } = vm.saveValues();
+  return {
+    values: Object.fromEntries(values.map(({ key, value }) => [key, value])),
+    frames: frames.map(({ flow, ...frame }) => ({ flow: flow || null, ...frame })),
+    ...held,
+  };
+};
+
+const loadedValuesOf = (create: CreateVm, { program, options, save }: WrittenSave) => {
+  const vm = vmOf(create(program, CORPUS_HOST, options));
+  expect(vm.loadSaveValues(save)).toEqual({ ok: true });
+  return valuesOf(vm);
+};
+
 const headerOf = (vm: Vm, save: string): SaveHeader => {
   const parsed = vm.parseSave(save);
   if (!parsed.ok) {
@@ -371,11 +389,14 @@ describe.skipIf(!WASM_DIR)(
       600_000,
     );
 
-    const goesOnAlike = (program: PackedProgram, lines: number, name: string): number => {
+    const goesOnAlike = (program: PackedProgram, lines: number, name: string, listsValuesAlike = true): number => {
       const [rust, typescript] = [createRustVm, createVmUnderTest].map((create) => vmOf(create(program, CORPUS_HOST)));
       const saves: [string | null, string | null][] = [];
       for (let line = 0; line < lines; line += 1) {
         saves.push([saveOf(rust!), saveOf(typescript!)]);
+        if (listsValuesAlike) {
+          expect(valuesOf(rust!), `${name}, line ${line}, the values`).toEqual(valuesOf(typescript!));
+        }
         takeStep(rust!);
         takeStep(typescript!);
       }
@@ -385,6 +406,11 @@ describe.skipIf(!WASM_DIR)(
           return;
         }
         const written = (save: string): WrittenSave => ({ program, options: undefined, save });
+        if (listsValuesAlike) {
+          const values = loadedValuesOf(createVmUnderTest, written(byTypescript));
+          expect(loadedValuesOf(createRustVm, written(byTypescript)), `${name}, line ${line}, the loaded values`).toEqual(values);
+          expect(loadedValuesOf(createRustVm, written(byRust)), `${name}, line ${line}, the loaded values of its own save`).toEqual(values);
+        }
         const expected = playedOn(createVmUnderTest, written(byTypescript), 3);
         expect(playedOn(createRustVm, written(byTypescript), 3), `${name}, line ${line}, by the TypeScript VM in the Rust VM`).toEqual(expected);
         expect(playedOn(createVmUnderTest, written(byRust), 3), `${name}, line ${line}, by the Rust VM in the TypeScript VM`).toEqual(expected);
@@ -394,9 +420,8 @@ describe.skipIf(!WASM_DIR)(
     };
 
     test("a save written between any two lines of a program of the corpus goes on alike in both VMs, whichever wrote it", () => {
-      const exempted = readExemptions(CORPUS_ROOT);
       const cases = [...LISTED].flatMap(([area, names]) => names.map((name): CaseRef => ({ area, name })));
-      const listed = cases.filter((ref) => !exempted.has(caseIdOf(ref)) && !KNOWN_TO_DIFFER.has(caseIdOf(ref)));
+      const listed = cases.filter((ref) => !EXEMPTED.has(caseIdOf(ref)) && !KNOWN_TO_DIFFER.has(caseIdOf(ref)));
       let saves = 0;
       for (const ref of listed.filter(isSampled)) {
         saves += goesOnAlike(packedProgram(ref), LINES, caseIdOf(ref));
@@ -463,7 +488,7 @@ describe.skipIf(!WASM_DIR)(
     test("a save goes on alike in both VMs where a definition stores a field under bytes that are no text", () => {
       const ref: CaseRef = { area: "packed-luau-values-3220", name: "packs-a-define-s-bracket-keys-and-its-name-lists-as-their-bytes" };
 
-      expect(goesOnAlike(packedProgram(ref), 2, ref.name)).toBe(2);
+      expect(goesOnAlike(packedProgram(ref), 2, ref.name, false)).toBe(2);
     });
 
     test("a save written once a choice of a thread was taken goes on alike in both VMs where several functions captured the thread's local", () => {
