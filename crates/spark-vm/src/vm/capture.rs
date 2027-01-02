@@ -292,6 +292,7 @@ impl<H: Host> Vm<H> {
         let from = story.program_of(snapshot);
         story.loaded = None;
         story.go_back(snapshot, translation);
+        story.watches.leave_frames();
         let (executed, to) = (story.executed, Arc::clone(&story.program));
         let now = |choice| match from {
             Some(from) if !Arc::ptr_eq(&from, &to) => Crossing::new(&from, &to).choice(choice),
@@ -322,6 +323,7 @@ impl<H: Host> Vm<H> {
         story.snapshots.hold(snapshot);
         story.loaded = None;
         story.go_back(snapshot, None);
+        story.watches.leave_frames();
         let loaded = story.capture(SnapshotKind::Delta);
         let executed = story.executed;
         story
@@ -694,6 +696,7 @@ impl Story {
             | Stop::Chose { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
+            | Stop::Breakpoint
             | Stop::Decision { .. }
             | Stop::Left { .. } => {}
         }
@@ -726,13 +729,6 @@ impl Story {
     /// Notes that the story was placed or stopped by something that is no part of a beat, so that it is in none: by its caller, or for want of memory to show again the menu it stood at.
     pub(super) fn leave_beat(&mut self) {
         self.history.start_over(&mut self.snapshots);
-        self.move_on();
-        self.let_go_of_freed();
-    }
-
-    /// Notes that what the story holds was changed by its caller, so that it is at no snapshot and not as the choice it took last left it. It is at the beat it was at.
-    pub(super) fn edited(&mut self) {
-        self.history.forget_choice(&mut self.snapshots);
         self.move_on();
         self.let_go_of_freed();
     }

@@ -1120,7 +1120,8 @@ mod tests {
             | Stop::Decision { .. }
             | Stop::Left { .. }
             | Stop::StepLimit
-            | Stop::DepthLimit) => panic!("{other:?}"),
+            | Stop::DepthLimit
+            | Stop::Breakpoint) => panic!("{other:?}"),
         }
     }
 

@@ -28,6 +28,7 @@ import type {
   VariableScope,
   Verdict,
   Vm,
+  WatchedCapture,
 } from "../../src/vm";
 import type {
   ArgumentStep,
@@ -91,6 +92,7 @@ export class CasePlayer {
   protected _logged: LoggedLine[] = [];
   protected readonly _saveNames = new Set<string>();
   protected readonly _saves = new Map<string, string>();
+  protected readonly _watched = new Map<string, readonly WatchedCapture[]>();
   protected readonly _snapshots = new Map<string, SnapshotId>();
   protected readonly _snapshotNames = new Map<SnapshotId, string>();
   protected readonly _formNames = new Set<string>();
@@ -820,6 +822,7 @@ export class CasePlayer {
       return { op: "toSave", ok: false, failure: saved.failure };
     }
     this._saves.set(step.as, saved.save);
+    this._watched.set(step.as, saved.watched);
     return { op: "toSave", ok: true };
   }
 
@@ -841,7 +844,8 @@ export class CasePlayer {
   }
 
   protected loadSave(step: StepOf<"loadSave">): RecordOf<"loadSave"> {
-    const loaded = this.vm.loadSave(this.saveNamed(step.save));
+    const watched = step.watched ? { watched: this._watched.get(step.save) ?? [] } : undefined;
+    const loaded = this.vm.loadSave(this.saveNamed(step.save), watched);
     if (!loaded.ok) {
       return { op: "loadSave", ok: false, failure: loaded.failure };
     }

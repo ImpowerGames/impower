@@ -36,6 +36,7 @@ use super::step::{RunOptions, Stop};
 use super::thread::{Link, Threads, Waiting};
 use super::translate::Crossing;
 use super::{Story, Vm};
+use crate::debug::WatchedCapture;
 use crate::error::Diagnostic;
 use crate::heap::{
     CellId, ClosureId, Heap, Held, HoldsTables, NoMemory, StringId, Table, TableId, TableVersionId,
@@ -45,7 +46,7 @@ use crate::host::Host;
 use crate::save::{
     Anchors, Plan, ReadError, Reader, Save, SaveHeader, SaveReadError, ToRead, ToWrite,
 };
-use crate::save::{names_shared_tables, source_of, write_save};
+use crate::save::{Written, names_shared_tables, source_of, write_save};
 use crate::snapshot::{Beat, Placement, SaveHistory, SnapshotId, SnapshotKind, Still, ToSave};
 use crate::story_part::StoryPart;
 use crate::value::Value;
@@ -199,6 +200,15 @@ pub struct Loaded {
     pub chose: Option<MenuTaken>,
     /// What the story raised while it ran to the menu.
     pub diagnostics: Vec<Diagnostic>,
+}
+
+/// A save that [`Vm::to_save`] wrote.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SavedStory {
+    /// The save's text.
+    pub text: String,
+    /// Each watch that follows a captured variable which the save holds, in the order of the watches, for [`Vm::load_save`] to have it go on with the variable that is loaded.
+    pub watched: Vec<WatchedCapture>,
 }
 
 /// A story as one snapshot holds it, read without going back to the snapshot.
@@ -377,12 +387,12 @@ impl<H: Host> Vm<H> {
     /// let (mut vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
     /// vm.run(&RunOptions::default());
     ///
-    /// let text = vm.to_save("1.0")?;
+    /// let text = vm.to_save("1.0")?.text;
     /// let next = vm.run(&RunOptions::default()).stop;
     ///
     /// let save = Save::parse(&text)?;
     /// vm.check_save(&save)?;
-    /// let loaded = vm.load_save(&save)?;
+    /// let loaded = vm.load_save(&save, &[])?;
     /// assert!(loaded.report.exact);
     /// assert_eq!(vm.run(&RunOptions::default()).stop, next);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
@@ -391,7 +401,7 @@ impl<H: Host> Vm<H> {
     /// # Errors
     ///
     /// [`WriteSaveError::NoBeatStart`] inside a line and at a menu where the run that began the beat kept no history, and [`WriteSaveError::NoMemory`] where there is none for the text.
-    pub fn to_save(&mut self, game_version: &str) -> Result<String, WriteSaveError> {
+    pub fn to_save(&mut self, game_version: &str) -> Result<SavedStory, WriteSaveError> {
         let story = &mut self.story;
         let status = story.standing().status;
         let is_inside = matches!(status, Status::Paused | Status::Choosing);
@@ -401,7 +411,8 @@ impl<H: Host> Vm<H> {
         let is_paused = status == Status::Paused;
         let told = story.history.to_save(&story.snapshots, is_paused);
         if let Some(told) = told.filter(|told| story.is_savable(told)) {
-            return Ok(story.write(told, game_version)?);
+            let written = story.write(told, game_version)?;
+            return Ok(story.saved(written));
         }
         let still = story.still();
         let live = story.hold_here();
@@ -416,7 +427,7 @@ impl<H: Host> Vm<H> {
         was.end(&mut story.snapshots);
         story.snapshots.let_go(live);
         story.let_go_of_freed();
-        Ok(written?)
+        Ok(story.saved(written?))
     }
 
     /// Writes a save of the beat that `snapshot` holds, with as much of the beat history as `history` says and `game_version` as the game's own version. The story stands as it stood.
@@ -438,7 +449,7 @@ impl<H: Host> Vm<H> {
         if !story.is_savable(&told) {
             return Err(SaveAtError::Unrestorable);
         }
-        Ok(story.write(told, game_version)?)
+        Ok(story.write(told, game_version)?.text)
     }
 
     /// Whether [`Vm::to_save_at`] would write a save of `snapshot` now, where there is memory for it.
@@ -462,11 +473,17 @@ impl<H: Host> Vm<H> {
     ///
     /// The program has a place for a beat only where every statement around it reads as it did when the save was written.
     ///
+    /// `watched` is what [`Vm::to_save`] said of the watches when it wrote the save. A watch it names goes on following the variable it followed then, as the save holds it, where it still followed that variable, and every other watch finds its variable anew.
+    ///
     /// # Errors
     ///
     /// [`LoadError::Unplaced`] where the program has a place for no beat of the save, and [`LoadError::Unreadable`] for a save that says what none says and where there is no memory for what it says. The story then stands where it stood, with the history it had.
-    pub fn load_save(&mut self, save: &Save) -> Result<Loaded, LoadError> {
-        let (plan, warnings) = self.story.load(save)?;
+    pub fn load_save(
+        &mut self,
+        save: &Save,
+        watched: &[WatchedCapture],
+    ) -> Result<Loaded, LoadError> {
+        let (plan, warnings) = self.story.load(save, watched)?;
         let mut loaded = Loaded {
             report: LoadReport {
                 header: save.header().clone(),
@@ -483,6 +500,7 @@ impl<H: Host> Vm<H> {
         if let (Some(chosen), Some(menu)) = (plan.chosen, menu) {
             self.choose_again(chosen, menu, &mut loaded);
         }
+        self.story.find_watched();
         Ok(loaded)
     }
 
@@ -556,7 +574,7 @@ impl Story {
     }
 
     /// Writes the save of the newest beats that `told` lists, back to the first that cannot be gone back to. The story goes back to each beat that was captured in an earlier version of the program, to be captured there in this one, and then to where it stood.
-    fn write(&mut self, told: ToSave, game_version: &str) -> Result<String, NoMemory> {
+    fn write(&mut self, told: ToSave, game_version: &str) -> Result<Written, NoMemory> {
         let untouched = self.untouched;
         let mut here = None;
         let mut beats = Vec::new();
@@ -588,6 +606,17 @@ impl Story {
         written
     }
 
+    /// What a caller is given for the save `written`, which holds the captured variables of the watches that it has a number for.
+    fn saved(&mut self, written: Written) -> SavedStory {
+        let followed = self.watches.cells().into_iter();
+        let saved = followed.zip(written.numbers);
+        let saved = saved.filter_map(|((watch, cell), number)| Some((watch, cell, number?)));
+        SavedStory {
+            watched: self.watches.captured(saved),
+            text: written.text,
+        }
+    }
+
     /// A snapshot of the story as it stands, which it holds until it is let go.
     fn hold_here(&mut self) -> SnapshotId {
         match self.still() {
@@ -605,7 +634,7 @@ impl Story {
         beats: &[(SnapshotId, Beat)],
         chosen: Option<Address>,
         game_version: &str,
-    ) -> Result<String, NoMemory> {
+    ) -> Result<Written, NoMemory> {
         let moments = beats.iter();
         let moments = moments.filter_map(|(snapshot, beat)| self.moment(*snapshot, beat.clone()));
         let moments: Vec<Moment<'_>> = moments.collect();
@@ -620,6 +649,12 @@ impl Story {
             chosen,
             lost: &self.lost,
             game_version,
+            asked: self
+                .watches
+                .cells()
+                .into_iter()
+                .map(|(_, cell)| cell)
+                .collect(),
         })
     }
 
@@ -715,10 +750,14 @@ impl Story {
         (Arc::clone(&self.anchors), waiting)
     }
 
-    /// Loads `save`, and gives which beat of it that was and what the reader had to tell.
-    fn load(&mut self, save: &Save) -> Result<(Plan, Vec<String>), ReadError> {
+    /// Loads `save`, and gives which beat of it that was and what the reader had to tell. The watches go on as `watched` says.
+    fn load(
+        &mut self,
+        save: &Save,
+        watched: &[WatchedCapture],
+    ) -> Result<(Plan, Vec<String>), ReadError> {
         self.check(save)?;
-        self.take_from(save, |story, reader, beats| {
+        self.take_from(save, Some(watched), |story, reader, beats| {
             let plan = reader.plan()?;
             for beat in 0..=plan.beat {
                 story.end_threads();
@@ -748,7 +787,7 @@ impl Story {
     pub(super) fn load_values(&mut self, save: &Save) -> Result<(), SaveReadError> {
         let loaded = self.check_values(save);
         let loaded = loaded.and_then(|()| {
-            self.take_from(save, |story, reader, _| {
+            self.take_from(save, None, |story, reader, _| {
                 let mut newest = None;
                 for beat in 0..reader.beats()? {
                     story.end_threads();
@@ -779,10 +818,11 @@ impl Story {
         })
     }
 
-    /// Has `take` read `save` and make the story what the save says, and gives its answer with what the reader had to tell. `take` is given the list of the beats it captures, which hold their snapshots until it is done. Where it fails, the story is what it was.
+    /// Has `take` read `save` and make the story what the save says, and gives its answer with what the reader had to tell. `take` is given the list of the beats it captures, which hold their snapshots until it is done. The watches go on as `watched` says. Where it is `None`, each finds its variable anew and keeps the lineage of the one it followed, which a save that is loaded next can bring back. Where `take` fails, the story is what it was.
     fn take_from<T>(
         &mut self,
         save: &Save,
+        watched: Option<&[WatchedCapture]>,
         take: impl FnOnce(
             &mut Self,
             &mut Reader<'_>,
@@ -842,6 +882,12 @@ impl Story {
         self.note_gone_back();
         self.let_go_of_freed();
         self.refs.begin_story();
+        match watched {
+            Some(watched) => self
+                .watches
+                .follow_loaded(watched, |number| reader.cell_numbered(number)),
+            None => self.watches.leave_story(),
+        }
         let warnings = reader.warnings();
         self.lost = reader.into_lost();
         self.collect_when_wanted();
@@ -987,6 +1033,7 @@ fn stand(
     }
     let waiting = stacks.into_iter().zip(resumes).zip(links.into_iter().rev());
     let waiting = waiting.map(|(((frames, _), resume), links)| Waiting {
+        number: 0,
         frames,
         resume,
         links,

@@ -16,7 +16,7 @@ use spark_program::Program;
 use spark_vm::refs::SetEntryError;
 use spark_vm::{
     ChooseError, Declared, DefineError, LoadSnapshotError, OnError, Placement, RestoreError, Save,
-    SaveAtError, SnapshotId, SnapshotKind, Tracking, VariableScope, Vm, VmOptions,
+    SaveAtError, SnapshotId, SnapshotKind, Tracking, Vm, VmOptions,
 };
 use spark_wire::input::InputError;
 use spark_wire::{ProgramFailure, SaveFailure, UpdateFailure, input, result};
@@ -526,12 +526,13 @@ impl WasmVm {
     ///
     /// # Errors
     ///
-    /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw while the story ran to a menu to take its choice again, once the save is loaded.
+    /// Throws when `watched` is not in wire form, when a host function calls it from inside another call of this VM, and throws what a host function threw while the story ran to a menu to take its choice again, once the save is loaded.
     #[wasm_bindgen(js_name = loadSave)]
-    pub fn load_save(&self, save: &str) -> Result<Vec<u8>, JsValue> {
+    pub fn load_save(&self, save: &str, watched: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let watched = input::watched_captures(watched).map_err(JsError::from)?;
         let save = Save::parse(save).map_err(SaveFailure::from);
         self.call(|vm| {
-            let loaded = save.and_then(|save| Ok(vm.load_save(&save)?));
+            let loaded = save.and_then(|save| Ok(vm.load_save(&save, &watched)?));
             result::loaded_save(&loaded)
         })
     }
@@ -608,13 +609,68 @@ impl WasmVm {
         self.call(|vm| result::write_summary(&vm.take_write_summary()))
     }
 
-    /// The globals that were assigned, in wire form, where a table and a function are their ids.
+    /// Watches the variables that `watches`, in wire form, name, in the place of any that were watched before.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `watches` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = setWatches)]
+    pub fn set_watches(&self, watches: &[u8]) -> Result<(), JsValue> {
+        let watches = input::watches(watches).map_err(JsError::from)?;
+        self.call(|vm| vm.set_watches(watches))
+    }
+
+    /// The story's threads, in wire form.
     ///
     /// # Errors
     ///
     /// Throws when a host function calls it from inside another call of this VM.
-    pub fn globals(&self) -> Result<Vec<u8>, JsValue> {
-        self.call(|vm| result::variables(&vm.variables(VariableScope::Globals)))
+    pub fn threads(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::threads(&vm.threads()))
+    }
+
+    /// The frames of the thread numbered `thread`, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn frames(&self, thread: u32) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::frames(vm.frames(thread).as_deref()))
+    }
+
+    /// The variables of `scope`, which is in wire form, in wire form, where a table and a function are their ids.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `scope` is not in wire form, and when a host function calls it from inside another call of this VM.
+    pub fn variables(&self, scope: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let scope = input::variable_scope(scope).map_err(JsError::from)?;
+        self.call(|vm| result::variables(vm.variables(scope).as_deref()))
+    }
+
+    /// The name to show for the function whose id has the number `function`, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = functionName)]
+    pub fn function_name(&self, function: f64) -> Result<Vec<u8>, JsValue> {
+        let function = input::function(function);
+        self.call(|vm| {
+            let name = function.and_then(|function| vm.function_name(function));
+            result::function_name(name.as_deref())
+        })
+    }
+
+    /// Assigns the variable that `variable` names the value it holds, which is in wire form with its scope, and gives in wire form that it was assigned, or why it was not.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `variable` is not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = setVariable)]
+    pub fn set_variable(&self, variable: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let (scope, name, value) = input::variable(variable).map_err(JsError::from)?;
+        self.call(|vm| result::assigned_variable(vm.set_variable(scope, &name, &value)))
     }
 }
 

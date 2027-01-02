@@ -936,18 +936,29 @@ impl Story {
     /// Executes instructions until the call stack is back to `depth` frames, which is when the function the VM entered above them has returned.
     fn run_callback(&mut self, host: &mut dyn Host, depth: usize) -> Result<(), Fault> {
         let maker = self.heap.enter_script();
-        let ran = self.run_to_depth(host, depth);
+        let ran = if self.observed.is_some() {
+            self.run_to_depth::<true>(host, depth)
+        } else {
+            self.run_to_depth::<false>(host, depth)
+        };
         self.heap.go_on_as(maker);
         ran
     }
 
-    /// Executes instructions until the call stack is back to `depth` frames.
-    fn run_to_depth(&mut self, host: &mut dyn Host, depth: usize) -> Result<(), Fault> {
+    /// Executes instructions until the call stack is back to `depth` frames. `INSTRUMENTED` is whether the run looks at each instruction.
+    fn run_to_depth<const INSTRUMENTED: bool>(
+        &mut self,
+        host: &mut dyn Host,
+        depth: usize,
+    ) -> Result<(), Fault> {
         while self.frames.depth() > depth {
             if let Some(left) = self.callback_left {
                 let limit = self.callback_limit.unwrap_or(0);
                 let left = left.checked_sub(1);
                 self.callback_left = Some(left.ok_or(VmAbort::CallbackSteps { limit })?);
+            }
+            if INSTRUMENTED {
+                self.observe_ahead();
             }
             self.advance(host)?;
             if let Some(abort) = &self.abort {

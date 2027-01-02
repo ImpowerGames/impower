@@ -19,7 +19,8 @@
 //! | program set | a flag: 1, then whether the declarations ran again as a flag and the declared, or 0 and then the failure, whose kind is 2 for an update of another program, then its message as bytes |
 //! | declared | list of declaration diagnostics, list of conditions |
 //! | standing | status (0 stopped, 1 ready, 2 paused, 3 choosing), untouched as a flag, at, previous and rests after as optional addresses, call depth as a `u32` |
-//! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, list of the beat's addresses, draws and ambient reads as `u32`s |
+//! | run | stop, standing, steps as a `u64`, list of diagnostics, list of conditions, list of the beat's addresses, draws and ambient reads as `u32`s, list of breaks, list of the executed addresses, and the places where each instruction of the story's own begins among those and among the diagnostics, as two lists of `u32`s |
+//! | break | kind 0 for a breakpoint, then its address; or kind 1 for a watch, then its place among the watches as a `u32` |
 //! | called | a flag: 1 and then the list of values, list of diagnostics, list of conditions, draws and ambient reads as `u32`s, or 0 and then the call's failure |
 //! | call's failure | kind 0 for an unknown function and 1 for a paused story, each with nothing after; or kind 2 for an error the function raised, then list of diagnostics, list of conditions, draws and ambient reads as `u32`s |
 //! | global | an optional value, which is none for a global the story does not hold |
@@ -29,7 +30,11 @@
 //! | reads and changes | a list of the globals' names as bytes, and a list of the tables, each the number of its id as a `u64` |
 //! | assigned global | a flag: 1 with nothing after, or 0 and then kind 0 for an unknown global or 1 for a constant |
 //! | written entry | a flag: 1 with nothing after, or 0 and then kind 0 for a stale table, 1 for a frozen one, 2 for a key that is NaN, 3 for a table that would be too large and 4 where there is no memory for the entry |
-//! | variables | a list of variables, each its name as bytes and its value as a value reference |
+//! | threads | a list of threads, each its number as a `u32` and whether it is the one that runs as a flag |
+//! | frames | an optional list of frames, which is none for a thread the story does not have, each its kind (0 function, 1 tunnel, 2 call), name and scope as bytes, and address as an optional address |
+//! | variables | an optional list of variables, which is none for a frame the story does not have, each its name as bytes and its value as a value reference |
+//! | function's name | optional bytes, which are none for a function with no name and for a stale id |
+//! | assigned variable | a flag: 1 with nothing after, or 0 and then kind 0 for a frame the story does not have, 1 for an unknown variable, 2 for a constant and 3 for a local that is bound to a variable of another frame |
 //! | value reference | kind 0 for nil, a boolean, a number or a string, then the value; kind 1 for story text, then its list of parts; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
 //! | started | a flag: 1, then the declared and the skipped values, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
 //! | skipped values | a list, each its key as bytes and why (0 unknown key, 1 wrong type) |
@@ -46,7 +51,7 @@
 //! | needs | an optional list of snapshots, which is none for a snapshot that was let go |
 //! | history | a list of records, each its snapshot, waited, rewind floor and decisions fixed as flags, and the decisions as a list of addresses |
 //! | snapshot | the number of its id, as a `u64` |
-//! | saved | a flag: 1 and then the save's text as bytes, or 0 and then kind 0 for a story in a beat whose start was not kept or 1 for want of memory |
+//! | saved | a flag: 1 and then the save's text as bytes and a list of the watches that follow a captured variable of the save, each its place as a `u32`, then the number that the save gave the variable and the variable's lineage as `u64`s; or 0 and then kind 0 for a story in a beat whose start was not kept or 1 for want of memory |
 //! | saved snapshot | a flag: 1 and then the save's text as bytes, or 0 and then kind 0 for a snapshot that was let go, 1 for one that cannot be restored or 2 for want of memory |
 //! | parsed save | a flag: 1 and then the save's header, or 0 and then the save's failure |
 //! | save's header | format as an `i64`, then engine, engine version and game version as bytes |
@@ -55,7 +60,7 @@
 //! | loaded save | a flag: 1 and then the save's header, beat and beats as `u32`s, exact as a flag, list of warnings as bytes, chosen (0 none, 1 taken, 2 unplaced), the menu that was passed as an optional value, which is the menu and then the choice's index as a `u32`, and list of diagnostics; or 0 and then the save's failure |
 //! | cursors | how many verdicts were taken as a `u32`, then a list of condition sites, each an address and how many were taken there as a `u32`, and a list of menu sites, each an optional address and how many |
 //! | write summary | list of the globals' names as bytes, list of the tables' ids as `u64`s, captures as a `u32`, list of the visits' count ids as `u32`s, calls as a `u64`, random as a flag |
-//! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 2 for a choice that a verdict took, then the menu and the choice's index as a `u32`; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; kind 4 for a step limit and 5 for a depth limit, each with nothing after; kind 7 for a decision, then its site as an address, its value as an optional flag and the list of addresses of the choices raised; or kind 8 for a scene that was left, then the name of the scene the story stands in as bytes |
+//! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 2 for a choice that a verdict took, then the menu and the choice's index as a `u32`; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; kind 4 for a step limit, 5 for a depth limit and 6 for a breakpoint or a watch, each with nothing after; kind 7 for a decision, then its site as an address, its value as an optional flag and the list of addresses of the choices raised; or kind 8 for a scene that was left, then the name of the scene the story stands in as bytes |
 //! | menu | site as an optional address, which is none for a story that has executed nothing since it was placed, caption as an optional beat, list of choices |
 //! | choice | address as an address, list of parts, list of tags as bytes. Its index is its place in the list |
 //! | beat | list of parts, list of tags as bytes, list of values |
@@ -66,7 +71,7 @@
 //! | declaration diagnostic | a diagnostic, then declaration as an address and global as a `u32` |
 //! | condition | site as an address, value as a flag |
 //!
-//! A status, a stop's kind and an ending are numbered in the order `docs/engine/vm-surface.md` lists them, so a stop's kind 6 is that of a breakpoint, and a value's kind as the packed program numbers the kinds of a value.
+//! A status, a stop's kind and an ending are numbered in the order `docs/engine/vm-surface.md` lists them, and a value's kind as the packed program numbers the kinds of a value.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -74,13 +79,14 @@ use alloc::vec::Vec;
 use spark_program::Address;
 use spark_vm::refs::{Scalar, SetEntryError, ValueRef};
 use spark_vm::{
-    Beat, BeatRecord, CallError, Called, Choice, ChosenAgain, ConditionTaken, DecisionCursors,
-    DeclarationDiagnostic, Declarations, Declared, DefineError, DefineName, Deps, Diagnostic,
-    Ending, GlobalError, Literal, LoadSnapshotError, Loaded, Menu, ReseedError, RestoreError,
-    RunResult, SaveAtError, SaveHeader, SaveValues, SavedFrame, SetGlobalError, Severity,
-    SkipReason, SkippedValue, SnapshotId, Standing, StartError, Started, Status, Stop, StoryPart,
-    SurfaceValue, TrackedCall, TrackedCallError, TrackedError, TrackedText, TrackedTextError,
-    Variable, WriteSaveError, WriteSummary,
+    Beat, BeatRecord, Break, CallError, CallFrame, CallKind, Called, Choice, ChosenAgain,
+    ConditionTaken, DecisionCursors, DeclarationDiagnostic, Declarations, Declared, DefineError,
+    DefineName, Deps, Diagnostic, Ending, GlobalError, Literal, LoadSnapshotError, Loaded, Menu,
+    ReseedError, RestoreError, RunResult, SaveAtError, SaveHeader, SaveValues, SavedFrame,
+    SavedStory, SetGlobalError, SetVariableError, Severity, SkipReason, SkippedValue, SnapshotId,
+    Standing, StartError, Started, Status, Stop, StoryPart, SurfaceValue, ThreadInfo, TrackedCall,
+    TrackedCallError, TrackedError, TrackedText, TrackedTextError, Variable, WatchedCapture,
+    WriteSaveError, WriteSummary,
 };
 
 use crate::failure::{ProgramFailure, SaveFailure, UpdateFailure};
@@ -348,11 +354,11 @@ pub fn history(history: &[BeatRecord]) -> Vec<u8> {
     writer.finish()
 }
 
-/// The wire form of what saving a story returned: the save's text, or why there is none.
+/// The wire form of what saving a story returned: the save's text and the watches that go with it, or why there is none.
 #[must_use]
-pub fn saved(saved: &Result<String, WriteSaveError>) -> Vec<u8> {
+pub fn saved(saved: &Result<SavedStory, WriteSaveError>) -> Vec<u8> {
     let error = match saved {
-        Ok(save) => match written(save) {
+        Ok(SavedStory { text, watched }) => match written_with(text, watched) {
             Some(written) => return written,
             None => WriteSaveError::NoMemory,
         },
@@ -386,6 +392,20 @@ fn written(save: &str) -> Option<Vec<u8>> {
     let mut writer = Writer::with_room(save.len().checked_add(5)?)?;
     writer.flag(true);
     writer.bytes(save.as_bytes());
+    Some(writer.finish())
+}
+
+/// What [`written`] gives for a save, and after it the watches that `watched` says of.
+fn written_with(save: &str, watched: &[WatchedCapture]) -> Option<Vec<u8>> {
+    let watches = watched.len().checked_mul(20)?.checked_add(9)?;
+    let mut writer = Writer::with_room(save.len().checked_add(watches)?)?;
+    writer.flag(true);
+    writer.bytes(save.as_bytes());
+    writer.list(watched, |writer, captured| {
+        writer.count(captured.watch);
+        writer.u64(captured.saved_as);
+        writer.u64(captured.lineage);
+    });
     Some(writer.finish())
 }
 
@@ -497,6 +517,23 @@ pub fn run(run: &RunResult) -> Vec<u8> {
     });
     writer.u32(run.draws);
     writer.u32(run.ambient_reads);
+    writer.list(&run.breaks, |writer, hit| match hit {
+        Break::Address(address) => {
+            writer.u8(0);
+            writer.address(*address);
+        }
+        Break::Write { watch } => {
+            writer.u8(1);
+            writer.count(*watch);
+        }
+    });
+    writer.list(&run.executed, |writer, address| {
+        writer.address(*address);
+    });
+    let starts = &run.instruction_starts;
+    for places in [&starts.executed, &starts.diagnostics] {
+        writer.list(places, |writer, place| writer.count(*place));
+    }
     writer.finish()
 }
 
@@ -662,15 +699,69 @@ pub fn global(read: &Result<SurfaceValue, GlobalError>) -> Vec<u8> {
     writer.finish()
 }
 
-/// The wire form of the variables of a scope.
+/// The wire form of a story's threads.
 #[must_use]
-pub fn variables(variables: &[Variable]) -> Vec<u8> {
+pub fn threads(threads: &[ThreadInfo]) -> Vec<u8> {
     let mut writer = Writer::default();
-    writer.list(variables, |writer, variable| {
-        writer.bytes(&variable.name);
-        write_reference(writer, &variable.value);
+    writer.list(threads, |writer, thread| {
+        writer.u32(thread.id);
+        writer.flag(thread.current);
     });
     writer.finish()
+}
+
+/// The wire form of the frames of a thread, or of a thread the story does not have.
+#[must_use]
+pub fn frames(frames: Option<&[CallFrame]>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.option(frames, |writer, frames| {
+        writer.list(frames, |writer, frame| {
+            writer.u8(match frame.kind {
+                CallKind::Function => 0,
+                CallKind::Tunnel => 1,
+                CallKind::Call => 2,
+            });
+            writer.bytes(frame.name.as_bytes());
+            writer.bytes(frame.scope.as_bytes());
+            writer.option(frame.address, Writer::address);
+        });
+    });
+    writer.finish()
+}
+
+/// The wire form of the variables of a scope, or of a scope the story does not have.
+#[must_use]
+pub fn variables(variables: Option<&[Variable]>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.option(variables, |writer, variables| {
+        writer.list(variables, |writer, variable| {
+            writer.bytes(&variable.name);
+            write_reference(writer, &variable.value);
+        });
+    });
+    writer.finish()
+}
+
+/// The wire form of the name a function is shown by, or of a function that has none.
+#[must_use]
+pub fn function_name(name: Option<&str>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.option(name, |writer, name| writer.bytes(name.as_bytes()));
+    writer.finish()
+}
+
+/// The wire form of what assigning a variable returned: that it was assigned, or why it was not.
+#[must_use]
+pub fn assigned_variable(assigned: Result<(), SetVariableError>) -> Vec<u8> {
+    match assigned {
+        Ok(()) => [1].into(),
+        Err(error) => refused(match error {
+            SetVariableError::NoSuchFrame => 0,
+            SetVariableError::UnknownVariable => 1,
+            SetVariableError::Constant => 2,
+            SetVariableError::BoundElsewhere => 3,
+        }),
+    }
 }
 
 /// The wire form of how many verdicts a story took.
@@ -755,6 +846,7 @@ fn write_stop(writer: &mut Writer, stop: &Stop) {
         }
         Stop::StepLimit => writer.u8(4),
         Stop::DepthLimit => writer.u8(5),
+        Stop::Breakpoint => writer.u8(6),
         Stop::Decision {
             site,
             value,
@@ -914,16 +1006,20 @@ mod tests {
         StoryPart, SurfaceValue, Variable, WriteSaveError, WriteSummary,
     };
     use spark_vm::{
+        Break, CallFrame, CallKind, InstructionStarts, SavedStory, SetVariableError, ThreadInfo,
+        WatchedCapture,
+    };
+    use spark_vm::{
         Deps, SetGlobalError, TrackedCall, TrackedCallError, TrackedError, TrackedText,
         TrackedTextError,
     };
 
     use super::{
-        assigned_global, called, changes, checked_save, cursors, declared, define_name,
-        diagnostics, global, history, loaded_save, loaded_snapshot, made, needs, parsed_save,
-        program_set, reseeded, restored, run, save_values, saved, saved_at, saved_key, skipped,
-        stack, standing, started, tracked_call, tracked_text, variables, write_summary,
-        written_entry,
+        assigned_global, assigned_variable, called, changes, checked_save, cursors, declared,
+        define_name, diagnostics, frames, function_name, global, history, loaded_save,
+        loaded_snapshot, made, needs, parsed_save, program_set, reseeded, restored, run,
+        save_values, saved, saved_at, saved_key, skipped, stack, standing, started, threads,
+        tracked_call, tracked_text, variables, write_summary, written_entry,
     };
     use crate::failure::{ProgramFailure, SaveFailure, UpdateFailure};
     use spark_vm::{
@@ -1172,7 +1268,26 @@ mod tests {
     fn a_save_is_the_flag_and_its_text_or_why_none_was_written() {
         let save = [&[1][..], &text("{}")].concat();
 
-        assert_eq!(saved(&Ok("{}".to_owned())), save);
+        let story = |watched| SavedStory {
+            text: "{}".to_owned(),
+            watched,
+        };
+        let captured = WatchedCapture {
+            watch: 2,
+            saved_as: 3,
+            lineage: 4,
+        };
+        let watched = [
+            &[1, 0, 0, 0, 2, 0, 0, 0][..],
+            &[3, 0, 0, 0, 0, 0, 0, 0],
+            &[4, 0, 0, 0, 0, 0, 0, 0],
+        ]
+        .concat();
+        assert_eq!(saved(&Ok(story(Vec::new()))), [&save[..], &[0; 4]].concat());
+        assert_eq!(
+            saved(&Ok(story(vec![captured]))),
+            [save.clone(), watched].concat()
+        );
         assert_eq!(saved(&Err(WriteSaveError::NoBeatStart)), [0, 0]);
         assert_eq!(saved(&Err(WriteSaveError::NoMemory)), [0, 1]);
         assert_eq!(saved_at(&Ok("{}".to_owned())), save);
@@ -1370,6 +1485,9 @@ mod tests {
             steps: 7,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
+            breaks: Vec::new(),
             beat_addresses: Vec::new(),
             draws: 2,
             ambient_reads: 3,
@@ -1388,6 +1506,7 @@ mod tests {
             &[7, 0, 0, 0, 0, 0, 0, 0][..],
             &[0; 12],
             &[2, 0, 0, 0, 3, 0, 0, 0],
+            &[0; 16],
         ]
         .concat();
         assert_eq!(
@@ -1428,6 +1547,9 @@ mod tests {
             steps: 0,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
+            breaks: Vec::new(),
             beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
@@ -1452,7 +1574,7 @@ mod tests {
         .concat();
         assert_eq!(
             run(&result),
-            [&[0][..], &parts, &[0; 8], &ready_bytes(), &[0; 28]].concat()
+            [&[0][..], &parts, &[0; 8], &ready_bytes(), &[0; 44]].concat()
         );
     }
 
@@ -1477,6 +1599,9 @@ mod tests {
             steps: 0,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
+            breaks: Vec::new(),
             beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
@@ -1491,7 +1616,7 @@ mod tests {
         .concat();
         assert_eq!(
             run(&result),
-            [&[0][..], &[0; 8], &display, &ready_bytes(), &[0; 28]].concat()
+            [&[0][..], &[0; 8], &display, &ready_bytes(), &[0; 44]].concat()
         );
     }
 
@@ -1532,6 +1657,9 @@ mod tests {
             beat_addresses: vec![at()],
             draws: 0,
             ambient_reads: 0,
+            breaks: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
         };
 
         let last = [
@@ -1556,7 +1684,7 @@ mod tests {
                 &diagnostics,
                 &conditions,
                 &addresses,
-                &[0; 8]
+                &[0; 24]
             ]
             .concat()
         );
@@ -1575,11 +1703,14 @@ mod tests {
             steps: 1,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
+            breaks: Vec::new(),
             beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
         };
-        let rest = [&ready_bytes()[..], &[1, 0, 0, 0, 0, 0, 0, 0], &[0; 20]].concat();
+        let rest = [&ready_bytes()[..], &[1, 0, 0, 0, 0, 0, 0, 0], &[0; 36]].concat();
 
         assert_eq!(
             run(&ended(Some(Ending::Out), Some(at()))),
@@ -1749,6 +1880,9 @@ mod tests {
             steps: 0,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
+            breaks: Vec::new(),
             beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
@@ -1769,7 +1903,7 @@ mod tests {
             &[0; 8],
         ]
         .concat();
-        let rest = [&[3, 0, 1][..], &AT, &[0, 0, 1, 0, 0, 0], &[0; 28]].concat();
+        let rest = [&[3, 0, 1][..], &AT, &[0, 0, 1, 0, 0, 0], &[0; 44]].concat();
         assert_eq!(
             run(&shown(Some(at()), Some(caption))),
             [&[1, 1][..], &AT, &caption_bytes, &choices, &rest].concat()
@@ -1800,12 +1934,15 @@ mod tests {
             steps: 5,
             diagnostics: Vec::new(),
             conditions: Vec::new(),
+            executed: Vec::new(),
+            instruction_starts: InstructionStarts::default(),
+            breaks: Vec::new(),
             beat_addresses: Vec::new(),
             draws: 0,
             ambient_reads: 0,
         };
         let paused_bytes = [&[2, 0, 1][..], &AT, &[0, 0, 1, 0, 0, 0]].concat();
-        let rest = [&paused_bytes[..], &[5, 0, 0, 0, 0, 0, 0, 0], &[0; 20]].concat();
+        let rest = [&paused_bytes[..], &[5, 0, 0, 0, 0, 0, 0, 0], &[0; 36]].concat();
 
         assert_eq!(standing(&paused), paused_bytes);
         assert_eq!(
@@ -1918,8 +2055,101 @@ mod tests {
             &[1, 0, 0, 0, b'f', 0, 0],
             &[1, 0, 0, 0, b'g', 0, 2],
         ];
-        assert_eq!(variables(&held), written.concat());
-        assert_eq!(variables(&[]), [0; 4]);
+        let written = [&[1][..], &written.concat()].concat();
+        assert_eq!(variables(Some(&held)), written);
+        assert_eq!(variables(Some(&[])), [1, 0, 0, 0, 0]);
+        assert_eq!(variables(None), [0]);
+    }
+
+    #[test]
+    fn a_thread_is_its_number_and_a_frame_its_kind_its_names_and_its_place() {
+        let thread = |id, current| ThreadInfo { id, current };
+        let frame = |kind, address| CallFrame {
+            kind,
+            name: "f".to_owned(),
+            scope: "a.f".to_owned(),
+            address,
+        };
+        let held = [
+            frame(CallKind::Tunnel, None),
+            frame(CallKind::Function, Some(at())),
+            frame(CallKind::Call, None),
+        ];
+        let names = [&text("f")[..], &text("a.f")].concat();
+
+        assert_eq!(
+            threads(&[thread(0, false), thread(3, true)]),
+            [2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1]
+        );
+        assert_eq!(
+            frames(Some(&held)),
+            [
+                &[1, 3, 0, 0, 0, 1][..],
+                &names,
+                &[0, 0],
+                &names,
+                &[1],
+                &AT,
+                &[2],
+                &names,
+                &[0],
+            ]
+            .concat()
+        );
+        assert_eq!(frames(None), [0]);
+        assert_eq!(function_name(Some("f")), [&[1][..], &text("f")].concat());
+        assert_eq!(function_name(None), [0]);
+    }
+
+    #[test]
+    fn an_assigned_variable_is_the_flag_or_why_it_was_not_assigned() {
+        assert_eq!(assigned_variable(Ok(())), [1]);
+        let failures = [
+            SetVariableError::NoSuchFrame,
+            SetVariableError::UnknownVariable,
+            SetVariableError::Constant,
+            SetVariableError::BoundElsewhere,
+        ];
+        for (kind, failure) in (0..).zip(failures) {
+            assert_eq!(assigned_variable(Err(failure)), [0, kind]);
+        }
+    }
+
+    #[test]
+    fn a_run_that_hit_something_says_what_and_where_its_instructions_begin() {
+        let hit = RunResult {
+            stop: Stop::Breakpoint,
+            standing: ready(),
+            steps: 1,
+            diagnostics: Vec::new(),
+            conditions: Vec::new(),
+            beat_addresses: Vec::new(),
+            draws: 0,
+            ambient_reads: 0,
+            breaks: vec![Break::Address(at()), Break::Write { watch: 2 }],
+            executed: vec![at()],
+            instruction_starts: InstructionStarts {
+                executed: vec![0],
+                diagnostics: vec![1],
+            },
+        };
+
+        let breaks = [&[2, 0, 0, 0, 0][..], &AT, &[1, 2, 0, 0, 0]].concat();
+        let executed = [&[1, 0, 0, 0][..], &AT].concat();
+        let starts = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+        assert_eq!(
+            run(&hit),
+            [
+                &[6][..],
+                &ready_bytes(),
+                &[1, 0, 0, 0, 0, 0, 0, 0],
+                &[0; 20],
+                &breaks,
+                &executed,
+                &starts,
+            ]
+            .concat()
+        );
     }
 
     #[test]

@@ -428,7 +428,7 @@ fn a_save_longer_than_the_machine_holds_is_refused_and_leaves_the_story_as_it_st
 
     assert_eq!(written, Err(WriteSaveError::NoMemory));
     assert_eq!(written_at, Err(SaveAtError::NoMemory));
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let parsed = while_scarce(|| Save::parse(&text));
     assert!(
         matches!(parsed, Err(SaveReadError::Unreadable { message }) if message.contains("not enough memory"))
@@ -436,7 +436,7 @@ fn a_save_longer_than_the_machine_holds_is_refused_and_leaves_the_story_as_it_st
 
     let save = Save::parse(&text).unwrap();
     let mut other = story_of_a_string(1);
-    let (loaded, checked) = while_scarce(|| (other.load_save(&save), other.check_save(&save)));
+    let (loaded, checked) = while_scarce(|| (other.load_save(&save, &[]), other.check_save(&save)));
     let no_room = LoadError::Unreadable {
         message: NO_ROOM.into(),
     };
@@ -447,7 +447,7 @@ fn a_save_longer_than_the_machine_holds_is_refused_and_leaves_the_story_as_it_st
         other.global("s").unwrap(),
         SurfaceValue::String(b"x"[..].into())
     );
-    assert!(other.load_save(&save).is_ok());
+    assert!(other.load_save(&save, &[]).is_ok());
 }
 
 #[test]
@@ -458,10 +458,10 @@ fn a_save_whose_table_is_larger_than_the_machine_holds_is_refused_and_leaves_the
         .map(|key| format!("\"k{key}\":{key}"))
         .collect();
     let table = format!("\"s\":{{\"objid\":900,\"obj\":{{{}}}}}", entries.join(","));
-    let text = vm.to_save("").unwrap().replace("\"s\":\"^x\"", &table);
+    let text = vm.to_save("").unwrap().text.replace("\"s\":\"^x\"", &table);
     let save = Save::parse(&text).unwrap();
 
-    let loaded = while_scarce(|| vm.load_save(&save));
+    let loaded = while_scarce(|| vm.load_save(&save, &[]));
 
     let no_room = LoadError::Unreadable {
         message: NO_ROOM.into(),
@@ -471,7 +471,7 @@ fn a_save_whose_table_is_larger_than_the_machine_holds_is_refused_and_leaves_the
         vm.global("s").unwrap(),
         SurfaceValue::String(b"x"[..].into())
     );
-    assert!(vm.load_save(&save).is_ok());
+    assert!(vm.load_save(&save, &[]).is_ok());
     let snapshot = vm.capture(SnapshotKind::Delta);
     let written = while_scarce(|| vm.to_save_at(snapshot, "", SaveHistory::Beat));
     assert_eq!(written, Err(SaveAtError::NoMemory));
@@ -569,7 +569,7 @@ fn long_lists(length: usize) -> Vec<(&'static str, String)> {
 #[test]
 fn a_save_that_makes_any_one_list_longer_than_the_machine_holds_ends_nothing() {
     let mut vm = story_of_a_string(1);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let mut refused = 0;
     for length in [1000, 3000, 4250, 6000, 12_000, 25_000, 100_000] {
         for (from, to) in long_lists(length) {
@@ -578,7 +578,7 @@ fn a_save_that_makes_any_one_list_longer_than_the_machine_holds_ends_nothing() {
             let save = Save::parse(&long).unwrap();
 
             let checked = while_scarce(|| vm.check_save(&save));
-            let loaded = while_scarce(|| vm.load_save(&save));
+            let loaded = while_scarce(|| vm.load_save(&save, &[]));
 
             refused += usize::from(checked.is_err() && loaded.is_err());
             vm.reset(None);
@@ -628,7 +628,7 @@ fn a_save_that_the_machine_has_no_memory_for_leaves_the_beat_history_as_it_was()
 
 #[test]
 fn a_load_that_ends_part_way_for_want_of_memory_leaves_an_untouched_story_untouched() {
-    let text = story_of_a_string(2 * LARGE).to_save("").unwrap();
+    let text = story_of_a_string(2 * LARGE).to_save("").unwrap().text;
     let save = Save::parse(&text).unwrap();
     let mut story = Packed::new();
     let grown = [&repeated(b'x', 2 * LARGE)[..], &[Code::Nil, Code::Return]].concat();
@@ -639,7 +639,7 @@ fn a_load_that_ends_part_way_for_want_of_memory_leaves_an_untouched_story_untouc
         let mut fresh = vm(&story);
         let standing = fresh.standing();
         assert!(standing.untouched);
-        if while_one_is_refused(passed, || fresh.load_save(&save)).is_ok() {
+        if while_one_is_refused(passed, || fresh.load_save(&save, &[])).is_ok() {
             break;
         }
         assert_eq!(fresh.standing(), standing, "{passed}");

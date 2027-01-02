@@ -22,6 +22,7 @@ mod level;
 mod library;
 mod link;
 mod meta;
+mod observe;
 mod operate;
 mod output;
 mod piece;
@@ -38,6 +39,7 @@ mod track;
 mod translate;
 mod update;
 mod values;
+mod watch;
 mod work;
 mod writes;
 
@@ -68,7 +70,7 @@ pub use save_values::{
     SkippedValue, StartPreset, Started,
 };
 pub use saving::{
-    ChosenAgain, LoadError, LoadReport, Loaded, MenuTaken, SaveAtError, WriteSaveError,
+    ChosenAgain, LoadError, LoadReport, Loaded, MenuTaken, SaveAtError, SavedStory, WriteSaveError,
 };
 pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
@@ -112,11 +114,13 @@ use level::Callee;
 use library::LibraryTables;
 use link::Linked;
 use meta::Metanames;
+use observe::Observed;
 use output::Reading;
 use place::Marked;
 use save_values::{CountKeys, LoadedFrames, Stores};
 use start::Beginning;
 use text::Identities;
+use watch::Watches;
 use writes::Writes;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
@@ -293,6 +297,10 @@ pub(crate) struct Story {
     script: Script,
     /// What the story wrote, while its writes are tracked. It is the caller's record of the story and no part of it, so no snapshot holds it.
     writes: Option<Writes>,
+    /// The variables a caller watches, which are no part of the story: no snapshot holds them, and a reset keeps them.
+    watches: Watches,
+    /// What the run that is going on says of its instructions, where it was asked. It lasts as long as the run, and nothing captures the story in the middle of one.
+    observed: Option<Observed>,
     /// What the keyframes that a digest was asked over came to, which follows from them.
     digests: KnownDigests,
 }
@@ -330,7 +338,8 @@ impl<H: Host> Vm<H> {
 
     /// The VM that plays `story` from its beginning, once its declarations have run. The story's random generator takes its seed from the host's time.
     fn of(mut story: Story, mut host: H) -> (Self, Declared) {
-        story.seed_afresh(&mut host);
+        let time = story.seed_afresh(&mut host);
+        story.begin_lineages(time);
         let declared = story.run_declarations(&mut host);
         story.place_at_beginning();
         story.untouched = true;
@@ -344,13 +353,16 @@ impl<H: Host> Vm<H> {
         story.abandon();
         story.loaded = None;
         story.forget_beats();
+        story.watches.leave_story();
         story.track_writes(Tracking::Off);
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
         story.counts = Counts::new(story.program.counted());
         story.refs.begin_story();
         match seed {
             Some(seed) => story.random = Random::new(seed),
-            None => story.seed_afresh(&mut self.host),
+            None => {
+                story.seed_afresh(&mut self.host);
+            }
         }
         let declared = story.run_declarations(&mut self.host);
         story.forget_changes();
@@ -459,15 +471,25 @@ impl Story {
             save_history: options.save_history.max(1) as usize,
             script: Script::default(),
             writes: None,
+            watches: Watches::default(),
+            observed: None,
             digests: KnownDigests::default(),
         };
         story.intern_strings();
         story
     }
 
-    /// Gives the story the random generator of one that is given no seed, which takes it from the host's time.
-    fn seed_afresh(&mut self, host: &mut dyn Host) {
-        self.random = Random::new(Random::fresh_seed(host.unix_time()));
+    /// Gives the story the random generator of one that is given no seed, which takes it from the host's time, and gives that time.
+    fn seed_afresh(&mut self, host: &mut dyn Host) -> f64 {
+        let time = host.unix_time();
+        self.random = Random::new(Random::fresh_seed(time));
+        time
+    }
+
+    /// Tells the lineages of the variables of this VM, which was made at `time`, from those of any other.
+    fn begin_lineages(&mut self, time: f64) {
+        self.watches
+            .begin(time, self.strings.as_ptr().addr() as u64);
     }
 
     /// Begins an operation that runs the script: the story is no longer untouched, what was handed out before is no longer kept for its caller, no condition, no warning and no address is listed yet and no ambient read and no draw counted, a tunnel's return with no tunnel open is an error, the story has not ended, and no instruction is executing and no library function or protected call running.
@@ -526,6 +548,7 @@ impl Story {
             self.refs.forget_freed(&self.heap);
             self.lost.forget_freed(&self.heap);
             self.identities.forget_freed(&self.heap);
+            self.watches.forget_freed(&self.heap);
         }
     }
 }

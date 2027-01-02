@@ -6,6 +6,7 @@
 
 use alloc::vec::Vec;
 
+use super::link::GlobalSlot;
 use super::{Story, Vm};
 use crate::error::{HostWriteError, SetGlobalError};
 use crate::heap::{HostFieldError, SetError, Table, TableId};
@@ -33,17 +34,10 @@ impl<H: Host> Vm<H> {
     /// [`SetGlobalError::UnknownGlobal`] when the story holds no global of that name, and [`SetGlobalError::Constant`] for a constant.
     pub fn set_global(&mut self, name: &str, value: &SurfaceValue) -> Result<(), SetGlobalError> {
         let story = &mut self.story;
-        let slot = story.heap.find(name.as_bytes());
-        let slot = slot.and_then(|name| story.globals.slot_of(name));
-        let slot = slot.filter(|slot| story.globals.get(*slot, &story.heap).is_some());
-        let slot = slot.ok_or(SetGlobalError::UnknownGlobal)?;
-        let is_constant = |constant| constant == name.as_bytes();
-        if story.program.constant_names().any(is_constant) {
-            return Err(SetGlobalError::Constant);
-        }
+        let slot = story.settable_global(name)?;
         let value = story.heap.copy_in(value);
         story.assign_global(slot, value);
-        story.untouched = false;
+        story.note_changed_by_caller();
         Ok(())
     }
 
@@ -129,7 +123,7 @@ impl<H: Host> Vm<H> {
             let heap = &mut story.heap;
             story.refs.set_entry_to(heap, table, key, value)?;
         }
-        story.untouched = false;
+        story.note_changed_by_caller();
         Ok(())
     }
 
@@ -145,6 +139,26 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
+    /// Notes that a caller wrote to the story as the script could have: it is no longer untouched, and no longer as the choice it took last left it. It is at the beat it was at.
+    pub(super) fn note_changed_by_caller(&mut self) {
+        self.untouched = false;
+        self.history.forget_choice(&mut self.snapshots);
+        self.let_go_of_freed();
+    }
+
+    /// The slot of the global `name`, where a caller can assign it.
+    pub(super) fn settable_global(&self, name: &str) -> Result<GlobalSlot, SetGlobalError> {
+        let slot = self.heap.find(name.as_bytes());
+        let slot = slot.and_then(|name| self.globals.slot_of(name));
+        let slot = slot.filter(|slot| self.globals.get(*slot, &self.heap).is_some());
+        let slot = slot.ok_or(SetGlobalError::UnknownGlobal)?;
+        let is_constant = |constant| constant == name.as_bytes();
+        if self.program.constant_names().any(is_constant) {
+            return Err(SetGlobalError::Constant);
+        }
+        Ok(slot)
+    }
+
     /// The table that the fields `within` lead to from the global `global`, each read as a table's own.
     fn table_at(&self, global: &str, within: &[&str]) -> Result<TableId, HostWriteError> {
         let slot = self.heap.find(global.as_bytes());

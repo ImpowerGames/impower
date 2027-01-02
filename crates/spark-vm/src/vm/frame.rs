@@ -6,6 +6,7 @@
 //!
 //! A local is the declaration of a name: the name, which of the name's declarations in its frame it is, and its value. The compiler numbers the declarations of one name that a frame can hold at once, and the name an instruction reads or writes by says which of them it may mean ([`Mark`]). A name is read by asking each scope of the frame, the innermost first, for the declarations it may mean, so a local declared in an inner scope hides one outside it. A local that a closure captured, or that names a variable passed by reference, holds a reference to the variable's cell in place of a value, and whoever reads or writes the local reads or writes the cell. A local that is the captured variable itself is told from one that names another's, because a thread that forks gives its copy variables of its own and shares every other.
 
+use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 use core::ops::Range;
 
@@ -262,20 +263,9 @@ impl Frames {
 
     /// The locals that the scope `scope` of the frame at `place` among them holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
     pub(crate) fn locals_in(&self, place: usize, scope: usize) -> &[LocalSlot] {
-        let range = self.range_in(place, scope);
-        self.locals.get(range).unwrap_or_default()
-    }
-
-    /// The places, among the call stack's locals, of those that [`Frames::locals_in`] gives.
-    pub(crate) fn range_in(&self, place: usize, scope: usize) -> Range<usize> {
-        let own = self.scopes_of(place);
-        let at = own.start.saturating_add(scope);
-        if at >= own.end {
-            return 0..0;
-        }
-        let start = self.scopes.get(at).copied().unwrap_or(self.locals.len());
-        let end = self.scopes.get(at.saturating_add(1)).copied();
-        start..end.unwrap_or(self.locals.len())
+        let at = self.scopes_of(place).nth(scope);
+        let places = at.map_or(0..0, |at| self.places_at(at));
+        self.locals.get(places).unwrap_or_default()
     }
 
     /// How many scopes the frame at `place` among them has open.
@@ -283,12 +273,63 @@ impl Frames {
         self.scopes_of(place).len()
     }
 
-    /// The places, among the call stack's scopes, of those of the frame at `place` among its frames.
+    /// The places in the list of scopes of those that the frame at `place` among them has, its own first.
     fn scopes_of(&self, place: usize) -> Range<usize> {
         let first = |place: usize| self.frames.get(place).map(|frame| frame.scopes);
-        let end = self.scopes.len();
-        let above = first(place.saturating_add(1)).unwrap_or(end);
-        first(place).unwrap_or(end)..above
+        let above = first(place.saturating_add(1)).unwrap_or(self.scopes.len());
+        first(place).map_or(0..0, |own| own..above)
+    }
+
+    /// The places, among the call stack's locals, of those that the scope at `at` in the list of scopes holds.
+    fn places_at(&self, at: usize) -> Range<usize> {
+        let end = self.scopes.get(at.saturating_add(1)).copied();
+        let end = end.unwrap_or(self.locals.len());
+        self.scopes.get(at).map_or(0..0, |start| *start..end)
+    }
+
+    /// The place, among the call stack's locals, of the local `name` of the frame at `frame` among them that hides every other of the name: the newest declaration in the innermost scope that holds one.
+    pub(crate) fn newest(&self, frame: usize, name: StringId) -> Option<usize> {
+        let mut scopes = self.scopes_of(frame).rev();
+        scopes.find_map(|scope| self.newest_of(self.places_at(scope), name))
+    }
+
+    /// The place, among the call stack's locals, of the newest declaration of the name of the local at `place` in the scope that holds it.
+    pub(crate) fn newest_beside(&self, place: usize) -> Option<usize> {
+        let name = self.at(place)?.name;
+        let scopes = self.scopes.partition_point(|start| *start <= place);
+        let places = self.places_at(scopes.checked_sub(1)?);
+        self.newest_of(places, name)
+    }
+
+    /// The place, among the call stack's locals, of the newest declaration of `name` among those at `places`.
+    fn newest_of(&self, places: Range<usize>, name: StringId) -> Option<usize> {
+        let named = places.filter_map(|place| Some((self.at(place)?, place)));
+        let named = named.filter(|(local, _)| local.name == name);
+        let newest = named.max_by_key(|(local, _)| local.number);
+        newest.map(|(_, place)| place)
+    }
+
+    /// The place, among the call stack's locals, of the newest declaration of each name that the frame at `frame` among them holds, in the innermost scope that holds one. The innermost scope's come first, and each scope's in the order in which the names were first declared in it.
+    pub(crate) fn unhidden(&self, frame: usize) -> Vec<usize> {
+        let mut unhidden: Vec<(u32, usize)> = Vec::new();
+        let mut listed: BTreeMap<StringId, usize> = BTreeMap::new();
+        for scope in self.scopes_of(frame).rev() {
+            let outer = unhidden.len();
+            for place in self.places_at(scope) {
+                let Some(local) = self.at(place) else {
+                    continue;
+                };
+                let at = *listed.entry(local.name).or_insert(unhidden.len());
+                match unhidden.get_mut(at) {
+                    Some(held) if at >= outer && held.0 < local.number => {
+                        *held = (local.number, place);
+                    }
+                    Some(_) => {}
+                    None => unhidden.push((local.number, place)),
+                }
+            }
+        }
+        unhidden.into_iter().map(|(_, place)| place).collect()
     }
 
     /// Takes the call stack apart into its frames, the oldest first.
@@ -501,10 +542,7 @@ impl Frames {
     /// The places, among the call stack's locals, of those that the scope `scope` of the newest frame holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
     pub(crate) fn places_in(&self, scope: usize) -> Range<usize> {
         let own = self.top().map_or(0, |frame| frame.scopes);
-        let at = own.saturating_add(scope);
-        let end = self.scopes.get(at.saturating_add(1)).copied();
-        let start = self.scopes.get(at).copied();
-        start.map_or(0..0, |start| start..end.unwrap_or(self.locals.len()))
+        self.places_at(own.saturating_add(scope))
     }
 
     /// The place, among the call stack's locals, of the local of the newest frame that the name `name` means where its mark is `mark`. Each scope of the frame is asked in turn, the innermost first, for the declarations the mark lists, in the mark's order, and the first one a scope holds answers. `None` where the frame holds none of them.

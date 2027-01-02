@@ -264,6 +264,14 @@ impl Program {
         Some(wrapped.unwrap_or(label))
     }
 
+    /// Whether the compiler named a symbol, or one that it stands inside, because the script gave it no name: a part of its label is one the compiler made up. An author writes no reference to such a symbol.
+    #[must_use]
+    pub fn is_unnamed(&self, symbol: SymbolId) -> bool {
+        let label = self.recorded_label(symbol).unwrap_or_default();
+        let mut parts = label.split(|byte| *byte == b'.');
+        parts.any(|part| part == ANONYMOUS || is_generated(part))
+    }
+
     /// The last part of a symbol's label, which is the name a script wrote for what the symbol is. `None` when the program holds no such symbol, and for one that the script gave no name.
     #[must_use]
     pub fn written_name(&self, symbol: SymbolId) -> Option<&[u8]> {

@@ -57,36 +57,29 @@ fn readable<'scope>(scope: &'scope [LocalSlot], heap: &Heap) -> Vec<(usize, &'sc
     newest
 }
 
-/// The local that the name `name` reads in the frame numbered `frame` of `frames`: that of the innermost scope which has one.
-pub(super) fn local_named(
-    frames: &Frames,
-    heap: &Heap,
-    frame: usize,
-    name: &str,
-) -> Option<LocalPlace> {
-    let name = heap.find(name.as_bytes())?;
-    (0..frames.scopes_in(frame)).rev().find_map(|scope| {
-        let locals = readable(frames.locals_in(frame, scope), heap);
-        let held = locals.into_iter().find(|(_, held)| held.name == name);
-        held.map(|(local, _)| LocalPlace {
-            frame,
-            scope,
-            local,
-        })
-    })
+/// The place, among the locals of `frames`, of the one that a script reads by the name `name` in the frame numbered `frame`, which is none that the compiler made.
+pub(super) fn local_named(frames: &Frames, heap: &Heap, frame: usize, name: &str) -> Option<usize> {
+    let name = heap.find(name.as_bytes()).filter(|_| !name.contains('$'))?;
+    frames.newest(frame, name)
 }
 
-/// Gives the local at `place` of `frames` the value `value`, which a variable that the local refers to takes in its place.
-pub(super) fn write_local(frames: &mut Frames, heap: &mut Heap, place: LocalPlace, value: Value) {
-    let range = frames.range_in(place.frame, place.scope);
-    let at = range.start.saturating_add(place.local);
+/// Gives the local at `at` among those of `frames` the value `value`, which a variable that the local refers to takes in its place. Gives the cell of that variable where the local refers to one.
+pub(super) fn write_local(
+    frames: &mut Frames,
+    heap: &mut Heap,
+    at: usize,
+    value: Value,
+) -> Option<CellId> {
     match frames.at(at).map(|local| local.value) {
         Some(Value::VarPtr(cell)) => {
-            heap.set_cell(referred(heap, cell), value);
+            let cell = referred(heap, cell);
+            heap.set_cell(cell, value);
+            return Some(cell);
         }
         Some(_) => frames.set_at(at, value),
         None => {}
     }
+    None
 }
 
 /// The scope that each captured variable of `frames` is declared in and read by its name from, by the cell it lives in.

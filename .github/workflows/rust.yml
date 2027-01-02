@@ -129,7 +129,7 @@ jobs:
           tar --extract --gzip --file "$RUNNER_TEMP/wasm-bindgen.tar.gz" --directory "$RUNNER_TEMP/wasm-bindgen" --strip-components=1
       - name: Write the wasm layer's JavaScript
         run: $RUNNER_TEMP/wasm-bindgen/wasm-bindgen --target web --out-dir "$RUNNER_TEMP/spark-vm-wasm" target/wasm32-unknown-unknown/debug/spark_vm_wasm.wasm
-      - name: Play the listed cases through wasm, and their saves across the two VMs
+      - name: Play the listed cases through wasm, and their saves and a debugger across the two VMs
         working-directory: packages/sparkdown
         env:
           NODE_OPTIONS: --max-old-space-size=1024
@@ -138,7 +138,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/vitest-logs/packages/sparkdown"
-          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/rust-vm/wasmCase.test.ts test/rust-vm/savesAcross.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages/sparkdown/vitest.log"
+          npx vitest run --minWorkers=1 --maxWorkers=2 --reporter=default test/rust-vm/wasmCase.test.ts test/rust-vm/savesAcross.test.ts test/rust-vm/debugAcross.test.ts 2>&1 | tee "$RUNNER_TEMP/vitest-logs/packages/sparkdown/vitest.log"
       - name: Require summary lines
         env:
           PACKAGES: packages/sparkdown

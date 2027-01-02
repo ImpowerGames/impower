@@ -15,7 +15,7 @@ use crate::native::Builtin;
 use crate::save::Save;
 use crate::snapshot::SnapshotKind;
 use crate::value::SurfaceValue;
-use crate::vm::{StartTarget, Status, Vm, VmOptions};
+use crate::vm::{RunOptions, StartTarget, Status, Vm, VmOptions};
 
 /// A story that declares `rolled` as what `rolls` computes, and whose scene `start` shows two lines and then draws a number into `drawn`.
 fn story(rolls: Code) -> Packed {
@@ -189,6 +189,28 @@ fn a_change_is_a_write_of_the_story_s_and_one_that_is_skipped_is_none() {
 }
 
 #[test]
+fn a_change_of_a_local_that_a_global_is_bound_to_changes_the_global() {
+    let mut vm = vm(&Packed::of_scene(&[
+        Code::Int(1),
+        Code::local("x"),
+        Code::var_ptr("x"),
+        Code::global("bound"),
+        Code::text("Line."),
+        Code::Newline,
+        Code::Done,
+    ]));
+    vm.run(&RunOptions::default());
+    vm.track_changes(Tracking::On);
+
+    let change = value("local:0:x", Literal::Number(5.0));
+    assert_eq!(vm.apply_save_values(&[change]), []);
+
+    assert_eq!(vm.global("bound"), Ok(number(5.0)));
+    let changed: Vec<_> = vm.take_changes().globals.into_iter().collect();
+    assert_eq!(changed, [b"bound".to_vec().into_boxed_slice()]);
+}
+
+#[test]
 fn a_table_that_the_library_or_the_globals_are_read_through_has_no_literal_form_and_takes_no_field()
 {
     let mut library = library();
@@ -226,7 +248,7 @@ fn a_table_that_the_library_or_the_globals_are_read_through_has_no_literal_form_
 fn a_save_whose_values_say_what_none_says_is_refused_and_leaves_the_story_as_it_stood() {
     let mut vm = vm(&story(Code::Int(1)));
     run(&mut vm);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     run(&mut vm);
     let (standing, values, history) = (vm.standing(), vm.save_values(), vm.history());
 
@@ -269,7 +291,7 @@ fn the_values_of_a_loaded_save_stay_through_a_collection_and_go_when_the_story_i
     packed.scene(&[holds, Statement::new(&[Code::text("two"), Code::Newline])]);
     let mut played = vm(&packed);
     run(&mut played);
-    let save = Save::parse(&played.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&played.to_save("").unwrap().text).unwrap();
     let (mut vm, _) = played.sibling(Silent::default(), VmOptions::default());
     vm.load_save_values(&save).unwrap();
 

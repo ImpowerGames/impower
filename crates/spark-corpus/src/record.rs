@@ -420,13 +420,23 @@ pub(crate) fn reference(reference: &ValueRef, names: &mut RefNamer<'_>) -> Value
     }
 }
 
-fn position(address: Address, positions: &Positions) -> Result<Value, Unplaced> {
+/// The position of the instruction at `address`.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn position(address: Address, positions: &Positions) -> Result<Value, Unplaced> {
     positions
         .of(address)
         .map(Value::from)
         .ok_or(Unplaced(address))
 }
 
+/// The position of the instruction at `address`, or nothing where there is no address.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
 pub(crate) fn optional_position(
     address: Option<Address>,
     positions: &Positions,
@@ -487,6 +497,7 @@ fn stop(stop: &Stop, positions: &Positions) -> Result<Value, Unplaced> {
         }),
         Stop::StepLimit => json!({ "kind": "stepLimit" }),
         Stop::DepthLimit => json!({ "kind": "depthLimit" }),
+        Stop::Breakpoint => json!({ "kind": "breakpoint" }),
         Stop::Decision {
             site,
             value,

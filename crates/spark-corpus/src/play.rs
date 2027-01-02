@@ -12,11 +12,12 @@ use spark_vm::refs::EntryKey;
 use spark_vm::{
     Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, Save,
     SaveHistory, SnapshotId, SnapshotKind, StartPreset, StartTarget, SurfaceValue, TunnelAtBase,
-    VariableScope, Verdict, Vm, VmOptions,
+    Verdict, Vm, VmOptions, WatchCheck,
 };
 
 use crate::case::{Case, CaseUpdate, Positions};
 use crate::compare::{Difference, first_difference};
+use crate::debug;
 use crate::host::CorpusHost;
 use crate::names::Names;
 use crate::record::{self, Unplaced};
@@ -221,12 +222,14 @@ fn perform(
             Ok(record::program_set(&set, positions)?)
         }
         ("standing", 0, Some(vm)) => Ok(record::stood(&vm.standing(), positions)?),
-        ("run", _, Some(vm)) => match run_options(step) {
-            Some(options) => {
+        ("run", _, Some(vm)) => match run_options(step).zip(debug::breakpoints(step, positions)) {
+            Some((mut options, breakpoints)) => {
+                options.breakpoints = &breakpoints;
                 vm.host_mut().take_logged();
                 let ran = vm.run(&options);
                 names.decisions.note_run(&ran, positions);
                 let record = record::ran(&ran, &options, positions)?;
+                let record = debug::observed(record, &ran, step, positions)?;
                 Ok(record::printing(
                     record,
                     &vm.host_mut().take_logged(),
@@ -234,7 +237,7 @@ fn perform(
                 )?)
             }
             None => unsupported(
-                "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase, recordBeatAddresses, history, stopAtBeats, decisions and within",
+                "run with an option this runner does not know, or a breakpoint that is no position of the program",
             ),
         },
         ("call", 2, Some(vm)) => match call(positions, vm, step) {
@@ -266,14 +269,11 @@ fn perform(
             Some(seed) => Ok(record::reset(&vm.reset(Some(seed)), positions)?),
             None => unsupported("a reset with a seed that is no whole number of 64 bits"),
         },
-        ("variables", 2, Some(vm)) => match variables(vm, names, step) {
-            Some(record) => Ok(record),
-            None => unsupported("the variables of a scope this runner does not read"),
-        },
         (op, _, Some(vm)) => {
             let record = perform_search(positions, vm, names, op, step);
             let record = record.or_else(|| perform_on_snapshots(positions, vm, names, op, step));
             let record = record.or_else(|| track::perform(positions, vm, names, op, step));
+            let record = record.or_else(|| debug::perform(positions, vm, names, op, step));
             let record = record.or_else(|| perform_on_saves(positions, vm, names, op, step));
             match record.or_else(|| save_values::perform(positions, vm, names, op, step)) {
                 Some(record) => Ok(record?),
@@ -371,21 +371,6 @@ fn written(vm: &mut Vm<CorpusHost>, names: &Names) -> Option<Value> {
     Some(Value::Object(record))
 }
 
-/// Performs a `variables` step and writes its record, or gives `None` where the step names another scope than the globals.
-fn variables(vm: &mut Vm<CorpusHost>, names: &mut Names, step: &Value) -> Option<Value> {
-    let kind = step.pointer("/scope/kind").and_then(Value::as_str);
-    kind.filter(|kind| *kind == "globals")?;
-    let mut namer = names.refs.namer(step.get("as")?.as_str()?);
-    let variables = vm.variables(VariableScope::Globals);
-    let variables = variables.iter().map(|variable| {
-        json!({
-            "name": String::from_utf8_lossy(&variable.name),
-            "value": record::reference(&variable.value, &mut namer),
-        })
-    });
-    Some(json!({ "op": "variables", "variables": variables.collect::<Vec<_>>() }))
-}
-
 /// Performs a step that names the operation `op` on snapshots or on the beat history and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
 fn perform_on_snapshots(
     positions: &Positions,
@@ -477,8 +462,9 @@ fn perform_on_saves(
         "toSave" => {
             let name = text("as")?;
             let saved = vm.to_save(text("gameVersion")?);
-            record::saved(saved.map(|save| {
-                names.saves.insert(name.to_owned(), save);
+            record::saved(saved.map(|saved| {
+                names.saves.insert(name.to_owned(), saved.text);
+                names.watched.insert(name.to_owned(), saved.watched);
             }))
         }
         "toSaveAt" => {
@@ -504,7 +490,13 @@ fn perform_on_saves(
             let save = names.saves.get(name)?;
             match Save::parse(save) {
                 Ok(save) => {
-                    let loaded = vm.load_save(&save);
+                    let watched = match step.get("watched") {
+                        Some(handed) => {
+                            handed.as_bool()?.then(|| names.watched.get(name)).flatten()
+                        }
+                        None => None,
+                    };
+                    let loaded = vm.load_save(&save, watched.map_or(&[], Vec::as_slice));
                     let taken = loaded.iter().filter_map(|loaded| loaded.chose.as_ref());
                     for taken in taken {
                         names.decisions.note_menu(&taken.menu, positions);
@@ -563,7 +555,7 @@ fn vm_options(step: &Value) -> Option<VmOptions> {
     Some(options)
 }
 
-/// The options a `run` step sets, or `None` when it sets one this runner does not perform.
+/// The options a `run` step sets beside its breakpoints, or `None` when it sets one this runner does not perform.
 fn run_options(step: &Value) -> Option<RunOptions<'_>> {
     let mut options = RunOptions::default();
     for (name, value) in options_of(step, &[])? {
@@ -580,6 +572,15 @@ fn run_options(step: &Value) -> Option<RunOptions<'_>> {
                 }
             }
             "recordBeatAddresses" => options.record_beat_addresses = value.as_bool()?,
+            "recordExecuted" => options.record_executed = value.as_bool()?,
+            "breakpoints" => {}
+            "watches" => {
+                options.watches = match value.as_str()? {
+                    "ignore" => WatchCheck::Ignore,
+                    "check" => WatchCheck::Check,
+                    _ => return None,
+                }
+            }
             "stopAtBeats" => {
                 options.beats = if value.as_bool()? {
                     Beats::Stop

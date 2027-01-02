@@ -7,7 +7,7 @@ use alloc::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::refs::{FunctionId, TableRefId};
-use spark_vm::{Menu, RunResult, SnapshotId, Stop};
+use spark_vm::{Menu, RunResult, SnapshotId, Stop, WatchedCapture};
 
 use crate::case::Positions;
 use crate::track::ChangedSets;
@@ -27,16 +27,26 @@ pub(crate) struct Names {
     pub(crate) decisions: DecisionPlaces,
     /// The texts of the saves that the case holds and of those that the VM wrote.
     pub(crate) saves: BTreeMap<String, String>,
+    /// What the steps that wrote those saves said of the watches.
+    pub(crate) watched: BTreeMap<String, Vec<WatchedCapture>>,
+    /// The number of each thread that the latest `threads` step listed.
+    pub(crate) threads: Vec<u32>,
     /// The `form:` keys that the VM gave, by the names of the steps that asked for them.
     pub(crate) forms: BTreeMap<String, String>,
 }
 
 impl Names {
-    /// Forgets what names an id, for a VM that gives its own. A save and a `form:` key are text, which any VM reads.
+    /// Forgets what names an id, for a VM that gives its own. A save and a `form:` key are text, which any VM reads, and what was said of the watches goes with the save.
     pub(crate) fn begin_vm(&mut self) {
-        let Self { saves, forms, .. } = core::mem::take(self);
+        let Self {
+            saves,
+            watched,
+            forms,
+            ..
+        } = core::mem::take(self);
         *self = Self {
             saves,
+            watched,
             forms,
             ..Self::default()
         };
@@ -83,6 +93,7 @@ impl DecisionPlaces {
             | Stop::Ended { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
+            | Stop::Breakpoint
             | Stop::Left { .. } => {}
         }
         for condition in &run.conditions {

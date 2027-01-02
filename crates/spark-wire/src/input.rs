@@ -5,7 +5,11 @@
 //! | Input | Fields |
 //! | --- | --- |
 //! | VM options | process escapes as a flag, collapse whitespace as a flag, rewind beats and save history as optional `u32`s |
-//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end), history (0 recorded, 1 skipped), beats (0 stopped at, 1 passed), decisions (0 taken, 1 paused at), and the name of the scene to stay within as optional bytes, which are UTF-8 |
+//! | run options | steps and callback steps as optional `u64`s, call depth as an optional `u32`, record beat addresses as a flag, tunnel at base (0 an error, 1 the end), history (0 recorded, 1 skipped), beats (0 stopped at, 1 passed), decisions (0 taken, 1 paused at), the name of the scene to stay within as optional bytes, which are UTF-8, record executed as a flag, the breakpoints as a list of addresses, and watches (0 ignored, 1 checked) |
+//! | watches | a list, each its scope as optional bytes and its name as bytes, which are UTF-8 |
+//! | watched captures | a list, each the watch's place as a `u32`, then the number that the save gave the variable and the variable's lineage as `u64`s |
+//! | variables' scope | kind 0 for the globals, with nothing after; or kind 1 for a frame, then its thread's number and its place as `u32`s |
+//! | variable's value | the variables' scope, the variable's name as bytes, which are UTF-8, and the value as a literal |
 //! | verdicts | a list, each kind 0 for one on a condition, then its site as an address and its value as a flag; or kind 1 for one on a menu, then its site as an optional address and the address of the choice |
 //! | start target | kind 0 for the beginning, with nothing after; kind 1 for a flow, then its name as bytes, which are UTF-8, and its arguments as a list of literals; or kind 2 for an address, then the address and its arguments as an optional list of literals |
 //! | start preset | the seed as an `i64`, save values, the last draw as an optional `u32`, the turn as an optional `i64`, and a list of the counts with a turn of their own, each its key as bytes and the index of the turn as an `i64` |
@@ -17,7 +21,7 @@
 //! | entry | the key, which is a value that is a number or a string, and the value as a literal |
 //! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //!
-//! A snapshot's id and a table's are each given as a number by itself, which [`snapshot`] and [`table`] read, and how much of the beat history a save of a snapshot holds as a byte by itself, which [`save_history`] reads. The number of an id that no VM gives, as 0, names nothing, so it is read as an id that is stale. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values and no verdicts, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
+//! The id of a snapshot, of a table and of a function is each given as a number by itself, which [`snapshot`], [`table`] and [`function`] read, and how much of the beat history a save of a snapshot holds as a byte by itself, which [`save_history`] reads. The number of an id that no VM gives, as 0, names nothing, so it is read as an id that is stale. Options of no bytes are the defaults, a `u32` of a VM's options that is not given is the default, no bytes are no values, no verdicts and no watches, a scope of no bytes is that of the globals, and a target of no bytes is the beginning. The bytes come from outside the VM, so a buffer that is not in this form is refused with [`InputError`] and never read in part.
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -29,7 +33,7 @@ use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
 use spark_vm::{
     Beats, Decisions, Deps, History, Literal, LiteralEntry, LiteralTable, RunOptions, SaveHistory,
     SaveValue, SnapshotId, StartPreset, StartTarget, StoryPart, SurfaceValue, TunnelAtBase,
-    Verdict, VmOptions,
+    VariableScope, Verdict, VmOptions, Watch, WatchCheck, WatchedCapture,
 };
 
 /// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
@@ -52,6 +56,7 @@ impl core::error::Error for InputError {}
 pub struct RunInput {
     options: RunOptions<'static>,
     within: Option<String>,
+    breakpoints: Vec<Address>,
 }
 
 impl RunInput {
@@ -60,6 +65,7 @@ impl RunInput {
     pub fn options(&self) -> RunOptions<'_> {
         let mut options: RunOptions<'_> = self.options;
         options.within = self.within.as_deref();
+        options.breakpoints = &self.breakpoints;
         options
     }
 }
@@ -140,6 +146,7 @@ pub fn vm_options(bytes: &[u8]) -> Result<VmOptions, InputError> {
 pub fn run_options(bytes: &[u8]) -> Result<RunInput, InputError> {
     let mut options = RunOptions::default();
     let mut within = None;
+    let mut breakpoints = Vec::new();
     read(bytes, |reader| {
         options.steps = reader.option(Reader::u64)?;
         options.callback_steps = reader.option(Reader::u64)?;
@@ -166,9 +173,88 @@ pub fn run_options(bytes: &[u8]) -> Result<RunInput, InputError> {
             Decisions::Take
         };
         within = reader.option(Reader::text)?;
+        options.record_executed = reader.flag()?;
+        breakpoints = reader.list(Reader::address)?;
+        options.watches = if reader.flag()? {
+            WatchCheck::Check
+        } else {
+            WatchCheck::Ignore
+        };
         Some(())
     })?;
-    Ok(RunInput { options, within })
+    Ok(RunInput {
+        options,
+        within,
+        breakpoints,
+    })
+}
+
+/// The watches that `bytes` write, as [`Vm::set_watches`](spark_vm::Vm::set_watches) takes them.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, and when a name is not UTF-8.
+pub fn watches(bytes: &[u8]) -> Result<Vec<Watch>, InputError> {
+    let mut watches = Vec::new();
+    read(bytes, |reader| {
+        watches = reader.list(|reader| {
+            Some(Watch {
+                scope: reader.option(Reader::text)?,
+                name: reader.text()?,
+            })
+        })?;
+        Some(())
+    })?;
+    Ok(watches)
+}
+
+/// What `bytes` write of the watches that go with a save, as [`Vm::load_save`](spark_vm::Vm::load_save) takes it.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form.
+pub fn watched_captures(bytes: &[u8]) -> Result<Vec<WatchedCapture>, InputError> {
+    let mut captures = Vec::new();
+    read(bytes, |reader| {
+        captures = reader.list(|reader| {
+            Some(WatchedCapture {
+                watch: reader.u32()? as usize,
+                saved_as: reader.u64()?,
+                lineage: reader.u64()?,
+            })
+        })?;
+        Some(())
+    })?;
+    Ok(captures)
+}
+
+/// The scope that `bytes` write, whose variables are asked for.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form.
+pub fn variable_scope(bytes: &[u8]) -> Result<VariableScope, InputError> {
+    let mut scope = VariableScope::Globals;
+    read(bytes, |reader| {
+        scope = reader.scope()?;
+        Some(())
+    })?;
+    Ok(scope)
+}
+
+/// The scope, the name and the value that `bytes` write, for a variable that is assigned.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, when the name is not UTF-8, and when the value nests more than 128 tables inside each other.
+pub fn variable(bytes: &[u8]) -> Result<(VariableScope, String, Literal), InputError> {
+    let mut variable = None;
+    read(bytes, |reader| {
+        let scope = reader.scope()?;
+        variable = Some((scope, reader.text()?, reader.literal(MOST_NESTED)?));
+        Some(())
+    })?;
+    variable.ok_or(InputError)
 }
 
 /// The verdicts that `bytes` write, as a story is given them to decide by.
@@ -244,6 +330,14 @@ pub fn table(number: f64) -> Option<TableRefId> {
     let bits = number as u64;
     let is_whole = bits as f64 == number;
     TableRefId::from_bits(bits).filter(|_| is_whole)
+}
+
+/// The function whose id crossed the boundary as `number`, or `None` for a number that is no id.
+#[must_use]
+pub fn function(number: f64) -> Option<FunctionId> {
+    let bits = number as u64;
+    let is_whole = bits as f64 == number;
+    FunctionId::from_bits(bits).filter(|_| is_whole)
 }
 
 /// The arguments that `bytes` write, as a tracked call takes them.
@@ -428,10 +522,6 @@ impl Reader<'_> {
         Address::from_number(self.i64()?)
     }
 
-    fn text(&mut self) -> Option<String> {
-        String::from_utf8(self.bytes()?.into()).ok()
-    }
-
     fn save_value(&mut self) -> Option<SaveValue> {
         Some(SaveValue {
             key: self.text()?,
@@ -444,6 +534,21 @@ impl Reader<'_> {
         let (taken, left) = self.bytes.split_at_checked(length as usize)?;
         self.bytes = left;
         Some(taken.into())
+    }
+
+    fn text(&mut self) -> Option<String> {
+        String::from_utf8(self.bytes()?.into()).ok()
+    }
+
+    fn scope(&mut self) -> Option<VariableScope> {
+        Some(match self.u8()? {
+            0 => VariableScope::Globals,
+            1 => VariableScope::Frame {
+                thread: self.u32()?,
+                frame: self.u32()? as usize,
+            },
+            _ => return None,
+        })
     }
 
     fn option<T>(&mut self, some: impl FnOnce(&mut Self) -> Option<T>) -> Option<Option<T>> {
@@ -540,12 +645,14 @@ mod tests {
     use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
     use spark_vm::{
         Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, RunOptions, SaveValue,
-        StartPreset, StoryPart, SurfaceValue, TunnelAtBase, Verdict, VmOptions,
+        StartPreset, StoryPart, SurfaceValue, TunnelAtBase, VariableScope, Verdict, VmOptions,
+        Watch, WatchCheck, WatchedCapture,
     };
 
     use super::{
         InputError, MOST_NESTED, NEVER_GIVEN, RunInput, StartInput, arguments, changes, entry,
-        run_options, save_values, start_preset, start_target, table, values, verdicts, vm_options,
+        function, run_options, save_values, start_preset, start_target, table, values, variable,
+        variable_scope, verdicts, vm_options, watched_captures, watches,
     };
 
     #[test]
@@ -566,13 +673,71 @@ mod tests {
             &[1, 2, 0, 0, 0],
             &[1, 1, 1, 1, 1],
             &[1, 2, 0, 0, 0, b'h', b'i'],
+            &[1, 1, 0, 0, 0, 12, 0, 0x20, 0, 0, 0, 0, 0, 1],
         ]
         .concat();
+        every.record_executed = true;
+        let breakpoints = [Address::new(ChunkId::new(1), 12)];
+        every.breakpoints = &breakpoints;
+        every.watches = WatchCheck::Check;
 
         assert_eq!(run_options(&bytes).unwrap().options(), every);
-        assert_eq!(run_options(&[0; 9]), Ok(RunInput::default()));
+        assert_eq!(run_options(&[0; 15]), Ok(RunInput::default()));
         assert_eq!(run_options(&[]), Ok(RunInput::default()));
         assert_eq!(RunInput::default().options(), RunOptions::default());
+    }
+
+    #[test]
+    fn a_watch_is_its_scope_and_its_name_and_a_watched_capture_three_numbers() {
+        let watch = |scope: Option<&str>, name: &str| Watch {
+            scope: scope.map(Into::into),
+            name: name.into(),
+        };
+        let bytes = [
+            &[2, 0, 0, 0, 0, 1, 0, 0, 0, b'g'][..],
+            &[1, 1, 0, 0, 0, b'f', 1, 0, 0, 0, b'n'],
+        ]
+        .concat();
+        assert_eq!(
+            watches(&bytes),
+            Ok(vec![watch(None, "g"), watch(Some("f"), "n")])
+        );
+        assert_eq!(watches(&[]), Ok(vec![]));
+        assert_eq!(watches(&[1, 0, 0, 0, 0, 1, 0, 0, 0, 0xff]), Err(InputError));
+
+        let bytes = [
+            &[1, 0, 0, 0, 2, 0, 0, 0][..],
+            &[3, 0, 0, 0, 0, 0, 0, 0],
+            &[4, 0, 0, 0, 0, 0, 0, 0],
+        ]
+        .concat();
+        let captured = WatchedCapture {
+            watch: 2,
+            saved_as: 3,
+            lineage: 4,
+        };
+        assert_eq!(watched_captures(&bytes), Ok(vec![captured]));
+        assert_eq!(watched_captures(&bytes[..23]), Err(InputError));
+    }
+
+    #[test]
+    fn a_variable_is_its_scope_its_name_and_its_value() {
+        let frame = VariableScope::Frame {
+            thread: 1,
+            frame: 2,
+        };
+        let in_frame = [1, 1, 0, 0, 0, 2, 0, 0, 0];
+        assert_eq!(variable_scope(&[0]), Ok(VariableScope::Globals));
+        assert_eq!(variable_scope(&[]), Ok(VariableScope::Globals));
+        assert_eq!(variable_scope(&in_frame), Ok(frame));
+        assert_eq!(variable_scope(&[2]), Err(InputError));
+
+        let bytes = [&in_frame[..], &[1, 0, 0, 0, b'n', 2]].concat();
+        let assigned = (frame, "n".into(), Literal::Bool(true));
+        assert_eq!(variable(&bytes), Ok(assigned));
+        assert_eq!(variable(&[]), Err(InputError));
+        assert_eq!(function(9.0), FunctionId::from_bits(9));
+        assert_eq!(function(f64::NAN), None);
     }
 
     #[test]

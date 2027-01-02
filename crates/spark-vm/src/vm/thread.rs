@@ -35,6 +35,8 @@ pub(crate) struct Link {
 /// A thread that waits for the one forked from it to end.
 #[derive(Clone, Debug)]
 pub(crate) struct Waiting {
+    /// The number a caller names the thread by.
+    pub(crate) number: u32,
     /// The thread's call stack.
     pub(crate) frames: Frames,
     /// Where the thread goes on.
@@ -43,10 +45,14 @@ pub(crate) struct Waiting {
     pub(crate) links: Vec<Link>,
 }
 
-/// The threads of a story that wait, each for the one after it, and the last for the one that runs.
+/// The threads of a story that wait, each for the one after it, and the last for the one that runs. A caller outside the VM names a thread by its number, which tells it from every other there has been since the story was placed: 0 is the thread the story begins with, and each thread that is forked, and each that a choice goes on in, takes the next.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Threads {
     waiting: Vec<Waiting>,
+    /// The number of the thread that runs.
+    running: u32,
+    /// The highest number that a thread was given.
+    numbered: u32,
     /// How many frames the call stacks of the threads that wait hold together.
     frames: usize,
     /// How many scopes they hold together.
@@ -54,11 +60,15 @@ pub(crate) struct Threads {
 }
 
 impl Threads {
-    /// The threads `waiting`, each of which waits for the one after it, and the last for the one that runs. `None` where their call stacks hold more together than the threads that wait can.
+    /// The threads `waiting`, each of which waits for the one after it, and the last for the one that runs, numbered in that order. `None` where their call stacks hold more together than the threads that wait can.
     pub(crate) fn of(waiting: Vec<Waiting>) -> Option<Self> {
         let mut threads = Self::default();
         for thread in waiting {
-            threads.push(thread);
+            threads.push(Waiting {
+                number: threads.running,
+                ..thread
+            });
+            threads.begin_next();
         }
         (threads.frames <= MOST_FRAMES && threads.scopes <= MOST_SCOPES).then_some(threads)
     }
@@ -66,6 +76,29 @@ impl Threads {
     /// Each thread that waits, the oldest first.
     pub(crate) fn each(&self) -> &[Waiting] {
         &self.waiting
+    }
+
+    /// The number of the thread that runs.
+    pub(crate) const fn running(&self) -> u32 {
+        self.running
+    }
+
+    /// Gives the thread that runs the next number, as another thread than the one that ran.
+    pub(crate) const fn begin_next(&mut self) {
+        self.numbered = self.numbered.saturating_add(1);
+        self.running = self.numbered;
+    }
+
+    /// Begins the numbers anew, for a story that is placed somewhere with no thread that waits.
+    pub(crate) const fn begin_first(&mut self) {
+        self.running = 0;
+        self.numbered = 0;
+    }
+
+    /// The call stack and the captured variables of the thread numbered `number` among those that wait, to change, or `None` where none that waits has the number.
+    pub(crate) fn numbered_mut(&mut self, number: u32) -> Option<&mut Waiting> {
+        let mut waiting = self.waiting.iter_mut();
+        waiting.find(|thread| thread.number == number)
     }
 
     /// How many threads wait.
@@ -137,6 +170,7 @@ impl Threads {
         let thread = self.waiting.pop()?;
         self.frames = self.frames.saturating_sub(thread.frames.depth());
         self.scopes = self.scopes.saturating_sub(thread.frames.scopes());
+        self.running = thread.number;
         Some(thread)
     }
 
@@ -155,7 +189,11 @@ impl Threads {
         self,
         mut moved: impl FnMut(Frames, &dyn Fn(CellId) -> Option<Value>) -> Option<(Frames, Position)>,
     ) -> Self {
-        let mut threads = Self::default();
+        let mut threads = Self {
+            running: self.running,
+            numbered: self.numbered,
+            ..Self::default()
+        };
         for thread in self.waiting {
             let links = thread.links;
             let kept = |cell: CellId| {
@@ -167,6 +205,7 @@ impl Threads {
                 break;
             };
             threads.push(Waiting {
+                number: thread.number,
                 frames,
                 resume,
                 links,
@@ -266,10 +305,12 @@ impl Story {
             });
         }
         self.threads.push(Waiting {
+            number: self.threads.running,
             frames,
             resume: at.at(to),
             links,
         });
+        self.threads.begin_next();
         Ok(())
     }
 

@@ -61,6 +61,16 @@ pub(crate) struct ToWrite<'story> {
     pub(crate) lost: &'story Lost,
     /// The game's own version.
     pub(crate) game_version: &'story str,
+    /// The cells of the captured variables whose numbers are asked for.
+    pub(crate) asked: Vec<CellId>,
+}
+
+/// A save that was written.
+pub(crate) struct Written {
+    /// Its text.
+    pub(crate) text: String,
+    /// The number the text gives each captured variable that was asked for, in their order, or `None` for one that it does not hold.
+    pub(crate) numbers: Vec<Option<u64>>,
 }
 
 /// Writes the save that `story` says.
@@ -68,7 +78,7 @@ pub(crate) struct ToWrite<'story> {
 /// # Errors
 ///
 /// [`NoMemory`] where there is none for the text.
-pub(crate) fn write_save(story: &ToWrite<'_>) -> Result<String, NoMemory> {
+pub(crate) fn write_save(story: &ToWrite<'_>) -> Result<Written, NoMemory> {
     let mut writer = SaveWriter {
         story,
         json: Writer::default(),
@@ -84,7 +94,12 @@ pub(crate) fn write_save(story: &ToWrite<'_>) -> Result<String, NoMemory> {
         aside: 0,
     };
     writer.save()?;
-    writer.json.finish()
+    let numbers = story.asked.iter().map(|cell| writer.number_of(*cell));
+    let numbers = numbers.collect();
+    Ok(Written {
+        text: writer.json.finish()?,
+        numbers,
+    })
 }
 
 /// An object that a save gives a number.
@@ -255,6 +270,14 @@ fn counted_in(program: &Program) -> BTreeMap<u32, SymbolId> {
 }
 
 impl<'story> SaveWriter<'story> {
+    /// The number that the save gives the captured variable in `cell`, as it is at the newest beat, or `None` for a global's and for one that the save does not hold.
+    fn number_of(&self, cell: CellId) -> Option<u64> {
+        match self.variable(self.story.moments.last()?, cell) {
+            Variable::Global(_) => None,
+            Variable::Cell(cell) => self.cells.get(&cell).map(|known| known.id),
+        }
+    }
+
     fn save(&mut self) -> Result<(), NoMemory> {
         let story = self.story;
         self.json.open_map()?;

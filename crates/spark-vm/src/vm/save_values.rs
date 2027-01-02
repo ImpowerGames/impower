@@ -219,8 +219,8 @@ impl<H: Host> Vm<H> {
             }
         }
         if skipped.len() < changes.len() {
-            story.untouched = false;
-            story.edited();
+            story.move_on();
+            story.note_changed_by_caller();
         }
         story.collect_when_wanted();
         skipped
@@ -417,7 +417,9 @@ impl Story {
         let value = self.value_of_literal(value);
         let frames = self.loaded.as_mut().map(|loaded| &mut loaded.frames);
         let frames = frames.unwrap_or(&mut self.frames);
-        write_local(frames, &mut self.heap, place, value);
+        if let Some(cell) = write_local(frames, &mut self.heap, place, value) {
+            self.note_written_cell(cell);
+        }
         Ok(())
     }
 

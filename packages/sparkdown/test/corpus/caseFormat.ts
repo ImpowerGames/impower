@@ -151,7 +151,7 @@ export type Step =
       readonly as: string;
     }
   | { readonly op: "canSaveAt"; readonly snapshot: string }
-  | { readonly op: "loadSave"; readonly save: string }
+  | { readonly op: "loadSave"; readonly save: string; readonly watched?: boolean }
   | { readonly op: "capture"; readonly kind: SnapshotKind; readonly as: string }
   | { readonly op: "captureBeat"; readonly kind: SnapshotKind; readonly as: string }
   | { readonly op: "canRestore"; readonly snapshot: string; readonly placement?: SnapshotPlacement }
