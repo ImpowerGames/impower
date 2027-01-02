@@ -708,7 +708,7 @@ interface PoseOwner {
   poses?: PoseFrames;
 }
 
-export type PoseTexts = WeakMap<MorphArtifact, Map<string, string>>;
+export type PoseTexts = Map<string, string>;
 
 const REST_POSE = "rest";
 
@@ -1029,7 +1029,7 @@ export class MorphPlayback {
   protected static readonly SLICED_SVG_LIMIT = 32;
   recording?: Map<string, AskedDrawing>;
   poseTexts?: PoseTexts;
-  keptPoseText?: (artifact: MorphArtifact, key: string) => string | undefined;
+  keptPoseText?: (key: string) => string | undefined;
   protected sources = new WeakMap<SvgLayerSource, number>();
   protected sourceCount = 0;
 
@@ -4358,20 +4358,16 @@ export class MorphLayer {
 
   protected keptTextKey(owner: PoseOwner, poses: PoseFrames, id: string, sliceKey = ""): string {
     const files = this.posePicture(poses);
-    return [id, `${files?.width}x${files?.height}`, sliceKey, ...owner.plays.map(({ play }) => play.definition)].join("|");
+    return [poses.artifact.key, id, `${files?.width}x${files?.height}`, sliceKey, ...owner.plays.map(({ play }) => JSON.stringify(play.motion))].join("|");
   }
 
   protected keptText(owner: PoseOwner, poses: PoseFrames, id: string, sliceKey = ""): string | undefined {
     const key = this.keptTextKey(owner, poses, id, sliceKey);
-    return this.playback.poseTexts?.get(poses.artifact)?.get(key) ?? this.playback.keptPoseText?.(poses.artifact, key);
+    return this.playback.poseTexts?.get(key) ?? this.playback.keptPoseText?.(key);
   }
 
   protected keepText(owner: PoseOwner, poses: PoseFrames, id: string, text: string, sliceKey = "") {
-    const kept = this.playback.poseTexts;
-    if (!kept) return;
-    let texts = kept.get(poses.artifact);
-    if (!texts) kept.set(poses.artifact, (texts = new Map()));
-    texts.set(this.keptTextKey(owner, poses, id, sliceKey), text);
+    this.playback.poseTexts?.set(this.keptTextKey(owner, poses, id, sliceKey), text);
   }
 
   protected poseRequest(owner: PoseOwner, poses: PoseFrames, set: PoseSet, id: string, frame: PoseFrame): DepartureSource | undefined {
