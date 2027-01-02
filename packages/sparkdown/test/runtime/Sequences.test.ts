@@ -178,11 +178,10 @@ describe("Sequences — shuffle variants", () => {
       .ContinueMaximally()
       .split("\n")
       .filter((s) => s.length > 0);
-    expect(lines).toHaveLength(6);
-    const counts: Record<string, number> = { A: 0, B: 0, C: 0 };
-    for (const line of lines) counts[line] = (counts[line] ?? 0) + 1;
-    expect(counts).toEqual({ A: 2, B: 2, C: 2 });
-    expect(lines.slice(3)).not.toEqual(lines.slice(0, 3));
+    expect(lines).toHaveLength(12);
+    const rounds = [0, 3, 6, 9].map((start) => lines.slice(start, start + 3));
+    expect(rounds.map((round) => [...round].sort())).toEqual(rounds.map(() => ["A", "B", "C"]));
+    expect(new Set(rounds.map((round) => round.join(""))).size).toBeGreaterThan(1);
   });
 
   test("shuffle chain plays each arm once in some order, then sticks on last", (context) => {
