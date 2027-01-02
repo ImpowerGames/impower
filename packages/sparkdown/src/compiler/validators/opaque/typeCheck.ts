@@ -9,7 +9,7 @@ import { UNRESOLVED_NAME_CODES, UNRESOLVED_PATH_CODES } from "../../diagnostics/
 import { publishedDataField, publishedReport, wordingOfReport } from "../../diagnostics/wordedDiagnostics";
 import type { SparkdownDocumentRegistry } from "../../documents/SparkdownDocumentRegistry";
 import { namesThroughGlobals } from "../../lint/builtinTypeCalls";
-import { readDefinitionReads } from "../../lint/definitionReads";
+import { isSceneOf, readDefinitionReads } from "../../lint/definitionReads";
 import type { LuauNameFacts } from "../../lint/luauNames";
 import { scriptLints } from "../../lint/scriptLints";
 import { defineReader } from "../../lower/define/defineReader";
@@ -214,6 +214,7 @@ function documentInput(
   scriptUri: string,
   projectMode: TypecheckModeName,
   shapes: DefinitionShapes,
+  isScene: (name: string) => boolean,
   valueUnits: (input: ReadDocument) => readonly LuauUnit[],
 ): AnalysisDocumentInput | undefined {
   const doc = host.documents.get(scriptUri);
@@ -226,7 +227,7 @@ function documentInput(
   const text = doc.read(0, doc.length);
   const mode = knownMode(setting?.value) ?? projectMode;
   const cache = host.documents.luauCacheFor(scriptUri);
-  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, scriptUri, shapes.isType, unreadDefineLines, cache);
+  const reads = mode === "nocheck" ? undefined : readDefinitionReads(tree, text, scriptUri, shapes.isType, isScene, unreadDefineLines, cache);
   const document = { uri: scriptUri, version: doc.version, text, tree, mode, cache };
   return reads ? { ...document, definitionReads: { ...reads, units: [...reads.units, ...valueUnits({ ...document, definitionReads: reads })] } } : document;
 }
@@ -402,7 +403,7 @@ export function checkTypes(
     for (const { range, report } of [...values.warnings, ...givenToNew.warnings]) push(input.uri, range, report, "definition-ranges");
     return [...values.units, ...givenToNew.units];
   };
-  const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, valueUnits) ?? []);
+  const documents = userScripts.flatMap((scriptUri) => documentInput(host, scriptUri, projectMode, shapes, isSceneOf(program), valueUnits) ?? []);
   const request: TypeCheckRequest = {
     program: uri,
     documents: builtins && documents.some(({ mode }) => mode !== "nocheck") ? [...documents, builtinDocument(host.preludeUri, builtins)] : documents,

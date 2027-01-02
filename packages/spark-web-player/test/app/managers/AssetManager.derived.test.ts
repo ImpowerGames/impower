@@ -1,7 +1,7 @@
 import { LoadAssetsMessage } from "@impower/spark-engine/src/game/modules/assets/classes/messages/LoadAssetsMessage";
 import { assetItemKey } from "@impower/spark-engine/src/game/modules/assets/types/AssetItem";
 import { WriteImageMessage } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { AssetCache } from "../../../src/app/assets/AssetCache";
 import AssetManager from "../../../src/app/managers/AssetManager";
 import UIManager from "../../../src/app/managers/UIManager";
@@ -377,5 +377,105 @@ describe("AssetManager derived pins", () => {
     } finally {
       overlay.remove();
     }
+  });
+
+  describe("reading the fonts on screen (#5161)", () => {
+    const MIB = 1024 * 1024;
+    const FONT_BYTES = MIB;
+    const PICTURE_BYTES = 1000 * 1000 * 4;
+    const shownFont = { kind: "font" as const, src: "/file:/chelsea.ttf?v=1", family: "chelsea_market" };
+    const unseenFont = { kind: "font" as const, src: "/file:/other.ttf?v=1", family: "other" };
+    const picture = (name: string) => ({ kind: "image" as const, src: `/file:/${name}.png?v=1` });
+
+    const onScreen = async (predictBytes: number) => {
+      const overlay = document.createElement("div");
+      document.body.appendChild(overlay);
+      for (const family of ["serif", "chelsea_market", "serif", "serif"]) {
+        const line = document.createElement("div");
+        line.style.fontFamily = family;
+        overlay.appendChild(line);
+      }
+      const cache = new AssetCache(
+        {
+          createImage: () => {
+            const image = new FakeImage();
+            image.naturalWidth = 1000;
+            image.naturalHeight = 1000;
+            Object.defineProperty(image, "src", { set: () => queueMicrotask(() => image.onload?.()) });
+            return image;
+          },
+          fetchBytes: async () => ({ bytes: new ArrayBuffer(FONT_BYTES), type: "font/ttf" }),
+          createFontFace: (family) => ({ family, load: async () => undefined }),
+          fonts: new Set<any>(),
+        },
+        { predictBytes },
+      );
+      const manager = new AssetManager({
+        overlay,
+        audio: { playingKeys: () => [], decodeAudioBuffer: async () => null },
+        assetCache: cache,
+        emit: () => {},
+      } as any);
+      await manager.onInit();
+      const read = vi.spyOn(window, "getComputedStyle");
+      onTestFinished(() => {
+        read.mockRestore();
+        manager.onDispose();
+        overlay.remove();
+      });
+      return { cache, manager, read };
+    };
+
+    it("stops once the font in question is found, and reads nothing when none is", async () => {
+      const { cache, manager, read } = await onScreen(0);
+      await cache.request([shownFont, unseenFont], 1, "layout:dialogue");
+      expect([...manager.derivedPins(new Set([picture("hero").src]))]).toEqual([]);
+      expect(read).not.toHaveBeenCalled();
+      expect([...manager.derivedPins(new Set([assetItemKey(shownFont)]))]).toEqual([assetItemKey(shownFont)]);
+      expect(read).toHaveBeenCalledTimes(3);
+    });
+
+    it("measures the room for drawings without it while only pictures could be dropped", async () => {
+      const { cache, read } = await onScreen(100 * MIB);
+      await cache.request([shownFont], 1, "layout:dialogue");
+      cache.predict([picture("near"), picture("far")], 2, true, [1, 3]);
+      await vi.waitFor(() => expect(cache.stats().resident).toBe(3));
+      read.mockClear();
+      expect(cache.drawingRoom(2)).toBe(100 * MIB - PICTURE_BYTES);
+      expect(cache.drawingRoom(3)).toBe(100 * MIB - 2 * PICTURE_BYTES);
+      expect(read).not.toHaveBeenCalled();
+    });
+
+    it("keeps a font on screen out of what the drawings could take the room of", async () => {
+      const { cache, read } = await onScreen(100 * MIB);
+      cache.predict([picture("near"), shownFont, unseenFont], 2, true, [1, 2, 2]);
+      await vi.waitFor(() => expect(cache.stats().resident).toBe(3));
+      read.mockClear();
+      expect(cache.drawingRoom(2)).toBe(100 * MIB - PICTURE_BYTES - FONT_BYTES);
+      expect(read).toHaveBeenCalled();
+    });
+
+    it("drops pictures for room without it while only pictures could be dropped", async () => {
+      const { cache, read } = await onScreen(1.5 * PICTURE_BYTES);
+      await cache.request([shownFont], 1, "layout:dialogue");
+      read.mockClear();
+      cache.prefetch([picture("first")], 2);
+      await vi.waitFor(() => expect(cache.isResident(picture("first").src)).toBe(true));
+      cache.prefetch([picture("second")], 2);
+      await vi.waitFor(() => expect(cache.has(picture("first").src)).toBe(false));
+      expect(read).not.toHaveBeenCalled();
+      expect(cache.isResident(assetItemKey(shownFont))).toBe(true);
+    });
+
+    it("plans which predicted files have room without it while only pictures could be dropped", async () => {
+      const { cache, read } = await onScreen(1.5 * PICTURE_BYTES);
+      await cache.request([shownFont], 1, "layout:dialogue");
+      cache.predict([picture("near"), picture("far")], 2, true, [1, 3]);
+      await vi.waitFor(() => expect(cache.isResident(picture("near").src)).toBe(true));
+      read.mockClear();
+      cache.predict([picture("near"), picture("far"), picture("farther")], 2, true, [1, 3, 4]);
+      await vi.waitFor(() => expect(cache.has(picture("farther").src)).toBe(false));
+      expect(read).not.toHaveBeenCalled();
+    });
   });
 });

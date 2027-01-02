@@ -92,7 +92,7 @@ export const getStyleContent = (
       }
     };
     const declarations = (k: string, v: unknown): string[] => {
-      const value = getCssTokenValue(v);
+      const value = getCssTokenValue(v, k);
       return (value != null && String(value) !== "") || getCssPropertyName(k) === "content"
         ? getCssEquivalent(k, value, options.theme).map(([name, css]) => `${escapeCssIdentifier(name)}: ${css};`)
         : [];

@@ -54,7 +54,7 @@ export const wireVmReads = ({ game, context }: UIHost, ui: UICollaborators): voi
     program: () => game().program,
     declarations: () => game().declarationsRun,
   });
-  ui.props = new PropResolver(ui.bindings);
+  ui.props = new PropResolver(ui.bindings, (name) => ui.pictures.getBackgroundImageFromPicture(name));
   ui.flow = new ControlFlow(ui.bindings, ui.props);
 };
 
@@ -80,7 +80,7 @@ export const wireDeclarations = ({ game, context }: UIHost, ui: UICollaborators)
   });
   ui.undeclaredTargets = new UndeclaredTargets({
     sparkle: () => game().program?.sparkle,
-    warn: (message) => game().warn(message),
+    warn: (message) => game().warn(message, ui.lineTexts.source),
   });
 };
 

@@ -5,6 +5,7 @@ import { type File } from "@impower/sparkdown/src/compiler/types";
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
 import { vmBackendUnderTest } from "@impower/sparkdown/test/vmUnderTest";
 import { writeBeatText } from "../../../src/game/core/classes/presenters/VisualNovelPresenter";
+import type { Together } from "../../../src/game/core/classes/Connection";
 import type { Game } from "../../../src/game/core/classes/Game";
 import type { Instructions } from "../../../src/game/core/types/Instructions";
 import { BEAT_LEAD_MS } from "../../../src/game/core/utils/sharedClock";
@@ -159,6 +160,7 @@ export function createHarness(
     assets?: File[];
     scripts?: Record<string, string>;
     progress?: SystemConfiguration["progress"];
+    together?: Together;
   },
 ): UIHarness {
   const { program, errors } = compileUI(source, {
@@ -364,7 +366,7 @@ export function createHarness(
   let connected: Promise<void> | null = null;
   const ensureConnected = () => {
     if (!connected) {
-      connected = game.connect(respond, { holdForFirstBeat: opts?.holdForFirstBeat });
+      connected = game.connect(respond, { holdForFirstBeat: opts?.holdForFirstBeat, together: opts?.together });
     }
     return connected;
   };
@@ -400,7 +402,7 @@ export function createHarness(
       return game.preview(MAIN_URI, line);
     },
     reconnect() {
-      return game.connect(respond, { holdForFirstBeat: opts?.holdForFirstBeat });
+      return game.connect(respond, { holdForFirstBeat: opts?.holdForFirstBeat, together: opts?.together });
     },
     jumpTo(address: ProgramAddress) {
       game.jumpTo(address);

@@ -250,9 +250,11 @@ export function containerValueNodes<N extends SyntaxNodeLike>(parent: N): NodeOf
   return nodes as NodeOf<N>[];
 }
 
+const PICTURE_REFERENCE = nodeNameSet(["LuauPictureReference", "LuauSparklePictureReference"]);
+
 export function pictureReferenceAround<N extends SyntaxNodeLike>(name: N): NodeOf<N> | null {
   const reference = name.parent?.parent;
-  return reference?.name === "LuauPictureReference" ? (reference as NodeOf<N>) : null;
+  return reference && PICTURE_REFERENCE.has(reference.name) ? (reference as NodeOf<N>) : null;
 }
 
 const UNFINISHED_METHOD_COLONS = nodeNameSet(["LuauNextLineMethodAccessor", "LuauTypeAnnotationMissingType"]);
@@ -290,7 +292,7 @@ export interface PictureReferenceParts {
 }
 
 export function pictureReferenceParts(node: SyntaxNodeLike | null): PictureReferenceParts | null {
-  if (node?.name !== "LuauPictureReference") return null;
+  if (!node || !PICTURE_REFERENCE.has(node.name)) return null;
   let kind: SyntaxNodeLike | null = null;
   let name: SyntaxNodeLike | null = null;
   const options: SyntaxNodeLike[] = [];
@@ -304,6 +306,5 @@ export function pictureReferenceParts(node: SyntaxNodeLike | null): PictureRefer
       }
     }
   }
-  const last = options.at(-1);
-  return kind && name && last ? { node, kind, name, options, optionsEnd: last.to } : null;
+  return kind && name ? { node, kind, name, options, optionsEnd: options.at(-1)?.to ?? name.to } : null;
 }

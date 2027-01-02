@@ -55,6 +55,7 @@ export {
 export {
   CALL_DEPTH_LIMIT,
   DEFAULT_MAX_STEPS,
+  DEFAULT_SEARCH_TIMEOUT,
   faithfulBudget,
   lastSearchStats,
   routeVerdicts,

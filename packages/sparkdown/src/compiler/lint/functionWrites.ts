@@ -80,6 +80,7 @@ export class FunctionWrites {
   readonly forgotten: ForgottenAt[] = [];
   readonly assigned: { local: AstLocal; after: Site; offset: number }[] = [];
   readonly writtenLater = new Map<AstLocal, Site[]>();
+  readonly targets: { local: AstLocal; isLater: boolean }[] = [];
   readonly declared = new Map<AstLocal, { frame: number; loops: number }>();
   private readonly frames: Frame[];
   private readonly steps: Step[] = [];
@@ -197,6 +198,7 @@ export class FunctionWrites {
   }
 
   private assign(target: AstExpr, stat: AstStat): void {
+    if (target instanceof AstExprLocal) this.targets.push({ local: target.local, isLater: this.frames.slice(2).some(({ isCalledAtOnce }) => !isCalledAtOnce) });
     if (target instanceof AstExprGlobal && this.frames.some(({ isCalledAtOnce }, depth) => depth > 0 && !isCalledAtOnce)) this.namesWrittenLater.add(target.name);
     const declared = target instanceof AstExprLocal ? this.declared.get(target.local) : undefined;
     if (!(target instanceof AstExprLocal) || !declared) return;

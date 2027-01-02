@@ -1,5 +1,5 @@
 import type { Game } from "../../src/game/core/classes/Game";
-import { shownBy } from "../../src/game/core/execution/StoryRunner";
+import { shownBy } from "../../src/game/core/execution/shownBy";
 import type { Instructions } from "../../src/game/core/types/Instructions";
 
 export const nextBeat = (game: Game): Instructions | undefined => {
