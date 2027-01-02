@@ -80,33 +80,7 @@ export default class AssetManager extends Manager {
           keys.add(src);
         }
       }
-      const fonts = this._cache?.residentFonts(asked) ?? new Map<string, string[]>();
-      const view = overlay.ownerDocument?.defaultView;
-      if (view && fonts.size > 0) {
-        const recordFont = (el: Element) => {
-          for (const part of view.getComputedStyle(el).fontFamily.split(",")) {
-            const family = part.trim().replace(/^["']|["']$/g, "");
-            for (const key of fonts.get(family) ?? []) {
-              keys.add(key);
-            }
-            fonts.delete(family);
-          }
-        };
-        recordFont(overlay);
-        for (const el of Array.from(overlay.querySelectorAll("*"))) {
-          if (fonts.size === 0) {
-            break;
-          }
-          const tag = el.tagName.toUpperCase();
-          if (tag === "STYLE" || tag === "SCRIPT") {
-            continue;
-          }
-          if (tag === "SPAN" && !el.className && !el.getAttribute("style")) {
-            continue;
-          }
-          recordFont(el);
-        }
-      }
+      this.addFontsOnScreen(keys, overlay, asked);
     }
     for (const src of pendingBatchImageSrcs(overlay)) {
       keys.add(src);
@@ -115,6 +89,36 @@ export default class AssetManager extends Manager {
       keys.add(key);
     }
     return keys;
+  }
+
+  protected addFontsOnScreen(keys: Set<string>, overlay: HTMLElement, asked?: ReadonlySet<string>): void {
+    const fonts = this._cache?.residentFonts(asked) ?? new Map<string, string[]>();
+    const view = overlay.ownerDocument?.defaultView;
+    if (view && fonts.size > 0) {
+      const recordFont = (el: Element) => {
+        for (const part of view.getComputedStyle(el).fontFamily.split(",")) {
+          const family = part.trim().replace(/^["']|["']$/g, "");
+          for (const key of fonts.get(family) ?? []) {
+            keys.add(key);
+          }
+          fonts.delete(family);
+        }
+      };
+      recordFont(overlay);
+      for (const el of Array.from(overlay.querySelectorAll("*"))) {
+        if (fonts.size === 0) {
+          break;
+        }
+        const tag = el.tagName.toUpperCase();
+        if (tag === "STYLE" || tag === "SCRIPT") {
+          continue;
+        }
+        if (tag === "SPAN" && !el.className && !el.getAttribute("style")) {
+          continue;
+        }
+        recordFont(el);
+      }
+    }
   }
 
   protected queueProgress(params: AssetsProgressParams): void {
