@@ -179,7 +179,7 @@ pub(crate) struct Reader<'save> {
     constants: BTreeSet<Reached>,
     objects: BTreeMap<i64, Value>,
     cells: BTreeMap<i64, CellId>,
-    /// The story text for each that the save spells. A script can tell one story text from an equal one only as the key of a table, and two in a story that are equal are nearly always one that it holds twice, so those of a save that are spelled alike are one.
+    /// The story text for each that the save spells. No script can tell one story text from an equal one, and two in a story that are equal are nearly always one that it holds twice, so those of a save that are spelled alike are one.
     story_texts: BTreeMap<&'save [u8], TextId>,
     /// The program's own story texts by how a save would spell them, once one was asked for.
     programs_texts: BTreeMap<Vec<u8>, TextId>,

@@ -334,12 +334,18 @@ fn sub(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, NativeFa
     give_list(context, items.get(run).unwrap_or_default())
 }
 
-/// `list:find(value)` returns the first place that holds the value, or nil. Two tables are the same value only where they are one table.
+/// `list:find(value)` returns the first place that holds the value, as `rawequal` holds two the same, or nil. Two tables are the same value only where they are one table.
 fn find(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, NativeFault> {
     let wanted = context.value(1);
     let items = items(context, list);
-    let found = items.iter().position(|held| *held == wanted);
-    context.push(found.map_or(Value::Nil, key_at));
+    let mut found = Value::Nil;
+    for (index, held) in items.into_iter().enumerate() {
+        if context.raw_equal(held, wanted)? {
+            found = key_at(index);
+            break;
+        }
+    }
+    context.push(found);
     Ok(1)
 }
 
@@ -556,24 +562,91 @@ const fn is_nan(value: Value) -> bool {
     matches!(value, Value::Number(number) if number.is_nan())
 }
 
-/// A table that holds each of `values` as a key, which says whether a value is among them.
-fn set_of(context: &mut NativeContext<'_>, values: &[Value]) -> Result<TableId, NativeFault> {
-    let set = context.new_table(0, values.len())?;
-    context.overlook(set);
-    for value in values.iter().filter(|value| !is_nan(**value)) {
-        context.raw_set(set, *value, Value::Bool(true))?;
+/// Values, each once, as `rawequal` holds two the same.
+#[derive(Debug)]
+struct Distinct {
+    /// Each value that is no story text, as a key.
+    values: TableId,
+    /// Each story text, with the place here of the one before it that shows the same string.
+    texts: Vec<(Value, Option<usize>)>,
+    /// The place of the last story text that shows a string, under the string.
+    last_shown: TableId,
+}
+
+impl Distinct {
+    /// No value, with room for `count` that are no story text.
+    fn new(context: &mut NativeContext<'_>, count: usize) -> Result<Self, NativeFault> {
+        let values = context.new_table(0, count)?;
+        let last_shown = context.new_table(0, 0)?;
+        context.overlook(values);
+        context.overlook(last_shown);
+        Ok(Self {
+            values,
+            texts: Vec::new(),
+            last_shown,
+        })
     }
-    Ok(set)
+
+    /// Each of `values`.
+    fn of(context: &mut NativeContext<'_>, values: &[Value]) -> Result<Self, NativeFault> {
+        let mut set = Self::new(context, values.len())?;
+        for value in values {
+            set.add(context, *value)?;
+        }
+        Ok(set)
+    }
+
+    /// The place of the last story text that shows the string `shown`.
+    fn last(&self, context: &mut NativeContext<'_>, shown: Value) -> Option<usize> {
+        let place = context.raw_get(self.last_shown, shown);
+        context.number(place).map(|place| place as usize)
+    }
+
+    /// Whether `value` is one of them.
+    fn holds(&self, context: &mut NativeContext<'_>, value: Value) -> Result<bool, NativeFault> {
+        if !matches!(value, Value::Text(_)) {
+            return Ok(!context.raw_get(self.values, value).is_nil());
+        }
+        let shown = context.key(value)?;
+        let mut place = self.last(context, shown);
+        while let Some((held, before)) = place.and_then(|place| self.texts.get(place)) {
+            if context.raw_equal(*held, value)? {
+                return Ok(true);
+            }
+            place = *before;
+        }
+        Ok(false)
+    }
+
+    /// Takes in `value`, where it is not one of them. NaN, which no value is the same as, is never one.
+    fn add(&mut self, context: &mut NativeContext<'_>, value: Value) -> Result<(), NativeFault> {
+        if is_nan(value) {
+            return Ok(());
+        }
+        if !matches!(value, Value::Text(_)) {
+            return context.raw_set(self.values, value, Value::Bool(true));
+        }
+        if self.holds(context, value)? {
+            return Ok(());
+        }
+        let shown = context.key(value)?;
+        let before = self.last(context, shown);
+        let place = Value::Number(self.texts.len() as f64);
+        self.texts.push((value, before));
+        context.raw_set(self.last_shown, shown, place)
+    }
 }
 
 /// How many of the values of the other list, which is the argument, `list` holds, and how many the other has.
 fn shared(context: &mut NativeContext<'_>, list: TableId) -> Result<(usize, usize), NativeFault> {
     let other = other(context)?;
     let own = items(context, list);
-    let own = set_of(context, &own)?;
+    let own = Distinct::of(context, &own)?;
     let others = items(context, other);
-    let is_own = |value: &&Value| !context.raw_get(own, **value).is_nil();
-    let held = others.iter().filter(is_own).count();
+    let mut held = 0_usize;
+    for value in &others {
+        held = held.saturating_add(usize::from(own.holds(context, *value)?));
+    }
     Ok((held, others.len()))
 }
 
@@ -595,18 +668,14 @@ fn every(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, Native
 fn give_distinct(
     context: &mut NativeContext<'_>,
     values: &[Value],
-    keeps: impl Fn(&mut NativeContext<'_>, Value) -> bool,
+    keeps: impl Fn(&mut NativeContext<'_>, Value) -> Result<bool, NativeFault>,
 ) -> Result<usize, NativeFault> {
-    let seen = context.new_table(0, values.len())?;
-    context.overlook(seen);
+    let mut seen = Distinct::new(context, values.len())?;
     let mut kept = Vec::new();
     for value in values {
-        if !keeps(context, *value) || !context.raw_get(seen, *value).is_nil() {
-            continue;
-        }
-        kept.push(*value);
-        if !is_nan(*value) {
-            context.raw_set(seen, *value, Value::Bool(true))?;
+        if keeps(context, *value)? && !seen.holds(context, *value)? {
+            kept.push(*value);
+            seen.add(context, *value)?;
         }
     }
     give_list(context, &kept)
@@ -617,7 +686,7 @@ fn union(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, Native
     let other = other(context)?;
     let mut all = items(context, list);
     all.extend(items(context, other));
-    give_distinct(context, &all, |_, _| true)
+    give_distinct(context, &all, |_, _| Ok(true))
 }
 
 /// `list:intersection(other)` returns a list of the values that both hold, each once.
@@ -625,10 +694,8 @@ fn intersection(context: &mut NativeContext<'_>, list: TableId) -> Result<usize,
     let other = other(context)?;
     let own = items(context, list);
     let others = items(context, other);
-    let others = set_of(context, &others)?;
-    give_distinct(context, &own, |context, value| {
-        !context.raw_get(others, value).is_nil()
-    })
+    let others = Distinct::of(context, &others)?;
+    give_distinct(context, &own, |context, value| others.holds(context, value))
 }
 
 /// `list:difference(other)` returns a list of the values that the other does not hold, each once.
@@ -636,8 +703,8 @@ fn difference(context: &mut NativeContext<'_>, list: TableId) -> Result<usize, N
     let other = other(context)?;
     let own = items(context, list);
     let others = items(context, other);
-    let others = set_of(context, &others)?;
+    let others = Distinct::of(context, &others)?;
     give_distinct(context, &own, |context, value| {
-        context.raw_get(others, value).is_nil()
+        Ok(!others.holds(context, value)?)
     })
 }

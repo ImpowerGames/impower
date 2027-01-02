@@ -218,11 +218,12 @@ pub(crate) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
     Ok(given.saturating_add(1))
 }
 
-/// `rawequal(a, b)` returns whether the two are the same value, and asks no `__eq`.
+/// `rawequal(a, b)` returns whether the two are the same value, and asks no `__eq`. Two story texts that show the same are.
 fn rawequal(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let left = arguments::any(context, 0)?;
     let right = arguments::any(context, 1)?;
-    context.push(Value::Bool(left == right));
+    let equal = context.raw_equal(left, right)?;
+    context.push(Value::Bool(equal));
     Ok(1)
 }
 
@@ -230,6 +231,7 @@ fn rawequal(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
 fn rawget(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let table = arguments::table(context, 0)?;
     let key = arguments::any(context, 1)?;
+    let key = context.key(key)?;
     let held = context.raw_get(table, key);
     context.push(held);
     Ok(1)
@@ -768,6 +770,39 @@ mod tests {
             kind_of_1(Code::call_std("getfenv", 0)),
             Ok(Vec::from([number(7.0)]))
         );
+    }
+
+    #[test]
+    fn story_text_is_the_key_that_the_string_it_shows_is_and_is_raw_equal_to_equal_text() {
+        let story_text = |written: &str| Code::StoryText(written.into());
+        let holding = [Code::str("a"), Code::Int(1), Code::MakeTable { pairs: 1 }];
+        let called = |given: &[Code], rest: &[Code]| {
+            let code = [&holding[..], given, rest, &[Code::Return]].concat();
+            returned(&[], &code)
+        };
+        let equal = |left: Code, right: Code| {
+            let code = [left, right, Code::call_std("rawequal", 2), Code::Return];
+            returned(&[], &code)
+        };
+        let said = |equal| Ok(Vec::from([SurfaceValue::Bool(equal)]));
+
+        let get = Code::call_std("rawget", 2);
+        assert_eq!(
+            called(&[story_text("a")], core::slice::from_ref(&get)),
+            Ok(Vec::from([number(1.0)]))
+        );
+        let set = [Code::call_std("rawset", 3), Code::str("b"), get];
+        assert_eq!(
+            called(&[story_text("b"), Code::Int(2)], &set),
+            Ok(Vec::from([number(2.0)]))
+        );
+        assert_eq!(
+            called(&[story_text("a")], &[Code::call_std("next", 2)]),
+            Ok(Vec::from([SurfaceValue::Nil]))
+        );
+        assert_eq!(equal(story_text("a"), story_text(r"\a")), said(true));
+        assert_eq!(equal(story_text("a"), story_text("b")), said(false));
+        assert_eq!(equal(story_text("a"), Code::str("a")), said(false));
     }
 
     #[test]

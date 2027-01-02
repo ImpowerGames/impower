@@ -10,7 +10,7 @@ use crate::native::BuiltinId;
 
 /// A value on the stack, in a variable or in a table.
 ///
-/// Two values are equal as Luau's `rawequal` holds them. Numbers are compared as numbers, so NaN equals nothing and negative zero equals zero. Every other value is compared by what it names: a string equals the string of the same bytes, because a heap holds a string once, and a table equals itself alone.
+/// Two values are equal as Luau's `rawequal` holds them. Numbers are compared as numbers, so NaN equals nothing and negative zero equals zero. Every other value is compared by what it names: a string equals the string of the same bytes, because a heap holds a string once, and a table equals itself alone. Story text is the exception: two values that name two texts are unequal here, and `rawequal` asks the heap whether the two show the same.
 ///
 /// ```
 /// use spark_vm::heap::{Heap, Table};

@@ -17,7 +17,7 @@ use crate::error::{Fault, Raised};
 use crate::heap::{Buffer, NoMemory, TextId};
 use crate::host::Host;
 use crate::num::number_text;
-use crate::story_part::{StoryPart, append_part, append_value, shown_parts, shown_text};
+use crate::story_part::{StoryPart, append_part, append_value, shown_text};
 use crate::value::Value;
 
 impl Story {
@@ -150,11 +150,7 @@ impl Story {
             (Value::Table(_), Value::Table(_)) | (Value::Userdata(_), Value::Userdata(_)) => {
                 self.shared_metamethod(left, right, Event::Equal)
             }
-            (Value::Text(a), Value::Text(b)) => {
-                let shown = |text: TextId| self.heap.text(text).map(shown_parts).transpose();
-                return Ok(shown(a)? == shown(b)?);
-            }
-            _ => return Ok(left == right),
+            _ => return Ok(self.heap.raw_equal(left, right)?),
         };
         let Some(handler) = handler else {
             return Ok(left == right);

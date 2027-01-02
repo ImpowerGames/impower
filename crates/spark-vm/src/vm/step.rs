@@ -736,10 +736,13 @@ impl Story {
         Ok(())
     }
 
-    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. A key given twice keeps its first place and its last value, a nil value makes no entry, and neither does a key whose guarded code failed in a declaration, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it. A call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot, as Luau's compiler counts one for a call. The running function's `...` takes a slot for each value it holds and none where it holds none, and it is the multiple value that a local of the function holds. A table whose `form` says that it was written as a part of a definition is one that the definition fills in.
+    /// `MakeTable`: pops `pairs` keys with their values, and pushes a table that holds them. Story text is the key that the string it shows is. A key given twice keeps its first place and its last value, a nil value makes no entry, and neither does a key whose guarded code failed in a declaration, and the table has the array part and the hash part that Luau gives a constructor of its list items and its named entries. Where `last` says the last pair is spread, its values go to its key and the whole-number keys after it. A call that returned nothing has none to give: it writes no entry, and its place in the list keeps its slot, as Luau's compiler counts one for a call. The running function's `...` takes a slot for each value it holds and none where it holds none, and it is the multiple value that a local of the function holds. A table whose `form` says that it was written as a part of a definition is one that the definition fills in.
     fn make_table(&mut self, pairs: u32, last: LastValue, form: TableForm) -> Result<(), Fault> {
         let count = (pairs as usize).saturating_mul(2);
         let base = self.floor(count)?;
+        for key in self.stack.iter_mut().skip(base).step_by(2) {
+            *key = self.heap.key_of(self.heap.single(*key))?;
+        }
         let written = self.stack.get(base..).unwrap_or_default();
         let (written, _) = written.as_chunks::<2>();
         let given = |index: usize, value: Value| {
@@ -756,7 +759,7 @@ impl Story {
         };
         let (mut listed, mut named) = (0_usize, 0_usize);
         for (index, [key, value]) in written.iter().enumerate() {
-            let next = self.heap.single(*key) == Value::Number((listed.saturating_add(1)) as f64);
+            let next = *key == Value::Number((listed.saturating_add(1)) as f64);
             let slots = match given(index, *value) {
                 Given::Each(values) => values.len(),
                 Given::One | Given::Nothing => 1,
@@ -769,11 +772,10 @@ impl Story {
         }
         let mut table = Table::with_capacity(listed, named)?;
         for (index, [key, value]) in written.iter().enumerate() {
-            let key = self.heap.single(*key);
             if key.is_nil() && self.is_failed_value(base.saturating_add(index.saturating_mul(2))) {
                 continue;
             }
-            match (given(index, *value), key) {
+            match (given(index, *value), *key) {
                 (Given::Each(values), Value::Number(first)) => {
                     for (value, offset) in values.iter().zip(0_u32..) {
                         let key = Value::Number(first + f64::from(offset));
@@ -781,7 +783,7 @@ impl Story {
                     }
                 }
                 (Given::Nothing, Value::Number(_)) => {}
-                _ => table.set(key, self.heap.single(*value))?,
+                _ => table.set(*key, self.heap.single(*value))?,
             }
         }
         self.stack.truncate(base);

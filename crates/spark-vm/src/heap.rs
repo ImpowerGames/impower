@@ -52,7 +52,7 @@ use changes::{Changes, Noted};
 use strings::Strings;
 use versions::{TableSlot, Version};
 
-use crate::story_part::StoryPart;
+use crate::story_part::{StoryPart, shown_parts, shown_text};
 use crate::value::{SymbolRef, Value};
 
 pub(crate) use arena::{Arena, Key};
@@ -119,6 +119,13 @@ struct Cell {
     noted: Noted,
 }
 
+/// Story text: its parts, and the string it is as the key of a table, once it was one and for as long as the heap holds the string.
+#[derive(Clone, Debug)]
+struct Text {
+    parts: Box<[StoryPart]>,
+    key: Option<StringId>,
+}
+
 /// How many objects of each kind a heap holds.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Counts {
@@ -165,7 +172,7 @@ pub struct Counts {
 #[derive(Debug)]
 pub struct Heap {
     strings: Strings,
-    texts: Arena<Box<[StoryPart]>>,
+    texts: Arena<Text>,
     tables: Arena<TableSlot>,
     versions: Arena<Version>,
     closures: Arena<Closure>,
@@ -255,13 +262,67 @@ impl Heap {
     /// Makes story text of `parts`.
     pub fn new_text(&mut self, parts: Vec<StoryPart>) -> TextId {
         self.owe(text_bytes(&parts));
-        TextId(self.texts.insert(parts.into_boxed_slice()))
+        TextId(self.texts.insert(Text {
+            parts: parts.into_boxed_slice(),
+            key: None,
+        }))
     }
 
     /// The parts of story text, or `None` when the id names none the heap holds.
     #[must_use]
     pub fn text(&self, text: TextId) -> Option<&[StoryPart]> {
-        self.texts.get(text.0).map(|parts| &**parts)
+        self.texts.get(text.0).map(|text| &*text.parts)
+    }
+
+    /// `value` as the key of a table: the string that story text shows, and any other value itself. Two story texts that show the same are one key, whatever their tags and directives are, and so is the string. The text is read once for as long as the heap holds the string.
+    ///
+    /// ```
+    /// use spark_vm::StoryPart;
+    /// use spark_vm::heap::Heap;
+    /// use spark_vm::value::Value;
+    ///
+    /// let mut heap = Heap::new();
+    /// let part = StoryPart::Text { text: b"Ace"[..].into() };
+    /// let text = Value::Text(heap.new_text(vec![part]));
+    ///
+    /// assert_eq!(heap.key_of(text)?, Value::String(heap.intern(b"Ace")));
+    /// assert_eq!(heap.key_of(Value::Number(1.0))?, Value::Number(1.0));
+    /// # Ok::<(), spark_vm::heap::NoMemory>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none for the string.
+    pub fn key_of(&mut self, value: Value) -> Result<Value, NoMemory> {
+        let Value::Text(id) = value else {
+            return Ok(value);
+        };
+        let held = self.texts.get(id.0);
+        let known = held.and_then(|text| text.key);
+        if let Some(key) = known.filter(|key| self.string(*key).is_some()) {
+            return Ok(Value::String(key));
+        }
+        let shown = shown_text(held.map_or(&[], |text| &text.parts))?;
+        let key = self.try_intern(shown.bytes())?;
+        if let Some(text) = self.texts.get_mut(id.0) {
+            text.key = Some(key);
+        }
+        Ok(Value::String(key))
+    }
+
+    /// Whether `left` and `right` are one value, as `rawequal` holds them: two story texts where `==` holds them equal, and any other two where they name one thing.
+    ///
+    /// # Errors
+    ///
+    /// [`NoMemory`] where there is none to compare two story texts.
+    pub(crate) fn raw_equal(&self, left: Value, right: Value) -> Result<bool, NoMemory> {
+        match (left, right) {
+            (Value::Text(a), Value::Text(b)) if a != b => {
+                let shown = |text: TextId| self.text(text).map(shown_parts).transpose();
+                Ok(shown(a)? == shown(b)?)
+            }
+            _ => Ok(left == right),
+        }
     }
 
     /// Keeps `closure` as a closure of the story.
@@ -447,13 +508,14 @@ fn iterator_bytes(iterator: &NativeIterator) -> usize {
 
 #[cfg(test)]
 mod tests {
+    use alloc::sync::Arc;
     use alloc::vec;
 
-    use super::{Closure, Counts, Heap, NativeIterator, Table, Userdata};
+    use super::{Closure, Counts, Heap, NativeIterator, SetError, Table, Userdata};
     use crate::literal::Literal;
     use crate::native::BuiltinId;
     use crate::refs::{Refs, Scalar, ValueRef};
-    use crate::story_part::StoryPart;
+    use crate::story_part::{CompiledTag, StoryPart};
     use crate::value::{SurfaceValue, SymbolRef, Value};
 
     #[test]
@@ -541,6 +603,88 @@ mod tests {
             refs.ref_of(&heap, nested),
             ValueRef::Scalar(Scalar::Number(1.0))
         );
+    }
+
+    /// Two story texts that are equal, and one that shows the same string with a tag in it.
+    fn alike(heap: &mut Heap) -> [Value; 3] {
+        let written = |text: &[u8]| StoryPart::Text { text: text.into() };
+        let tag = StoryPart::Tag {
+            tag: Arc::new(CompiledTag::Closing {
+                name: b"b"[..].into(),
+            }),
+        };
+        let texts = [
+            vec![written(b"Ace")],
+            vec![written(br"\Ace")],
+            vec![tag, written(b"Ace")],
+        ];
+        texts.map(|parts| Value::Text(heap.new_text(parts)))
+    }
+
+    #[test]
+    fn story_texts_that_show_the_same_are_one_key_which_is_the_string() {
+        let mut heap = Heap::new();
+        let texts = alike(&mut heap);
+
+        let keys = texts.map(|text| heap.key_of(text).unwrap());
+
+        assert_eq!(keys, [Value::String(heap.intern(b"Ace")); 3]);
+        let empty = Value::Text(heap.new_text(vec![]));
+        let nothing = Value::String(heap.intern(b""));
+        assert_eq!(heap.key_of(empty), Ok(nothing));
+        let raw = StoryPart::Raw {
+            text: br"\*"[..].into(),
+        };
+        let raw = Value::Text(heap.new_text(vec![raw]));
+        let written = Value::String(heap.intern(br"\*"));
+        assert_eq!(heap.key_of(raw), Ok(written));
+        assert_eq!(heap.key_of(Value::Nil), Ok(Value::Nil));
+    }
+
+    #[test]
+    fn story_text_is_read_as_a_key_once_while_the_heap_holds_the_string() {
+        let mut heap = Heap::new();
+        let text = heap.new_text(vec![StoryPart::Text {
+            text: b"Ace"[..].into(),
+        }]);
+        let known = |heap: &Heap| heap.texts.get(text.0).and_then(|text| text.key);
+        assert_eq!(known(&heap), None);
+        let key = heap.key_of(Value::Text(text)).unwrap();
+        assert_eq!(known(&heap).map(Value::String), Some(key));
+
+        heap.collect(&Value::Text(text));
+
+        let Value::String(freed) = key else {
+            panic!("{key:?}");
+        };
+        assert_eq!(heap.string(freed), None);
+        let again = heap.key_of(Value::Text(text)).unwrap();
+        assert_ne!(again, key);
+        assert_eq!(again, Value::String(heap.intern(b"Ace")));
+    }
+
+    #[test]
+    fn story_texts_are_one_value_where_their_parts_show_the_same() {
+        let mut heap = Heap::new();
+        let [first, equal, tagged] = alike(&mut heap);
+        let string = Value::String(heap.intern(b"Ace"));
+
+        assert_eq!(heap.raw_equal(first, equal), Ok(true));
+        assert_eq!(heap.raw_equal(tagged, tagged), Ok(true));
+        assert_eq!(heap.raw_equal(first, tagged), Ok(false));
+        assert_eq!(heap.raw_equal(first, string), Ok(false));
+        assert_eq!(heap.raw_equal(string, string), Ok(true));
+    }
+
+    #[test]
+    fn a_table_takes_no_story_text_as_a_key() {
+        let mut heap = Heap::new();
+        let [text, ..] = alike(&mut heap);
+        let mut table = Table::new();
+
+        assert_eq!(table.set(text, Value::Bool(true)), Err(SetError::NilKey));
+        assert_eq!(table.get(text), Value::Nil);
+        assert_eq!(table.entries().count(), 0);
     }
 
     #[test]

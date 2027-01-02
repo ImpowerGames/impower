@@ -26,7 +26,8 @@ impl Heap {
         let versions = |version: &super::Version| fixed(version.state.bytes());
         [
             self.strings.bytes_of(&marks.strings),
-            self.texts.bytes_of(&marks.texts, |parts| text_bytes(parts)),
+            self.texts
+                .bytes_of(&marks.texts, |text| text_bytes(&text.parts)),
             self.versions.bytes_of(&marks.versions, versions),
             self.closures.bytes_of(&marks.closures, closure_bytes),
             self.tuples
