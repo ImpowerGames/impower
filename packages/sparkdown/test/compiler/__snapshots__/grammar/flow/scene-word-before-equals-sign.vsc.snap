@@ -10,9 +10,12 @@ text.source.sparkdown [0..56]
  │   ├─ markup.raw.text.sd [24..29]: "light"
  │   └─ markup.raw.punctuation.sd [29..30]: "."
  ├─ Newline [30..31]: "\n"
- ├─ keyword.control.scene.sd [31..36]: "scene"
- ├─ punctuation.whitespace.required.sd [36..37]: " "
- ├─ invalid.illegal.unknown-statement.sd [37..40]: "= 1"
+ ├─ variable.other.readwrite.luau [31..36]: "scene"
+ ├─ meta.embedded.line.luau [36..40]
+ │   ├─ punctuation.whitespace.optional.sd [36..37]: " "
+ │   ├─ keyword.operator.assignment.luau [37..38]: "="
+ │   ├─ punctuation.whitespace.optional.sd [38..39]: " "
+ │   └─ constant.numeric.decimal.luau [39..40]: "1"
  ├─ Newline [40..41]: "\n"
  ├─ punctuation.whitespace.optional.sd [41..43]: "  "
  ├─ string.display.text.chunk.sd [43..51]

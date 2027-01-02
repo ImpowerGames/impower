@@ -1,0 +1,24 @@
+function f(scene: any, branch: any, x: any)
+  scene = 2
+branch .x = 1
+  scene [1], x = 1, 2
+  return scene
+end
+
+scene start
+  local scene: any = 1
+  local branch: any = 1
+  scene = 2
+branch += 1
+  & scene --[[c]] = 3
+  do
+    branch -= 1
+  end
+  branch inner
+    scene *= 2
+  end
+end
+
+scene next # tag
+  After.
+end
