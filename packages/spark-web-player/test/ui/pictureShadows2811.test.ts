@@ -524,6 +524,7 @@ describe("a drawn portrait's shadows keep its resting outline while a morph play
     expect(rest).toHaveLength(2);
     expect(rest[0]).toMatch(/^raster \/src\/base\.svg /);
     expect(rest[1]).toMatch(/^\/src\/closed\.png /);
+    t.h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
     const before = t.paints.length;
     t.playback.speak("nova", [[0, 2]]);
     for (let i = 0; i < 10; i++) {
