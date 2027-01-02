@@ -34,7 +34,7 @@ export class OpenShowings {
 
   reach(layouts: readonly OpenLayout[] | undefined): void {
     this._afterBeat = layouts;
-    this._parts.shownClears.beginLine();
+    this._parts.shownClears.beginLine(Boolean(layouts));
   }
 
   open(): OpenLayout[] | undefined {

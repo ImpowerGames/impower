@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { hud, playAndSearch, reportPictures, style, type Styled } from "./harness/playAndSearch";
 import { type Harness, next, start, ui } from "./harness/showings";
-import { createHarness } from "./harness/uiTestHarness";
+import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -190,6 +190,38 @@ describe("the record of what shows an element with `#clear` (I-5172)", () => {
   test("is not saved where no style sets a picture", async () => {
     const source = `define image.NIGHT {\n  src = "https://example.com/night.png"\n}\n${BOX}scene start\n  One.\n  [[open hud]] Two.\n  Three.\nend\n`;
     expect(recordOf(await savedOnSecondLine(source))).toBeUndefined();
+  });
+
+  const afterHideAndClear = async (declared: string): Promise<Harness> => {
+    const h = await start(story(declared, [OPEN, "[[hide box]] Two.", "Three.", "Four."]));
+    await next(h);
+    await next(h);
+    expect(ui(h).state.clearShown).toBeUndefined();
+    return h;
+  };
+
+  test("does not take back an earlier line's hide when the display mode changes", async () => {
+    const h = await afterHideAndClear(`override config.ui {\n  layouts_initial = { "textbox" }\n}\n${SLOT}`);
+    h.game.context.system.previewing = true;
+    h.game.setStartingDisplayMode("textstream");
+    await flushMicrotasks(20);
+    expect(ui(h).state.clearShown).toBeUndefined();
+  });
+
+  test.each<[string, number, string[]]>([
+    ["a line before the last clear", 2, ["open"]],
+    ["the line that was showing", 1, ["open"]],
+  ])("does not carry into a loaded save the hide of %s", async (_, beats, recorded) => {
+    const h = await start(story(SLOT, [OPEN, "[[hide box]] Two.", "Three.", "Four."]));
+    for (let beat = 0; beat < beats; beat += 1) {
+      await next(h);
+    }
+    const saved = JSON.parse(h.game.save());
+    saved.modules.ui.layout = [{ name: "hud", auto: true }];
+    delete saved.modules.ui.clearShown;
+    h.game.load(JSON.stringify(saved));
+    await flushMicrotasks(20);
+    expect(Object.values(ui(h).state.clearShown ?? {})).toEqual(recorded);
   });
 
   test("may be missing from a save", async () => {

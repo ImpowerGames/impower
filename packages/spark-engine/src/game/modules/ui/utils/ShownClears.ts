@@ -28,17 +28,17 @@ const shownBy = (sequence: readonly ImageInstruction[]): ClearShownBy | undefine
 };
 
 export class ShownClears {
-  protected readonly _hiddenByLine = new Set<string>();
+  protected _hiddenByLine: Set<string> | undefined;
 
   constructor(protected readonly _reads: ShownClearReads) {}
 
-  beginLine(): void {
-    this._hiddenByLine.clear();
+  beginLine(movesLayouts: boolean): void {
+    this._hiddenByLine = movesLayouts ? new Set() : undefined;
   }
 
   settleLine(open: readonly string[]): void {
-    this.note([...this._hiddenByLine].filter((key) => isUnder(key, open)), "hide");
-    this._hiddenByLine.clear();
+    this.note([...(this._hiddenByLine ?? [])].filter((key) => isUnder(key, open)), "hide");
+    this._hiddenByLine = undefined;
   }
 
   moved(before: readonly string[], after: readonly string[]): void {
@@ -60,16 +60,18 @@ export class ShownClears {
     const saved = (key: string) => by === "show" && this._reads.catalog().isMarked(placeOf(key));
     this.drop((key) => keys.includes(key) && saved(key));
     this.note(keys.filter((key) => !saved(key)), by);
-    keys.forEach((key) => (by === "hide" ? this._hiddenByLine.add(key) : this._hiddenByLine.delete(key)));
+    keys.forEach((key) => (by === "hide" ? this._hiddenByLine?.add(key) : this._hiddenByLine?.delete(key)));
   }
 
   cleared(target: string, kind: ContentKind): void {
     const shown = this._reads.state().clearShown;
-    if (!shown) {
+    if (!shown && !this._hiddenByLine?.size) {
       return;
     }
     const paths = this._reads.clears().paths("image", target);
-    this.drop((key) => !(kind === "text" && shown[key] === "show") && (paths.includes(withoutOrder(key)) || paths.includes(placeOf(key))));
+    const reached = (key: string) => paths.includes(withoutOrder(key)) || paths.includes(placeOf(key));
+    [...(this._hiddenByLine ?? [])].filter(reached).forEach((key) => this._hiddenByLine?.delete(key));
+    this.drop((key) => !(kind === "text" && shown?.[key] === "show") && reached(key));
   }
 
   protected reached(target: string): string[] {
