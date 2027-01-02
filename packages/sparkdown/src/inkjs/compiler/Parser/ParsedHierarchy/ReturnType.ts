@@ -5,6 +5,7 @@ import { ConstValue, Op } from "../../../../program/ProgramInstructions";
 
 export class ReturnType extends ParsedObject {
   public returnedExpression: Expression | null = null;
+  public refused = false;
 
   constructor(returnedExpression: Expression | null = null) {
     super();
@@ -22,6 +23,7 @@ export class ReturnType extends ParsedObject {
 
   // The returned value, or void, then `Return`.
   public override EmitProgram(emitter: ProgramEmitter): void {
+    if (this.refused) return;
     if (this.returnedExpression) {
       emitter.emitObject(this.returnedExpression);
     } else {

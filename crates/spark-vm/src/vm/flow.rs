@@ -415,7 +415,7 @@ mod tests {
         vm.story.end_line(LineEnd::Offered);
         assert_eq!(vm.story.line.length(), 1);
 
-        vm.start(&StartTarget::Beginning).unwrap();
+        vm.start(&StartTarget::Beginning, None).unwrap();
 
         assert_eq!(vm.story.line.length(), 0);
         assert!(!vm.story.line.join());

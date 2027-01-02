@@ -262,16 +262,33 @@ impl Frames {
 
     /// The locals that the scope `scope` of the frame at `place` among them holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
     pub(crate) fn locals_in(&self, place: usize, scope: usize) -> &[LocalSlot] {
-        let first = |place: usize| self.frames.get(place).map(|frame| frame.scopes);
-        let above = first(place.saturating_add(1)).unwrap_or(self.scopes.len());
-        let at = first(place).map(|own| own.saturating_add(scope));
-        let Some(at) = at.filter(|at| *at < above) else {
-            return &[];
-        };
+        let range = self.range_in(place, scope);
+        self.locals.get(range).unwrap_or_default()
+    }
+
+    /// The places, among the call stack's locals, of those that [`Frames::locals_in`] gives.
+    pub(crate) fn range_in(&self, place: usize, scope: usize) -> Range<usize> {
+        let own = self.scopes_of(place);
+        let at = own.start.saturating_add(scope);
+        if at >= own.end {
+            return 0..0;
+        }
         let start = self.scopes.get(at).copied().unwrap_or(self.locals.len());
         let end = self.scopes.get(at.saturating_add(1)).copied();
-        let end = end.unwrap_or(self.locals.len());
-        self.locals.get(start..end).unwrap_or_default()
+        start..end.unwrap_or(self.locals.len())
+    }
+
+    /// How many scopes the frame at `place` among them has open.
+    pub(crate) fn scopes_in(&self, place: usize) -> usize {
+        self.scopes_of(place).len()
+    }
+
+    /// The places, among the call stack's scopes, of those of the frame at `place` among its frames.
+    fn scopes_of(&self, place: usize) -> Range<usize> {
+        let first = |place: usize| self.frames.get(place).map(|frame| frame.scopes);
+        let end = self.scopes.len();
+        let above = first(place.saturating_add(1)).unwrap_or(end);
+        first(place).unwrap_or(end)..above
     }
 
     /// Takes the call stack apart into its frames, the oldest first.

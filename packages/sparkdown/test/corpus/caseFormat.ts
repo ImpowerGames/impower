@@ -1,7 +1,9 @@
 import type {
   ChooseFailure,
+  DefineOfFailure,
   Ending,
   GlobalFailure,
+  GlobalPath,
   InstructionStarts,
   ReseedFailure,
   LoadSnapshotFailure,
@@ -126,6 +128,7 @@ export interface StartPresetStep {
 export type Step =
   | { readonly op: "createVm"; readonly options?: VmOptions; readonly localOffset?: number }
   | { readonly op: "setProgram"; readonly edit: string }
+  | { readonly op: "sibling" }
   | { readonly op: "reset"; readonly seed?: number }
   | { readonly op: "reseed"; readonly seed: number }
   | { readonly op: "start"; readonly target: StartTargetStep; readonly preset?: StartPresetStep }
@@ -137,6 +140,8 @@ export type Step =
   | { readonly op: "end" }
   | { readonly op: "global"; readonly name: string }
   | { readonly op: "setGlobal"; readonly name: string; readonly value: Plain }
+  | { readonly op: "defineOf"; readonly path: GlobalPath }
+  | { readonly op: "defineOf"; readonly table: string }
   | { readonly op: "toSave"; readonly gameVersion: string; readonly as: string }
   | {
       readonly op: "toSaveAt";
@@ -375,6 +380,7 @@ type StepResult =
       readonly declarations: "carried" | "rerun";
       readonly diagnostics: readonly DeclarationDiagnosticRecord[];
     }
+  | { readonly op: "sibling"; readonly ok: true; readonly diagnostics: readonly DeclarationDiagnosticRecord[] }
   | { readonly op: "reset"; readonly diagnostics: readonly DeclarationDiagnosticRecord[] }
   | { readonly op: "reseed"; readonly ok: true }
   | Declined<"reseed", ReseedFailure>
@@ -403,6 +409,8 @@ type StepResult =
   | Declined<"global", GlobalFailure>
   | { readonly op: "setGlobal"; readonly ok: true }
   | Declined<"setGlobal", SetGlobalFailure>
+  | { readonly op: "defineOf"; readonly ok: true; readonly type: string | null; readonly name: string }
+  | Declined<"defineOf", DefineOfFailure>
   | { readonly op: "toSave"; readonly ok: true }
   | Declined<"toSave", SaveWriteFailure>
   | { readonly op: "toSaveAt"; readonly ok: true }
