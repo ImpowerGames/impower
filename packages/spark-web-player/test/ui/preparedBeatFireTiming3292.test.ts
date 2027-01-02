@@ -551,6 +551,16 @@ describe("everything a line starts counts from the frame that first shows it (I-
     expect(line.told.words).toBeCloseTo(1000 + FRAME);
   });
 
+  test.each([[1000 + 5 * FRAME, 1000 + 9 * FRAME], [1000 + FRAME, 1000 + 6.5 * FRAME]])("a line first drawn at %f ms waits for the next frame, which comes at %f ms", (first, next) => {
+    const line = started({});
+    vi.advanceTimersByTime(first - 1000);
+    line.draw(first);
+    vi.advanceTimersByTime(next - first);
+    expect(line.told.fade).toBeNaN();
+    line.draw(next);
+    expect(line.told.fade).toBeCloseTo(next - FRAME);
+  });
+
   test.each([1, 4])("a line that moves a box and is first drawn %i frames after it came moves its words as far as its motions", (frames) => {
     const line = started({ framed: true, moves: true });
     line.draw(1000 + frames * FRAME);

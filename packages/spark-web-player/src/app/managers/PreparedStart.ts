@@ -125,6 +125,7 @@ export class PreparedStart<Batch> {
     this._armed = undefined;
     this._opening = undefined;
     this._applied = undefined;
+    this._behind = 0;
     if (armed) {
       this._host.marks.dropped(armed.batch);
     }
@@ -187,12 +188,15 @@ export class PreparedStart<Batch> {
       if (due(time)) {
         this._host.inFrame(run);
       } else {
-        awaited.frame = view.requestAnimationFrame(frame);
+        next();
       }
     };
-    this.stopWaiting(awaited);
-    awaited.timer = setTimeout(run, FRAME_LIMIT_MS);
-    awaited.frame = view.requestAnimationFrame(frame);
+    const next = () => {
+      this.stopWaiting(awaited);
+      awaited.timer = setTimeout(run, FRAME_LIMIT_MS);
+      awaited.frame = view.requestAnimationFrame(frame);
+    };
+    next();
   }
 
   protected open(): void {
@@ -203,6 +207,7 @@ export class PreparedStart<Batch> {
     this.stopWaiting(this._opening);
     this._opening = undefined;
     this._applied = undefined;
+    this._behind = 0;
     const start = Math.max(drawn, this.lastFrame());
     const lag = host.lag();
     tickAround(host.swaps.starting());

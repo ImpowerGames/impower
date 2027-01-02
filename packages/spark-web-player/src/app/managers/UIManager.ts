@@ -3464,8 +3464,8 @@ export default class UIManager extends Manager {
   }
 
   protected flushPendingBatch(force = false) {
-    if (force) {
-      this._unfired.fire(true);
+    if (force && this._applying === 0) {
+      this._unfired.fire();
     }
     this.applyPendingBatch(force);
     if (!force || this._applying > 0) {
@@ -4067,7 +4067,7 @@ export default class UIManager extends Manager {
   }
 
   protected animating(el: Element): boolean {
-    return el.getAnimations?.().some((animation) => (animation.playState === "running" && animation.playbackRate !== 0) || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
+    return el.getAnimations?.().some((animation) => (animation.playState === "running" && animation.playbackRate !== 0) || animation.pending || this._hold.waits(animation) || this._hold.restartsAt(animation) !== undefined) ?? false;
   }
 
   protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {

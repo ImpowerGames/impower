@@ -73,6 +73,7 @@ const see = (el: HTMLElement, properties: readonly string[]): Shown => {
 
 const moving = () =>
   player().ui._hold.restarting ||
+  player().ui._hold.gated ||
   document
     .getAnimations()
     .some((animation) => animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
@@ -167,10 +168,65 @@ async function quickly(
   return { shots, turns, missed };
 }
 
+type SentLine = [params: { time: number }, ops: { params: { time?: number } }[]][];
+
+async function overtaken(selector: string, next?: SentLine): Promise<{ shots: Shot[]; met: number; missed?: string; sent: SentLine }> {
+  const { ui } = player();
+  const shots: Shot[] = [];
+  let missed: string | undefined;
+  let previous = performance.now();
+  const shoot = async () => {
+    const now = performance.now();
+    await step(now - previous);
+    await afterPaint();
+    previous = now;
+    shots.push({ at: Number(document.timeline.currentTime), words: wordsShown(), playing: playing(), seen: elements(selector).map((el) => see(el, [])) });
+  };
+  const until = async (done: () => boolean, what: string) => {
+    for (let i = 0; !missed && !done(); i += 1) {
+      await shoot();
+      if (i === 600) missed = what;
+    }
+  };
+  const applyBatch = ui.applyBatch.bind(ui);
+  const sent: SentLine = [];
+  await shoot();
+  await until(() => lineOver() && !moving(), "the first line never came to rest");
+  let met = shots.length;
+  if (next) {
+    ui.applyBatch = (...args: unknown[]) => {
+      applyBatch(...args);
+      if (!ui._hold.gated) return;
+      met = shots.length;
+      ui.onReceiveNotification = () => {};
+      ui.applyBatch = () => {};
+      const due = performance.now() - next[0]![0].time;
+      for (const [params, ops] of next) {
+        for (const timed of [params, ...ops.map((op) => op.params)]) {
+          if (timed.time !== undefined) timed.time += due;
+        }
+        applyBatch(params, ops, ui.planBatch(ops));
+      }
+    };
+    click();
+  } else {
+    click();
+    await until(() => lineOver() && shots.at(-1)!.seen[0]!.shown < 0.999, "the hide was never seen");
+    ui.applyBatch = (...args: unknown[]) => {
+      sent.push(JSON.parse(JSON.stringify(args.slice(0, 2))));
+      applyBatch(...args);
+    };
+    click();
+  }
+  for (let i = 0; i < 5; i += 1) await shoot();
+  await until(() => !moving(), "the page never came to rest");
+  return { shots, met, missed, sent };
+}
+
 async function look(selector: string, properties: string[] = []): Promise<Shown[]> {
   await step(16);
   return elements(selector).map((el) => see(el, properties));
 }
 
 const probe = (window as unknown as { leavingProbe: Record<string, unknown> }).leavingProbe;
-Object.assign(probe, { noteEndings, ended, quickly, look, click, holdLines });
+Object.assign(probe, { noteEndings, ended, quickly, overtaken, look, click, holdLines });

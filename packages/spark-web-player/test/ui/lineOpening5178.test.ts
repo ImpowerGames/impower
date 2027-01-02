@@ -172,6 +172,70 @@ describe("everything a line starts opens with its first frame, whatever comes be
     expect(ask1Resolved).toBe(true);
   });
 
+  test.each(["another line", "a change sent on its own"])("%s leaves the line before it at its first step until the next frame", async (what) => {
+    const { overlay, win, restore } = installJSDOM();
+    const ui = new UIManager(createStubApp(overlay, () => {}));
+    await ui.onInit();
+    let now = 1000;
+    Object.defineProperty(win.document, "timeline", { configurable: true, get: () => ({ currentTime: now }) });
+    const { request, cancel, run } = framesByHand();
+    Object.assign(win, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
+    cleanups.push(restore, () => {
+      ui.onDispose();
+      win.close();
+    });
+    const internals = ui as unknown as {
+      _hold: AnimationHold;
+      _unfired: PreparedStart<unknown>;
+      _elements: Map<string, HTMLElement>;
+      applyBatch: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => void;
+    };
+    const box = overlay.appendChild(win.document.createElement("div"));
+    internals._elements.set("box", box);
+    const fade = makeAnim(now, 0);
+    Object.defineProperty(fade, "timeline", { configurable: true, get: () => ({ currentTime: now }) });
+    internals._unfired.gate();
+    void internals._hold.add(fade);
+    internals._unfired.arm({ beat: 1 }, true);
+    const change = { jsonrpc: "2.0", id: "1", method: "ui/update", params: { element: "box", style: { color: "red" }, breakpoints: {} } };
+    if (what === "another line") {
+      internals.applyBatch({ beat: 2 }, [change], new Map());
+    } else {
+      await ui.onReceiveRequest(change as never);
+    }
+    expect(box.style.color).toBe("red");
+    expect(internals._hold.gated).toBe(true);
+    expect([fade.playState, fade.currentTime]).toEqual(["paused", expect.closeTo(FRAME)]);
+    for (const frames of [1, 2]) {
+      now = 1000 + frames * FRAME;
+      run(now);
+    }
+    expect(internals._hold.gated).toBe(false);
+    expect(fade.startTime).toBeCloseTo(1000);
+  });
+
+  test("a picture that stands at the first step of its fade counts as moving until the fade ends", async () => {
+    const { overlay, win, restore } = installJSDOM();
+    const ui = new UIManager(createStubApp(overlay, () => {}));
+    await ui.onInit();
+    cleanups.push(restore, () => {
+      ui.onDispose();
+      win.close();
+    });
+    const { _hold: hold, animating } = ui as unknown as { _hold: AnimationHold; animating: (el: Element) => boolean };
+    const fade = makeAnim(1000, 0);
+    const picture = Object.assign(win.document.createElement("div"), { getAnimations: () => [fade] });
+    hold.gate();
+    void hold.add(fade);
+    hold.pose();
+    expect(fade.playState).toBe("paused");
+    expect(animating.call(ui, picture)).toBe(true);
+    hold.open();
+    expect(animating.call(ui, picture)).toBe(true);
+    fade.playState = "finished";
+    expect(animating.call(ui, picture)).toBe(false);
+  });
+
   test("words given their time while the line stands at its first step stand there too", () => {
     const { restore } = installJSDOM();
     cleanups.push(restore);
@@ -414,7 +478,7 @@ const standing = () => {
     if (framed) inFrame(apply);
     else apply();
   };
-  return { page, at, hold, morphs, words, motion, bend, shows, draw, line, request, win };
+  return { page, at, hold, prepared, morphs, words, motion, bend, shows, draw, line, request, win };
 };
 
 describe("lines that come close together each keep their own start (I-5178)", () => {
@@ -488,6 +552,7 @@ describe("lines that come close together each keep their own start (I-5178)", ()
     t.draw(1000 + frames * FRAME);
     t.draw(1000 + (frames + 1) * FRAME);
     expect((await asked).line).toBeCloseTo(clicked);
+    expect(t.prepared.behind).toBe(0);
     expect((await before).line).toBeCloseTo(1000 + (framed ? frames : frames - 1) * FRAME);
     t.hold.release();
     expect(later.startTime).toBeCloseTo(1100);
