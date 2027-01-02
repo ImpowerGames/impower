@@ -30,6 +30,8 @@ interface Options {
   below?: boolean;
   boxless?: boolean;
   latestGone?: boolean;
+  bareWords?: boolean;
+  aside?: number;
   runs?: number[];
 }
 
@@ -43,12 +45,16 @@ const script = ({
   below = false,
   boxless = false,
   latestGone = false,
+  bareWords = false,
+  aside,
   runs = [10, 14],
 }: Options = {}) => {
   const settings = `#advance=auto #pause=0.6s${carry === undefined ? "" : ` #replace=run #carry=${carry}`}`;
-  const template = boxless
-    ? "template.row { content.bubble #kind=dialogue { text } }"
-    : "template.bubble #kind=dialogue { text }";
+  const template = bareWords
+    ? "template.row #kind=dialogue { text }"
+    : boxless
+      ? "template.row { content.bubble #kind=dialogue { text } }"
+      : "template.bubble #kind=dialogue { text }";
   return `define character.RAFFLES {
   name = "RAFFLES"
 }
@@ -59,7 +65,7 @@ ${
     ? `  thread #height=${BOX}px {${heading ? '\n    chat_title "Chat"' : ""}
     stream.messages ${settings} {
       ${template}
-    }${below ? "\n    stream.others #advance=auto #pause=0.6s #stack=bottom { template.bubble #kind=dialogue #variant=aside { text } }" : ""}${footer ? '\n    notes "Read receipts"' : ""}
+    }${below ? "\n    stream.others #advance=auto #pause=0.6s #stack=bottom { template.bubble #kind=dialogue #variant=aside { text } }" : ""}${aside === undefined ? "" : "\n    stream.asides #advance=auto #pause=0.6s { template.bubble #kind=action { text } }"}${footer ? '\n    notes "Read receipts"' : ""}
   }`
     : `  stream.thread.messages ${settings} #height=${BOX}px {
     ${template}
@@ -85,9 +91,9 @@ define style.phone {
     gap = "6px"
   }
   (>> row) {
-    display = "contents"
-  }
-  (>> bubble) {${latestGone ? '\n    (@latest) { display = "none" }' : ""}
+    display = "contents"${boxless && latestGone ? '\n    (@latest) { (>> bubble) { display = "none" } }' : ""}
+  }${bareWords ? '\n  (>> messages) {\n    (>> text) { display = "contents" }\n  }' : ""}
+  (>> bubble) {${latestGone && !boxless ? '\n    (@latest) { display = "none" }' : ""}
     min_height = "50px"
     flex_shrink = 0
     transition_property = "opacity, translate, layout"
@@ -102,7 +108,7 @@ scene start
 ${runs
   .flatMap((to, i) => {
     const from = i === 0 ? 1 : runs[i - 1]! + 1;
-    return Array.from({ length: to - from + 1 }, (_, k) => `  RAFFLES: ${message(from + k)}${from + k === to ? " >" : ""}`);
+    return Array.from({ length: to - from + 1 }, (_, k) => `  ${from + k === aside ? "" : "RAFFLES: "}${message(from + k)}${from + k === to ? " >" : ""}`);
   })
   .join("\n")}
 end
@@ -174,6 +180,36 @@ describe("in Chromium, a top-stacking thread whose run is taller than its box (I
   test("rests on the last line that is drawn when its style leaves out the newest one", async () => {
     await withPage({ latestGone: true }, async (page) => {
       expect((await follow(page, 8)).at(-1)!.top).toBe(7 * 56 - 6 - BOX);
+    });
+  }, 180_000);
+
+  test("rests on the last line that is drawn when the newest entry has no box of its own and its style leaves out the box inside", async () => {
+    await withPage({ boxless: true, latestGone: true }, async (page) => {
+      const eighth = (await follow(page, 8)).at(-1)!.top;
+      expect(eighth, "the thread does not go back to its start").toBeGreaterThan(0);
+      expect((await follow(page, 9)).at(-1)!.top - eighth, "the thread goes on by one line").toBe(56);
+    });
+  }, 180_000);
+
+  test("rests on each line when its entry is nothing but words", async () => {
+    await withPage({ bareWords: true, runs: [30] }, async (page) => {
+      const places: number[] = [];
+      for (const n of [20, 21, 22]) {
+        places.push((await follow(page, n)).at(-1)!.top);
+      }
+      expect(places[0], "the thread has moved on from its start").toBeGreaterThan(0);
+      expect(places[1]).toBeGreaterThan(places[0]!);
+      expect(places[2]).toBeGreaterThan(places[1]!);
+      expect((await call<Scrolled>(page, "scrolled")).atEnd, "the room for later lines is not shown").toBe(false);
+    });
+  }, 180_000);
+
+  test("rests on the line that started last when a stream further down already shows one", async () => {
+    await withPage({ aside: 7 }, async (page) => {
+      await expectFollowed(page, 2, 6);
+      for (const n of [8, 9]) {
+        expectRestsOn((await follow(page, n)).at(-1)!, n);
+      }
     });
   }, 180_000);
 

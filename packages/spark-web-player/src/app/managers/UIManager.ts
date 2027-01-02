@@ -1446,12 +1446,9 @@ export default class UIManager extends Manager {
     (el as any).__sdFollow = follow;
     const endOf = () => {
       const all = inner();
-      const waits = all.some(holdsRoomOnly);
-      const newest = waits ? [follow.newest, ...[...follow.started].reverse()].find((entry) => entry && view?.getComputedStyle(entry).display !== "none") : undefined;
-      if (waits && !newest) {
-        return 0;
-      }
-      return this._leaving.without(el, () => scrollEnd(el, all, (child) => this._leaving.has(child), newest));
+      const shown = all.filter((entry) => !holdsRoomOnly(entry)).reverse();
+      const newestFirst = shown.length < all.length ? [...shown.filter((entry) => entry === follow.newest), ...shown] : undefined;
+      return this._leaving.without(el, () => scrollEnd(el, all, (child) => this._leaving.has(child), newestFirst));
     };
     const atEnd = () => endOf() - el.scrollTop <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
