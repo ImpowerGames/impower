@@ -102,12 +102,12 @@ function kindBeneath(fixed: Struct, held: Struct, style: DeclaredStyle | undefin
   return deepMerge(withoutReplacedBlocks(fixed, held, given), style.kind, true);
 }
 
-function kindReaching(name: string, kind: Struct, { styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles): Struct {
+function kindReaching(name: string, kind: Struct, { styles, styleOrigins: { builtin, authored, hiddenParents = {} } }: CompiledStyles, declared: DeclaredStyles): Struct {
   let left = kind;
   const seen = new Set([name]);
-  for (let parent = parentNameOf(styles[name]); parent !== undefined && !seen.has(parent); parent = parentNameOf(own(styles, parent))) {
+  for (let parent = parentNameOf(styles[name]); parent !== undefined && !seen.has(parent); parent = parentNameOf(own(styles, parent) ?? own(hiddenParents, parent))) {
     seen.add(parent);
-    for (const above of [blockIn(builtin, parent), blockIn(authored, parent), own(declared, parent)?.own]) {
+    for (const above of [blockIn(builtin, parent), blockIn(authored, parent) ?? blockIn(hiddenParents, parent), own(declared, parent)?.own]) {
       if (above) left = withoutReplacedBy(left, above);
     }
   }

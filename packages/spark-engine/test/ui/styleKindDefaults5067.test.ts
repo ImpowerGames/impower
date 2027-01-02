@@ -177,16 +177,17 @@ describe("a default that `override style { … }` sets for every style (#5067)",
     },
   );
 
-  test.each(["opacity = 0.5", "opacity = half"].flatMap((ofKind) => ["image.framed", "pic", "'framed'"].flatMap((picture) => blocks.map((block) => [ofKind, picture, block] as const))))(
-    "a block { %s } stays out of a style written `as` one that holds the picture %s and writes the block { %s }",
-    async (ofKind, picture, block) => {
+  test.each(["opacity = 0.5", "opacity = half"].flatMap((ofKind) => ["image.framed", "pic", "'framed'"].flatMap((picture) => blocks.flatMap((block) => ["span", "sheet"].map((parent) => [ofKind, picture, block, parent] as const)))))(
+    "the kind's block { %s } gives way to the picture %s of a parent, and the picture to the style's own block { %s }, with style.%s as the parent",
+    async (ofKind, picture, block, parent) => {
       const style = await gameWith(
         ...PICTURE,
         "store half = 0.5",
         `override style { image { ${ofKind} } }`,
-        `define style.span { image = ${picture} }`,
-        `define style.box as span { image { ${block} } }`,
+        `define style.${parent} { image = ${picture} }`,
+        `define style.box as ${parent} { image { ${block} } }`,
       );
+      expect(Object.hasOwn((style.game.context as Struct)["style"], parent)).toBe(parent === "span");
       for (const read of [style.looked, style.drawn]) expect(read()).toEqual({ image: { color: "red" } });
     },
   );
