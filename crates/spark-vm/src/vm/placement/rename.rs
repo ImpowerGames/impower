@@ -3,24 +3,31 @@
 //! A statement that is found in another flow than the one its form names says that the flow was renamed, or that the statement was moved. [`Renames`] tells the two apart once every position was looked for: a name that the program still has is the name of what it was, and one that it lacks is what the flow was called before. The flows inside a flow that was renamed changed their names with it, so the counts and the values that name them follow.
 
 use alloc::boxed::Box;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 
 /// What stands between the name of a flow and that of one inside it.
 const DOT: &[u8] = b".";
+
+/// Names, each with what it is now.
+type Renamed = BTreeMap<Box<[u8]>, Box<[u8]>>;
 
 /// The flows that were found under other names, and the names that changed by that.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Renames {
     /// Each flow that a statement was found outside of, with the first flow that one was found in.
     moved: Vec<[Box<[u8]>; 2]>,
-    /// Each name that changed with what it is now, the longest first.
-    settled: Vec<[Box<[u8]>; 2]>,
+    /// The names of those flows.
+    left: BTreeSet<Box<[u8]>>,
+    /// Each name that changed with what it is now, by its length.
+    settled: BTreeMap<usize, Renamed>,
 }
 
 impl Renames {
     /// Notes that a statement of the flow `was` was found in the flow `now`. The first that is noted of a flow counts.
     pub(super) fn note(&mut self, was: &[u8], now: &[u8]) {
-        if was != now && self.moved.iter().all(|[held, _]| **held != *was) {
+        if was != now && !self.left.contains(was) {
+            self.left.insert(was.into());
             self.moved.push([was.into(), now.into()]);
         }
     }
@@ -35,23 +42,27 @@ impl Renames {
                 !was.is_empty() && !now.is_empty() && !is_known(was) && is_known(now)
             };
             let (outer_was, outer_now) = without_common_end(was, now);
-            if is_renamed(&outer_was, &outer_now) {
-                self.settled.push([outer_was, outer_now]);
+            let (was, now) = if is_renamed(&outer_was, &outer_now) {
+                (outer_was, outer_now)
             } else if is_renamed(was, now) {
-                self.settled.push([was.clone(), now.clone()]);
-            }
+                (was.clone(), now.clone())
+            } else {
+                continue;
+            };
+            let settled = self.settled.entry(was.len()).or_default();
+            settled.entry(was).or_insert(now);
         }
-        self.settled
-            .sort_by_key(|[was, _]| core::cmp::Reverse(was.len()));
         !self.settled.is_empty()
     }
 
-    /// What is called now what was called `name`.
+    /// What is called now what was called `name`, which changes with the innermost of the flows around it that was renamed.
     pub(super) fn name(&self, name: &[u8]) -> Option<Vec<u8>> {
-        self.settled.iter().find_map(|[was, now]| {
-            let rest = name.strip_prefix(&**was)?;
+        let mut settled = self.settled.range(..=name.len()).rev();
+        settled.find_map(|(length, settled)| {
+            let (was, rest) = name.split_at_checked(*length)?;
             let is_inside = rest.is_empty() || rest.starts_with(DOT);
-            is_inside.then(|| [&**now, rest].concat())
+            let now = settled.get(was).filter(|_| is_inside)?;
+            Some([&**now, rest].concat())
         })
     }
 }

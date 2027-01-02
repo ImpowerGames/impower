@@ -9,7 +9,9 @@ use core::time::Duration;
 use std::time::Instant;
 
 use serde_json::{Value, json};
-use spark_corpus::{Body, BodyKind, Code, CorpusHost, Function, Packed, Statement, program};
+use spark_corpus::{
+    Body, BodyKind, ChoiceMark, Code, CorpusHost, Function, Packed, Statement, program,
+};
 use spark_program::{IntrinsicOp, Program};
 use spark_vm::{
     HostField, LoadError, OnError, Placement, RunOptions, Save, SaveHistory, SnapshotKind, Status,
@@ -793,32 +795,66 @@ fn a_check_and_a_load_read_the_same_of_what_a_constant_s_table_holds() {
 #[test]
 fn a_save_that_lists_one_line_or_one_option_many_times_over_is_read_soon() {
     const MANY: usize = 40_000;
+    const LINES: usize = 2_000;
+    let form = vec![ChoiceMark::Start];
+    let option = Statement::new(&[
+        Code::text("one"),
+        Code::Choice { to: 2, form },
+        Code::text("one"),
+        Code::Newline,
+    ]);
     let mut packed = Packed::new();
-    packed.scene(&vec![line("one"); 2_000]);
+    packed.scene(&vec![option; LINES]);
     let mut vm = vm_of(&packed.pack());
     let text = vm.to_save("").unwrap();
     let listed = serde_json::from_str::<Value>(&text).unwrap()["listings"][0]["windows"][0].clone();
     let print = &listed[1];
-    let form = |listing: usize, at: usize| {
-        let head = json!({ "s": listing, "at": at, "p": 0, "k": "choices", "i": 0 });
+    let count = |listing: usize, at: usize| {
         let flow = json!({ "s": listing, "at": at, "flow": "start" });
-        json!({ "st": { "levels": [flow, head] }, "k": "choices", "i": 0, "pl": 0 })
+        json!([{ "st": { "levels": [flow] }, "k": "choices", "i": 0, "pl": 0 }, 1, 0])
     };
-    let windows = |windows: Vec<Value>| json!([{ "n": MANY, "windows": windows }]);
-    let empty = vec![json!([0]); MANY];
     let equal = [vec![json!(0)], vec![print.clone(); MANY]].concat();
-    for listings in [windows(vec![json!(equal)]), windows(empty)] {
+    let ways = [
+        ("one line", json!({ "n": MANY, "windows": [equal] }), MANY),
+        (
+            "no lines",
+            json!({ "n": MANY, "windows": vec![json!([0]); MANY] }),
+            MANY,
+        ),
+        (
+            "the scene",
+            json!({ "n": LINES, "windows": [listed] }),
+            LINES,
+        ),
+    ];
+    for (name, listing, lines) in ways {
         let save = rewritten(&text, |save| {
-            let counts = (0..MANY).map(|at| json!([form(0, at), 1, 0]));
+            let counts = (0..MANY).map(|number| count(1, number % lines));
             save["beats"][0]["counts"] = counts.collect();
-            save["beats"][0]["position"]["st"] = form(0, MANY / 2)["st"].clone();
-            save["listings"] = listings;
-            save["parts"] = json!([{ "k": "choices", "l": vec![print; MANY] }]);
+            save["listings"].as_array_mut().unwrap().push(listing);
+            save["parts"] = json!([{ "k": "choices", "l": vec!["0000000000000000"; MANY] }]);
         });
 
         let began = Instant::now();
-        assert!(vm.check_save(&save).is_err());
+        assert_eq!(vm.check_save(&save), Ok(()), "{name}");
         assert!(began.elapsed() < Duration::from_secs(600));
+    }
+}
+
+#[test]
+fn a_save_that_lists_no_statement_at_its_place_is_not_loaded_into_another_scene() {
+    let scene = |words: [&str; 3]| {
+        let mut packed = Packed::new();
+        packed.scene(&words.map(line));
+        vm_of(&packed.pack())
+    };
+    let text = scene(["One.", "Two.", "Three."]).to_save("").unwrap();
+    let vm = scene(["Alpha.", "Beta.", "Gamma."]);
+    for windows in [json!([]), json!([[0]])] {
+        let save = rewritten(&text, |save| save["listings"][0]["windows"] = windows);
+
+        let flow = "start".into();
+        assert_eq!(vm.check_save(&save), Err(LoadError::Unplaced { flow }));
     }
 }
 

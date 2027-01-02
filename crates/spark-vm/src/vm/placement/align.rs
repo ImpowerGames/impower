@@ -51,20 +51,52 @@ pub(in crate::vm) struct Match {
     pub(in crate::vm) length: usize,
 }
 
+/// Takes `work` from `spare`. Where there is less left, it takes all there is and answers `None`, so that whoever asks for too much has it refused once and can do no more.
+pub(in crate::vm) fn spend(spare: &mut usize, work: usize) -> Option<()> {
+    let left = spare.checked_sub(work);
+    *spare = left.unwrap_or(0);
+    left.map(|_| ())
+}
+
+/// A list of sources by what each reads as, which is made once for everything that is lined up with the list.
+#[derive(Debug)]
+pub(in crate::vm) struct Places {
+    places: BTreeMap<Print, Vec<usize>>,
+    length: usize,
+}
+
+impl Places {
+    /// Where the sources of `list` stand in it.
+    pub(in crate::vm) fn of(list: &[Print]) -> Self {
+        let mut places: BTreeMap<Print, Vec<usize>> = BTreeMap::new();
+        for (place, print) in list.iter().enumerate() {
+            places.entry(*print).or_default().push(place);
+        }
+        Self {
+            places,
+            length: list.len(),
+        }
+    }
+
+    /// The places of the sources that read as `print`, in order.
+    fn reading(&self, print: Print) -> &[usize] {
+        self.places.get(&print).map_or(&[], Vec::as_slice)
+    }
+}
+
 /// The runs that `was` and `now` have in common, in the order both hold them: the longest one there is, the first of several as long, and then the longest ones on each side of it, and so on. Every two sources that are held to each other take one from `spare`, and the answer is `None` once nothing is left of it.
 pub(in crate::vm) fn matching(
     was: &[Print],
-    now: &[Print],
+    now: &Places,
     spare: &mut usize,
 ) -> Option<Vec<Match>> {
-    let mut places: BTreeMap<Print, Vec<usize>> = BTreeMap::new();
-    for (place, print) in now.iter().enumerate() {
-        places.entry(*print).or_default().push(place);
-    }
-    let mut left = vec![(0..was.len(), 0..now.len())];
+    let mut left = vec![(0..was.len(), 0..now.length)];
     let mut matches = Vec::new();
     while let Some((of_was, of_now)) = left.pop() {
-        let found = longest(was, &places, &of_was, &of_now, spare)?;
+        if of_was.is_empty() || of_now.is_empty() {
+            continue;
+        }
+        let found = longest(was, now, &of_was, &of_now, spare)?;
         if found.length > 0 {
             matches.push(found);
             left.push((of_was.start..found.was, of_now.start..found.now));
@@ -77,10 +109,10 @@ pub(in crate::vm) fn matching(
     Some(matches)
 }
 
-/// The longest run that the stretch `of_was` of `was` has in common with the stretch `of_now` of the other list, whose sources stand at `places`. The first in `was` where several are as long, and the first in the other list among those. `None` where `spare` runs out.
+/// The longest run that the stretch `of_was` of `was` has in common with the stretch `of_now` of `now`. The first in `was` where several are as long, and the first in the other list among those. `None` where `spare` runs out.
 fn longest(
     was: &[Print],
-    places: &BTreeMap<Print, Vec<usize>>,
+    now: &Places,
     of_was: &Range<usize>,
     of_now: &Range<usize>,
     spare: &mut usize,
@@ -90,8 +122,8 @@ fn longest(
     let sources = was.iter().enumerate().take(of_was.end).skip(of_was.start);
     for (at, print) in sources {
         let mut longer = BTreeMap::new();
-        let places = places.get(print).map_or(&[][..], Vec::as_slice);
-        *spare = spare.checked_sub(places.len().saturating_add(1))?;
+        let places = now.reading(*print);
+        spend(spare, places.len().saturating_add(1))?;
         for place in places.iter().filter(|place| of_now.contains(place)) {
             let before = place.checked_sub(1).and_then(|before| runs.get(&before));
             let length = before.map_or(1, |before| before.saturating_add(1));
@@ -118,6 +150,9 @@ pub(in crate::vm) fn pairs(
     was: &[Print],
     spare: &mut usize,
 ) -> Option<Vec<Option<usize>>> {
+    if now.is_empty() {
+        return Some(Vec::new());
+    }
     let mut pairs = vec![None; now.len()];
     let mut taken = vec![false; was.len()];
     let mut from = 0;
@@ -125,7 +160,7 @@ pub(in crate::vm) fn pairs(
         let after = was.get(from..).unwrap_or_default();
         let same = after.iter().position(|held| held == print);
         let held_to = same.map_or(after.len(), |same| same.saturating_add(1));
-        *spare = spare.checked_sub(held_to)?;
+        spend(spare, held_to)?;
         if let Some(same) = same {
             let place = from.saturating_add(same);
             take(pair, &mut taken, place);
@@ -137,7 +172,7 @@ pub(in crate::vm) fn pairs(
         let mut left = was.iter().zip(&taken);
         let same = left.position(|(held, taken)| held == print && !taken);
         let held_to = same.map_or(was.len(), |same| same.saturating_add(1));
-        *spare = spare.checked_sub(held_to)?;
+        spend(spare, held_to)?;
         if let Some(place) = same {
             take(pair, &mut taken, place);
         }
@@ -166,7 +201,10 @@ fn take(pair: &mut Option<usize>, taken: &mut [bool], place: usize) {
 mod tests {
     use alloc::vec::Vec;
 
-    use super::{Match, Print, matching, pairs, print_of};
+    use super::{Match, Places, Print, matching, pairs, print_of};
+
+    /// A way of holding two lists to one another with the work to spare that it is given, which says whether that was enough.
+    type Way<'lists> = &'lists dyn Fn(&mut usize) -> bool;
 
     /// One print for each letter of `letters`.
     fn prints(letters: &str) -> Vec<Print> {
@@ -178,7 +216,7 @@ mod tests {
 
     fn matched(was: &str, now: &str) -> Vec<(usize, usize, usize)> {
         let mut spare = usize::MAX;
-        let matches = matching(&prints(was), &prints(now), &mut spare);
+        let matches = matching(&prints(was), &Places::of(&prints(now)), &mut spare);
         let matches = matches.unwrap().into_iter();
         matches
             .map(|Match { was, now, length }| (was, now, length))
@@ -213,14 +251,31 @@ mod tests {
 
     #[test]
     fn two_versions_are_lined_up_only_as_far_as_there_is_work_to_spare() {
-        let (was, now) = (prints("aaaa"), prints("aaaa"));
-        assert!(matching(&was, &now, &mut 20).is_some());
-        assert_eq!(matching(&was, &now, &mut 19), None);
-        assert!(pairs(&now, &was, &mut 4).is_some());
-        assert_eq!(pairs(&now, &was, &mut 3), None);
-        let others = prints("bbbb");
-        assert!(pairs(&others, &was, &mut 32).is_some());
-        assert_eq!(pairs(&others, &was, &mut 31), None);
+        let (was, now, others) = (prints("aaaa"), prints("aaaa"), prints("bbbb"));
+        let places = Places::of(&now);
+        let lined_up = |spare: &mut usize| matching(&was, &places, spare).is_some();
+        let paired = |spare: &mut usize| pairs(&now, &was, spare).is_some();
+        let paired_with_others = |spare: &mut usize| pairs(&others, &was, spare).is_some();
+        let ways: [(usize, Way<'_>); 3] =
+            [(20, &lined_up), (4, &paired), (32, &paired_with_others)];
+        for (work, way) in ways {
+            for (given, is_enough) in [(work, true), (work - 1, false)] {
+                let mut spare = given;
+                assert_eq!((way(&mut spare), spare), (is_enough, 0), "{work} {given}");
+            }
+        }
+    }
+
+    #[test]
+    fn lists_with_nothing_to_hold_to_one_another_take_no_work() {
+        let was = prints("aaaa");
+        assert_eq!(matching(&was, &Places::of(&[]), &mut 0), Some(Vec::new()));
+        assert_eq!(matching(&[], &Places::of(&was), &mut 0), Some(Vec::new()));
+        assert_eq!(pairs(&[], &was, &mut 0), Some(Vec::new()));
+        let mut spare = 5;
+        let now = Places::of(&prints("a"));
+        assert!(matching(&prints("abbb"), &now, &mut spare).is_some());
+        assert_eq!(spare, 0);
     }
 
     #[test]

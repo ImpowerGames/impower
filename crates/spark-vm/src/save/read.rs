@@ -322,11 +322,11 @@ impl<'save> Reader<'save> {
         let said = self.save.member("chosen").filter(|chosen| chosen.is_map());
         let mut chosen = None;
         self.places.clear();
+        self.passed.clear();
         for beat in self.beats.iter().rev() {
             let place = place_beat(&mut self.placer, *beat)?;
             if let Some(said) = said.filter(|_| self.places.is_empty() && place.is_some()) {
                 chosen = read_form(said).and_then(|form| self.placer.choice(&form));
-                self.passed.clear();
                 self.passed.extend(self.placer.take_passed());
             }
             add(&mut self.places, place)?;

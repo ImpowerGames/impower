@@ -128,26 +128,43 @@ impl Saved<'_, '_, '_> {
         self.warnings.extend(passed);
     }
 
-    /// The scene and the branch that gave a frame at `form` a scope each, which it names by what their entries bound.
+    /// The scene and the branch that gave a frame at `form` a scope each, with the names that their entries bound, as far as the form gives them. A place inside a function that is written in a flow has none.
     fn flows(placer: &mut Placer<'_>, form: &Form) -> Vec<FlowWas> {
-        let Some(bound) = &form.bound else {
-            return Vec::new();
-        };
         let Some(BodyOf::Flow(own)) = form.levels.first().map(|level| &level.of) else {
             return Vec::new();
         };
-        let scene = bound.scene.iter().map(|names| {
-            let dot = own.iter().rposition(|byte| *byte == b'.');
-            let name = dot.and_then(|dot| own.get(..dot));
-            (name, names)
-        });
-        let flows = scene.chain([(Some(&**own), &bound.own)]);
+        if form.levels.iter().any(|level| is_of_function(&level.of)) {
+            return Vec::new();
+        }
+        let bound = form.bound.as_ref();
+        let dot = own.iter().rposition(|byte| *byte == b'.');
+        let scene = dot.and_then(|dot| own.get(..dot));
+        let scene = match bound {
+            Some(bound) => bound.scene.as_ref().map(|names| (scene, Some(names))),
+            None => scene.map(|scene| (Some(scene), None)),
+        };
+        let own = (Some(&**own), bound.map(|bound| &bound.own));
+        let flows = scene.into_iter().chain([own]);
         let flows = flows.map(|(name, names)| FlowWas {
             now: name.and_then(|name| placer.symbol_named(name)),
-            bound: names.clone(),
+            bound: names.cloned().unwrap_or_default(),
         });
         flows.collect()
     }
+}
+
+/// Whether `of` is the body of a function that is written in a statement.
+const fn is_of_function(of: &BodyOf) -> bool {
+    matches!(
+        of,
+        BodyOf::Block {
+            head: Head::Part(PartRef {
+                kind: PartKind::Function,
+                ..
+            }),
+            ..
+        }
+    )
 }
 
 /// The names of the variables that each scope of `frame` holds, as a program declares them.
@@ -223,19 +240,8 @@ impl Stack for Saved<'_, '_, '_> {
         let flows = Self::flows(self.placer, form);
         let found = self.placer.statements(&form.levels);
         let source = self.placer.source();
-        let is_function = |of: &BodyOf| {
-            matches!(
-                of,
-                BodyOf::Block {
-                    head: Head::Part(PartRef {
-                        kind: PartKind::Function,
-                        ..
-                    }),
-                    ..
-                }
-            )
-        };
-        let first = form.levels.iter().rposition(|level| is_function(&level.of));
+        let mut levels = form.levels.iter();
+        let first = levels.rposition(|level| is_of_function(&level.of));
         let first = first.unwrap_or(1);
         let owners = form.levels.iter().zip(found);
         let inside = form.levels.iter().skip(1).zip(owners);

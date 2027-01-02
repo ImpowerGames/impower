@@ -545,6 +545,20 @@ mod tests {
     }
 
     #[test]
+    fn a_loop_goes_on_with_its_variables_from_a_save_that_names_no_parameters_of_its_scene() {
+        let mut vm = vm(&nested(&[("a", 1)]));
+        assert_eq!(shown(&mut vm), text("One."));
+        let save = vm.to_save("").unwrap();
+        let named = r#","params":[]"#;
+        assert!(save.contains(named), "{save}");
+
+        let save = Save::parse(&save.replace(named, "")).unwrap();
+
+        assert!(vm.load_save(&save).unwrap().report.exact);
+        assert_eq!(shown(&mut vm), text("1"));
+    }
+
+    #[test]
     fn an_edited_loop_goes_on_with_the_variables_of_the_loop_it_was_and_not_where_that_is_unknown()
     {
         let [condition, one, two] = [("", 0), ("a", 1), ("a", 2)];

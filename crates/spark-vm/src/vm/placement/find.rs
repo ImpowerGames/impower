@@ -13,14 +13,13 @@
 //! A placer keeps what it found out about the program and about the forms' listings, so that the many forms of one save cost little more than one. It counts the sources that it holds to one another, so that forms which someone made up cost no more than its caller allows.
 
 use alloc::collections::BTreeMap;
-use alloc::vec;
 use alloc::vec::Vec;
 
 use spark_program::{
     Address, Block, Chunk, ChunkId, Place, Program, Sequence, SequenceId, SymbolId,
 };
 
-use super::align::{Match, Print, matching, pairs};
+use super::align::{Match, Places, Print, matching, pairs, spend};
 use super::rename::Renames;
 use super::{
     Anchor, BodyOf, ChoiceCode, Form, Head, Level, Listing, PartRef, Role, Source, SymbolForm,
@@ -95,6 +94,8 @@ impl Body<'_> {
 struct Statements {
     /// The print of each.
     prints: Vec<Print>,
+    /// Where those that read alike stand among them.
+    places: Places,
     /// The place of each in its sequence.
     entries: Vec<usize>,
 }
@@ -104,10 +105,14 @@ impl Statements {
         let statements = body.sequence.chunks().iter().enumerate();
         let statements =
             statements.filter(|(_, chunk)| body.role.is_none_or(|role| role == Role::of(chunk)));
-        let (entries, prints) = statements
+        let (entries, prints): (Vec<usize>, Vec<Print>) = statements
             .map(|(entry, chunk)| (entry, chunk.fingerprint()))
             .unzip();
-        Self { prints, entries }
+        Self {
+            places: Places::of(&prints),
+            prints,
+            entries,
+        }
     }
 
     /// Whether these are the statements that `listing` lists, each where it says.
@@ -213,8 +218,8 @@ pub(crate) struct Placer<'program> {
     unchanged: BTreeMap<(usize, BodyKey), bool>,
     /// How each window that was lined up stands to a body, by its listing and where it begins there. `None` where there was no work to spare for it.
     lined: BTreeMap<(usize, usize, BodyKey), Option<Lined>>,
-    /// The place that each part of a list has among those of a statement now.
-    parts: BTreeMap<(usize, ChunkId), Vec<Option<usize>>>,
+    /// The place that each part of a list has among those of a statement now, by the place it had, for the parts that the statement has. `None` where there was no work to spare for it.
+    parts: BTreeMap<(usize, ChunkId), Option<BTreeMap<usize, usize>>>,
     /// The instructions that raise the choices of each statement that was asked for one.
     choices: BTreeMap<ChunkId, Vec<ChoiceCode>>,
     renames: Renames,
@@ -224,7 +229,7 @@ pub(crate) struct Placer<'program> {
 }
 
 impl<'program> Placer<'program> {
-    /// A placer that finds in `program` where forms that refer to `source` stand. It holds no more than `spare` sources to one another, and finds nothing that takes more.
+    /// A placer that finds in `program` where forms that refer to `source` stand. It holds no more than `spare` sources to one another, and finds nothing more once something takes more than is left.
     pub(crate) fn new(program: &'program Program, source: &'program Source, spare: usize) -> Self {
         Self {
             program,
@@ -376,7 +381,7 @@ impl<'program> Placer<'program> {
         };
         let source = self.source;
         let listing = source.listings.get(level.listing)?;
-        self.spare = self.spare.checked_sub(listing.windows.len())?;
+        spend(&mut self.spare, listing.windows.len())?;
         if level.entry >= listing.length {
             let sequence = match body {
                 Some(body) => body.sequence,
@@ -388,12 +393,12 @@ impl<'program> Placer<'program> {
             };
             return Some(end_of(sequence));
         }
+        let (window, at) = listing.window(level.entry)?;
         if let Some(body) = body
             && self.is_unchanged(level.listing, body)
         {
             return self.start_of(body, level.entry);
         }
-        let (window, at) = listing.window(level.entry)?;
         let matched = body.and_then(|body| {
             let place = self.matched(level.listing, window, at, body)?;
             self.start_of(body, place)
@@ -449,7 +454,7 @@ impl<'program> Placer<'program> {
         if !self.lined.contains_key(&key) {
             self.statements_of(body);
             let now = self.bodies.get(&body.key())?;
-            let matches = matching(&window.prints, &now.prints, &mut self.spare);
+            let matches = matching(&window.prints, &now.places, &mut self.spare);
             let length = now.prints.len();
             let lined = matches.map(|matches| Lined { matches, length });
             self.lined.insert(key, lined);
@@ -457,8 +462,8 @@ impl<'program> Placer<'program> {
         self.lined.get(&key)?.as_ref()
     }
 
-    /// Where every statement of the program stands that reads as `print`.
-    fn places_of(&mut self, print: Print) -> Vec<(SequenceId, usize)> {
+    /// Where every statement of the program stands that reads as `print`, or `None` where there is no work to spare for so many.
+    fn places_of(&mut self, print: Print) -> Option<Vec<(SequenceId, usize)>> {
         let program = self.program;
         let places = self.places.get_or_insert_with(|| {
             let mut places: BTreeMap<Print, Vec<(SequenceId, usize)>> = BTreeMap::new();
@@ -470,15 +475,16 @@ impl<'program> Placer<'program> {
             }
             places
         });
-        places.get(&print).cloned().unwrap_or_default()
+        let places = places.get(&print).map_or(&[][..], Vec::as_slice);
+        spend(&mut self.spare, places.len())?;
+        Some(places.to_vec())
     }
 
     /// Step 3: the statement of the whole program, or of the declarations with the role `role`, that stands among the neighbours which the statement at `at` of `window` had. `None` where none stands among enough of them, and where two stand among as many.
     fn elsewhere(&mut self, window: &Window, at: usize, role: Option<Role>) -> Option<Position> {
         let prints = &window.prints;
         let (before, after) = (prints.get(..at)?, prints.get(at.saturating_add(1)..)?);
-        let places = self.places_of(*prints.get(at)?);
-        self.spare = self.spare.checked_sub(places.len())?;
+        let places = self.places_of(*prints.get(at)?)?;
         let mut longest = 0;
         let mut found = None;
         for (sequence, entry) in places {
@@ -610,16 +616,16 @@ impl<'program> Placer<'program> {
         }
         if !self.parts.contains_key(&key) {
             let now = prints_of(self.program, chunk.id(), part.kind);
-            let paired = pairs(&now, &list.prints, &mut self.spare)?;
-            let mut places = vec![None; list.prints.len()];
-            for (place, was) in paired.into_iter().enumerate() {
-                if let Some(held) = was.and_then(|was| places.get_mut(was)) {
-                    *held = Some(place);
-                }
-            }
+            let paired = pairs(&now, &list.prints, &mut self.spare);
+            let places = paired.map(|paired| {
+                let paired = paired.into_iter().enumerate();
+                let places = paired.filter_map(|(place, was)| Some((was?, place)));
+                places.collect()
+            });
             self.parts.insert(key, places);
         }
-        *self.parts.get(&key)?.get(part.index)?
+        let places = self.parts.get(&key)?.as_ref()?;
+        places.get(&part.index).copied()
     }
 
     /// The row of the block that `head` heads in the statement `chunk`.
@@ -678,4 +684,116 @@ pub(crate) fn raising(program: &Program, position: Position) -> Option<Address> 
     let mut choices = choices.iter();
     let choice = choices.find(|choice| choice.to == position.instruction())?;
     Some(chunk.address(choice.at))
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    use spark_corpus::{ChoiceMark, Code, Packed, Statement};
+    use spark_program::Program;
+
+    use super::Placer;
+    use crate::vm::placement::{
+        Anchor, BodyOf, Form, Level, Listing, PartKind, PartList, PartRef, Source, Window,
+    };
+
+    /// A scene of three statements, of which the second offers a choice.
+    fn program() -> Program {
+        let line = |words: &str| Statement::new(&[Code::text(words), Code::Newline]);
+        let form = vec![ChoiceMark::Start];
+        let choice = Statement::new(&[
+            Code::text("Go on."),
+            Code::Choice { to: 2, form },
+            Code::text("On."),
+            Code::Newline,
+        ]);
+        let mut packed = Packed::new();
+        packed.scene(&[line("First."), choice, line("Last.")]);
+        Program::from_bytes(&packed.pack()).unwrap()
+    }
+
+    fn form(at: usize, anchor: Anchor) -> Form {
+        let level = Level {
+            listing: 0,
+            entry: at,
+            of: BodyOf::Flow(b"start".as_slice().into()),
+        };
+        Form {
+            levels: Vec::from([level]),
+            anchor,
+            bound: None,
+        }
+    }
+
+    /// The listing of the scene of `program` with the stretches of it that begin and end at `windows`.
+    fn listed(program: &Program, windows: &[(usize, usize)]) -> Listing {
+        let scene = program.flows().first().unwrap();
+        let chunks = program.sequence(*scene).unwrap().chunks();
+        let prints: Vec<_> = chunks.iter().map(|chunk| chunk.fingerprint()).collect();
+        let windows = windows.iter().map(|(from, to)| Window {
+            from: *from,
+            prints: prints[*from..*to].to_vec(),
+        });
+        Listing {
+            windows: windows.collect(),
+            length: prints.len(),
+        }
+    }
+
+    #[test]
+    fn a_statement_has_a_place_only_where_a_window_lists_it() {
+        let program = program();
+        for (windows, places) in [
+            (&[(0, 3)][..], [true, true, true]),
+            (&[(0, 1), (2, 3)], [true, false, true]),
+            (&[(0, 0)], [false, false, false]),
+            (&[], [false, false, false]),
+        ] {
+            let source = Source {
+                listings: Vec::from([listed(&program, windows)]),
+                parts: Vec::new(),
+            };
+            let mut placer = Placer::new(&program, &source, 100);
+            let found = [0, 1, 2].map(|at| placer.position(&form(at, Anchor::Start)).is_some());
+            assert_eq!(found, places, "{windows:?}");
+        }
+    }
+
+    #[test]
+    fn a_list_of_parts_that_takes_more_work_than_there_is_ends_the_search() {
+        let program = program();
+        let part = PartRef {
+            list: 0,
+            kind: PartKind::Choice,
+            index: 0,
+        };
+        let source = Source {
+            listings: Vec::from([listed(&program, &[(0, 3)])]),
+            parts: Vec::from([PartList {
+                kind: PartKind::Choice,
+                prints: vec![[1, 1]; 1000],
+            }]),
+        };
+        let option = form(1, Anchor::Choice(part));
+
+        let mut placer = Placer::new(&program, &source, 500);
+        assert_eq!(placer.position(&option), None);
+        assert_eq!(placer.spare, 0);
+        assert_eq!(placer.position(&form(0, Anchor::Start)), None);
+
+        let mut placer = Placer::new(&program, &source, 5000);
+        assert!(placer.position(&option).is_some());
+        let left = placer.spare;
+        assert!(placer.position(&option).is_some());
+        assert_eq!(left - placer.spare, 1);
+        assert_eq!(placer.position(&form(0, Anchor::Choice(part))), None);
+        assert_eq!(left - placer.spare, 2);
+        let held = placer
+            .parts
+            .values()
+            .map(|held| held.as_ref().unwrap().len());
+        assert_eq!(held.collect::<Vec<_>>(), [0, 1]);
+    }
 }
