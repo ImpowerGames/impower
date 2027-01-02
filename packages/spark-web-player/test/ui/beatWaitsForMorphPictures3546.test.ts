@@ -6,6 +6,7 @@ import type { MorphTiming } from "@impower/sparkdown/src/morph/types";
 import { blink, talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import type { WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
+import { PicturePaints } from "../../src/app/managers/PicturePaints";
 import { MorphPlayback, type PictureBitmap } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
@@ -158,15 +159,19 @@ async function setup() {
   const ui = h.ui;
   cleanups.push(() => ui.onDispose());
   const events: number[] = [];
+  const tasks: number[] = [];
+  let task = 0;
   const target = ui as unknown as { applyBatch: (...args: unknown[]) => void };
   const apply = target.applyBatch.bind(ui);
   target.applyBatch = (...args: unknown[]) => {
     events.push((args[0] as { source: { range: { start: { line: number } } } }).source.range.start.line);
+    tasks.push(task);
+    setTimeout(() => void (task += 1), 0);
     apply(...args);
   };
   let id = 0;
   const dialogue = (h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement & { __sdId?: string }).__sdId;
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1, more: Record<string, unknown> = {}) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
@@ -174,6 +179,7 @@ async function setup() {
         messages: messages.map((message) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         beat: beatNumber,
+        ...more,
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
@@ -192,7 +198,7 @@ async function setup() {
     await flushMicrotasks(10);
   };
   const heldOutlines = () => [...(playback as unknown as { outlines: Map<string, { holders: { idle: boolean } }> }).outlines.values()].filter((outline) => !outline.holders.idle).length;
-  return { h, ui, work, held, heldOutlines, gate, events, send, boxChange, line, peaks };
+  return { h, ui, work, held, heldOutlines, gate, events, tasks, send, boxChange, line, peaks };
 }
 
 describe("a beat whose morph portrait with a mask shadow comes in a later batch (#3546)", () => {
@@ -238,5 +244,163 @@ describe("a beat whose morph portrait with a mask shadow comes in a later batch 
     expect(Math.max(...t.peaks)).toBeLessThanOrEqual(2 * perLine);
     expect(outlinesAfter[0]).toBeGreaterThan(0);
     expect(outlinesAfter).toEqual(outlinesAfter.map(() => outlinesAfter[0]));
+  });
+});
+
+describe("a click that shows the rest of an exchange at once (I-5179)", () => {
+  const PASSES = { settled: true, passes: true };
+  const write = (look: number) => ({ id: `portrait-${look}`, method: "ui/write-image", params: show(look) });
+
+  async function pass(t: Awaited<ReturnType<typeof setup>>, clicked = () => {}) {
+    await t.line(0);
+    clicked();
+    t.gate.closed = true;
+    t.send(10, [t.boxChange(1), write(1)], undefined, 1, PASSES);
+    t.send(20, [t.boxChange(2), write(2)], undefined, 2, PASSES);
+    await flushMicrotasks(10);
+  }
+
+  const prepared = (t: Awaited<ReturnType<typeof setup>>) => (t.ui as unknown as { _prepared: Map<unknown, unknown[]> })._prepared;
+
+  async function open(t: Awaited<ReturnType<typeof setup>>, count: number) {
+    t.gate.closed = false;
+    for (let opened = 0; opened < 100 && t.events.length < count; opened++) {
+      for (const resolve of t.gate.waiting.splice(0)) resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+
+  test("the passed lines wait for the last line and every line's pictures, then all show in one task with nothing drawn again", async () => {
+    const t = await setup();
+    await pass(t);
+    expect(t.events).toEqual([0, 1]);
+    const before = { ...t.work };
+    t.send(30, [t.boxChange(3), write(3)], undefined, 3);
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    await flushMicrotasks(10);
+    expect(t.events).toEqual([0, 1]);
+    await open(t, 5);
+    expect(t.events).toEqual([0, 1, 10, 20, 30]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    const drawn = { ...t.work };
+    expect(drawn.rest - before.rest).toBe(3);
+    await until(() => !t.ui.batchWaiting, "the last line to settle");
+    await flushMicrotasks(10);
+    expect(t.work).toEqual(drawn);
+    expect(prepared(t).size).toBe(0);
+  });
+
+  test("the image files every line brings in are painted before any line shows, and not again for the last line", async () => {
+    const t = await setup();
+    await t.line(0);
+    const win = t.h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+    Object.defineProperty(win.document, "visibilityState", { configurable: true, value: "visible" });
+    win.requestAnimationFrame = (callback) => win.setTimeout(() => callback(win.performance.now()), 5) as unknown as number;
+    win.cancelAnimationFrame = (handle) => win.clearTimeout(handle);
+    const reports = new Map<string, () => void>();
+    const observer = Object.getOwnPropertyDescriptor(win, "PerformanceObserver");
+    class PaintObserver {
+      static supportedEntryTypes = ["element"];
+      constructor(told: (list: { getEntries(): object[] }) => void) {
+        const identifier = `unnamed-${reports.size}`;
+        reports.set(identifier, () => told({ getEntries: () => painted().map((el) => ({ identifier: el.getAttribute("elementtiming") })) }));
+      }
+      observe() {}
+      disconnect() {}
+    }
+    Object.defineProperty(win, "PerformanceObserver", { configurable: true, writable: true, value: PaintObserver });
+    cleanups.push(() => (observer ? Object.defineProperty(win, "PerformanceObserver", observer) : void delete (win as { PerformanceObserver?: unknown }).PerformanceObserver));
+    const painted = () => Array.from(win.document.querySelectorAll<HTMLElement>("[elementtiming]"));
+    (t.ui as unknown as { _paints: PicturePaints })._paints = new PicturePaints({
+      overlay: () => t.h.overlay,
+      files: () => ({ isResident: () => true, whenLoaded: () => Promise.resolve() }),
+      holders: () => Array.from(t.h.overlay.querySelectorAll<HTMLElement>(".instance")),
+    });
+    const file = (name: string) => {
+      const params = show(0);
+      params.instructions[0]!.content = { background: `url("/src/${name}.png")`, imageNames: name, srcs: [`/src/${name}.png`], enterAnimations: [SHOW as never], previousHideAnimations: [] };
+      return { id: `portrait-${name}`, method: "ui/write-image", params };
+    };
+    t.send(10, [t.boxChange(1), file("dusk")], undefined, 1, PASSES);
+    t.send(20, [t.boxChange(2), file("night")], undefined, 2, { time: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(t.events).toEqual([0, 1]);
+    expect(painted().map((el) => el.style.backgroundImage.replace(/["']/g, ""))).toEqual(["url(/src/dusk.png)", "url(/src/night.png)"]);
+    for (const report of reports.values()) report();
+    await until(() => t.events.length === 4, "the exchange");
+    expect(t.events).toEqual([0, 1, 10, 20]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect([reports.size, painted().length]).toEqual([2, 0]);
+  });
+
+  test("a picture the last line repeats and one it waits for leave nothing prepared once the exchange shows", async () => {
+    const t = await setup();
+    await pass(t);
+    t.send(30, [t.boxChange(3), { ...write(2), id: "portrait-again" }], [write(3)], 3);
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    await open(t, 5);
+    expect(t.events).toEqual([0, 1, 10, 20, 30]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect(prepared(t).size).toBe(0);
+  });
+
+  test("the whole exchange shows at once when something forces it while its pictures are being drawn, and leaves nothing behind on the stage", async () => {
+    const t = await setup();
+    await pass(t);
+    t.send(30, [t.boxChange(3), write(3)], undefined, 3);
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    (t.ui as unknown as { flushPendingBatch: (force: boolean) => void }).flushPendingBatch(true);
+    expect(t.events).toEqual([0, 1, 10, 20, 30]);
+    expect(prepared(t).size).toBe(0);
+    await open(t, 5);
+  });
+
+  test("lines passed while the game pauses before the last one arrives still show", async () => {
+    const t = await setup();
+    await pass(t);
+    t.ui.onPause();
+    await open(t, 4);
+    expect(t.events).toEqual([0, 1, 10, 20]);
+  });
+
+  test.each([1, 2])("an exchange with %i passed line(s) that is paused while its pictures are being drawn shows whole when the game goes on", async (passed) => {
+    const t = await setup();
+    await t.line(0);
+    t.gate.closed = true;
+    const lines = Array.from({ length: passed }, (_, index) => index + 1);
+    for (const line of lines) t.send(line * 10, [t.boxChange(line), write(line)], undefined, line, PASSES);
+    t.send(30, [t.boxChange(3), write(3)], undefined, 3, { time: 0 });
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    t.ui.onPause();
+    t.gate.closed = false;
+    for (let opened = 0; opened < 30; opened++) {
+      for (const resolve of t.gate.waiting.splice(0)) resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(t.ui.batchWaiting).toBe(true);
+    expect(t.events).toEqual([0, 1]);
+    t.ui.onUnpause();
+    await until(() => t.events.length === 3 + passed, "the exchange");
+    expect(t.events).toEqual([0, 1, ...lines.map((line) => line * 10), 30]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect(prepared(t).size).toBe(0);
+  });
+
+  test("lines passed with no last line all show together once the time for drawing is over, after one wait", async () => {
+    const t = await setup();
+    const limits: (() => void)[] = [];
+    const timeout = globalThis.setTimeout;
+    await pass(t, () => {
+      (t.ui as unknown as { drawSeconds: () => number }).drawSeconds = () => 777;
+      vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void, ms?: number, ...rest: unknown[]) =>
+        ms === 777_000 ? (limits.push(callback), 0) : timeout(callback, ms, ...(rest as []))) as typeof setTimeout);
+    });
+    expect(t.events).toEqual([0, 1]);
+    expect(limits).toHaveLength(1);
+    limits[0]!();
+    await open(t, 4);
+    expect(t.events).toEqual([0, 1, 10, 20]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect(prepared(t).size).toBe(0);
   });
 });
