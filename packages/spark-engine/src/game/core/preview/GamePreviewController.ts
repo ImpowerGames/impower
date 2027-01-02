@@ -89,6 +89,7 @@ interface PendingPreview {
 
 interface BeatPlay {
   id: number;
+  cutscene: boolean;
   coordinator: Coordinator<any>;
 }
 
@@ -162,6 +163,10 @@ export class GamePreviewController {
   protected _beatPlay: BeatPlay | null = null;
   get playingBeat(): boolean {
     return this._beatPlay != null;
+  }
+
+  get playingBeatCutscene(): boolean {
+    return this._beatPlay?.cutscene === true;
   }
 
   protected readonly _tickBeatPlay = (time: Clock) => this._host.update(time);
@@ -492,10 +497,11 @@ export class GamePreviewController {
   ): void {
     const host = this._host;
     const audio = this.module.audio;
+    let cutscene = false;
     if (playId != null) {
       audio.settlePreview();
       if (instructions) {
-        this.module.ui.holdForPlay(instructions);
+        cutscene = this.module.ui.holdForPlay(instructions);
       }
     }
     host.dropCoordinator();
@@ -507,7 +513,7 @@ export class GamePreviewController {
           : undefined,
       );
       if (playId != null) {
-        this._beatPlay = { id: playId, coordinator: presented };
+        this._beatPlay = { id: playId, cutscene, coordinator: presented };
       }
       host.noteShownChoices(instructions);
       if (awaitsInteraction(instructions, presented)) {

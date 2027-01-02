@@ -9,6 +9,7 @@ import {
   KIND_DEFAULTS,
   luauKeyText,
   luauNumberText,
+  namesRootStyle,
   OWN_KEYWORD_KINDS,
   ownKeywordNode,
   quoteScriptString,
@@ -221,6 +222,7 @@ export const getAmendHover = (
   const keyword = textOf(ownKeywordNode(declaration.node));
   const name = textOf(getDescendent("LuauDefineName", declaration.node));
   const kind = keyword || textOf(getDescendent("LuauDefineKindName", declaration.node));
+  if (namesRootStyle(kind, name)) return null;
   if (!keyword && !isDefinitionKind(finishedProgramView(program), kind || name)) return null;
   const entry = kind
     ? getContextEntry(program?.context, kind, name)

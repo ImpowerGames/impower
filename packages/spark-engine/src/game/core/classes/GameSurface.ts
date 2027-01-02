@@ -734,6 +734,10 @@ export abstract class GameSurface {
     return this._preview.playingBeat;
   }
 
+  get playingBeatCutscene(): boolean {
+    return this._preview.playingBeatCutscene;
+  }
+
   stopBeatPlay(): void {
     this._preview.stopBeatPlay();
   }

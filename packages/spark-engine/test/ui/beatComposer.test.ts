@@ -541,6 +541,25 @@ describe("a screen held for its first beat", () => {
     expect(openingPictures).toBeUndefined();
   });
 
+  test("a cutscene that closes the held screen early sends that mark once, with its pictures, before what the cutscene draws (I-5001)", async () => {
+    const t = composerOf();
+    t.now.unreported = [elementOf("box")];
+    t.composer.begin("display");
+    t.composer.take(text("restored"));
+    t.composer.hold(standing, { jsonrpc: "2.0", method: "ui/reconcile-sweep", params: { beforeBeat: true } });
+    t.composer.closeHeldScreen();
+    t.composer.take(text("cutscene"));
+    t.composer.begin("beat", 9);
+    t.composer.take(StyleBendsMessage.type.request({ bend: 1, choices: [{ element: "box", target: "box", writes: [] }] }));
+    await t.composer.end();
+    expect(t.sent).toHaveLength(1);
+    const { messages, openingPictures } = t.sent[0]!.params;
+    expect(messages.map((m: Sent) => m.method)).toEqual(["ui/write-text", "ui/reconcile-sweep", "ui/write-text", "ui/style-bends"]);
+    expect(messages[1].params.beforeBeat).toBe(true);
+    expect(names(messages[1].params.openingPictures)).toEqual(["ui/write-image now box"]);
+    expect(openingPictures).toBeUndefined();
+  });
+
   test("with no beat to come, the held screen is shown on its own", async () => {
     const t = composerOf();
     t.composer.begin("display");

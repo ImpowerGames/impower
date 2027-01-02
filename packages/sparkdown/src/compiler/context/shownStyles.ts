@@ -1,4 +1,4 @@
-import { takesStyle } from "../syntax/uniqueNames";
+import { ROOT_STYLE, takesStyle } from "../syntax/uniqueNames";
 import { setStructField } from "../../program/StructDefinition";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { parentNameOf } from "./styleOrigins";
@@ -10,6 +10,7 @@ const kept = new WeakMap<object, { hidden: string; shown: object }>();
 export function shownStyles<Styles extends object>(styles: Styles, { sparkle, context, ...channels }: Declarations): Styles {
   const hidden = Object.keys(styles).filter(
     (name) =>
+      name !== ROOT_STYLE &&
       !takesStyle(name, (kind) =>
         [sparkle?.[`${kind}s`], context?.[kind], channels[`${kind}s`]].some((declared) => declared !== undefined && Object.hasOwn(declared, name)),
       ),

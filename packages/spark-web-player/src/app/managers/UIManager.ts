@@ -5,13 +5,10 @@ import AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
 import AnimationPlayer, { getEffectTiming } from "../../../../spark-dom/src/classes/AnimationPlayer";
 import LayoutMotion, { layoutRuleClasses, namesLayoutTransition, type LayoutBox, type LayoutChanges, type LayoutStart } from "../../../../spark-dom/src/classes/LayoutMotion";
 import PresencePlayer from "../../../../spark-dom/src/classes/PresencePlayer";
-import { PAGE_TICK_PROPERTY, registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
+import { registerPageTick } from "../../../../spark-dom/src/utils/tickWithPage";
 import { appendImageObjects, createImageElement } from "../../../../spark-dom/src/utils/createImageElement";
 import { endTravelsWithin, haltPicture, movePictureState, placePicture, scheduleTravel, travelPicture } from "../../../../spark-dom/src/utils/placePicture";
-import {
-  createCutsceneElement,
-  createVideoElement,
-} from "../../../../spark-dom/src/utils/createVideoElement";
+import { createVideoElement } from "../../../../spark-dom/src/utils/createVideoElement";
 import { resolveAnimationTargets } from "../../../../spark-dom/src/utils/resolveAnimationTargets";
 import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenValue";
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
@@ -74,10 +71,7 @@ import { MotionBeginMessage } from "../../../../spark-engine/src/game/modules/ui
 import { MotionEndedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/MotionEndedMessage";
 import { WordsPaintedMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WordsPaintedMessage";
 import { playedAnimations, untilMotionEnds } from "../utils/motionEnded";
-import {
-  type PlayCutsceneParams,
-  PlayCutsceneMessage,
-} from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
+import { PlayCutsceneMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
 import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import {
   type ShowingParams,
@@ -127,7 +121,6 @@ import { computeUIScale, scalingConfigOf, type UIScalingConfig } from "../utils/
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
-import { isAdvanceKey } from "../../../../spark-engine/src/game/core/utils/isAdvanceKey";
 import { Manager } from "../Manager";
 import type { LiveClip } from "./AudioManager";
 import { WaitingBatches, type Answer, type DirectOp, type Waiting } from "./WaitingBatches";
@@ -138,6 +131,7 @@ import { drawsOnCanvas } from "../../../../spark-engine/src/game/modules/assets/
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { BoxForecast } from "./BoxForecast";
 import { bitmapFiles, type BitmapPaint, type PictureDrawing } from "./BitmapPaint";
+import { CutscenePlayback } from "./CutscenePlayback";
 import { drawsBitmaps, PicturePaints } from "./PicturePaints";
 import { STAGE_STYLE, styleStaged, unstage } from "./stagedSpans";
 import { DrawAhead, type AheadDrawing } from "./DrawAhead";
@@ -148,6 +142,7 @@ import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
+import { NOT_STYLES, writeInlineStyle } from "../utils/inlineStyles";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 
@@ -316,20 +311,6 @@ const STRUCTURAL_SELECTORS = new WeakMap<CSSStyleSheet, string[]>();
 
 type OverlayWithShowing = HTMLElement & { __sdShowing?: Map<string, number> };
 
-interface Cutscene {
-  element: HTMLElement;
-  video: HTMLVideoElement;
-  end: (immediate?: boolean) => void;
-  previewEpoch?: number;
-}
-
-type OverlayWithCutscene = HTMLElement & { __sdCutscene?: Cutscene };
-
-interface PreviewReplay {
-  id: number;
-  cutscene?: Cutscene;
-}
-
 const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | undefined) => {
   const css = view?.CSS as { registerProperty?: (definition: { name: string; syntax: string; inherits: boolean }) => void } | undefined;
   if (typeof css?.registerProperty !== "function") {
@@ -343,8 +324,6 @@ const registerStyleImageProperty = (view: (Window & typeof globalThis) | null | 
     }
   }
 };
-
-const NOT_STYLES = ["offset", "computedOffset", "easing", "composite", PAGE_TICK_PROPERTY];
 
 function singleFileSlicePicture(
   content: NonNullable<WriteImageInstruction["content"]>,
@@ -713,7 +692,7 @@ export default class UIManager extends Manager {
   protected _presence: PresencePlayer = new PresencePlayer(this._hold, (element) => this.elementAppeared(element), this._styleBends, () => this._swaps.changing(), (element) => this._presenceRequests.turnsFrom(element));
 
   protected _swaps = new PictureSwaps({
-    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => Array.from(contentEl.children))),
+    pictures: (layer) => this.pictureTargets(layer).flatMap(({ els }) => els.flatMap((contentEl) => this.picturesIn(contentEl))),
     bending: () => this.morphs?.bending() ?? [],
     drawing: () => this._hold.drawing(),
     gated: () => this._hold.gated,
@@ -847,8 +826,8 @@ export default class UIManager extends Manager {
         return picture ? { ...picture, image: picture.image as unknown as CanvasImageSource } : undefined;
       };
     }
+    this.cutscenes.takeDown();
     this.beginReconcilePass();
-    this.endCutscene(true);
   }
 
   beginReconcilePass(content = false) {
@@ -954,6 +933,9 @@ export default class UIManager extends Manager {
       for (const contentEl of this.getContentElements(el, tag)) {
         this._swaps.removing(contentEl);
         for (const child of Array.from(contentEl.children) as HTMLElement[]) {
+          if (this.cutscenes.holds(child)) {
+            continue;
+          }
           endTravelsWithin(child);
           if (!(child as any).__sdId) {
             this.forgetUnslicedWithin(child);
@@ -1014,6 +996,7 @@ export default class UIManager extends Manager {
   protected removeElementById(id: string) {
     const el = this._elements.get(id) ?? this.getElement(id);
     if (el) {
+      this.cutscenes.removing(el);
       this.removeListeners(id);
       this._elements.delete(id);
       el.querySelectorAll("*").forEach((d) => {
@@ -1338,8 +1321,7 @@ export default class UIManager extends Manager {
     this._unslicedPictures.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
-    this.clearPreviewReplays();
-    this.endCutscene(true);
+    this.cutscenes.takeDown();
     for (const video of this.movies()) {
       video.pause();
       delete (video as any).__sdMovie;
@@ -4549,7 +4531,7 @@ export default class UIManager extends Manager {
       });
     }
     const decision = this._decision;
-    this.endPreviewCutscene(msg);
+    this.skipStaleStills(msg);
     if (msg.method.startsWith("ui/") && !retiredOnly(msg)) {
       if (!this._runningDirect) {
         this.flushPendingBatch(true);
@@ -4683,6 +4665,9 @@ export default class UIManager extends Manager {
           }
         }
         this._placeCursor.set(parent, el);
+        if (el.classList.contains("image")) {
+          this.cutscenes.placed(el);
+        }
         if (el.classList.contains("image") && parent.hasAttribute(STYLE_IMAGE_ATTRIBUTE)) {
           this.holdImage(parent);
         }
@@ -4864,7 +4849,7 @@ export default class UIManager extends Manager {
       );
     }
     if (PlayCutsceneMessage.type.isRequest(msg)) {
-      await this.playCutscene(msg.params, (msg as StreamMessage).epoch);
+      await this.cutscenes.play(msg.params);
       return PlayCutsceneMessage.type.result(null);
     }
     return undefined;
@@ -4891,7 +4876,7 @@ export default class UIManager extends Manager {
       this._drawAhead.receive(msg.params.pictures, msg.params.previewing, msg.params.linesShown, (msg as StreamMessage).epoch);
       return;
     }
-    this.endPreviewCutscene(msg);
+    this.skipStaleStills(msg);
     if (ConfigureAssetsMessage.type.isNotification(msg)) {
       const { beatTimeout } = msg.params;
       if (Number.isFinite(beatTimeout) && beatTimeout >= 0) {
@@ -4914,7 +4899,7 @@ export default class UIManager extends Manager {
     }
     if (SkipCutsceneMessage.type.isNotification(msg)) {
       this.skipWaitingCutscenes();
-      this.endCutscene();
+      this.cutscenes.end();
       return;
     }
     if (EndLeaveMessage.type.isNotification(msg)) {
@@ -5638,11 +5623,7 @@ export default class UIManager extends Manager {
       if (value == null || NOT_STYLES.includes(prop)) {
         continue;
       }
-      if (prop.startsWith("--")) {
-        element.style.setProperty(prop, String(value));
-      } else {
-        (element.style as unknown as Record<string, string>)[prop] = String(value);
-      }
+      writeInlineStyle(element, prop, String(value));
     }
     reveal.cancel();
     delete (element as any).__sdReveal;
@@ -5852,7 +5833,7 @@ export default class UIManager extends Manager {
     if (this._batchApplied) {
       return false;
     }
-    const children = Array.from(contentEl.children) as HTMLElement[];
+    const children = this.picturesIn(contentEl);
     const shown = children.filter((el) => shownOf(el) && shownOf(el)!.write.owner !== this);
     if (shown.length === 0) {
       return false;
@@ -5890,6 +5871,14 @@ export default class UIManager extends Manager {
       }
     }
     this._clearing.clear();
+  }
+
+  protected picturesIn(contentEl: HTMLElement): HTMLElement[] {
+    return (Array.from(contentEl.children) as HTMLElement[]).filter((el) => !this.cutscenes.holds(el));
+  }
+
+  protected moviesIn(imageEl: HTMLElement): HTMLVideoElement[] {
+    return this.picturesIn(imageEl).flatMap((el) => Array.from(el.querySelectorAll("video")));
   }
 
   protected pictureTargets(targetEl: HTMLElement): [ContentTarget, ContentTarget] {
@@ -5944,9 +5933,7 @@ export default class UIManager extends Manager {
     ) {
       for (const el of targetEls) {
         for (const imageEl of this.getContentElements(el, "image")) {
-          for (const video of Array.from(
-            imageEl.querySelectorAll("video.object"),
-          ) as HTMLVideoElement[]) {
+          for (const video of this.moviesIn(imageEl)) {
             if (!(video as any).__sdMovie) {
               video.currentTime = 0;
               this.startMovie(video);
@@ -6035,20 +6022,16 @@ export default class UIManager extends Manager {
     for (const targetEl of targetEls) {
       const contentTargets = this.pictureTargets(targetEl);
       const [{ els: imageEls }, { els: maskEls }] = contentTargets;
-      const nextStep = layerSteps(targetEl, instructions, [...imageEls, ...maskEls], targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
+      const nextStep = layerSteps(targetEl, instructions, () => [...imageEls, ...maskEls].flatMap((el) => this.picturesIn(el)), targetPlayers, () => new AnimationPlayer(this._theme, this._hold));
       if (instructions.length === 0) {
         for (const contentEl of [...imageEls, ...maskEls]) {
           if (decision == null && !reportsExit && this.holdClear(contentEl)) {
             continue;
           }
           this._swaps.removing(contentEl);
-          this.releaseMovies(contentEl);
-          this.morphs?.releaseWithin(contentEl);
-          endTravelsWithin(contentEl);
-          for (const child of Array.from(contentEl.children)) {
-            this.forgetIdsWithin(child);
+          for (const picture of this.picturesIn(contentEl)) {
+            this.removePicture(picture);
           }
-          contentEl.replaceChildren();
         }
         continue;
       }
@@ -6132,7 +6115,7 @@ export default class UIManager extends Manager {
               hiding.push({ pictureEl, exits: targetAnimations });
             }
             for (const imageEl of imageEls) {
-              for (const video of Array.from(imageEl.querySelectorAll("video"))) {
+              for (const video of this.moviesIn(imageEl)) {
                 hiddenMovies.set(video, [...(hiddenMovies.get(video) ?? []), ...targetAnimations]);
               }
             }
@@ -6169,9 +6152,7 @@ export default class UIManager extends Manager {
         for (const { els, property } of contentTargets) {
           for (const contentEl of els) {
             const keptSpanEl = kept?.get(contentEl);
-            const prevSpanEls = (Array.from(contentEl.children) as HTMLElement[]).filter(
-              (el) => el !== keptSpanEl,
-            );
+            const prevSpanEls = this.picturesIn(contentEl).filter((el) => el !== keptSpanEl);
             for (const prevSpanEl of prevSpanEls) {
               setShown(prevSpanEl, undefined);
             }
@@ -6422,8 +6403,7 @@ export default class UIManager extends Manager {
     }
     const shown = targetEls.flatMap((targetEl) =>
       [...this.getContentElements(targetEl, "image"), ...this.getContentElements(targetEl, "mask")].flatMap(
-        (contentEl) =>
-          (Array.from(contentEl.children) as HTMLElement[]).map((element) => ({ element, target: targetEl })),
+        (contentEl) => this.picturesIn(contentEl).map((element) => ({ element, target: targetEl })),
       ),
     );
     removed.catch((error) => {
@@ -6508,9 +6488,6 @@ export default class UIManager extends Manager {
     check();
   }
 
-  private _tracksPreviewReplays = false;
-  private _pendingPreviewReplay?: PreviewReplay;
-  private _heldPreviewReplay?: PreviewReplay;
 
   holdDrawingAhead() {
     this._drawAhead.hold();
@@ -6520,185 +6497,19 @@ export default class UIManager extends Manager {
     this._drawAhead.release();
   }
 
-  beginPreviewReplay(playId?: number) {
-    this._tracksPreviewReplays = true;
-    this.cancelPreviewReplay();
-    if (playId != null) this._pendingPreviewReplay = { id: playId };
-  }
-
-  cancelPreviewReplay(playId = this._pendingPreviewReplay?.id) {
-    const pending = this._pendingPreviewReplay;
-    if (!pending || pending.id !== playId) return;
-    this._pendingPreviewReplay = undefined;
-    pending.cutscene?.end(true);
-  }
-
-  confirmPreviewDisplay(playId: number | undefined, repeating: boolean) {
-    const previous = this._heldPreviewReplay;
-    if (playId != null) {
-      const pending = this._pendingPreviewReplay;
-      if (pending?.id !== playId) return;
-      this._pendingPreviewReplay = undefined;
-      this._heldPreviewReplay = pending;
-      if (pending.cutscene) this.app.audio?.confirmPreviewMovie(pending.cutscene.video);
-    } else {
-      if (repeating) return;
-      this._heldPreviewReplay = undefined;
-    }
-    previous?.cutscene?.end(true);
-  }
-
-  clearPreviewReplays() {
-    this.cancelPreviewReplay();
-    this.confirmPreviewDisplay(undefined, false);
-  }
-
-  protected async playCutscene(
-    params: PlayCutsceneParams,
-    epoch?: number,
-  ): Promise<void> {
-    const overlay = this.app.overlay as OverlayWithCutscene | undefined;
-    if (!overlay || this._disposed) {
-      return;
-    }
-    const pending = this._pendingPreviewReplay;
-    const held = this._heldPreviewReplay;
-    const replay = params.playId == null ? undefined
-      : params.playId === pending?.id ? pending
-        : params.playId === held?.id ? held : undefined;
-    if (params.playId != null && this._tracksPreviewReplays && !replay) return;
-    const behind = replay && replay === held ? pending?.cutscene : undefined;
-    const preserve = replay && replay === pending ? held?.cutscene : undefined;
-    if (behind) replay?.cutscene?.end(true);
-    else if (!preserve || overlay.__sdCutscene !== preserve) this.endCutscene(true);
-    const element = createCutsceneElement(overlay, {
-      src: this.getVideoSrc(params.src),
-      fileSrc: params.src,
-      loop: params.loop,
-      muted: params.muted,
-      preview: params.preview,
-    });
-    if (behind) overlay.insertBefore(element, behind.element);
-    const show = (cutscene: Cutscene) => {
-      if (replay) replay.cutscene = cutscene;
-      if (replay && replay === this._heldPreviewReplay) this.app.audio?.confirmPreviewMovie(cutscene.video);
-      if (!behind) overlay.__sdCutscene = cutscene;
-    };
-    const release = (cutscene: Cutscene) => {
-      if (replay?.cutscene === cutscene) replay.cutscene = undefined;
-      if (overlay.__sdCutscene === cutscene) {
-        overlay.__sdCutscene = this._heldPreviewReplay?.cutscene;
-      }
-      if (element.isConnected) {
-        this.releaseMovies(element);
-        element.remove();
-      }
-    };
-    const video = element.querySelector("video") as HTMLVideoElement;
-    if (params.preview) {
-      const cutscene: Cutscene = {
-        element,
-        video,
-        previewEpoch: epoch ?? 0,
-        end: () => release(cutscene),
-      };
-      show(cutscene);
-      return;
-    }
-    (video as any).__sdMixer = {
-      mixer: params.mixer,
-      mixerGain: params.mixerGain,
-    };
-    let transition: ReturnType<AnimationPlayer["add"]> = [];
-    const playTransition = (animation: Animation) => {
+  readonly cutscenes = new CutscenePlayback({
+    overlay: () => this.app.overlay ?? undefined,
+    disposed: () => this._disposed,
+    element: (id) => this.getElement(id),
+    videoSrc: (fileSrc) => this.getVideoSrc(fileSrc),
+    startMovie: (video) => this.startMovie(video),
+    releaseMovies: (root) => this.releaseMovies(root),
+    confirmMovie: (video) => this.app.audio?.confirmPreviewMovie(video),
+    animate: (element, animation) => {
       const player = new AnimationPlayer(this._theme, this._hold);
-      transition = player.add({ element, animations: [animation] });
-      return player.play().finally(() => {
-        transition = [];
-      });
-    };
-    const stopTransition = () => {
-      for (const animation of transition) {
-        try {
-          animation.commitStyles();
-        } catch {
-        }
-        animation.cancel();
-      }
-      transition = [];
-    };
-    let ending: (() => void) | undefined;
-    const ended = new Promise<void>((resolve) => {
-      ending = resolve;
-    });
-    const end = (immediate = false) => {
-      stopTransition();
-      if (immediate) {
-        remove();
-      }
-      ending?.();
-      ending = undefined;
-    };
-    const skip = (e: Event) => {
-      e.preventDefault();
-      e.stopPropagation();
-      end();
-    };
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button === 0 && overlay.__sdCutscene === cutscene) {
-        skip(e);
-      }
-    };
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (isAdvanceKey(e) && overlay.__sdCutscene === cutscene) {
-        skip(e);
-      }
-    };
-    const onEnded = () => {
-      if (!video.loop) {
-        end();
-      }
-    };
-    const win = overlay.ownerDocument.defaultView;
-    const cutscene: Cutscene = { element, video, end };
-    const remove = () => {
-      element.removeEventListener("pointerdown", onPointerDown);
-      win?.removeEventListener("keydown", onKeyDown, true);
-      video.removeEventListener("ended", onEnded);
-      release(cutscene);
-    };
-    show(cutscene);
-    element.addEventListener("pointerdown", onPointerDown);
-    win?.addEventListener("keydown", onKeyDown, true);
-    video.addEventListener("ended", onEnded);
-    if (params.enter) {
-      const fades = params.enter.keyframes.some(
-        (keyframe) => keyframe != null && "opacity" in keyframe,
-      );
-      if (fades) {
-        element.style.opacity = "0";
-      }
-      await playTransition(params.enter);
-      if (fades && ending) {
-        element.style.removeProperty("opacity");
-      }
-    }
-    if (ending) {
-      this.startMovie(video);
-    }
-    await ended;
-    if (element.isConnected && params.exit) {
-      delete (video as any).__sdMovie;
-      video.pause();
-      await playTransition(params.exit);
-    }
-    remove();
-  }
-
-  protected endCutscene(immediate = false) {
-    const overlay = this.app.overlay as OverlayWithCutscene | undefined;
-    overlay?.__sdCutscene?.end(immediate);
-  }
+      return { playing: player.add({ element, animations: [animation] }), finished: player.play() };
+    },
+  });
 
   protected skipWaitingCutscenes(supersededBy?: number) {
     for (let i = this._waitingBatches.length - 1; i >= 0; i -= 1) {
@@ -6716,18 +6527,9 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected endPreviewCutscene(msg: StreamMessage) {
+  protected skipStaleStills(msg: StreamMessage) {
     if (typeof msg.epoch === "number") {
       this.skipWaitingCutscenes(msg.epoch);
-    }
-    const overlay = this.app.overlay as OverlayWithCutscene | undefined;
-    const shown = overlay?.__sdCutscene?.previewEpoch;
-    if (
-      shown !== undefined &&
-      typeof msg.epoch === "number" &&
-      msg.epoch > shown
-    ) {
-      this.endCutscene(true);
     }
   }
 

@@ -6,6 +6,7 @@ import type { BeatPlayback } from "../channels/BeatPlayback";
 import type { CastChannel } from "../channels/CastChannel";
 import type { CastRecorder } from "../channels/CastRecorder";
 import type { ContentRestorer } from "../channels/ContentRestorer";
+import type { CutsceneScreen } from "../channels/CutsceneScreen";
 import type { Cutscenes } from "../channels/Cutscenes";
 import type { GameScreens } from "../channels/GameScreens";
 import type { HeldRooms } from "../channels/HeldRooms";
@@ -122,6 +123,7 @@ export interface UICollaborators {
   closedLayouts: ClosedLayouts;
   screenLayouts: ScreenLayouts;
   playback: BeatPlayback;
+  cutsceneScreen: CutsceneScreen;
   cutscenes: Cutscenes;
   text: TextChannel;
   page: PageChannel;

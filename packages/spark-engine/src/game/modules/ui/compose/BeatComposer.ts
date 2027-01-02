@@ -28,7 +28,7 @@ import type { StandingScreen } from "../types/StandingScreen";
 import { openingOnly } from "../utils/lineClock";
 import { dropsPage, leavingIds, LineStart } from "../utils/togetherMotions";
 import type { ComposePort } from "./ComposePort";
-import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Composition";
+import { closeStartingScreen, type BeatWait, type Composition, type CompositionKind, type TakenMessage } from "./Composition";
 import { carriedBends, type SettledPictures } from "./SettledPictures";
 import { GroupTurn } from "./GroupTurn";
 import { LeftWrites } from "./LeftWrites";
@@ -441,6 +441,10 @@ export class BeatComposer {
     }
   }
 
+  closeHeldScreen(): void {
+    closeStartingScreen(this._compose, () => this.flush(false), (messages) => this.openingPictures(messages));
+  }
+
   showHeld(): void {
     const c = this._compose;
     if (c?.heldForBeat) {
@@ -731,11 +735,8 @@ export class BeatComposer {
 
   protected adoptHeld(held: Composition, number?: number): boolean {
     this.flush(false);
+    this.closeHeldScreen();
     held.heldForBeat = false;
-    if (held.closing) {
-      held.messages.push({ ...held.closing, params: { ...held.closing.params, ...this.openingPictures(held.messages) } } as typeof held.closing);
-      held.created = new WeakSet();
-    }
     held.kind = "beat";
     this.takeBeat(held);
     held.number = number ?? held.beat?.number ?? this.startBeat();

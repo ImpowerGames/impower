@@ -122,6 +122,7 @@ describe("a cutscene: the UI module", () => {
     const requests = byMethod(h.messages, "ui/play-cutscene");
     expect(requests).toHaveLength(1);
     expect(requests[0].params).toEqual({
+      element: expect.any(String),
       src: "/file:/proj/intro.webm?v=1",
       loop: true,
       muted: true,
@@ -167,6 +168,7 @@ describe("a cutscene: the UI module", () => {
     const h = await harness({ playing: true });
     h.game.module.ui.runCutscene({ name: "intro" });
     expect(byMethod(h.messages, "ui/play-cutscene")[0]?.params).toEqual({
+      element: expect.any(String),
       src: "/file:/proj/intro.webm?v=1",
       loop: false,
       muted: false,
@@ -192,6 +194,7 @@ describe("a cutscene: the UI module", () => {
     expect(h.game.context.system.previewing).toBeTruthy();
     h.game.module.ui.runCutscene({ name: "intro" });
     expect(byMethod(h.messages, "ui/play-cutscene")[0]?.params).toEqual({
+      element: expect.any(String),
       src: "/file:/proj/intro.webm?v=1",
       loop: false,
       muted: false,
@@ -199,6 +202,22 @@ describe("a cutscene: the UI module", () => {
       mixerGain: 1,
       preview: true,
     });
+  });
+
+  test.each([
+    ["play", true],
+    ["the stopped preview", false],
+  ])("the story's own `open` and `close` treat `cutscene` as they treat `loading` in %s (I-5001)", async (_, inPlay) => {
+    const h = await harness({ playing: inPlay });
+    const ui = h.game.module.ui;
+    const after = async (control: "open" | "close", name: string) => {
+      await ui.applyLayoutInstructions([{ control, name }], true);
+      return (ui as any)._mountedLayouts.has(name);
+    };
+    for (const name of ["loading", "cutscene"]) {
+      await after("close", name);
+      expect([name, await after("open", name), await after("close", name)]).toEqual([name, inPlay, false]);
+    }
   });
 
   test("sends nothing while a route is simulated, and is ready at once", async () => {
@@ -367,8 +386,6 @@ describe("a cutscene: the UI module", () => {
   });
 });
 
-const cutsceneIn = (style: any) => style.layouts[":has(> * > &) > cutscene"];
-
 describe("a cutscene: the builtins", () => {
   test("`movie` config turns `stop_music` on", async () => {
     const h = createHarness(story("  A line."), 0, { assets: ASSETS });
@@ -380,43 +397,45 @@ describe("a cutscene: the builtins", () => {
     expect(authored).toEqual({ stop_music: true });
   });
 
-  test("the look of the backdrop and its video is in `style layouts`, above the loading screen", async () => {
+  test("the look of the screen behind it is in `style.cutscene`, above the loading screen", async () => {
     const h = createHarness(story("  A line."), 0, { assets: ASSETS });
     await h.ready;
-    const styles = (h.game.context as any)?.style;
-    const cutscene = cutsceneIn(styles);
-    expect(Number(cutscene.z_index)).toBeGreaterThan(
-      Number(styles.loading.z_index),
-    );
-    expect(cutscene).toMatchObject({
-      z_index: "2000",
-      position: "absolute",
-      inset: "0",
-      background_color: "black",
-      pointer_events: "auto",
-    });
-    expect(cutscene["> cutscenevideo"]).toMatchObject({
-      position: "absolute",
-      inset: "0",
-      width: "100%",
-      height: "100%",
-      object_fit: "contain",
-    });
-    expect(cutscene["> cutscenevideo"].pointer_events).toBeUndefined();
+    const { cutscene, loading } = (h.game.context as any).style;
+    expect(Number(cutscene.z_index)).toBeGreaterThan(Number(loading.z_index));
+    expect(cutscene).toMatchObject({ z_index: "2000", background_color: "black", pointer_events: "auto" });
   });
 
-  test("an author restyles the cutscene in `override style.layouts { … }`", async () => {
-    const h = createHarness(
-      story(
-        "  A line.",
-        "override style.layouts {\n  (:has(> * > &) > cutscene) {\n    background_color = \"white\"\n  }\n}\n",
-      ),
-      0,
-      { assets: ASSETS },
-    );
+  test("an author restyles it in `override style.cutscene { … }`", async () => {
+    const h = createHarness(story("  A line.", 'override style.cutscene {\n  background_color = "white"\n}\n'), 0, { assets: ASSETS });
     await h.ready;
-    const cutscene = cutsceneIn((h.game.context as any).style);
-    expect(cutscene?.background_color).toBe("white");
-    expect(cutscene?.z_index).toBe("2000");
+    expect((h.game.context as any).style.cutscene).toMatchObject({ background_color: "white", z_index: "2000" });
+  });
+});
+
+const uiOf = (game: any) => game.module.ui;
+
+const layoutsOf = (game: any): string[] => [...uiOf(game)._mountedLayouts.keys()];
+
+describe("a cutscene: its layout", () => {
+  test("opens when the video plays, and the page has it before it is told to play", async () => {
+    const h = createHarness(story("  A line."), 0, { assets: ASSETS, autoOpenAll: false, beforeConnect: playing });
+    await h.ready;
+    expect(layoutsOf(h.game)).not.toContain("cutscene");
+    h.messages.length = 0;
+    uiOf(h.game).runCutscene({ name: "intro" });
+    await flushMicrotasks(20);
+    const asked = h.messages.findIndex((message: any) => message?.method === "ui/play-cutscene");
+    const root = (h.messages[asked] as any).params.element;
+    const before = h.messages.slice(0, asked).map((message: any) => JSON.stringify(message));
+    expect(before.filter((message) => message.includes("ui/create") && message.includes(root) && message.includes('"cutscene"'))).toHaveLength(1);
+    expect(layoutsOf(h.game), "the page has answered, so the video is over").not.toContain("cutscene");
+  });
+
+  test.each(["loading", "cutscene"])("`[[open %s]]` shows nothing in a preview", async (name) => {
+    const h = createHarness(story("  A line."), 0, { assets: ASSETS, autoOpenAll: false });
+    await h.ready;
+    h.game.context.system.previewing = true as never;
+    await uiOf(h.game).navigator.openLayout(name, { instant: true });
+    expect(layoutsOf(h.game)).not.toContain(name);
   });
 });

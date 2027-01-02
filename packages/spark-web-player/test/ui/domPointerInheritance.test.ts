@@ -79,7 +79,7 @@ spark-web-player #viewport, spark-web-player #game { position: relative; width: 
 }
 
 describe("builtin pointer-events inheritance", () => {
-  test("display primitives, cutscenevideo, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
+  test("display primitives, option, stroke, screen, and fileinput drop obsolete pointer-events rules", async () => {
     const { h, css } = await renderHarness(`replace layout main {
   text "Plain"
   stroke "Outline"
@@ -97,10 +97,7 @@ describe("builtin pointer-events inheritance", () => {
     expect(styles?.text?.pointer_events).toBeUndefined();
     expect(styles?.image?.pointer_events).toBeUndefined();
     expect(styles?.mask?.pointer_events).toBeUndefined();
-    const cutscene = styles?.layouts?.[":has(> * > &) > cutscene"];
-    expect(cutscene?.["> cutscenevideo"]).toBeDefined();
-    expect(cutscene?.["> cutscenevideo"]?.pointer_events).toBeUndefined();
-    expect(cutscene?.pointer_events).toBe("auto");
+    expect(styles?.cutscene?.pointer_events).toBe("auto");
     expect(styles?.curtain?.[">> screen"]).toBeDefined();
     expect(styles?.curtain?.[">> screen"]?.pointer_events).toBeUndefined();
 
@@ -189,10 +186,8 @@ end
 
         const cutscene = document.createElement("div");
         cutscene.className = "cutscene";
-        const video = document.createElement("video");
-        video.className = "object cutscenevideo";
-        cutscene.appendChild(video);
-        document.querySelector("#game-ui")!.appendChild(cutscene);
+        cutscene.innerHTML = '<div class="image"><span class="instance"><video class="object"></video></span></div>';
+        document.querySelector("#game-ui .main")!.parentElement!.appendChild(cutscene);
 
         return {
           canvasHeight: Math.round(canvasRect.height),
@@ -224,7 +219,7 @@ end
               ".enabled_dropdown",
               ".enabled_dropdown option",
               ".cutscene",
-              ".cutscene > .cutscenevideo",
+              ".cutscene video",
             ].map((s) => [s, pe(s)]),
           ),
         };

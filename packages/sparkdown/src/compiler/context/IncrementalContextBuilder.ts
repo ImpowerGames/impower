@@ -23,6 +23,8 @@ import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inhe
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
 import { kindValuesFor, parentNameOf, styleOriginsOf } from "./styleOrigins";
+import { namesRootStyle } from "../syntax/uniqueNames";
+import { declaresRootStyle, withoutRootStyle } from "./rootStyle";
 import { publishedReport } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -357,14 +359,16 @@ export class IncrementalContextBuilder {
   }
 
   build(given: ContextSources, options: ContextBuildOptions): ContextBuild {
-    const amendments = this._amendments;
+    const ownsRoot = !declaresRootStyle(given.seed);
+    const readable = (contributed: Context[]) => (ownsRoot ? contributed : contributed.map(withoutRootStyle));
+    const amendments = ownsRoot ? this._amendments : this._amendments.filter(({ type, name }) => !namesRootStyle(type, name));
     const sources = { ...given, definitions: amendedDefinitions(given.definitions, amendments) };
     const { uri } = sources;
     profile("start", options.profilerId, "buildContext", uri);
     const memory = this.reuses() ? this._memory : undefined;
-    const contributions = this._pending;
+    const contributions = readable(this._pending);
     const bindings = bindingsSignature(sources.bindings);
-    const unread = { ...unreadFields(this._unread, amendments), style: this._styleVariables };
+    const unread = { ...unreadFields(readable(this._unread), amendments), ...readable([{ style: this._styleVariables }])[0] };
     let next: Memory;
     if (this.canReuseMemory(memory, sources, contributions, amendments, bindings, JSON.stringify(unread))) {
       next = { ...memory, contributions, amendments };
