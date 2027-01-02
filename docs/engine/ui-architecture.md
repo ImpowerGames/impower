@@ -97,7 +97,7 @@ A hook is a list of calls on the collaborators, and the order of the calls is it
 | `onReset` | Releases every story value a layout holds, and forgets the mounted layouts, the listeners and the lines that wait |
 | `onLoad` | Drops what the records kept beside the state it replaced |
 | `onConnected` | Starts the page from nothing: root, styles, theme, starting layouts |
-| `onRestore` | Mounts the layouts the state says are open, and writes the saved content |
+| `onRestore` | Mounts the layouts the state says are open, and writes the saved content. When a roll replaced the story's values under a standing page, it first reads every binding of the mounted layouts again, and draws again what differs |
 | `onRedisplay` | Begins a redraw of the standing page, which `RedrawSweep` ends |
 | `onReplay`, `onReplayEnd` | Sets the mounted page aside while a route is replayed, and puts it back |
 | `onPreview`, `onRestart` | Forgets the pictures the line before cleared; stops the morphs being baked |
@@ -167,7 +167,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts` | No state. The value of a prop or of written content under a scope. |
 | `packages/spark-engine/src/game/modules/ui/reactive/ControlFlow.ts` | No state. Which branch of an `if` or a `match` shows, the entries of a `for`, and the parameters of a component. |
 | `packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts` | No state. Mounts one layout element: its tag, attributes, styles, words, input widgets and events. |
-| `packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreeReconciler.ts` | `_regions`, `_departed`, `_departures`, `_refreshAll`, `_refreshing`. Mounts the children of a layout, and draws again only the regions and props whose reads changed. Disposes the scope of everything it removes. |
+| `packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreeReconciler.ts` | `_regions`, `_departed`, `_departures`, `_refreshAll`, `_rereadAll`, `_refreshing`. Mounts the children of a layout, and draws again only the regions and props whose reads changed. Disposes the scope of everything it removes. |
 | `packages/spark-engine/src/game/modules/ui/reactive/SlotCallers.ts` | `_callers`. The template caller of each filled slot, so that two lines in one slot get the same one. |
 
 ### Layer 3: pictures, morphs and themes

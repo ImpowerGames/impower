@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import type { GlobalPath } from "../../src/vm";
 import type { CorpusStory } from "../corpus/CorpusStory";
 import { choicesOf, lines, mainFile, memoryStory, run, runText } from "./memoryRecordingHarness";
 
@@ -93,6 +94,90 @@ const TUNNEL = lines(
   "    Still {a}.",
   "    ->->",
   "  end",
+  "end",
+);
+
+const KEYS = lines(
+  'store bag = { "one", "two", hp = 3, [7] = "seven", ["a.b"] = true, ["end"] = 1 }',
+  "store roll = 1",
+  "store spare = {}",
+  "",
+  "scene start",
+  "  Holds {bag[7]}.",
+  '  Holds {bag[7]} and {bag["end"]}.',
+  "end",
+);
+
+const EDITED = lines(
+  "define item {",
+  "  store hp = 1",
+  "}",
+  "",
+  'store bag = { "sword", hp = 1 }',
+  "store hero = new item()",
+  "",
+  "scene start",
+  "  local steps = 1",
+  "  Has {bag.hp} and {bag[1]}.",
+  "  & steps = steps + 1",
+  "  Then {bag.hp}, {bag[1]}, {bag[2]}, {hero.hp}, {steps} and {count.visits(-> start)}.",
+  "end",
+);
+
+const TWO_KEYS = lines("store bag = {}", "", "scene start", "  First.", '  Holds {bag[1]} and {bag["1"]}.', "end");
+
+const SHARED_METATABLE = lines(
+  "define foe {",
+  "  store hp = 5",
+  "}",
+  "",
+  "define foe.hp {",
+  "}",
+  "",
+  "define pal {",
+  "  store hp = 6",
+  "}",
+  "",
+  "define pal.hp {",
+  "}",
+  "",
+  "function shown()",
+  "  local rat = new foe()",
+  "  local dog = new pal()",
+  '  return rat.hp .. " " .. dog.hp',
+  "end",
+  "",
+  "scene start",
+  "  One {shown()}.",
+  "  & setmetatable(foe, getmetatable(pal))",
+  "  Two {shown()}.",
+  "  Three {shown()}.",
+  "end",
+);
+
+const FROZEN = lines(
+  "store bag = table.freeze({ hp = 1 })",
+  "",
+  "scene start",
+  "  First {bag.hp}.",
+  "  Then {bag.hp} {table.isfrozen(bag)}.",
+  "end",
+);
+
+const OWNERS = lines(
+  "define item {",
+  "  store hp = 1",
+  "}",
+  "",
+  "define item.axe {",
+  "  hp = 2",
+  "}",
+  "",
+  "store mine = new item.axe()",
+  "store bag = { held = mine, coins = 3 }",
+  "",
+  "scene start",
+  "  Hello.",
   "end",
 );
 
@@ -313,12 +398,161 @@ describe("the values of a save", () => {
     expect(runText(story)).toBe("After 11.");
   });
 
+  test("name a field by the key that the declarations gave it, as a script would write it", (context) => {
+    const story = memoryStory(KEYS, context);
+    expect(runText(story)).toBe("Holds seven.");
+    const listed = story.perform({ op: "saveValues" }).values.filter((value) => value.key.startsWith("store:"));
+    expect(listed.map((value) => value.key)).toEqual([
+      "store:bag",
+      "store:bag.hp",
+      'store:bag["a.b"]',
+      'store:bag["end"]',
+      "store:bag[7]",
+      "store:roll",
+      "store:spare",
+    ]);
+    expect(
+      story.perform({
+        op: "applySaveValues",
+        changes: [
+          { key: "store:bag[7]", value: "eight" },
+          { key: 'store:bag["end"]', value: 4 },
+          { key: "store:bag[1]", value: "first" },
+          { key: "store:spare.hp", value: 1 },
+        ],
+      }),
+    ).toEqual({
+      op: "applySaveValues",
+      skipped: [
+        { key: "store:bag[1]", reason: "unknownKey" },
+        { key: "store:spare.hp", reason: "unknownKey" },
+      ],
+    });
+    expect(runText(story)).toBe("Holds eight and 4.");
+  });
+
+  test("skip a change to a field of a store that holds no table any longer, which an earlier change of the step can settle", (context) => {
+    const story = memoryStory(VALUES, context);
+    const field = { key: "store:t.a", value: 2 };
+    expect(
+      story.perform({ op: "applySaveValues", changes: [{ key: "store:t", value: 5 }, field, { key: "store:t", value: { entries: [] } }, field] }),
+    ).toEqual({ op: "applySaveValues", skipped: [{ key: "store:t.a", reason: "unknownKey" }] });
+    expect(valueOf(story, "store:t")).toEqual({ entries: [{ key: "a", value: 2 }] });
+  });
+
+  test("take a change to a field of a table that a script froze, which stays frozen", (context) => {
+    const story = memoryStory(FROZEN, context);
+    expect(runText(story)).toBe("First 1.");
+    expect(story.perform({ op: "applySaveValues", changes: [{ key: "store:bag.hp", value: 2 }] })).toEqual({ op: "applySaveValues", skipped: [] });
+    expect(runText(story)).toBe("Then 2 true.");
+  });
+
+  test("give a field that a type shares a name with a define over to the type that has its metatable too, until the story goes back", (context) => {
+    const story = memoryStory(SHARED_METATABLE, context);
+    expect([runText(story), runText(story)]).toEqual(["One 5 6.", "Two 6 6."]);
+    story.perform({ op: "capture", kind: "delta", as: "shared" });
+    expect(story.perform({ op: "applySaveValues", changes: [{ key: "store:foe.hp", value: 9 }] })).toEqual({ op: "applySaveValues", skipped: [] });
+    expect([valueOf(story, "store:foe.hp"), valueOf(story, "store:pal.hp")]).toEqual([9, 9]);
+    expect(runText(story)).toBe("Three 9 9.");
+    story.perform({ op: "restore", snapshot: "shared" });
+    expect(runText(story)).toBe("Three 6 6.");
+  });
+
+  test("of a loaded save take a change to a local that a tunnel shares, which both of its frames then list", (context) => {
+    const story = memoryStory(TUNNEL, context);
+    expect(runText(story)).toBe("In 1.");
+    story.perform({ op: "toSave", gameVersion: "", as: "inside" });
+    expect(story.perform({ op: "loadSaveValues", save: "inside" })).toEqual({ op: "loadSaveValues", ok: true });
+    expect(story.perform({ op: "applySaveValues", changes: [{ key: "local:1:a", value: 10 }] })).toEqual({ op: "applySaveValues", skipped: [] });
+    const { frames } = story.perform({ op: "saveValues" });
+    expect(frames.map(({ scopes }) => scopes.flat().filter(({ name }) => name === "a"))).toEqual([
+      [{ name: "a", value: 10 }],
+      [{ name: "a", value: 10 }],
+    ]);
+    story.perform({ op: "start", target: { kind: "beginning" } });
+    expect(story.perform({ op: "saveValues" }).frames).toHaveLength(1);
+  });
+
+  test("written back to a save from a sibling, load into another with what was edited", (context) => {
+    const story = memoryStory(EDITED, context);
+    expect(runText(story)).toBe("Has 1 and sword.");
+    story.perform({ op: "toSave", gameVersion: "", as: "played" });
+    expect(story.perform({ op: "sibling" })).toEqual({ op: "sibling", ok: true, diagnostics: [] });
+    expect(story.perform({ op: "loadSave", save: "played" })).toMatchObject({ ok: true });
+    expect(
+      story.perform({
+        op: "applySaveValues",
+        changes: [
+          { key: "store:bag", value: { entries: [{ value: "axe" }, { value: "bow" }, { key: "hp", value: 7 }] } },
+          { key: "store:bag.hp", value: 8 },
+          { key: "store:hero.hp", value: 30 },
+          { key: "local:0:steps", value: 5 },
+          { key: "visits:start", value: 3 },
+          { key: "seed", value: 12 },
+        ],
+      }),
+    ).toEqual({ op: "applySaveValues", skipped: [] });
+    expect(story.perform({ op: "toSave", gameVersion: "", as: "edited" })).toEqual({ op: "toSave", ok: true });
+    story.perform({ op: "sibling" });
+    expect(story.perform({ op: "loadSave", save: "edited" })).toMatchObject({ ok: true });
+    expect(valueOf(story, "seed")).toBe(12);
+    expect(valueOf(story, "visits:start")).toBe(3);
+    expect(runText(story)).toBe("Then 8, axe, bow, 30, 6 and 3.");
+  });
+
+  test("keep a number key and the string key of its text apart through an edited save", (context) => {
+    const story = memoryStory(TWO_KEYS, context);
+    expect(runText(story)).toBe("First.");
+    story.perform({
+      op: "applySaveValues",
+      changes: [{ key: "store:bag", value: { entries: [{ value: "number" }, { key: "1", value: "text" }] } }],
+    });
+    story.perform({ op: "toSave", gameVersion: "", as: "edited" });
+    story.perform({ op: "sibling" });
+    expect(story.perform({ op: "loadSave", save: "edited" })).toMatchObject({ ok: true });
+    story.perform({ op: "saveValues" });
+    run(story);
+  });
+
   test("of a shipped save are listed without placing it", (context) => {
     const fixtures = join(dirname(fileURLToPath(import.meta.url)), "..", "program", "fixtures");
     const story = memoryStory(readFileSync(join(fixtures, "program-save.sd"), "utf-8"), context);
     const save = story.store("format-3", readFileSync(join(fixtures, "program-save-v3.json"), "utf-8"));
     expect(story.perform({ op: "loadSaveValues", save })).toEqual({ op: "loadSaveValues", ok: true });
     expect(valueOf(story, "store:picks")).toBe(1);
+  });
+});
+
+describe("the define of a table", () => {
+  test("is the one it is or the nearest it was made from, by a path or by its id", (context) => {
+    const story = memoryStory(OWNERS, context);
+    const axe = { op: "defineOf", ok: true, type: "item", name: "axe" };
+    expect(story.perform({ op: "defineOf", path: ["item"] })).toEqual({ op: "defineOf", ok: true, type: null, name: "item" });
+    expect(story.perform({ op: "defineOf", path: ["item", "axe"] })).toEqual(axe);
+    expect(story.perform({ op: "defineOf", path: ["mine"] })).toEqual(axe);
+    expect(story.perform({ op: "defineOf", path: ["bag", "held"] })).toEqual(axe);
+    const { variables } = story.perform({ op: "variables", scope: { kind: "globals" }, as: "global" });
+    const tableOf = (global: string): string => {
+      const held = variables?.find(({ name }) => name === global)?.value;
+      return held?.kind === "table" ? held.table : "";
+    };
+    expect(story.perform({ op: "defineOf", table: tableOf("mine") })).toEqual(axe);
+    expect(story.perform({ op: "defineOf", table: tableOf("bag") })).toEqual({ op: "defineOf", ok: false, failure: { kind: "notDefined" } });
+    story.perform({ op: "reset" });
+    expect(story.perform({ op: "defineOf", table: tableOf("mine") })).toEqual({ op: "defineOf", ok: false, failure: { kind: "staleTable" } });
+  });
+
+  test("is none for a path that leads to no table of a define", (context) => {
+    const story = memoryStory(OWNERS, context);
+    const paths: GlobalPath[] = [["lost"], ["bag"], ["bag", "coins"], ["bag", "coins", "more"], ["bag", "none"]];
+    const failures = paths.map((path) => story.perform({ op: "defineOf", path }));
+    expect(failures).toMatchObject([
+      { failure: { kind: "unknownGlobal" } },
+      { failure: { kind: "notDefined" } },
+      { failure: { kind: "notDefined" } },
+      { failure: { kind: "notTable", depth: 1 } },
+      { failure: { kind: "notDefined" } },
+    ]);
   });
 });
 

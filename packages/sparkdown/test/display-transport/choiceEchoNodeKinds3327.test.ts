@@ -16,6 +16,7 @@ const grammar = JSON.parse(
 interface GrammarRule {
   match?: string;
   begin?: string;
+  node?: string;
   include?: string;
   patterns?: GrammarRule[];
   captures?: Record<string, GrammarRule>;
@@ -59,15 +60,19 @@ function optionTextNodeKinds(): string[] {
     visit(rule);
     return out;
   };
+  const walked = new Set<string>();
   const walk = (name: string): void => {
-    if (reached.has(name)) return;
-    reached.add(name);
+    if (walked.has(name)) return;
+    walked.add(name);
     const rule = grammar.repository[name];
-    if (!rule || SEALED_KINDS.has(name)) return;
+    if (!rule) return;
+    const kind = rule.node ?? name;
+    if (rule.match || rule.begin) reached.add(kind);
+    if (SEALED_KINDS.has(kind)) return;
     for (const next of includes(rule)) walk(next);
   };
   for (const root of OPTION_TEXT_ROOTS) walk(root);
-  return [...reached].filter((name) => grammar.repository[name]?.match || grammar.repository[name]?.begin).sort();
+  return [...reached].sort();
 }
 
 type Routing = "speaker" | "narration";

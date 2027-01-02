@@ -477,10 +477,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await this.parts.unwrittenTargets.clear(this.parts.unwrittenTargets.forConnect());
   }
 
-  override onRestore(): Promise<void> {
+  override onRestore(storyReplaced = false): Promise<void> {
     this.parts.openShowings.reach(undefined);
     this.navigator.dropUnsettled("superseded");
-    return this.parts.screenLayouts.restore();
+    return this.parts.screenLayouts.restore(storyReplaced);
   }
 
   noteSearchedConditions(): void {

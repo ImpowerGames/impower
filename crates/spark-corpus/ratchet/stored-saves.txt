@@ -1,2 +1,4 @@
 loads-the-shipped-save-of-format-version-3-and-plays-on-as-the-c8d569ca
 of-a-newer-format-version-than-the-vm-reads-is-refused-naming-t-97b200ac
+that-another-engine-wrote-is-refused-as-unreadable-by-a-load-an-d3e0b941
+that-is-not-a-save-at-all-is-refused-as-unreadable-by-a-load-an-6c8424c8
