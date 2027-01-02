@@ -33,7 +33,7 @@ const previewOf = (options: { shows?: Instructions | null; loads?: boolean; host
       openLayoutsAfter: () => [],
       streams: { end: () => {} },
       setBeatPlaying: call("beat playing"),
-      holdForPlay: (playsCutscene: boolean) => call(playsCutscene ? "hold screen with a cutscene" : "hold screen")(),
+      holdForPlay: (cutscene?: { name: string }) => call(cutscene ? `hold screen for ${cutscene.name}` : "hold screen")(),
       afterCompose: (run: () => void) => run(),
       beatOnlyRefusal: () => null,
       standing: null,
@@ -229,11 +229,11 @@ describe("a beat played in the preview", () => {
     expect(empty.calls).not.toContain("hold screen");
   });
 
-  test("holds the screen with the cutscene's layout for a beat that plays one", async () => {
+  test("holds the screen for the cutscene that the beat plays", async () => {
     const shows = { ...beat("Watch."), cutscene: [{ name: "intro" }] } as unknown as Instructions;
     const { preview, calls } = previewOf({ shows });
     await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
-    expect(calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen with a cutscene", "present Watch."]);
+    expect(calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen for intro", "present Watch."]);
   });
 
   test("shows the story's ending once it has played, and a still shows it at once", async () => {

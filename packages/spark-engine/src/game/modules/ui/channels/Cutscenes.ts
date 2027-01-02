@@ -13,6 +13,7 @@ export interface CutscenePort {
   nextTriggerId(): number;
   enableTrigger(id: number): void;
   stopMusic(over: number): void;
+  closeHeldScreen(): void;
   afterSent(work: () => void): void;
   emit(message: NotificationMessage<string, unknown>): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
@@ -34,7 +35,7 @@ export class Cutscenes {
   constructor(
     protected readonly _pictures: Pick<PictureResolver, "getMovieMixer" | "getVideoSrcByName">,
     protected readonly _playback: Pick<BeatPlayback, "showsMovieStill">,
-    protected readonly _screen: Pick<CutsceneScreen, "close" | "open" | "root">,
+    protected readonly _screen: Pick<CutsceneScreen, "arrivesByStyle" | "close" | "keep" | "open" | "root">,
     protected readonly _port: CutscenePort,
   ) {}
 
@@ -55,10 +56,11 @@ export class Cutscenes {
       return id;
     }
     const still = this._playback.showsMovieStill();
-    const closesAtOnce = still || !system.transitions || Boolean(cutscene.using);
+    const closesAtOnce = still || this.movesAtOnce(cutscene);
     const play: Play = { id, still, closesAtOnce, asked: false, over: false };
     this.take(play);
     const params = this.paramsOf(cutscene, src, still);
+    this._port.closeHeldScreen();
     const opening = this._screen.open(closesAtOnce);
     if (opening) {
       void opening.then(() => this.ask(play, params));
@@ -66,6 +68,12 @@ export class Cutscenes {
       this.ask(play, params);
     }
     return id;
+  }
+
+  keepFor(cutscene: CutsceneInstruction | undefined): void {
+    if (cutscene && this._pictures.getVideoSrcByName(cutscene.name) && (this.movesAtOnce(cutscene) || !this._screen.arrivesByStyle)) {
+      this._screen.keep();
+    }
   }
 
   skip(): void {
@@ -78,6 +86,10 @@ export class Cutscenes {
 
   forget(): void {
     this._plays.clear();
+  }
+
+  protected movesAtOnce({ using }: CutsceneInstruction): boolean {
+    return !this._port.context().system.transitions || Boolean(using);
   }
 
   protected take(play: Play): void {

@@ -59,11 +59,6 @@ function sweepOf() {
       },
       cutscenes: {
         beginRedraw: () => void (now.cutscene = "unclaimed"),
-        open: () => {
-          did.push("open the cutscene");
-          now.cutscene = "open";
-          return undefined;
-        },
         settleRedraw: () => {
           if (now.cutscene === "unclaimed" && now.drawsCutscenes) did.push("close the cutscene");
           now.cutscene = undefined;
@@ -143,21 +138,21 @@ describe("the cutscene that stood before a redraw", () => {
   test.each([
     ["swept at once", false, "flush"],
     ["held for the beat", true, "hold"],
-  ])("is open before the screen is %s, and stays, when the beat about to play has one", (_what, composing, next) => {
+  ])("stays when it was kept before the screen is %s", (_what, composing, next) => {
     const { sweep, now, taken } = sweepOf();
     now.drawsCutscenes = true;
     now.composing = composing;
     sweep.begin(true);
     taken();
-    sweep.holdForPlay(true);
+    now.cutscene = "kept";
+    sweep.holdForPlay();
     sweep.sweepReconcile();
     const did = taken().map((each) => [each].flat()[0]);
-    expect(did[0]).toBe("open the cutscene");
     expect(did).toContain(next);
     expect(did).not.toContain("close the cutscene");
   });
 
-  test("is closed on a screen held for a beat that has none", () => {
+  test("is closed on a screen held for a beat that did not keep it", () => {
     const { sweep, now, taken } = sweepOf();
     now.drawsCutscenes = true;
     now.composing = true;

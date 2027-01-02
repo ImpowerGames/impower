@@ -354,8 +354,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  holdForPlay(playsCutscene = false) {
-    this.parts.sweep.holdForPlay(playsCutscene);
+  holdForPlay(cutscene?: CutsceneInstruction) {
+    this.parts.cutscenes.keepFor(cutscene);
+    this.parts.sweep.holdForPlay();
   }
 
   finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {

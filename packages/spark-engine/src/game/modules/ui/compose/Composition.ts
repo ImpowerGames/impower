@@ -76,3 +76,12 @@ export interface Composition {
   bending?: Element[];
   settledStyleElements?: Element[];
 }
+
+export const closeStartingScreen = (c: Composition | undefined, flush: () => void): void => {
+  if (c?.heldForBeat && c.closing) {
+    flush();
+    c.messages.push(c.closing);
+    c.closing = undefined;
+    c.created = new WeakSet();
+  }
+};

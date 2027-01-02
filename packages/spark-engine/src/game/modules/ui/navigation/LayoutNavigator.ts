@@ -66,6 +66,7 @@ export interface LayoutMove {
   clauses?: LayoutClauses[];
   instant?: boolean;
   routed?: boolean;
+  awaitsFonts?: boolean;
   parts?: ElementEffect[];
   byGame?: { root: ElementState };
 }
@@ -224,7 +225,10 @@ export class LayoutNavigator {
     }
   }
 
-  async open(path: LayoutPath, { clauses, instant = false, routed = false, parts = [], byGame }: LayoutMove = {}): Promise<void> {
+  async open(
+    path: LayoutPath,
+    { clauses, instant = false, routed = false, awaitsFonts = true, parts = [], byGame }: LayoutMove = {},
+  ): Promise<void> {
     const leaf = leafOf(path);
     if (!this._port.reactive()) {
       path.forEach((name) => this._port.toggle(name, true));
@@ -240,7 +244,7 @@ export class LayoutNavigator {
     }
     const fonts = this.prepare(arriving);
     const place = this.standing(path);
-    const wait = fonts && this.beginWait(path, arriving);
+    const wait = awaitsFonts && fonts ? this.beginWait(path, arriving) : undefined;
     if (wait) {
       try {
         await Promise.race([fonts, wait.abandoned]);
@@ -688,7 +692,7 @@ export class LayoutNavigator {
 
   protected async enter(
     mounted: readonly MountedLayout[],
-    { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "byGame" | "clauses">> & Pick<LayoutMove, "clauses">,
+    { clauses, instant, routed, parts }: Required<Omit<LayoutMove, "awaitsFonts" | "byGame" | "clauses">> & Pick<LayoutMove, "clauses">,
   ): Promise<void> {
     const { timeline, composer, motions } = this._stage;
     const { element, key, path: opened } = mounted[0]!;

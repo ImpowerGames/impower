@@ -28,12 +28,13 @@ export const wirePlayback = (host: UIHost, ui: UICollaborators): void => {
     emit: (message) => host.emit(message),
     emitSettled: (request) => host.emitSettled(request),
   });
-  ui.cutsceneScreen = new CutsceneScreen({ bindings: ui.bindings, layouts: ui.layouts, navigator: ui.navigator, tree: ui.elementTree });
+  ui.cutsceneScreen = new CutsceneScreen({ bindings: ui.bindings, layouts: ui.layouts, navigator: ui.navigator, timeline: ui.timeline, tree: ui.elementTree });
   ui.cutscenes = new Cutscenes(ui.pictures, ui.playback, ui.cutsceneScreen, {
     context,
     nextTriggerId: () => host.nextTriggerId(),
     enableTrigger: (id) => host.enableTrigger(id),
     stopMusic: (over) => game().module.audio.stopChannel("music", undefined, over),
+    closeHeldScreen: () => ui.composer.closeHeldScreen(),
     afterSent: (work) =>
       ui.composer.afterSent(() => {
         ui.composer.flush();

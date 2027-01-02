@@ -494,7 +494,7 @@ export class GamePreviewController {
     if (playId != null) {
       audio.settlePreview();
       if (instructions) {
-        this.module.ui.holdForPlay(Boolean(instructions.cutscene?.length));
+        this.module.ui.holdForPlay(instructions.cutscene?.[0]);
       }
     }
     host.dropCoordinator();

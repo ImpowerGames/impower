@@ -1,6 +1,7 @@
 import { CUTSCENE_LAYOUT } from "@impower/sparkdown/src/compiler/syntax";
 import { CUTSCENE_SHOWN } from "../classes/messages/PlayCutsceneMessage";
-import type { LayoutNavigator } from "../navigation/LayoutNavigator";
+import type { PresenceTimeline } from "../compose/PresenceTimeline";
+import type { LayoutMove, LayoutNavigator } from "../navigation/LayoutNavigator";
 import type { MountedLayouts } from "../navigation/MountedLayouts";
 import type { VmBindingRuntime } from "../reactive/VmBindingRuntime";
 import type { ElementTree } from "../tree/ElementTree";
@@ -9,6 +10,7 @@ export interface CutsceneScreenParts {
   readonly bindings: Pick<VmBindingRuntime, "reportError">;
   readonly layouts: Pick<MountedLayouts, "get">;
   readonly navigator: Pick<LayoutNavigator, "closeLayout" | "openLayout" | "whenMounted">;
+  readonly timeline: Pick<PresenceTimeline, "looksOf">;
   readonly tree: Pick<ElementTree, "screenEdits">;
 }
 
@@ -23,15 +25,17 @@ export class CutsceneScreen {
     return this._parts.layouts.get(CUTSCENE_LAYOUT)?.element.id;
   }
 
+  get arrivesByStyle(): boolean {
+    return this._parts.timeline.looksOf({ layout: CUTSCENE_LAYOUT }).show;
+  }
+
   open(instant: boolean): Promise<void> | undefined {
-    const { bindings, navigator } = this._parts;
-    this._unclaimed = false;
-    const opening = navigator
-      .openLayout(CUTSCENE_LAYOUT, { instant, routed: true, byGame: { root: HIDDEN_WITHOUT_VIDEO } })
-      .catch((e) => {
-        bindings.reportError("Could not open the cutscene layout", e);
-      });
-    return this.root === undefined ? Promise.race([opening, navigator.whenMounted(CUTSCENE_LAYOUT)]) : undefined;
+    const opening = this.show({ instant });
+    return this.root === undefined ? Promise.race([opening, this._parts.navigator.whenMounted(CUTSCENE_LAYOUT)]) : undefined;
+  }
+
+  keep(): void {
+    void this.show({ instant: true, awaitsFonts: false });
   }
 
   close(instant: boolean): void {
@@ -52,5 +56,13 @@ export class CutsceneScreen {
       this._unclaimed = false;
       this.close(true);
     }
+  }
+
+  protected show(move: LayoutMove): Promise<void> {
+    const { bindings, navigator } = this._parts;
+    this._unclaimed = false;
+    return navigator.openLayout(CUTSCENE_LAYOUT, { ...move, routed: true, byGame: { root: HIDDEN_WITHOUT_VIDEO } }).catch((e) => {
+      bindings.reportError("Could not open the cutscene layout", e);
+    });
   }
 }

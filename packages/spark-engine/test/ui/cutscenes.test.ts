@@ -10,6 +10,7 @@ function cutscenesOf() {
     composing: undefined as (() => void)[] | undefined,
     movie: undefined as { stop_music?: boolean } | undefined,
     still: false,
+    arrivesByStyle: false,
   };
   const answers: (() => void)[] = [];
   let mounted = () => {};
@@ -24,6 +25,10 @@ function cutscenesOf() {
       get root() {
         return now.root;
       },
+      get arrivesByStyle() {
+        return now.arrivesByStyle;
+      },
+      keep: () => void did.push("keep"),
       open: (instant) => {
         did.push(["open", instant]);
         return now.root === undefined ? new Promise<void>((resolve) => (mounted = resolve)) : undefined;
@@ -41,6 +46,7 @@ function cutscenesOf() {
       nextTriggerId: () => (last += 1),
       enableTrigger: (id) => void did.push(["ready", id]),
       stopMusic: (over) => void did.push(["music stops", over]),
+      closeHeldScreen: () => {},
       afterSent: (work) => (now.composing ? void now.composing.push(work) : work()),
       emit: ({ method, params }) => void did.push([method, params]),
       emitSettled: ({ method, params }) => {
@@ -51,6 +57,23 @@ function cutscenesOf() {
   );
   return { cutscenes, now, taken: () => did.splice(0), answer: (index = answers.length - 1) => answers[index]?.(), mount: () => mounted() };
 }
+
+describe("the layout that stands when a cutscene is played again", () => {
+  test.each([
+    ["is kept for the play", { name: "intro" }, {}, ["keep"]],
+    ["is not kept for a beat without a cutscene", undefined, {}, []],
+    ["is not kept for a video that is not defined", { name: "lost" }, {}, []],
+    ["is not kept when its own style makes it arrive", { name: "intro" }, { arrivesByStyle: true }, []],
+    ["is kept when `using` replaces that arrival", { name: "intro", using: "fade" }, { arrivesByStyle: true }, ["keep"]],
+    ["is kept when transitions are off", { name: "intro" }, { arrivesByStyle: true, system: { transitions: false } }, ["keep"]],
+  ])("%s", (_what, cutscene, state, expected) => {
+    const { cutscenes, now, taken } = cutscenesOf();
+    now.system = { transitions: true };
+    Object.assign(now, state);
+    cutscenes.keepFor(cutscene);
+    expect(taken()).toEqual(expected);
+  });
+});
 
 const BARE = { element: "cutscene-1", src: "intro.webm", loop: false, muted: false, mixer: "film", mixerGain: 0.25 };
 

@@ -14,7 +14,7 @@ export interface RedrawSweepParts {
   readonly navigator: Pick<LayoutNavigator, "closeShowings" | "restore" | "strays" | "unmounted">;
   readonly standing: Pick<ScreenStanding, "screen" | "stand">;
   readonly restorer: Pick<ContentRestorer, "restoreRouted">;
-  readonly cutscenes: Pick<CutsceneScreen, "beginRedraw" | "open" | "settleRedraw">;
+  readonly cutscenes: Pick<CutsceneScreen, "beginRedraw" | "settleRedraw">;
 }
 
 export interface RedrawSweepPort {
@@ -46,11 +46,8 @@ export class RedrawSweep {
     this._port.emit(BeginReconcileMessage.type.notification(contentOnly ? { content: true } : {}));
   }
 
-  holdForPlay(playsCutscene = false): void {
-    const { composer, cutscenes, standing } = this._parts;
-    if (playsCutscene) {
-      void cutscenes.open(true);
-    }
+  holdForPlay(): void {
+    const { composer, standing } = this._parts;
     if (composer.composing) {
       this.reconcileRoutedLayouts();
       const closing = SweepReconcileMessage.type.notification({ beforeBeat: true, settled: this._port.endsTransitions() });
