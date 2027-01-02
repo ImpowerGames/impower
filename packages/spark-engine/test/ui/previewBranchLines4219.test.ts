@@ -332,7 +332,7 @@ define character.mia {
   name = "MIA"
 }
 
-layout main {
+replace layout main {
   column {
     ${IF}
     content.said #kind=action { text }
