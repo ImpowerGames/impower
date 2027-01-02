@@ -82,6 +82,11 @@ describe("a return in an option used as a value is one error (I-5085)", () => {
     expect(errors(source)).toEqual(errorAt(source, message !== fromValue && source.includes("return 5") ? "return 5" : "return", message));
   });
 
+  test("each of several in one scene", () => {
+    const source = scene("Row {cycle | return 1 | 1 end} more.", "& local v = { (cycle | return 2 | 1 end), (cycle | return 3, 4 | 1 end) }");
+    expect(errors(source).sort()).toEqual(["return 1", "return 2", "return 3, 4"].flatMap((exit) => errorAt(source, exit, inScene)).sort());
+  });
+
   test.each(["match 1 | 1 => return 5 | other => 1 end", "queue | return 5 | 1 end", "chain | return 5 | 1 end", "shuffle | return 5 | 1 end", "plural 1 | one => return 5 | other => 1 end"])(
     "in a scene, under every keyword: %s",
     (alternator) => {

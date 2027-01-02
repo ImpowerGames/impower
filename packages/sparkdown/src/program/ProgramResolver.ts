@@ -129,6 +129,7 @@ interface UnitShape {
   naming: Map<FlowBase | null, ParsedObject[]>;
   ownReturn: ParsedObject | null;
   ownMultiReturn: ParsedObject | null;
+  refusedReturns: ParsedObject[];
   assignments: ParsedObject[];
   functionValues: DivertTarget[];
 }
@@ -1200,6 +1201,7 @@ export class ProgramResolver {
       naming: new Map(),
       ownReturn: null,
       ownMultiReturn: null,
+      refusedReturns: [],
       assignments: [],
       functionValues: [],
     };
@@ -1332,6 +1334,9 @@ export class ProgramResolver {
         } else if (obj instanceof MultiReturnType) {
           shape.ownMultiReturn ??= obj;
         }
+        if ((obj instanceof ReturnType || obj instanceof MultiReturnType) && obj.refused) {
+          shape.refusedReturns.push(obj);
+        }
       }
       for (const child of parsedChildren(obj)) {
         walk(child, inner, inFlow || child instanceof FlowBase);
@@ -1420,6 +1425,13 @@ export class ProgramResolver {
       }
       if (found) {
         flow.ReportReturnOutsideFunction(found);
+        for (const item of node.items) {
+          if (item.kind === "unit") {
+            for (const refused of this.shape(item.unit).refusedReturns) {
+              if (refused !== found) flow.ReportReturnOutsideFunction(refused);
+            }
+          }
+        }
       }
     }
     const children = new Map<string, FlowBase>();
