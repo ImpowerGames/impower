@@ -904,7 +904,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
       return true;
     }
     const namesPlace = open.program.diagnostics?.[uri]?.some(
-      ({ data, relatedInformation }) =>
+      ({ data, relatedInformation }: SparkDiagnostic) =>
         namedScriptOf(data) === script || relatedInformation?.some(({ location }) => location.uri === script),
     );
     return namesPlace || this._fastTier.holdsMisreadCode(script);

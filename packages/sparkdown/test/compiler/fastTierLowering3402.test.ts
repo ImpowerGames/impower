@@ -168,7 +168,7 @@ describe("the language server's thread keeps a script's lowering only while it i
 describe("each diagnostic of one script is reported once (#3402)", () => {
   test("an unterminated string in a define property", () => {
     const { program, compile, languageServer } = bothThreads('define character.hero {\n  name = "abc\n}\n\nscene start\n  Hi.\nend\n');
-    const malformed = ["1:9 validation Malformed string; did you forget to finish it?"];
+    const malformed = ["1:9 SyntaxError Malformed string; did you forget to finish it?"];
     expect(languageServer.filter((d) => /Malformed string/.test(d))).toEqual(malformed);
     expect(compile).toEqual(languageServer);
     expect(program.filter(({ shown }) => /Malformed string/.test(shown))).toEqual([{ origin: FAST_TIER_ORIGIN, shown: malformed[0] }]);
