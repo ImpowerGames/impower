@@ -51,10 +51,27 @@ export class WaitingBatches {
     this._caught = undefined;
     this._catches = true;
     this.markHeld();
+    this.holdPassedLines();
     if (!this.releases()) {
       this.endSwapWait();
     } else if (this._swapWait?.batch.passes) {
       this._host.drain();
+    }
+  }
+
+  protected lastLineAt(): number {
+    return this.list.findIndex(({ beat, passes }) => beat !== undefined && !passes);
+  }
+
+  protected holdPassedLines(): void {
+    const end = this.lastLineAt();
+    if (end < 0 || this.list[end]!.endsHold) {
+      return;
+    }
+    for (const waiting of this.list.slice(0, end)) {
+      if (waiting.passes) {
+        waiting.endsHold = false;
+      }
     }
   }
 
@@ -71,7 +88,7 @@ export class WaitingBatches {
 
   holdsPending(): boolean {
     const pending = this._host.pending();
-    return this._host.paused() && pending !== undefined && pending === this._caught && !pending.settled && !this.releases();
+    return this._host.paused() && pending !== undefined && pending === this._caught && (!pending.settled || !!pending.run?.some(({ settled }) => !settled)) && !this.releases();
   }
 
   releases(): boolean {
@@ -108,7 +125,7 @@ export class WaitingBatches {
     if (batch.released) {
       return false;
     }
-    const end = this.list.findIndex(({ beat, passes }) => beat !== undefined && !passes);
+    const end = this.lastLineAt();
     if (end < 0 && !this._host.paused() && this.awaitSwap(batch)) {
       return true;
     }

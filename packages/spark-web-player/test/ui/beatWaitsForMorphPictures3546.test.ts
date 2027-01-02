@@ -363,6 +363,29 @@ describe("a click that shows the rest of an exchange at once (I-5179)", () => {
     expect(t.events).toEqual([0, 1, 10, 20]);
   });
 
+  test.each([1, 2])("an exchange with %i passed line(s) that is paused while its pictures are being drawn shows whole when the game goes on", async (passed) => {
+    const t = await setup();
+    await t.line(0);
+    t.gate.closed = true;
+    const lines = Array.from({ length: passed }, (_, index) => index + 1);
+    for (const line of lines) t.send(line * 10, [t.boxChange(line), write(line)], undefined, line, PASSES);
+    t.send(30, [t.boxChange(3), write(3)], undefined, 3, { time: 0 });
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    t.ui.onPause();
+    t.gate.closed = false;
+    for (let opened = 0; opened < 30; opened++) {
+      for (const resolve of t.gate.waiting.splice(0)) resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(t.ui.batchWaiting).toBe(true);
+    expect(t.events).toEqual([0, 1]);
+    t.ui.onUnpause();
+    await until(() => t.events.length === 3 + passed, "the exchange");
+    expect(t.events).toEqual([0, 1, ...lines.map((line) => line * 10), 30]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect(prepared(t).size).toBe(0);
+  });
+
   test("lines passed with no last line all show together once the time for drawing is over, after one wait", async () => {
     const t = await setup();
     const limits: (() => void)[] = [];
