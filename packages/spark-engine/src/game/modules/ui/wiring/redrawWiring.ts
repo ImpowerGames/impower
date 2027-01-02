@@ -76,6 +76,7 @@ export const wireRedraws = (host: UIHost, ui: UICollaborators): void => {
     {
       epoch: () => game().connection.epoch,
       presentation: () => host.presentation(),
+      endsTransitions: () => ui.timeline.endsTransitions(),
       composeWait: (work) => host.composeWait(work),
       emit: (message) => void host.emit(message),
     },
