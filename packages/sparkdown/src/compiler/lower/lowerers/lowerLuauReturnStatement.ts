@@ -18,6 +18,7 @@ export function lowerLuauReturnStatement(
   const returned = expressions.length > 1
     ? new MultiReturnType(expressions)
     : new ReturnType(expressions[0] ?? null);
+  returned.refused = ctx.refusedReturnDepth !== undefined && ctx.refusedReturnDepth === ctx.functionScopeStack?.length;
   const range = rangeOf(stat.location, ctx);
   stampDebugMetadata([returned], range.from, range.to, ctx);
   return wrapInWeave([returned]);

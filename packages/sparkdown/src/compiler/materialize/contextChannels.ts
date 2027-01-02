@@ -11,6 +11,7 @@ import { getImageThing } from "../syntax/imageResolution";
 import { withoutGivenLists, withoutGivenTables } from "../context/contextAmendments";
 import { shownStyles } from "../context/shownStyles";
 import { parentNameOf } from "../context/styleOrigins";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { without } from "../context/styleFields";
 import { ASSET_TYPES } from "../syntax/styleConstants";
 import {
@@ -76,7 +77,8 @@ function resolveStyleVariables(
     found.set(name, null);
     const fields = styleVariables.get(name);
     const own = fields ? resolveVariableFields(fields, valueOrRuntimePicture) : null;
-    const parent = Object.hasOwn(styles, name) ? parentNameOf(styles[name]) : undefined;
+    const named = Object.hasOwn(styles, name) ? parentNameOf(styles[name]) : undefined;
+    const parent = named ?? (name === KIND_DEFAULTS ? undefined : KIND_DEFAULTS);
     const above = parent !== undefined && Object.hasOwn(styles, parent) ? styles[parent] : {};
     const lists = without(above, withoutGivenLists(above, parent === undefined ? undefined : styleVariables.get(parent)));
     const inherited = withResolvedFields(lists, (parent === undefined ? null : resolvedFor(parent)) ?? {});

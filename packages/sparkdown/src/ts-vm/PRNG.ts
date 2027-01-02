@@ -12,3 +12,10 @@ export class PRNG {
     return (this.next() - 1) / 2147483646;
   }
 }
+
+export const scatter = (value: number): number => {
+  let bits = value >>> 0;
+  bits = Math.imul(bits ^ (bits >>> 16), 0x85ebca6b);
+  bits = Math.imul(bits ^ (bits >>> 13), 0xc2b2ae35);
+  return (bits ^ (bits >>> 16)) >>> 0;
+};

@@ -270,7 +270,9 @@ impl<H: Host> Vm<H> {
     pub fn set_program(&mut self, update: &[u8]) -> Result<(Declarations, Declared), SetProgramError>;
 
     pub fn reset(&mut self, seed: Option<i64>) -> Declared;
-    pub fn start(&mut self, target: StartTarget<'_>, preset: Option<&StartPreset>) -> Result<Started, StartError>;
+    /// Gives an untouched story another seed without running its declarations again.
+    pub fn reseed(&mut self, seed: i64) -> Result<(), ReseedError>;
+    pub fn start(&mut self, target: &StartTarget<'_>, preset: Option<&StartPreset>) -> Result<Started, StartError>;
     pub fn run(&mut self, options: &RunOptions<'_>) -> RunResult;
     pub fn choose(&mut self, index: usize) -> Result<(), ChooseError>;
     pub fn end(&mut self);
@@ -292,7 +294,7 @@ impl<H: Host> Vm<H> {
   - `SurfaceValue` implements the exact table copy-out and copy-in rules of `docs/engine/vm-surface.md` (`1..=n` array detection, string-key precedence on key-text collision, own entries only, cycle/callable omission).
   - `Literal` preserves ordered `LiteralEntry` pairs, distinct numeric/boolean/table/string keys and `partial` truncation marks for `start` arguments, `save_values`, `apply_save_values`, `set_variable` and `set_entry`.
   - `ValueRef` (`Scalar | Text | Table(TableRefId) | Function(FunctionId)`) and `Argument` (`Value(SurfaceValue) | Text | Table(TableRefId) | Function(FunctionId)`) back `call_tracked`, `entries`, `variables`, `hold_ref` and `release_ref`.
-- **Values group:** `global`, `set_global`, `set_host_field` (bypasses snapshot barriers, write tracking, `untouched` and frozen checks while recording reactive changes), `defines`, `define_of`, `entries`, `hold_ref`, `release_ref`.
+- **Values group:** `global`, `set_global`, `set_host_field` (bypasses snapshot barriers, write tracking, `untouched` and frozen checks while recording reactive changes), `defines`, `define_of`, `define_of_table`, `entries`, `hold_ref`, `release_ref`.
 - **Snapshots & saves:** `capture`, `capture_beat`, `can_restore`, `restore` (`Translated | Exact`), `load_snapshot`, `release_snapshot`, `snapshot_needs`, `snapshots_size(&[SnapshotId])`, `history`, `to_save`, `to_save_at`, `can_save_at`, `Save::parse` (`parse_save`), `check_save`, `load_save`, `save_values`, `apply_save_values`, `load_save_values`, `saved_key`, `place_saved_key`, `saved_instruction`, `place_saved_instruction`, `saved_statement`, `place_saved_statement`.
 - **Debug, search, write-tracking & reactive groups:** `set_watches` (with captured-variable `watched` lineage across `to_save`/`load_save`), `threads`, `frames`, `variables`, `set_variable`, `set_entry`, `set_decisions`, `extend_decisions`, `decision_cursors`, `snapshot_digest` (distinguishing `-0.0` and `0.0`), `track_writes`, `take_write_summary`, `track_changes`, `call_tracked` (carrying `reads` on both `Ok` and `TrackedCallRaised`), `take_changes`, `restore_changes`.
 
@@ -499,7 +501,7 @@ The choices raised in a call that the VM waits for, as it waits for a function t
 
 ### Alternators
 
-An alternator is code like any other: it counts a visit of its own symbol, takes that count for its place among its arms, and tests the arms in turn. `VisitIndex` gives the count before the visit. `ShuffleIndex` gives the arm that a shuffle has at a place: each round of a shuffle deals its arms out in an order of its own, which follows from the alternator's name, the round and the story's seed. The round begins the step of the story's generator from the sum of the name's UTF-16 units, the round and the seed, takes one step for each arm dealt, and leaves the generator itself as it was, so a shuffle changes no other draw. The code the compiler writes asks a shuffle that goes round for the place as it was counted, and one that is played once or stops for a place no later than its last. An operation counts one draw for each arm a shuffle gives. A sum that comes to the state 0 begins as [Behaviour](#behaviour) says a seed does, where the TypeScript VM deals such a round in the order the arms are written (I-4928).
+An alternator is code like any other: it counts a visit of its own symbol, takes that count for its place among its arms, and tests the arms in turn. `VisitIndex` gives the count before the visit. `ShuffleIndex` gives the arm that a shuffle has at a place: each round of a shuffle deals its arms out in an order of its own, which follows from the alternator's name, the round and the story's seed. The round begins the step of the story's generator from a number that is scattered twice: the sum of the name's UTF-16 units and the seed is scattered, the round is added, and the result is scattered again. Scattering takes the low 32 bits of a number and mixes them as the last step of MurmurHash3 does (`scatter` in `crates/spark-vm/src/vm/random.rs`), so rounds that are one apart begin far from each other, and a round's order says nothing about the next one's: a shuffle of two arms repeats the order before about every other round. The round takes one step for each arm dealt and leaves the generator itself as it was, so a shuffle changes no other draw. The code the compiler writes asks a shuffle that goes round for the place as it was counted, and one that is played once or stops for a place no later than its last. An operation counts one draw for each arm a shuffle gives. A round that would begin at the state 0 begins as [Behaviour](#behaviour) says a seed does.
 
 `Vm::reset` takes the seed of the story it makes, a whole number of 64 bits, and `Vm::new`, `Vm::sibling` and a reset with no seed take one from the host's time. The surface's seed is a whole number as well. A host whose numbers need not be whole gives the VM the greatest whole number that is not above the one it was given: the wasm layer does that, so a reset with 5.9 is one with 5, and one with -5.1 is one with -6, as in the TypeScript VM.
 
@@ -538,6 +540,20 @@ Of what a caller asked for, the verdicts stay: each names the instruction it dec
 The module documentation of `crates/spark-vm/src/vm/saving.rs` states what a save holds of a story and how one is loaded, and [What the Rust VM writes](binary-program.md#what-the-rust-vm-writes) gives the text. A story is saved from its snapshots, without going back to any that was captured in the program it plays. The story goes back to a beat of an earlier version, is captured there as the program of now has it, and comes back to where it stood, so every beat of a save stands in one program. The save begins after the newest beat that the program has no place for. Either way, writing a save leaves the story where it stands, whatever it is doing.
 
 A load reads the save twice: once into a heap of its own, which says whether every part of the save can be read and is all that `check_save` does, and once into the story, where each beat of the save is captured in turn and becomes a record of the history. A beat that the program has no place for becomes none, and what it says is read all the same, since a later beat says what changed alone. A load that fails at any point leaves the story as it stood. The numbers a save's text asks for bound nothing by themselves: the sizes of tables that the text does not fill are limited together, a value that holds others is read no deeper than a story holds one, and an object is made once, however often the text names it. What has to be gone through again for each name, as the variables of a function or the keys of a table that a loop walks, counts against a number that grows with the text. So the time and the memory that a text takes grow with its length, and a text that asks for more memory than there is gives an error.
+
+### Save values
+
+`Vm::save_values`, `Vm::apply_save_values` and a start with a `StartPreset` name a value by the key that `docs/engine/vm-surface.md` gives, and `crates/spark-vm/src/vm/save_values.rs` and its modules hold what each key means:
+
+- The stores and their fields are listed once, when the declarations have run, from what they left. So a store's keys stay what they are when a script gives it another table, and when an update carries the declarations. The fields of a definition and an instance are the ones a save holds of them. A field's key is written from the kind its key has, so `store:bag[23]` and `store:bag["23"]` are two fields. A byte of a key that is no part of UTF-8 is written by its number, as `"\255"`.
+- The counts are listed from the program alone, the first time a caller asks for one in it.
+- A `form:` key is the saved form of its count's symbol, in the text that the TypeScript VM writes, and is placed in the program of now as a snapshot's positions are: by the source around it.
+
+A change is made as the script could have made it, and a frozen table takes it, since a person who edits a save changes what the script made and not what it may do. Afterwards the story stands at the beat it stood at, at no snapshot and after no choice, so a save that is written next holds the change.
+
+`Vm::load_save_values` reads each beat of the save as a load does, but for where the story stood: of that it takes the state of the random generator and the locals of the frames. The story is then stopped with no beat in its history, and the frames are kept beside it until it is placed or given another state.
+
+`Initial` in `crates/spark-vm/src/vm/declare.rs` holds the seed that the declarations ran under and whether they used the generator, which is what `Vm::reseed` and a preset go by.
 
 What a program's declarations made keeps its identity over a load, as the TypeScript VM's tables do: a definition's fields that it does not store hold what they held in the story that loads the save. `Anchors` in `crates/spark-vm/src/save/anchors.rs` says where each of those objects stands, by its path from a global, and every snapshot keeps the one of its time. A story that went back to a snapshot of an earlier version has the snapshot's objects, and those of the version it plays for the constants and for the globals that the snapshot knows nothing of.
 
@@ -621,7 +637,7 @@ A definition is a table with a metatable whose `__index` leads to the definition
 
 While the declarations run, a definition that is only named is a table that the definition takes for its own once its `define` runs, and a table that was made from a definition is made again when a later declaration writes that. What a table nested more than 64 deep in a definition holds is taken as it is, so that the depth of what a script nests is never the depth of a call stack.
 
-`Vm::defines` and `Vm::define_of` give the definitions as `docs/engine/vm-surface.md` specifies, except that `Vm::define_of` takes only a path: a table's id waits for the operations that hold one. The wasm layer and the C ABI carry them in I-3053 and I-3054.
+`Vm::defines` gives the definitions as `docs/engine/vm-surface.md` specifies, and `Vm::define_of` and `Vm::define_of_table` name that of a table, which a path leads to or an id names. The wasm layer carries the last two. `Vm::defines` is carried by I-3053, and the C ABI carries them all in I-3054.
 
 A key of a table constructor whose code failed in a declaration makes no entry, as a value whose code failed gives nil, so the error is told once and the other fields of the definition stand.
 
@@ -749,7 +765,7 @@ The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads eve
 | `math.exp` | The VM's own, on every host: the double nearest to the result in all but the rarest cases, where it is the neighbour of that. So `math.exp(1)` is `math.e`, as in Luau |
 | `math.atan` and `math.ult` | `math.atan` with two arguments is `math.atan2`, where Luau reads the first alone, and `math.ult` compares two numbers as 32-bit whole numbers without a sign, which Luau does not have. The data file lists both |
 | Random draws | The story's own generator, in whole-number arithmetic. A draw is a whole number from 1 to 2,147,483,646. `math.random()` returns the draw less 1, divided by 2,147,483,646, so from 0 up to but not including 1, as Luau's range is, and with a range takes the draw's remainder by the count of numbers in it. A seed is a whole number of 64 bits, `math.randomseed` takes the whole part of a number, and one past 64 bits is the last on its side. A seed that comes to the state 0, which every draw from it would keep, draws as a seed of 0 does |
-| The arm a shuffle is at | The one the TypeScript VM picks for a whole seed up to 2^52, past which its sums are rounded, as [Alternators](#alternators) gives it |
+| The arm a shuffle is at | The one the TypeScript VM picks for a whole seed of 64 bits, as [Alternators](#alternators) gives it |
 
 ## Open points
 

@@ -337,11 +337,11 @@ mod tests {
             arguments: Some(&[Literal::Number(5.0)]),
         };
 
-        vm.start(&start(0)).unwrap();
+        vm.start(&start(0), None).unwrap();
         run(&mut vm);
         assert_eq!(vm.global("seen"), Ok(SurfaceValue::Nil));
 
-        vm.start(&start(2)).unwrap();
+        vm.start(&start(2), None).unwrap();
         run(&mut vm);
         assert_eq!(vm.global("seen"), Ok(number(5.0)));
     }

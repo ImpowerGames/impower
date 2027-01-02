@@ -12,6 +12,7 @@ mod pack;
 mod play;
 mod ratchet;
 mod record;
+mod save_values;
 mod track;
 
 pub use case::{Area, Case, PackedUpdate, Step, areas, program, updates};

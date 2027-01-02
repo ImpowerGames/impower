@@ -326,7 +326,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
       await Promise.race([
         Promise.all([
           ...this.clearStageBeyond(stage),
-          ui.onRestore(),
+          ui.onRestore(true),
           host.assets.onRestore(),
         ]),
         host.whenDestroyed,

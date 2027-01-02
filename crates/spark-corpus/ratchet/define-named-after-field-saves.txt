@@ -1,1 +1,6 @@
+a-save-keeps-a-change-to-the-type-s-stored-field-and-loading-it-b269fb65
 a-save-keeps-the-fields-a-type-shares-a-name-with-a-define-over
+a-snapshot-taken-before-a-change-to-the-type-s-stored-field-res-92928b06
+a-stored-field-changed-to-nil-is-no-entry-of-what-new-makes-wit-632d8460
+a-stored-field-changed-to-nil-is-no-entry-of-what-new-makes-wit-632d8460-2
+the-save-values-list-the-type-s-stored-field-and-a-change-to-it-843927ec

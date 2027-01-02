@@ -463,10 +463,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await this.parts.unwrittenTargets.clear(this.parts.unwrittenTargets.forConnect());
   }
 
-  override onRestore(): Promise<void> {
+  override onRestore(storyReplaced = false): Promise<void> {
     this.parts.openShowings.reach(undefined);
     this.navigator.dropUnsettled("superseded");
-    return this.parts.screenLayouts.restore();
+    return this.parts.screenLayouts.restore(storyReplaced);
   }
 
   noteSearchedConditions(): void {
@@ -565,7 +565,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   endCompose(options?: EndComposeOptions): Promise<void> {
-    return this.composer.end(options);
+    return this.composer.end({ ...options, passes: this._sendingPassedLine });
   }
 
   startBeat(): number {
@@ -612,6 +612,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   wordsTime<T extends number | undefined>(time: T): T | number {
     return this.motions.wordsTime(time);
+  }
+
+  protected _sendingPassedLine?: true;
+
+  passLine(work: () => void): void {
+    this._sendingPassedLine = true;
+    try {
+      work();
+    } finally {
+      this._sendingPassedLine = undefined;
+    }
   }
 
   joinBeat(): void {

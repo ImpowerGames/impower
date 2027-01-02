@@ -32822,6 +32822,9 @@
       "begin": "\\G(?!(?:\\]|$|[^\\S\\n\\r]*[-][>]))",
       "patterns": [
         {
+          "include": "#SuppressionStartChoiceOnlyTextContent"
+        },
+        {
           "include": "#ChoiceOnlyTextContent"
         },
         {
@@ -33571,6 +33574,177 @@
           "include": "#PlainText"
         }
       ]
+    },
+    "SuppressionStartChoiceOnlyTextContent": {
+      "match": "\\G([^\\S\\n\\r]*(?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r]))[^\\S\\n\\r]+(?:(?=(?:(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:shuffle)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))|(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:queue|cycle|chain)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))))(?:(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:shuffle)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))[^\\S\\n\\r]*)?(?:(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:queue|cycle|chain)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_]))))?[^\\S\\n\\r]*(?=[|])|(?:match|plural)[^\\S\\n\\r]*(?=[(]))(?:(?![^\\S\\n\\r]+(?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r])))(?:[{](?:(?:(?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))|[`](?:(?:[^`{}\\\\\\r\\n]|[\\\\][^\\r\\n])|[{](?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))*[}])*[`])|[{](?:(?:(?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))|[`](?:(?:[^`{}\\\\\\r\\n]|[\\\\][^\\r\\n])|[{](?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))*[}])*[`])|[{](?:(?:(?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))|[`](?:(?:[^`{}\\\\\\r\\n]|[\\\\][^\\r\\n])|[{](?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))*[}])*[`])|[{](?:(?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))|[`](?:(?:[^`{}\\\\\\r\\n]|[\\\\][^\\r\\n])|[{](?:[@](?![/])|[^{}@\"'`\\[\\r\\n/-]|[/](?![*])|[-](?![-])|[\\[](?![\\[=])|(?:[\"](?:[^\"\\\\\\r\\n]|[\\\\][^\\r\\n])*[\"]|['](?:[^'\\\\\\r\\n]|[\\\\][^\\r\\n])*[']))*[}])*[`])*[}])*[}])*[}])+[}]|(?:[\\\\](?![^\\S\\n\\r])(?!(?:\\]|$|[^\\S\\n\\r]*[-][>]))[^\\r\\n]|[\\\\](?=(?:[^\\S\\n\\r]|(?:\\]|$|[^\\S\\n\\r]*[-][>]))))|(?![\\\\])(?!(?:(?:\\]|$|[^\\S\\n\\r]*[-][>])|(?:(?:[^\\S\\n\\r]*[/][*]|[^\\S\\n\\r]*[/]{2}(?=(?:$|[^\\S\\n\\r])))|[{](?![}])(?=[^\\r\\n]*?[}]))))[^\\r\\n]))*(?:[^\\S\\n\\r]+(?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r])))?)",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#SuppressionStartLuauSparkdownInlineGluedSequentialAlternatorBlock"
+            },
+            {
+              "include": "#SuppressionStartLuauSparkdownInlineGluedConditionalAlternatorBlock"
+            }
+          ]
+        }
+      },
+      "node": "ChoiceOnlyTextContent"
+    },
+    "SuppressionStartLuauSparkdownInlineGluedSequentialAlternatorBlock": {
+      "begin": "([^\\S\\n\\r]*)((?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r])))([^\\S\\n\\r]+)(?=(?:(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:shuffle)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))|(?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:queue|cycle|chain)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_])))))(?:((?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:shuffle)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_]))))([^\\S\\n\\r]*))?((?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:queue|cycle|chain)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_]))))?([^\\S\\n\\r]*)(?=[|])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#Whitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#SuppressionStartAlternatorGlue"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#LuauControlKeyword"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "6": {
+          "patterns": [
+            {
+              "include": "#LuauControlKeyword"
+            }
+          ]
+        },
+        "7": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauKeylessAlternatorSeparator"
+        },
+        {
+          "include": "#LuauSparkdownInlineGluedAlternatorArm"
+        }
+      ],
+      "node": "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+      "end": "([^\\S\\n\\r]*)((?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r])))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#SuppressionStartAlternatorGlue"
+            }
+          ]
+        }
+      }
+    },
+    "SuppressionStartLuauSparkdownInlineGluedConditionalAlternatorBlock": {
+      "begin": "([^\\S\\n\\r]*)((?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r])))([^\\S\\n\\r]+)((?<!(?:[a-zA-Z0-9_]|[a-zA-Z0-9_]@))(?:match|plural)(?!(?:[a-zA-Z0-9_]|(?:[@][a-zA-Z0-9_]))))([^\\S\\n\\r]*)(?=[(])",
+      "beginCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#Whitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#SuppressionStartAlternatorGlue"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#LuauControlKeyword"
+            }
+          ]
+        },
+        "5": {
+          "patterns": [
+            {
+              "include": "#OptionalWhitespace"
+            }
+          ]
+        }
+      },
+      "patterns": [
+        {
+          "include": "#LuauConditionalAlternatorCondition"
+        },
+        {
+          "include": "#LuauAlternatorSeparator"
+        },
+        {
+          "include": "#LuauSparkdownInlineGluedAlternatorArm"
+        }
+      ],
+      "node": "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+      "end": "([^\\S\\n\\r]*)((?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r])))",
+      "endCaptures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#ExtraWhitespace"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#SuppressionStartAlternatorGlue"
+            }
+          ]
+        }
+      }
+    },
+    "SuppressionStartAlternatorGlue": {
+      "tag": "keyword",
+      "name": "keyword.other.glue.sd",
+      "match": "(?<=(?:(?:^|[^\\S\\n\\r])|\\[))[.][.](?=(?:$|[^\\S\\n\\r]))",
+      "node": "AlternatorGlue"
     },
     "ChoiceInnerText": {
       "begin": "(\\])",

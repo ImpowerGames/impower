@@ -18,7 +18,8 @@ use alloc::vec::Vec;
 use spark_program::{Chunk, ChunkId, ChunkPart, ChunkParts, Instruction, LineStart, Mark, Program};
 
 pub(crate) use align::Print;
-pub(super) use find::{Arrival, Placed, Placer, raising};
+pub(crate) use find::Placer;
+pub(super) use find::{Arrival, Placed, raising};
 pub(crate) use form::Forms;
 pub(crate) use symbol::{Bound, Owners, SymbolForm};
 
