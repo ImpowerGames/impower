@@ -103,7 +103,7 @@ describe("completion of a front matter typecheck value (I-663)", () => {
       expect(reportedModes(script(`typecheck: ${label}`))).toEqual([]);
     }
     expect(reportedModes(script("typecheck: bogus"))).toEqual([
-      coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: labels }),
+      coded("unknown-typecheck-mode", { mode: "bogus", modes: labels }),
     ]);
   });
 
