@@ -1,7 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { CheckpointStore } from "../../src/game/core/classes/CheckpointStore";
 import type { Game } from "../../src/game/core/classes/Game";
 import { beatText, globalOf } from "@impower/sparkdown/test/vmReads";
 import { gameUnderTest } from "../harness/gameUnderTest";
@@ -586,43 +585,22 @@ describe("the work of counting at each beat", () => {
       "end",
     ].join("\n");
 
-  const tablesCounted = (game: Game, work: () => void): number => {
-    const counting = vi.spyOn(storyVmOf(game.vm).story.snapshots, "pristineTable");
-    const folding = vi.spyOn(game.checkpoints, "fold");
-    let counted = 0;
-    folding.mockImplementation((budget, keep) => {
-      const before = counting.mock.calls.length;
-      const folded = CheckpointStore.prototype.fold.call(game.checkpoints, budget, keep);
-      counted += counting.mock.calls.length - before;
-      return folded;
-    });
-    try {
-      work();
-      expect(folding).toHaveBeenCalled();
-      return counted;
-    } finally {
-      counting.mockRestore();
-      folding.mockRestore();
+  test("asks at each beat whether the checkpoints fit the budget, with the new ones at the end of the list", () => {
+    const beats = 100;
+    const budget = 50_000_000;
+    const game = startGame(compileSource(filling(beats)), { checkpointByteBudget: budget, checkpointBaseInterval: 10 });
+    const asking = vi.spyOn(game.vm, "snapshotsSize");
+    let listed: readonly number[] = [];
+    for (let beat = 1; beat < beats; beat += 1) {
+      asking.mockClear();
+      game.clickedToContinue();
+      expect(asking.mock.calls, `at beat ${beat}`).toHaveLength(1);
+      const [snapshots, within] = asking.mock.calls[0]!;
+      expect(within ?? Infinity, `at beat ${beat}`).toBeLessThanOrEqual(budget);
+      expect(snapshots.length, `at beat ${beat}`).toBeGreaterThan(listed.length);
+      expect(snapshots.slice(0, listed.length), `at beat ${beat}`).toEqual(listed);
+      listed = snapshots;
     }
-  };
-
-  test("does not grow with the checkpoints the run already holds", () => {
-    const interval = 50;
-    const game = startGame(compileSource(filling(301)), { checkpointBaseInterval: interval });
-    const playInterval = () => {
-      for (let i = 0; i < interval; i += 1) {
-        game.clickedToContinue();
-      }
-    };
-    playInterval();
-    const early = tablesCounted(game, playInterval);
-    for (let i = 0; i < 3; i += 1) {
-      playInterval();
-    }
-    const late = tablesCounted(game, playInterval);
-    expect(game.checkpoints.length).toBeGreaterThan(300);
-    expect(early).toBeGreaterThan(0);
-    expect(late, `${early} tables were counted over ${interval} beats early in the run and ${late} later`).toBeLessThanOrEqual(early);
   });
 
   test("folds the same checkpoints as counting everything at every beat", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 import { storyVmOf } from "../tsVmInternals";
 import { testVm } from "../engineUnderTest";
@@ -307,6 +307,40 @@ describe("the size of snapshots asked for within a budget", () => {
     }
     throw new Error("The story did not reach a beat within 100 runs.");
   };
+
+  test("counts no more tables at a beat as the snapshots already listed grow in number", () => {
+    const interval = 50;
+    const beats = interval * 6;
+    const { vm } = vmOf(
+      script(
+        "store payload = {}",
+        "scene start",
+        ...Array.from({ length: beats }, (_, i) => [
+          `  & payload = { name = "table ${i}", inner = { at = ${i} } }`,
+          `  Beat ${i}.`,
+        ]).flat(),
+        "  fin",
+        "end",
+      ),
+    );
+    const counting = vi.spyOn(storyVmOf(vm).story.snapshots, "pristineTable");
+    const held: number[] = [];
+    const counted = Array.from({ length: beats / interval }, () => {
+      let tables = 0;
+      for (let beat = 0; beat < interval; beat += 1) {
+        expect(nextBeat(vm)).toBe(true);
+        held.push(vm.captureBeat(held.length % interval === 0 ? "keyframe" : "delta"));
+        const before = counting.mock.calls.length;
+        vm.snapshotsSize(held, Infinity);
+        tables += counting.mock.calls.length - before;
+      }
+      return tables;
+    });
+    const early = counted[1]!;
+    const late = counted.at(-1)!;
+    expect(early).toBeGreaterThan(0);
+    expect(late, `${early} tables were counted over ${interval} beats early in the run and ${late} later`).toBeLessThanOrEqual(early);
+  });
 
   test("answers at least the estimate while the story changes what the snapshots hold", () => {
     const { vm } = vmOf(HOLDING);
