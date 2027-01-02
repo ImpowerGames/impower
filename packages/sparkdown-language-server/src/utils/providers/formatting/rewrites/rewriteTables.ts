@@ -5,6 +5,8 @@ import { COMMENT_NODE_REGEX } from "../nodeReads";
 import { type JoinedHeader } from "./joinHeaders";
 import { type Rewrite } from "./rewrite";
 
+export const isTable = (name: string): boolean => isExplicitRuleName(name, "LuauTable");
+
 function endBeforeComments(tree: Tree, document: SparkdownDocument, from: number, to: number): number {
   let end = to;
   for (;;) {
@@ -35,43 +37,39 @@ function readWithHeadersJoined(
 }
 
 export function rewriteTables(
-  { document, tree, walk, edits }: Rewrite,
+  { document, tree, edits, nodes }: Rewrite,
   joinedHeaders: readonly JoinedHeader[],
 ): void {
   const read = (from: number, to: number) => document.read(from, to);
   const readJoined = (from: number, to: number) => readWithHeadersJoined(document, joinedHeaders, from, to);
-  tree.iterate({
-    ...walk,
-    enter: ({ name, node: table }) => {
-      if (!isExplicitRuleName(name, "LuauTable")) return;
-      if (read(table.from, table.from + 1) !== "{") return;
-      const contentFrom = table.from + 1;
-      const contentTo = closingBrace(table, read);
-      if (contentTo == null) return;
-      const content = read(contentFrom, contentTo);
-      if (!content.trim()) return;
-      if (content.includes("\n")) {
-        if (oneLineTableBraces(table, readJoined)) {
-          const textFrom = contentFrom + content.search(/\S/);
-          const textTo = contentFrom + content.replace(/\s*,?\s*$/, "").length;
-          edits.push({ from: contentFrom, to: textFrom }, " ", "table_join");
-          edits.push({ from: textTo, to: contentTo }, " ", "table_join");
-          return;
-        }
-        const from = endBeforeComments(tree, document, contentFrom, contentTo);
-        if (from === contentFrom || /[,;]/.test(read(from - 1, from))) return;
-        const to = from + read(from, contentTo).search(/\S|[\r\n]|$/);
-        const commentFollows = to < contentTo && /\S/.test(read(to, to + 1));
-        edits.push({ from, to }, commentFollows ? ", " : ",", "trailing_comma_insert");
-        return;
+  for (const table of nodes) {
+    if (read(table.from, table.from + 1) !== "{") continue;
+    const contentFrom = table.from + 1;
+    const contentTo = closingBrace(table, read);
+    if (contentTo == null) continue;
+    const content = read(contentFrom, contentTo);
+    if (!content.trim()) continue;
+    if (content.includes("\n")) {
+      if (oneLineTableBraces(table, readJoined)) {
+        const textFrom = contentFrom + content.search(/\S/);
+        const textTo = contentFrom + content.replace(/\s*,?\s*$/, "").length;
+        edits.push({ from: contentFrom, to: textFrom }, " ", "table_join");
+        edits.push({ from: textTo, to: contentTo }, " ", "table_join");
+        continue;
       }
-      const text = content.trimEnd();
-      if (!text.endsWith(",")) return;
-      edits.push(
-        { from: contentFrom + text.slice(0, -1).trimEnd().length, to: contentTo },
-        oneLineTableBraces(table, read) ? " " : "",
-        "trailing_comma_delete",
-      );
-    },
-  });
+      const from = endBeforeComments(tree, document, contentFrom, contentTo);
+      if (from === contentFrom || /[,;]/.test(read(from - 1, from))) continue;
+      const to = from + read(from, contentTo).search(/\S|[\r\n]|$/);
+      const commentFollows = to < contentTo && /\S/.test(read(to, to + 1));
+      edits.push({ from, to }, commentFollows ? ", " : ",", "trailing_comma_insert");
+      continue;
+    }
+    const text = content.trimEnd();
+    if (!text.endsWith(",")) continue;
+    edits.push(
+      { from: contentFrom + text.slice(0, -1).trimEnd().length, to: contentTo },
+      oneLineTableBraces(table, read) ? " " : "",
+      "trailing_comma_delete",
+    );
+  }
 }

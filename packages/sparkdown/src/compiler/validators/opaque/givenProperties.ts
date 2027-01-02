@@ -6,6 +6,7 @@ import { constantNumber } from "../../lower/define/configDefineEval";
 import type { SourceSpan } from "../../lower/define/structSource";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { innermostNodeAt } from "../../syntax/cstTraversal";
+import { isConfigDefineKind } from "../../syntax/defineSyntax";
 import { LocalBindings } from "../../syntax/localBinding";
 import { globalsIn } from "../../typecheck/bridge/definitionShapes";
 import { documentLine, isLuauFile, readDocumentUnits, type LuauUnit } from "../../typecheck/bridge/LuauDocumentChecker";
@@ -443,7 +444,7 @@ class GivenToNew {
   private table(target: DefinedTarget, given: AstExprTable, part: ReadPart): void {
     const locations = new Map<SourceSpan, Location>();
     const keys = new Map<ConfigField, Location>();
-    const fields = this.fieldsOf(given, part, locations, keys);
+    const fields = this.fieldsOf(given, part, locations, keys, !isConfigDefineKind(target.type));
     const refused = this.refuse(target, fields);
     this.unnamed(target, given, part);
     this.names([ownLevel(this.definitions.view, target.type, target.name, true)], fields, (field) => rangeIn(part, keys.get(field)!));
@@ -463,7 +464,7 @@ class GivenToNew {
     this.units.push(...units);
   }
 
-  private fieldsOf(table: AstExprTable, part: ReadPart, locations: Map<SourceSpan, Location>, keys: Map<ConfigField, Location>): ConfigField[] {
+  private fieldsOf(table: AstExprTable, part: ReadPart, locations: Map<SourceSpan, Location>, keys: Map<ConfigField, Location>, isBody = false): ConfigField[] {
     const { starts } = this.document.cache.lineIndex(this.document.text);
     const spanOf = (location: Location): SourceSpan => {
       const { start, end } = rangeIn(part, location);
@@ -490,8 +491,10 @@ class GivenToNew {
       if (!(item.key instanceof AstExprConstantString)) {
         const number = item.key ? constantNumber(item.key) : null;
         if (!item.key || number === null) return [];
-        const numbered: ConfigField = { kind: "item", number, numberKey: { expr: item.key, span: keySpan }, line, value };
+        const numberKey = { expr: item.key, span: keySpan };
+        const numbered: ConfigField = isBody ? { kind: "field", key: String(number), keySpan, numberKey, line, value } : { kind: "item", number, numberKey, line, value };
         keys.set(numbered, item.key.location);
+        locations.set(keySpan, item.key.location);
         return [numbered];
       }
       const field: ConfigField = { kind: "field", key: item.key.value, keySpan, line, value };
@@ -524,7 +527,7 @@ class GivenToNew {
     for (const field of fields) {
       if (field.kind === "pending") continue;
       if (field.kind === "field" && !levels.some((level) => namesKey(level, field) || takesAnyKey(level))) {
-        this.unknownName(levels, field.key, rangeOf(field));
+        if (!field.numberKey) this.unknownName(levels, field.key, rangeOf(field));
         continue;
       }
       if (field.value.kind !== "table") continue;

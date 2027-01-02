@@ -40,8 +40,11 @@ export interface EndComposeOptions {
   time?: number;
   sweep?: boolean;
   swap?: boolean;
+  passes?: boolean;
   after?: string[];
 }
+
+const marksOf = ({ sweep, swap, passes }: Composition) => ({ ...(sweep && { sweep }), ...(swap && { swap }), ...(passes && { passes }) });
 
 export class BeatComposer {
   protected _uiBatch: IMessage[] = [];
@@ -430,12 +433,10 @@ export class BeatComposer {
     return begun;
   }
 
-  hold(standing: StandingScreen | undefined): void {
+  hold(standing: StandingScreen | undefined, closing?: IMessage): void {
     const c = this._compose;
     if (c) {
-      c.standing = standing;
-      c.sweep = true;
-      c.heldForBeat = true;
+      Object.assign(c, { standing, closing, sweep: true, heldForBeat: true });
       this.keepStanding(c);
     }
   }
@@ -520,10 +521,9 @@ export class BeatComposer {
     c.ending = true;
     c.heldForBeat = false;
     c.settled = this._port.endsTransitions();
-    c.time = options.time;
     c.sweep = options.sweep || c.sweep;
-    c.swap = options.swap;
-    c.after = options.after;
+    const { time, swap, after, passes } = options;
+    Object.assign(c, { time, swap, after, passes });
     await this.realized(c);
     if (this._compose !== c) {
       return;
@@ -732,6 +732,10 @@ export class BeatComposer {
   protected adoptHeld(held: Composition, number?: number): boolean {
     this.flush(false);
     held.heldForBeat = false;
+    if (held.closing) {
+      held.messages.push(held.closing);
+      held.created = new WeakSet();
+    }
     held.kind = "beat";
     this.takeBeat(held);
     held.number = number ?? held.beat?.number ?? this.startBeat();
@@ -820,8 +824,7 @@ export class BeatComposer {
     return {
       messages: holder ? this.releasedFrom(holder, messages) : messages,
       ...(c.time != null ? { time: c.time } : {}),
-      ...(c.sweep ? { sweep: true } : {}),
-      ...(c.swap ? { swap: true } : {}),
+      ...marksOf(c),
       ...(settled ? { settled: true } : {}),
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),

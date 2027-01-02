@@ -1,7 +1,54 @@
 import { defineDiagnostics, lineNumber, report, type Reported } from "../../src/compiler/diagnostics/defineDiagnostics.ts";
+import type { AttributeDiagnostic } from "../../src/attributes/types";
+import type { MorphValidationContext } from "../../src/compiler/morph/morphValidationRules";
+import type { InkDiagnostic, LuauSyntaxDiagnostic, Outcome, RuleDiagnostic, ValidationMark } from "../../src/compiler/types/diagnosticTypes";
+import type { TypecheckDiagnostic } from "../../src/compiler/typecheck/bridge/unitDiagnostics";
+import { validationDiagnostic } from "../../src/compiler/validators/syntax/validationOutcome";
+import type { MorphBakeDiagnostic } from "../../src/morph/types";
 import diagnostics from "./scratch.diagnostics.ts";
 
 declare const accept: (reported: Reported) => void;
+declare const morph: MorphValidationContext;
+
+const stray = report(diagnostics["stray-mark"]);
+const at = { line: 0, character: 0 };
+
+validationDiagnostic(stray, 0, 4) satisfies Outcome;
+morph.push(null, stray);
+({ report: stray, source: null }) satisfies InkDiagnostic;
+({ report: stray }) satisfies RuleDiagnostic;
+({ report: stray }) satisfies ValidationMark;
+({ report: stray, morphs: ["blink"] }) satisfies MorphBakeDiagnostic;
+({ report: stray, layer: "eyes" }) satisfies AttributeDiagnostic;
+({ report: stray, start: at, end: at }) satisfies LuauSyntaxDiagnostic;
+({ report: stray, start: at, end: at }) satisfies TypecheckDiagnostic;
+
+// @ts-expect-error a plain string as a check's outcome
+validationDiagnostic("Stray mark.", 0, 4);
+// @ts-expect-error an outcome with its own message
+({ kind: "diagnostic", from: 0, to: 4, code: "stray-mark", severity: 1, message: "Stray mark." }) satisfies Outcome;
+// @ts-expect-error a plain string as a morph's problem
+morph.push(null, "Stray mark.");
+// @ts-expect-error a plain string from lowering
+({ report: "Stray mark.", source: null }) satisfies InkDiagnostic;
+// @ts-expect-error a lowering diagnostic with its own message
+({ message: "Stray mark.", severity: 1, source: null }) satisfies InkDiagnostic;
+// @ts-expect-error a plain string from a rule
+({ report: "Stray mark." }) satisfies RuleDiagnostic;
+// @ts-expect-error a plain string as a mark
+({ report: "Stray mark." }) satisfies ValidationMark;
+// @ts-expect-error a plain string from artwork baking
+({ report: "Stray mark.", morphs: ["blink"] }) satisfies MorphBakeDiagnostic;
+// @ts-expect-error a baking diagnostic with its own message
+({ code: "stray-mark", severity: "error", message: "Stray mark.", morphs: ["blink"] }) satisfies MorphBakeDiagnostic;
+// @ts-expect-error a plain string from a picture's attributes
+({ report: "Stray mark.", layer: "eyes" }) satisfies AttributeDiagnostic;
+// @ts-expect-error an attribute diagnostic with its own message
+({ code: "stray-mark", severity: "warning", message: "Stray mark.", layer: "eyes" }) satisfies AttributeDiagnostic;
+// @ts-expect-error a plain string as a Luau syntax error
+({ report: "Stray mark.", start: at, end: at }) satisfies LuauSyntaxDiagnostic;
+// @ts-expect-error a plain string from the type check
+({ report: "Stray mark.", start: at, end: at }) satisfies TypecheckDiagnostic;
 
 accept(report(diagnostics["unknown-mark"], { mark: "shwo", marks: ["show", "hide"] }));
 accept(report(diagnostics["unclosed-mark"], { line_first: lineNumber(3) }));

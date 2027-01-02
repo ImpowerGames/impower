@@ -3,6 +3,7 @@ import { isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeH
 import { reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import { openChain, unclosedBlockReport, type OpenBlock } from "../../syntax/storyBlocks";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
+import { UNEXPECTED_END_CODE } from "../../types/diagnosticTypes";
 import type { NodeView, Outcome, ScriptRule } from "../contracts";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 
@@ -34,7 +35,7 @@ export const OPEN_BLOCKS: ScriptRule = {
         reportOpen();
       } else if (node.name === "LuauEndKeyword") {
         if (open.length === 0 && isOutsideFlows(node)) {
-          if (!afterStrayCloser) push(node, reportUpstream("unexpected-end", "error", "Expected <eof>, got 'end'"));
+          if (!afterStrayCloser) push(node, reportUpstream(UNEXPECTED_END_CODE, "error", "Expected <eof>, got 'end'"));
           afterStrayCloser = true;
         }
         reportOpen();

@@ -82,6 +82,7 @@ describe("drawing the next beats' pictures, sized from the beats ahead (#2813)",
       { target: "backdrop", name: "dusk", distance: 2, zoom: 1, scale: 1 },
       { target: "backdrop", name: "hall", distance: 3, zoom: 1.5, scale: 1 },
       { target: "portrait", name: "nova", distance: 4, zoom: 1, scale: 1.25 },
+      { target: "backdrop", name: "room", distance: 6, zoom: 1, scale: 1 },
     ]);
     const hall = sent[0].params.pictures[1].content;
     expect(hall.pictures).toEqual([
@@ -113,12 +114,17 @@ end
     expect(summary(draws(h.messages)[0]).map((p: any) => `${p.target} ${p.name}`)).toEqual(["sigil dusk", "portrait nova"]);
   });
 
-  it("leaves out a plain bitmap, which has nothing to draw ahead", async () => {
+  it("lists a plain bitmap with its file in play and in the stopped preview (#5176)", async () => {
     const h = createHarness(STORY, LINE_ZERO, { assets: ASSETS, beforeConnect: playing });
     await h.ready;
     h.reset();
     h.game.module.assets.onBeatSettled();
-    expect(summary(draws(h.messages)[0]).map((p: any) => p.name)).not.toContain("room");
+    const room = draws(h.messages)[0].params.pictures.find((p: any) => p.content.imageNames === "room");
+    expect(room).toMatchObject({ target: "backdrop", distance: 6, content: { srcs: [expect.stringContaining("/proj/room.png")] } });
+    h.reset();
+    h.game.context.system.previewing = true;
+    h.game.module.assets.onBeatSettled();
+    expect(summary(draws(h.messages)[0]).map((p: any) => p.name)).toContain("room");
   });
 
   it("is sent when the line's text has finished, and at once when a click skips the typing", async () => {

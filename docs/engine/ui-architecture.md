@@ -76,7 +76,7 @@ The layers are not an import direction: `BeatComposer` in layer 1 takes the styl
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/classes/UIModule.ts` | `_reactive`, `_presentation`. Holds the collaborators and names the ones other code reaches (`text`, `image`, `style`, `attributes`, `page`, `streams`, `casts` and a few more). Its public members pass a call on. It implements the hooks the game calls. |
+| `packages/spark-engine/src/game/modules/ui/classes/UIModule.ts` | `_reactive`, `_presentation`, `_sendingPassedLine`. The last one is set while a line that a click passes is being sent, so that its batch tells the page to wait for the last line. The module holds the collaborators and names the ones other code reaches (`text`, `image`, `style`, `attributes`, `page`, `streams`, `casts` and a few more). Its public members pass a call on. It implements the hooks the game calls. |
 | `packages/spark-engine/src/game/modules/ui/wiring/UICollaborators.ts` | No state. Declares `UICollaborators`, the list of collaborators, and `UIHost`, everything they need of the module and the game. |
 | `packages/spark-engine/src/game/modules/ui/wiring/createUICollaborators.ts` | No state. Calls the builders below in their order. |
 | `packages/spark-engine/src/game/modules/ui/wiring/storyWiring.ts` | No state. Builds what reads the story and the layouts. |
@@ -184,12 +184,12 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | File | Owned state and responsibilities |
 | --- | --- |
 | `packages/spark-engine/src/game/modules/ui/channels/TextChannel.ts` | `overwritten`, `#presented`. Writes, clears, retimes and restores the texts of a target. |
-| `packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts` | `overwritten`, `emptied`, `_clearedPictures`, `_clearedStyleShows`, `_sent`. Shows, hides, animates, clears and restores the pictures of a target. |
+| `packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts` | `overwritten`, `emptied`, `_cleared`, `_sent`. Shows, hides, animates, clears and restores the pictures of a target. |
 | `packages/spark-engine/src/game/modules/ui/channels/SentPictures.ts` | `_undrawn`, `_sent`. What each target was sent and when each picture is due, so that a picture the player has not seen yet is taken back when the next line hides its place. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts` | No state. Holds `StyleChannel` and `AttributesChannel`: the styles and attributes a script sets on a target. |
 | `packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts` | `_column`, `_elements`, `_rendered`, `_options`, `_choose`, `_loaded`, `_resumed`, `_presented`. The page of a story shown as running text, with its choices. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamRecorder.ts` | `_line`, `_closing`, `_loaded`, `_resumed`. Which entries each stream holds after a line. |
-| `packages/spark-engine/src/game/modules/ui/channels/StreamChannel.ts` | `_mounted`, `_reveals`, `_typing`, `_typed`, `_presented`. Draws the entries of the mounted streams and types them. |
+| `packages/spark-engine/src/game/modules/ui/channels/StreamChannel.ts` | `_mounted`, `_reveals`, `_typing`, `_typed`, `_presented`. Draws the entries of the mounted streams, leaves out of one drawing the entries that drawing has emptied, and types them. |
 | `packages/spark-engine/src/game/modules/ui/channels/StreamEntryViews.ts` | `_origins`. Builds, marks and moves the elements of one stream entry. |
 | `packages/spark-engine/src/game/modules/ui/channels/HeldRooms.ts` | `_rooms`, `_putOff`. Keeps room in a stream for lines that wait to be shown. While one click shows a whole run, `holdOnce` and `holdEachLine` make it look for the rooms once rather than for each line. |
 | `packages/spark-engine/src/game/modules/ui/channels/CastRecorder.ts` | `_before`, `_loaded`, `_resumed`, `_layers`. Which characters each cast holds after a line, and what each one shows. |

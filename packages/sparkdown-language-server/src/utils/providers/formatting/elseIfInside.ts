@@ -7,6 +7,8 @@ const IF_BLOCK_OF_ELSE: Partial<Record<SparkdownNodeName, SparkdownNodeName>> = 
   LuauElseBlock: "LuauIfBlock",
 };
 
+export const isElseBlock = (name: string): boolean => name in IF_BLOCK_OF_ELSE;
+
 export function elseIfInside(
   elseName: string,
   content: SyntaxNode | null | undefined,

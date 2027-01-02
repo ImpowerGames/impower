@@ -10,7 +10,8 @@ import { NamedDefinitions } from "./NamedDefinitions";
 import { NativeFunctionCall } from "./NativeFunctionCall";
 import { DECLARATION_STEPS, PROGRESS_STEPS, VmContext } from "./VmContext";
 import { InkObject } from "./Object";
-import { stdLibMarkerName } from "./StdLibMarker";
+import { libraryTableName } from "./libraryTables";
+import { isStdLibMarker, stdLibMarkerName } from "./StdLibMarker";
 import { missingStdLibArgMessage } from "../program/stdlib/StdLibSignatures";
 import { cleanOutputWhitespace } from "./outputWhitespace";
 import { PushPopType } from "./PushPop";
@@ -2624,14 +2625,15 @@ export class ProgramStory {
       }
       case Op.CallValue: {
         this.callsMade += 1;
-        const count = auxOf(w0);
+        let count = auxOf(w0);
         const callee = state.TakeFromEvaluationStack(
           flags & (CALL_METHOD | CALL_CALLEE_LAST) ? 0 : count,
         );
         if (flags & CALL_RECEIVER_LAST) {
           const stack: unknown[] = state.evaluationStack;
           const receiver = stack.pop();
-          stack.splice(stack.length - count + 1, 0, receiver);
+          if (isStdLibMarker(callee) && libraryTableName(receiver) !== null) count -= 1;
+          else stack.splice(stack.length - count + 1, 0, receiver);
         }
         callValueAsFunction(
           this,

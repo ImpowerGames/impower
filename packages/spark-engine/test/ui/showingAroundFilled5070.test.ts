@@ -115,7 +115,7 @@ describe("`@showing` of an element around one that a line fills answers while a 
 
   test("an element of a layout that a line's variant layout takes the words from", async () => {
     const layouts = (limit: string) =>
-      `layout whisper {\n  right { content #kind=dialogue #variant=whisper { text } }\n}\nlayout dialogue {\n  frame { content #kind=dialogue ${limit} { text } }\n}`;
+      `layout whisper {\n  right { content #kind=dialogue #variant=whisper { text } }\n}\nreplace layout dialogue {\n  frame { content #kind=dialogue ${limit} { text } }\n}`;
     const first = "[[open dialogue]] KIM [whisper]: One.";
     for (const limit of ["", "#speaker=KIM #clear"]) {
       const seen = own(await read(layouts(limit), [first, "KIM: Two.", "KIM [whisper]: Three."]));

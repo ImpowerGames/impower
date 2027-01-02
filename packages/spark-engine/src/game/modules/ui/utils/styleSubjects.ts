@@ -1,16 +1,14 @@
 import {
   ALWAYS_OPEN_LAYOUTS,
-  IMAGE_HOLDER_TREE,
   matchesStyleSubject,
   NO_LINE_LABEL,
-  type ImageHolderEntry,
   type StyleImageConditions,
   type StyleSubject,
   type StyleSubjectTree,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import { contentNames, mountedEntries, withParents, type DrawnReads } from "./placedEntries";
+import { contentNames, type DrawnReads } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -61,23 +59,14 @@ export const targetIndex = (target: string): number | undefined => {
   return Number.isInteger(index) ? index : undefined;
 };
 
-const elementNames = (entries: readonly ImageHolderEntry[]): string[] =>
-  entries.flatMap(withParents).flatMap(({ words: [tag], kind }) => [tag, kind].filter((name) => name !== undefined));
-
-const showsStylePicture = (entry: ImageHolderEntry, always: readonly StyleImageSubject[]): boolean =>
-  entry.holds &&
-  (entry.inline === "shows" ||
-    (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))));
-
-export const savedShowingNames = (
-  state: UIState,
-  subjects: readonly StyleImageSubject[],
-  holders: readonly ImageHolderEntry[],
-  clears: DrawnReads,
-): Set<string> => {
+export const savedShowingNames = (state: UIState, subjects: readonly StyleImageSubject[], clears: DrawnReads): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const mounted = mountedEntries(state, holders);
-  const always = subjects.filter(({ conditions }) => conditions.always);
-  const styled = new Set(elementNames(mounted.filter((entry) => showsStylePicture(entry, always))));
-  return new Set([...layouts, ...styled, ...contentNames(state, clears, styled)]);
+  const rules = subjects.map(({ subject, conditions }) => ({
+    subject,
+    always: Boolean(conditions.always),
+    tested: styleConditionKeys(conditions),
+  }));
+  const holds = (condition: string, names: readonly string[]): boolean =>
+    Boolean(styleConditionTruth(new Set([condition]), state.line, () => new Set([...layouts, ...names]))[condition]);
+  return new Set([...layouts, ...contentNames(state, clears, rules, holds)]);
 };

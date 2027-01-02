@@ -12,6 +12,10 @@ hides-a-once-only-choice-taken-before-and-offers-a-sticky-one-again-4
 is-reached-by-a-divert-from-another-scene
 keeps-both-names-when-the-clause-names-its-own-label
 keeps-both-names-when-the-clause-names-its-own-label-2
+keeps-each-choice-s-count-when-two-choices-swap-places
+keeps-the-count-of-the-first-choice-when-its-text-is-edited
+keeps-the-count-of-the-last-choice-when-its-text-is-edited
+keeps-the-count-of-the-only-choice-when-its-text-is-edited
 keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945
 keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945-2
 keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945-3
@@ -21,6 +25,15 @@ keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945-6
 keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945-7
 keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945-8
 keeps-the-locals-of-the-branch-that-gates-a-choice-through-a-ju-2b0c0945-9
+leaves-no-chunk-and-no-count-symbol-of-a-block-changed-when-a-s-d067f897
+leaves-no-chunk-and-no-count-symbol-of-a-block-changed-when-a-s-d067f897-2
+loads-the-choices-waiting-with-their-threads-and-takes-one-with-5d1e7909
+loads-the-choices-waiting-with-their-threads-and-takes-one-with-5d1e7909-2
+loads-the-choices-waiting-with-their-threads-and-takes-one-with-5d1e7909-3
+loads-the-choices-waiting-with-their-threads-and-takes-one-with-5d1e7909-4
+offers-a-choice-written-above-a-once-only-choice-taken-and-keep-ddf808c8
+pins-the-limit-of-three-identical-once-only-choices-deleting-th-9fc0309b
+pins-the-limit-of-three-identical-once-only-choices-deleting-th-9fc0309b-2
 raises-a-block-s-choices-and-takes-each-one
 raises-a-block-s-choices-and-takes-each-one-2
 raises-the-choices-a-thread-offers-before-the-block-s-own-and-t-dffc5405

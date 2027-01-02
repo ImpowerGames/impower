@@ -5,7 +5,7 @@ scene main
   label again
   {shuffle cycle|"A"|"B"|"C"}
   & i = i + 1
-  if i < 6 then
+  if i < 12 then
     -> again
   end
   fin

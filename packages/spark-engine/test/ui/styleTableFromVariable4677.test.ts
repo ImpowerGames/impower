@@ -17,10 +17,12 @@ const READ = [
 
 const MINE = "store mine = { color = 'red' }";
 const TINT = "store tint = 'red'";
-const KIND = "define style { hover { color = 'blue', opacity = 1 } }";
-const KIND_NESTED = "define style { hover { active { color = 'blue', opacity = 1 }, opacity = 1 } }";
-const KIND_CONDITION = "define style { (@hovered) { color = 'blue', opacity = 1 } }";
-const KIND_CHILD = "define style { (> text) { color = 'blue', opacity = 1 } }";
+const KIND_VALUES = "store kind_color = 'blue'\nstore kind_opacity = 1\n";
+const KIND_BLOCK = "{ color = kind_color, opacity = kind_opacity }";
+const KIND = `${KIND_VALUES}override style { hover ${KIND_BLOCK} }`;
+const KIND_NESTED = `${KIND_VALUES}override style { hover { active ${KIND_BLOCK}, opacity = kind_opacity } }`;
+const KIND_CONDITION = `${KIND_VALUES}override style { (@hovered) ${KIND_BLOCK} }`;
+const KIND_CHILD = `${KIND_VALUES}override style { (> text) ${KIND_BLOCK} }`;
 const GAP = "define style.box { gap = '1px' }";
 
 const sourceOf = (lines: readonly string[], scene: readonly string[] = SCENE) => [...lines, ...READ, ...scene].join("\n");
@@ -32,8 +34,6 @@ async function gameOf(source: string, connect = true) {
   if (connect) await harness.ready;
   expect(harness.errors).toEqual([]);
   const { game } = harness;
-  const redefined = Object.values(game.program.diagnostics ?? {}).flat().filter(({ code }) => code === "redefined-builtin");
-  expect(redefined).toHaveLength(source.split("\n").filter((line) => line.startsWith("define style {")).length);
   const drawnSheet = (sheet: string): Struct =>
     (harness.snapshotFiltered("ui/create") as Struct[]).findLast(({ params }) => params?.name === sheet)?.["params"].content.styles ?? {};
   return {
@@ -109,7 +109,7 @@ describe("a block written in place keeps the kind's other fields", () => {
     ["a condition", [TINT, KIND_CONDITION, "define style.box { (@hovered) { color = tint } }"], ["@hovered"], RED_OPAQUE],
     ["a child block", [TINT, KIND_CHILD, "define style.box { (> text) { color = tint } }"], ["> text"], RED_OPAQUE],
     ["a block in a block", [TINT, KIND_NESTED, "define style.box { hover { active { color = tint } } }"], ["hover", "active"], RED_OPAQUE],
-    ["the style itself", [TINT, "define style { color = 'blue', opacity = 1 }", "define style.box { color = tint }"], [], RED_OPAQUE],
+    ["the style itself", [TINT, `${KIND_VALUES}override style ${KIND_BLOCK}`, "define style.box { color = tint }"], [], RED_OPAQUE],
   ])("%s", async (_name, lines, path, block) => {
     const style = await gameWith(...lines);
     for (const [field, value] of Object.entries(block)) expect(style.readIn("box", ...path, field)).toBe(value);
@@ -124,9 +124,10 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     ["a condition", ["@hovered"], (body) => `(@hovered) { ${body} }`],
     ["a child block", ["> text"], (body) => `(> text) { ${body} }`],
   ];
+  const [FIXED, READ_FROM_STORY] = ["opacity = 1, color = 'blue', border = '2px'", "opacity = full, color = cold, border = wide"];
   const kinds: [string, string][] = [
-    ["fixed", "opacity = 1, color = 'blue', border = '2px'"],
-    ["from the story", "opacity = full, color = cold, border = wide"],
+    ["fixed", FIXED],
+    ["from the story", READ_FROM_STORY],
   ];
   const owns: [string, string, string][] = [
     ["fixed", "opacity = 0.5", "color = tint"],
@@ -143,7 +144,7 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
       "store full = 1",
       "store cold = 'blue'",
       "store wide = '2px'",
-      `define style { ${ofKind} }`,
+      `override style { ${ofKind} }`,
       `define style.box { ${ofStyle} }`,
     );
     for (const read of [style.looked, style.drawn]) {
@@ -152,37 +153,43 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     }
   });
 
-  test("the kind's block for a state stays after the style's plain properties, and its plain properties stay before the style's blocks", async () => {
+  const HELD_VALUES = ["store small = '10px'", "store near = '2px'", "store cold = 'blue'"];
+
+  test.each([["fixed", "'10px'", "'2px'"], ["from the story", "small", "near"]])("the kind's block for a state, %s, stays after the style's plain properties, and its plain properties stay before the style's blocks", async (_kind, small, near) => {
     const style = await gameWith(
+      ...HELD_VALUES,
       "store size = '40px'",
-      "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
+      `override style { (@screen_size(sm)) { text_size = ${small} }, gap = ${near} }`,
       "define style.box { text_size = size, (@screen_size(md)) { gap = size } }",
     );
     const keys = Object.keys(fieldsOf(style.drawn()));
     expect(keys).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
   });
 
-  test("the style's own blocks stay last when its constants and its values from the story are mixed", async () => {
+  test.each([["fixed", "'10px'", "'2px'", "'blue'"], ["from the story", "small", "near", "cold"]])("the style's own blocks stay last when its constants and its values from the story are mixed, over the kind's, %s", async (_kind, small, near, cold) => {
     const screens = await gameWith(
+      ...HELD_VALUES,
       "store size = '40px'",
-      "define style { (@screen_size(sm)) { text_size = '10px' }, gap = '2px' }",
+      `override style { (@screen_size(sm)) { text_size = ${small} }, gap = ${near} }`,
       "define style.box { text_size = size, (@screen_size(md)) { gap = '8px' } }",
     );
     expect(Object.keys(fieldsOf(screens.drawn()))).toEqual(["gap", "text_size", "@screen_size(sm)", "@screen_size(md)"]);
-    const states = await gameWith(TINT, "define style { (@hovered) { color = 'blue' } }", "define style.box { border_color = tint, (@focused) { color = 'green' } }");
+    const states = await gameWith(TINT, ...HELD_VALUES, `override style { (@hovered) { color = ${cold} } }`, "define style.box { border_color = tint, (@focused) { color = 'green' } }");
     expect(Object.keys(fieldsOf(states.drawn()))).toEqual(["border_color", "@hovered", "@focused"]);
     const nested = await gameWith(
       TINT,
-      "define style { (@hovered) { (@focused) { color = 'blue' } } }",
+      ...HELD_VALUES,
+      `override style { (@hovered) { (@focused) { color = ${cold} } } }`,
       "define style.box { (@hovered) { border_color = tint, (@pressed) { color = 'green' } } }",
     );
     expect(Object.keys(nested.drawn()["@hovered"])).toEqual(["border_color", "@focused", "@pressed"]);
   });
 
-  test("a property that the kind and the style spell in two ways is drawn once, with the style's value", async () => {
+  test.each([["fixed", "'blue'"], ["from the story", "cold"]])("a property that the kind, %s, and the style spell in two ways is drawn once, with the style's value", async (_kind, cold) => {
     const style = await gameWith(
       TINT,
-      "define style { ['background-color'] = 'seagreen', ['--edge'] = 'blue', (@hovered) { ['background-color'] = 'navy' } }",
+      ...HELD_VALUES,
+      `override style { ['background-color'] = ${cold}, ['--edge'] = ${cold}, (@hovered) { ['background-color'] = ${cold} } }`,
       "define style.box { background_color = 'purple', __edge = 'red', (@hovered) { background_color = tint } }",
     );
     for (const read of [style.looked, style.drawn]) {
@@ -190,15 +197,18 @@ describe("a style's own value is shown over the kind's, fixed or from the story"
     }
   });
 
-  test.each(["text_weight", "['text-weight']"])("the kind's %s does not cover the value that a built-in style sets itself", async (weight) => {
-    const style = await gameWith(TINT, `define style { ${weight} = 700, opacity = 0.5 }`, "override style.button { text_color = tint }");
-    expect(style.looked("button")).toMatchObject({ text_weight: "400", opacity: 0.5, text_color: "red" });
-    expect(fieldsOf(style.drawn("button"))).toEqual({ opacity: 0.5, text_color: "red" });
-    expect(style.drawnBuiltin("button")["text_weight"]).toBe("400");
+  const inEachSpelling = (property: string, fixed: string, held: string) => [property, `['${property.replace("_", "-")}']`].flatMap((spelled) => [[spelled, fixed], [spelled, held]] as const);
+
+  test.each(inEachSpelling("text_weight", "700", "heavy"))("the kind's %s = %s does not cover the value that a built-in style sets itself", async (weight, value) => {
+    const style = await gameWith(TINT, "store heavy = 700", `override style { ${weight} = ${value}, opacity = 0.5 }`, "override style.button { text_color = tint }");
+    expect(style.looked("button")).toMatchObject({ text_weight: "400", opacity: "0.5", text_color: "red" });
+    expect(fieldsOf(style.drawn("button"))).toEqual({ text_color: "red" });
+    expect(style.drawnBuiltin("button")).toMatchObject({ text_weight: "400", opacity: "0.5" });
+    expect(style.drawnBuiltin("button")).not.toHaveProperty("text-weight");
   });
 
-  test.each(["pointer_events", "['pointer-events']"])("the kind's %s in a state block leaves no empty block over a built-in style's", async (events) => {
-    const style = await gameWith(TINT, `define style { (@disabled) { ${events} = "auto" } }`, "override style.button { text_color = tint }");
+  test.each(inEachSpelling("pointer_events", "'auto'", "live"))("the kind's %s = %s in a state block leaves no empty block over a built-in style's", async (events, value) => {
+    const style = await gameWith(TINT, "store live = 'auto'", `override style { (@disabled) { ${events} = ${value} } }`, "override style.button { text_color = tint }");
     expect(fieldsOf(style.drawn("button"))).toEqual({ text_color: "red" });
     expect(style.sent("button")).not.toHaveProperty(["@disabled"]);
     expect(style.drawnBuiltin("button")["@disabled"]).toMatchObject({ pointer_events: "none" });
@@ -221,7 +231,7 @@ describe("a style written `as` another takes the values that the other reads fro
   });
 
   test.each<[string, string[]]>([
-    ["fixed", ["define style { color = 'blue', border = '2px' }"]],
+    ["fixed", ["override style { color = 'blue', border = '2px' }"]],
     ["from the story", ["store cold = 'blue'", "store wide = '2px'", "override style { color = cold, border = wide }"]],
   ])("with the kind's values beneath, %s", async (_name, kind) => {
     const style = await gameWith(...PARENT, ...kind, "define style.box as base { }");

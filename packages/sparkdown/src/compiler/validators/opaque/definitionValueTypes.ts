@@ -11,7 +11,7 @@ import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit, type TableGiven } from "../../typecheck/bridge/LuauDocumentChecker";
-import { isInferredKind } from "../../typecheck/bridge/inferredKinds";
+import { isInferredKind, kindsNamedIn } from "../../typecheck/bridge/inferredKinds";
 import { LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { branchesOf, givesFunctionByLogic, mayGiveNil, withBranches, withSettledParts } from "../../typecheck/bridge/logicalValues";
 import { findAll } from "../../typecheck/bridge/luauLexUtils";
@@ -109,7 +109,7 @@ const PROPERTY_NAMES = /\w+\s*(?=:)/g;
 
 const TYPES_WITHOUT_WORDS: ReadonlySet<string> = new Set([...SCALARS, "nil", "any", "unknown"]);
 
-const mayTakeWords = (type: string): boolean => /["']/.test(type) || (type.replace(PROPERTY_NAMES, "").match(/\w+/g) ?? []).some((name) => !TYPES_WITHOUT_WORDS.has(name));
+const namesWithWords = (type: string): string[] => (type.replace(PROPERTY_NAMES, "").match(/\w+/g) ?? []).filter((name) => !TYPES_WITHOUT_WORDS.has(name));
 
 function typesOf({ written, inner }: ExpectedType): readonly string[] {
   if (inner.length === 0) return written.split(NEXT_TYPE);
@@ -164,8 +164,9 @@ interface TypedPlace extends ExpectedType {
 
 const stepsInside = ({ inner, mapEntries }: TypedPlace): string[] => inner.map((step, at) => (mapEntries?.has(at) ? ITEM : step));
 
-function typeAt(type: string, expected: TypedPlace): AstTypeTypeof {
+function typeAt(type: string, expected: TypedPlace): AstType {
   const { declaredIn, path } = expected;
+  if (expected.isBesideNames) return unionOf(typesOf(expected).map((code) => typeNamed(SCALAR_NAMES[code]!)));
   const place = [VALUE_TYPES, declaredIn, path.join(NEXT_PART)].reduce(named, new AstExprGlobal(HIDDEN, type));
   const inside = stepsInside(expected).reduce(within, place);
   return new AstTypeTypeof(HIDDEN, expected.leavesOutNil ? withoutNil(inside) : inside);
@@ -176,6 +177,8 @@ function kindTypeAt(type: string, expected: TypedPlace): AstTypeTypeof {
   const definition = declaredIn === KIND_DEFAULTS ? valueOfType(HIDDEN, typeNamed(type)) : named(new AstExprGlobal(HIDDEN, type), declaredIn);
   return new AstTypeTypeof(HIDDEN, [...path, ...stepsInside(expected)].reduce(within, definition));
 }
+
+const unionOf = ([type, ...others]: readonly AstType[]): AstType => (others.length > 0 ? new AstTypeUnion(HIDDEN, [type!, ...others]) : type!);
 
 export const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDEN, undefined, name, undefined, HIDDEN);
 
@@ -324,6 +327,7 @@ interface ValueSurroundings {
 class DefinitionValues {
   private readonly found: CheckedValue[] = [];
   private readonly tablesGiven: Location[] = [];
+  private zeros: readonly boolean[] = [];
   private readonly textsGiven: { whole: Location; texts: readonly Location[] }[] = [];
 
   constructor(
@@ -372,6 +376,7 @@ class DefinitionValues {
     for (const field of table.fields) {
       if (field.kind === "pending" || (field.kind === "item" && field.misread)) continue;
       const key = field.kind === "field" ? field.key : ITEM;
+      this.zeros = [...this.zeros.slice(0, path.length), field.kind === "field" ? key === ITEM : field.number === 0];
       const at = [...path, key];
       const value = listedKeyframes(this.target.type, at, field.value);
       if (field.kind === "field" && field.typeTo !== undefined) this.annotatedField(field, value, at);
@@ -444,7 +449,7 @@ class DefinitionValues {
 
   private expected(path: readonly string[]): ExpectedType | undefined {
     const { type, name } = this.target;
-    const expected = this.document.definitions.expectedType(type, name, path);
+    const expected = this.document.definitions.expectedType(type, name, path, this.zeros);
     if (expected && path.at(-1) !== OPEN_KEY && !this.isNamedElsewhere(expected.namedIn, path) && expected.path.at(-1) === OPEN_KEY && this.openAt(expected.path.slice(0, -1))) return undefined;
     const isOwn = expected?.declaredIn === name && expected.amended === this.reading.amends && !isWrittenElsewhere(expected, this.document.uri);
     return isOwn && this.declares(expected.path) && !this.isNamedElsewhere(expected.namedIn, path) ? undefined : expected;
@@ -519,17 +524,21 @@ class DefinitionValues {
     if (value.reported || this.readsLocals(value.expr)) return;
     const { location } = value.expr;
     const written = this.textAt(location);
-    const known = this.knownValue(value.expr);
+    const known = this.knownValue(value.expr) ?? (this.expected(path) && this.typeTakesWords(this.textAt(type.location)) ? this.valueWithWords(value.expr) : undefined);
     if (known) this.keepFromMark(value);
     const elsewhere = known ? undefined : this.typeOfValue(value.expr, path, written);
     const given = known ?? (elsewhere && valueOfType(location, typeNamed(elsewhere)));
-    if (!given) return this.typedTable(value.expr, path);
+    if (!given) return this.typedTable(value, path);
     for (const place of places) this.add(given, new AstTypeTypeof(HIDDEN, place));
   }
 
-  private typedTable(expr: AstExpr, path: readonly string[]): void {
-    const table = this.expected(path) ? undefined : this.tableElsewhere(expr, path);
-    const expected = table && this.document.definitions.expectedType(this.target.type, this.target.name, path);
+  private typedTable(value: ConfigValue & { kind: "scalar" }, path: readonly string[]): void {
+    const { expr } = value;
+    if (this.expected(path)) return;
+    const own = this.typeWithWords(expr, path);
+    if (own) this.keepFromMark(value);
+    const table = own ?? this.tableElsewhere(expr, path);
+    const expected = table && this.document.definitions.expectedType(this.target.type, this.target.name, path, this.zeros);
     if (expected) for (const place of this.withMapEntries(expected, path)) this.add(table, this.typeGiven(expr, place, path));
   }
 
@@ -588,7 +597,7 @@ class DefinitionValues {
   }
 
   private withKnownValues(expr: AstExpr, path: readonly string[]): AstExpr {
-    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch, path)) : (this.knownValue(expr) ?? this.tableElsewhere(expr, path) ?? expr);
+    return branchesOf(expr).length > 0 ? withBranches(expr, (branch) => this.withKnownValues(branch, path)) : (this.knownValue(expr) ?? this.typeWithWords(expr, path) ?? this.tableElsewhere(expr, path) ?? expr);
   }
 
   private knownValue(expr: AstExpr): AstExpr | undefined {
@@ -599,13 +608,41 @@ class DefinitionValues {
     return this.reading.readsNumbers && holdsNumber(value) ? undefined : value;
   }
 
-  private takesWords(path: readonly string[]): boolean {
-    const { type, name } = this.target;
+  private takesWords(path: readonly string[], target: DefinedTarget = this.target, asked = new Set<string>()): boolean {
+    const { type, name } = target;
     const { expectedType, view } = this.document.definitions;
-    const written = expectedType(type, name, path)?.written;
-    const annotation = written === undefined ? undefined : writtenType(written);
-    if (annotation !== undefined) return mayTakeWords(annotation);
-    return written === "" && [ITEM, ...knownDefinitionProperties(view, type, name, path, true).properties.map(({ key }) => key)].some((key) => this.takesWords([...path, key]));
+    const written = expectedType(type, name, path, target === this.target ? this.zeros : [])?.written;
+    if (written === undefined) return false;
+    if (isInferredKind(written)) return kindsNamedIn(written.slice(written.indexOf(NEXT_PART) + 1)).some((kind) => this.kindTakesWords(kind, asked));
+    const annotation = writtenType(written);
+    if (annotation !== undefined) return this.typeTakesWords(annotation, asked);
+    return written === "" && this.keysAt(view, type, name, path).some((key) => this.takesWords([...path, key], target, asked));
+  }
+
+  private keysAt(view: Definitions["view"], type: string, name: string, path: readonly string[]): readonly string[] {
+    return [ITEM, ...knownDefinitionProperties(view, type, name, path, true).properties.map(({ key }) => key)];
+  }
+
+  private typeTakesWords(written: string, asked = new Set<string>()): boolean {
+    const { isType } = this.document.definitions;
+    return /["']/.test(written) || namesWithWords(written).some((name) => !isType(name) || this.kindTakesWords(name, asked));
+  }
+
+  private kindTakesWords(kind: string, asked: Set<string>): boolean {
+    if (asked.has(kind)) return false;
+    asked.add(kind);
+    return this.keysAt(this.document.definitions.view, kind, KIND_DEFAULTS, []).some((key) => this.takesWords([key], { type: kind, name: KIND_DEFAULTS }, asked));
+  }
+
+  private valueWithWords(expr: AstExpr): AstExpr | undefined {
+    const global = tableGlobalAt(expr);
+    const { held, isType } = this.document.definitions;
+    return global === undefined || isType(global) ? undefined : held.valueWithWords(this.around.statement, this.document.uri, expr);
+  }
+
+  private typeWithWords(expr: AstExpr, path: readonly string[]): AstExpr | undefined {
+    const value = this.takesWords(path) ? this.valueWithWords(expr) : undefined;
+    return value && valueOfType(expr.location, new AstTypeTypeof(HIDDEN, value));
   }
 
   private tableElsewhere(expr: AstExpr, path: readonly string[]): AstExpr | undefined {
@@ -661,6 +698,7 @@ class DefinitionValues {
     if (!expected) return false;
     const { fields } = value;
     if (expected.written === "" && isList(value) && this.hasNamedFields(path)) {
+      if (this.hasItemsBesideNames(path)) return false;
       if (!this.isReplaced(path)) this.add(valueOfType(this.places.locationOf(value), listType(fields)), this.wholeType(expected));
       return true;
     }
@@ -735,6 +773,12 @@ class DefinitionValues {
 
   private isReplaced(path: readonly string[]): boolean {
     return this.document.definitions.held.isReplaced(this.around.statement, this.target, path);
+  }
+
+  private hasItemsBesideNames(path: readonly string[]): boolean {
+    const { type, name } = this.target;
+    const { open, hasItems } = knownDefinitionProperties(this.document.definitions.view, type, name, path, true);
+    return !open && hasItems;
   }
 
   private hasNamedFields(path: readonly string[]): boolean {
