@@ -65,7 +65,7 @@ describe("a script reference to an asset name more than one file provides (I-208
     const [warning] = collisionsOn(program, MAIN);
     expect(warning.severity).toBe(2);
     expect(reportText(warning)).toBe(
-      coded("asset-collision", { name: "beach", type: "image", paths: "`Assets/Backdrops/beach.png`", path_last: "Assets/Portraits/beach.png" }),
+      coded("asset-collision", { name: "beach", type: "image", paths: ["Assets/Backdrops/beach.png", "Assets/Portraits/beach.png"] }),
     );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual(BEACHES.map((file) => file.uri));
   });
@@ -84,7 +84,7 @@ describe("a script reference to an asset name more than one file provides (I-208
     const [warning, ...rest] = collisionsOn(program, BACKDROP.uri);
     expect(rest).toEqual([]);
     expect(reportText(warning)).toBe(
-      coded("asset-collision-in-file", { name: "beach", type: "image", paths: "`Assets/Backdrops/beach.png`", path_last: "Assets/Portraits/beach.png" }),
+      coded("asset-collision-in-file", { name: "beach", type: "image", paths: ["Assets/Backdrops/beach.png", "Assets/Portraits/beach.png"] }),
     );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual([PORTRAIT.uri]);
     expect(collisionsOn(program, PORTRAIT.uri)).toEqual([]);
@@ -100,8 +100,7 @@ describe("a script reference to an asset name more than one file provides (I-208
       coded("asset-collision", {
         name: "beach",
         type: "image",
-        paths: "`Assets/Backdrops/beach.png`, `Assets/Portraits/beach.png`",
-        path_last: "Assets/Extras/beach.jpg",
+        paths: ["Assets/Backdrops/beach.png", "Assets/Portraits/beach.png", "Assets/Extras/beach.jpg"],
       }),
     );
     expect(warning.relatedInformation.map((info: any) => info.location.uri)).toEqual(
@@ -321,7 +320,7 @@ describe("a doubled name that an `override` or `replace` changes (I-396)", () =>
 });
 
 const messageOf = (type: string, name: string, first: string, second: string) =>
-  coded("asset-collision", { name, type, paths: `\`${first}\``, path_last: second });
+  coded("asset-collision", { name, type, paths: [first, second] });
 
 const reports = (program: any, uris: readonly string[]) =>
   uris.flatMap((uri) =>
