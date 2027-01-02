@@ -76,7 +76,7 @@ function firstLineEnd(node: SyntaxNode, arm: AlternatorArm, ctx: LowerContext): 
 
 function holdsArmOnItsLine(node: SyntaxNode): boolean {
   const head = getDescendent(STORY_CONDITIONAL_HEAD, node);
-  return !!head && !!getDescendent("KeywordLineArms", head);
+  return !!head && !!getDescendent("ArmsKeywordValueRest", head);
 }
 
 function collectAlternatorDiagnostics(

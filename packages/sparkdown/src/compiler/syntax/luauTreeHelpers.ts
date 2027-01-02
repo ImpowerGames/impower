@@ -19,7 +19,7 @@ function contentOf(node: SyntaxNode | null | undefined) {
   return null;
 }
 
-export const TEXT_AFTER_KEYWORD = nodeNameSet(["KeywordLineArms", "KeywordLineRest", "TextAfterKeyword"]);
+export const TEXT_AFTER_KEYWORD = nodeNameSet(["ArmsKeywordValueRest", "KeywordLineRest", "TextAfterKeyword"]);
 
 export function holdsTextAfterKeyword(block: SyntaxNode): boolean {
   const end = findChildByName(block, `${block.name}_end`);

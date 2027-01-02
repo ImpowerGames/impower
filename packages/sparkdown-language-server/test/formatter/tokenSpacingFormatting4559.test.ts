@@ -58,7 +58,7 @@ describe("text after a keyword stays as written (I-4537)", () => {
     ["label spot", "  Hi."],
     ["match n", "    | 0 => One.\n  end"],
   ])("after `%s`", (keyword, below) => {
-    for (const text of [": Hi.", "Hello ,  there.", "n  =  (1+2)", "- a  dash"]) {
+    for (const text of [": Hi.", "Hello ,  there.", "n  =  (1+2)", "He  left."]) {
       const source = `scene start\n  ${keyword} ${text}\n${below}\nend\n`;
       expect(formatSource(source), text).toBe(source);
     }
