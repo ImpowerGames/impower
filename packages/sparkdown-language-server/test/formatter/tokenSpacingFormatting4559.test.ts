@@ -51,6 +51,20 @@ describe("the space after a block's end stays (I-4207)", () => {
   });
 });
 
+describe("text after a keyword stays as written (I-4537)", () => {
+  test.each([
+    ["if x then", "    Yes.\n  end"],
+    ["queue", "    | One.\n  end"],
+    ["label spot", "  Hi."],
+    ["match n", "    | 0 => One.\n  end"],
+  ])("after `%s`", (keyword, below) => {
+    for (const text of [": Hi.", "Hello ,  there.", "n  =  (1+2)", "- a  dash"]) {
+      const source = `scene start\n  ${keyword} ${text}\n${below}\nend\n`;
+      expect(formatSource(source), text).toBe(source);
+    }
+  });
+});
+
 describe("the space between a string and the name after it stays (I-4300)", () => {
   const loop = "while n < 2 do n = n + 1 end n";
   const tightLoop = "while n<2 do n=n+1 end n";
