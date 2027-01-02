@@ -254,6 +254,17 @@ describe("a comment under an option's mark or label", () => {
     }
   });
 
+  test.each(["Hello.", "-- note", "-> start"])("`%s` on the label's own line stays out of the option, with a comment before it or without", (surplus) => {
+    const read = (gap: string) => {
+      const { program, diagnostics } = compile(scene("choose", `  * label inn${gap}${surplus}`, "    Stay.", "end"));
+      const story = testStory(program.chunks as never);
+      while (story.canContinue) story.Continue();
+      return { choices: story.currentChoices.map(({ text }) => text), codes: diagnostics.map((d) => d.split(" ")[1]) };
+    };
+    expect(read(" ").choices).toEqual(["Stay."]);
+    expect(read(" /* note */ ")).toEqual(read(" "));
+  });
+
   test.each([
     ["end", ["choose", "  *", "end@"]],
     ["then", ["choose", "  *", "then@", "  After.", "end"]],
@@ -342,6 +353,24 @@ describe("the title page", () => {
   test("a comment over several lines holds no field", () => {
     const { program } = compile(`---\ntitle: The Fare /* note\nauthor: Ann */\ndraft: 2\n---\n${scene("Hi.")}`);
     expect(program.frontMatter).toEqual({ title: ["The Fare"], draft: ["2"] });
+  });
+
+  test.each([
+    ["The /* note\n  more */ Fare", ["The Fare"]],
+    ["The/* note\n  more */ Fare /* note\n  more */ Again // note", ["The Fare Again"]],
+    ["The Fare\n  /* note\n  more */ Subtitle", ["The Fare", "Subtitle"]],
+    ["/* note\n  more */ The Fare\n  Subtitle", ["The Fare", "Subtitle"]],
+  ])("a value goes on where a comment over lines closes: %j", (title, lines) => {
+    const { program, diagnostics } = compile(PAGE(title));
+    expect(diagnostics).toEqual([]);
+    expect(program.frontMatter).toEqual({ title: lines });
+    expect(printed(title).split(/\s+/).join(" ")).toBe(lines.join(" "));
+  });
+
+  test("a type-checking mode goes on where a comment over lines closes", () => {
+    for (const value of ["/* note\n  more */ strict", "strict /* note\n  more */", "str/* note\n  more */ict"]) {
+      expect(compile(`---\ntypecheck: ${value}\n---\n${scene("Hi.")}`).diagnostics, value).toEqual([]);
+    }
   });
 
   test("a type-checking mode may have a comment beside it", () => {

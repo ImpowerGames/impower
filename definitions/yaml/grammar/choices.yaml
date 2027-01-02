@@ -593,8 +593,16 @@ repository:
   # after a mark, and only `^` tells the two apart.
   ChoiceLabelLine:
     begin: \G(?!^){{#ChoiceLabelAnchor}}
-    patterns: [SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown]
+    patterns: [
+      SparkdownInlineComment, ChoiceLabelSurplus, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown
+    ]
     stopBefore: '{{CHOICE_LINE_UNDER_LABEL}}'
+
+  # lookaround: `ChoiceLabelLine` ends after a comment that text follows, where the
+  # comment ran over lines, and no end can see whether it did. On the label's own
+  # line the text is surplus, so it is read with the closed comments before it.
+  ChoiceLabelSurplus:
+    match: (?<#SparkdownBlockComment>{{BLOCK_COMMENT_ON_LINE}}+)(?!{{CHOICE_LINE_ENDS}})(?<#ExtraWhitespace|#Unknown>.+)
 
   ChoiceLabelAnchor:
     node: LabelAnchor

@@ -317,8 +317,9 @@ function valueLineEnd(from: number, read: ReadText): number {
     const written = read(from, end);
     const code = withoutSlashComment(written);
     if (!isUnbalanced(code)) {
-      whole ??= { to: from + code.length, end };
-      if (!isUnbalanced(written)) return isBlank(whole.to, end, read) ? whole.end : end;
+      const to = from + code.length;
+      if (!whole || !isBlank(whole.to, to, read)) whole = { to, end };
+      if (!isUnbalanced(written)) return whole.end;
     }
     const next = lineEndOf(end + 1, read);
     if (next <= end) break;

@@ -487,7 +487,10 @@ repository:
     tag: meta
     name: meta.front-matter.field.sd
     begin: '{{FRONT_MATTER_KEY_AT_LINE_START}}{{#FrontMatterFieldKeyword}}{{#ExtraWhitespace}}?(?<#ColonOperator>{{FRONT_MATTER_KEY_END}})(?<#FrontMatterStringInline>{{FRONT_MATTER_LINE_REST}})'
-    patterns: [SparkdownBlockComment, SparkdownInlineComment, LuauComment, FrontMatterStringBlock, Newline, Unknown]
+    patterns: [
+      SparkdownBlockComment, SparkdownInlineComment, LuauComment, FrontMatterStringBlock, FrontMatterStringRest, Newline,
+      Unknown
+    ]
     stopBefore:
       - '{{FRONT_MATTER_KEY_AT_LINE_START}}{{FRONT_MATTER_KEY}}{{WS}}*{{FRONT_MATTER_KEY_END}}'
       - '[-]{3,}'
@@ -502,6 +505,10 @@ repository:
 
   FrontMatterStringBlock:
     match: ^(?<#OptionalWhitespace>{{WS}}+)(?<#FrontMatterString>{{FRONT_MATTER_TEXT_UNIT}}*{{FRONT_MATTER_TEXT_END}})
+
+  # lookaround: Unknown reads what no rule of a field does. A value goes on where a comment over lines closes, which may be anywhere on a line. One that closes on its own line is inside FrontMatterString.
+  FrontMatterStringRest:
+    match: (?<=[*][/])(?<#FrontMatterString>{{FRONT_MATTER_TEXT_UNIT}}+{{FRONT_MATTER_TEXT_END}})
 
   # lookaround: the comment rules and InlineText read the text from its first
   # character, so the begin takes none. It holds at every position, as the text

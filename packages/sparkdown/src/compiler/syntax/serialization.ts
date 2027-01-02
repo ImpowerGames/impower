@@ -1,6 +1,7 @@
 import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { startsComment } from "./codeComments";
+import { goesOnPastComment } from "./frontMatterSyntax";
 import { topLevelNodes } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 
@@ -206,11 +207,13 @@ export const frontMatterFields = (tree: Tree, read: Read): Record<string, string
           keyword ??= read(part.from, part.to).trim().toLowerCase();
           continue;
         }
-        const text = valueText(part, read).trim();
-        if (text) lines.push(text);
+        const text = valueText(part, read);
+        const last = lines.at(-1);
+        if (last !== undefined && !last.endsWith("\n") && goesOnPastComment(part)) lines[lines.length - 1] = last.trimEnd() + text;
+        else lines.push(text);
       }
       if (keyword) {
-        setStructField(fields, keyword, lines);
+        setStructField(fields, keyword, lines.map((line) => line.trim()).filter(Boolean));
       }
     }
   }

@@ -4,7 +4,7 @@ import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
 import { frontMatterValueText, withoutClosedFrontMatterComments } from "../../syntax/codeComments";
 import { topLevelNodes } from "../../syntax/cstTraversal";
-import { startsFrontMatterField } from "../../syntax/frontMatterSyntax";
+import { goesOnPastComment, startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
@@ -54,12 +54,16 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
     if (!begin || !startsFrontMatterField(read(begin.from, begin.to))) continue;
     const keyword = descendant(field, "FrontMatterFieldKeyword");
     if (!keyword || read(keyword.from, keyword.to).trim().toLowerCase() !== "typecheck") continue;
-    const value = descendant(field, "FrontMatterString");
-    if (!value) return { value: "", from: keyword.to, to: keyword.to };
-    const text = frontMatterValueText(read(value.from, value.to));
-    const from = value.from + text.length - text.trimStart().length;
-    const to = value.from + text.length;
-    return { value: withoutClosedFrontMatterComments(read(from, to)), from, to };
+    const parts = descendants(field, "FrontMatterString").flatMap((value) => {
+      const text = frontMatterValueText(read(value.from, value.to));
+      return text.trim() === "" ? [] : [{ isRest: goesOnPastComment(value), from: value.from + text.length - text.trimStart().length, to: value.from + text.length }];
+    });
+    const first = parts[0];
+    if (!first) return { value: "", from: keyword.to, to: keyword.to };
+    const goesOn = parts.findIndex(({ isRest }, at) => at > 0 && !isRest);
+    const written = parts.slice(0, goesOn < 0 ? parts.length : goesOn);
+    const value = written.map(({ from, to }, at) => (at > 0 && /\s/.test(read(from - 1, from)) ? " " : "") + withoutClosedFrontMatterComments(read(from, to))).join("");
+    return { value, from: first.from, to: written.at(-1)!.to };
   }
   return undefined;
 }

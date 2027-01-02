@@ -591,6 +591,8 @@ describe("a comment left open after the text of a keyword line", () => {
     ["then", ["if x then Hello. /* open", "  Yes.", "end"]],
     ["match", ["match n Hello. /* open", "  | 0 => One.", "end"]],
     ["until", ["repeat", "  Once.", "until x Hello. /* open"]],
+    ["match past a comment", ["match n /* note", "  more */ Hello. /* open", "  | 0 => One.", "end"]],
+    ["until past a comment", ["repeat", "  Once.", "until x /* note", "  more */ Hello. /* open"]],
   ])("is reported beside the text after `%s`", (_keyword, lines) => {
     expect(errorsIn(inScene(...lines)).map(({ message }) => message)).toEqual(expect.arrayContaining([expect.stringMatching(/^text-after-/), expect.stringMatching(/^unclosed-block-comment/)]));
   });
