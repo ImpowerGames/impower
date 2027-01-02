@@ -5,7 +5,6 @@ import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from ".
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody } from "./outerElements";
 import { MANAGED_LAYOUTS } from "./slotLists";
-import { clearMarkOf } from "./streamProps";
 import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
 
@@ -173,13 +172,10 @@ export const isEmptyContent = (node: BodyNode): boolean =>
   !node.children.length &&
   Object.keys(node.props).length === 0;
 
-const writesContent = ({ tag, content }: ElementNode): boolean =>
+export const writesContent = ({ tag, content }: ElementNode): boolean =>
   PICTURE_TAGS.has(tag)
     ? Boolean(content?.length)
     : (content ?? []).some((part) => part.kind === "literal" && part.text !== "");
-
-const waitsForContent = (node: ElementNode): boolean =>
-  clearMarkOf(node) !== false || node.children.some(isEmptyContent);
 
 export interface ImageHolderEntry {
   words: string[];
@@ -191,10 +187,6 @@ export interface ImageHolderEntry {
   branch: boolean;
   inline?: "shows" | "none";
   kind?: string;
-  written: boolean;
-  waits: boolean;
-  node?: ElementNode;
-  calls: readonly ElementNode[];
 }
 
 export const IMAGE_HOLDER_TREE: StyleSubjectTree<ImageHolderEntry> = {
@@ -243,7 +235,6 @@ interface HolderContext {
   seen: ReadonlySet<string>;
   slots?: { fills: ReadonlyMap<string, readonly BodyNode[]>; caller: HolderContext };
   layouts: readonly string[];
-  calls: readonly ElementNode[];
 }
 
 const slotFills = (children: readonly BodyNode[] | undefined): Map<string, BodyNode[]> => {
@@ -265,9 +256,6 @@ const layoutPlace = (layout: string, branch: boolean, parent?: ImageHolderEntry)
   holds: false,
   root: `layouts:${layout}`,
   branch,
-  written: false,
-  waits: false,
-  calls: [],
 });
 
 export const imageHoldersIn = (
@@ -297,14 +285,13 @@ export const imageHoldersIn = (
     context: HolderContext,
   ): void => {
     const siblings: ImageHolderEntry[] = [];
-    const visitListed = (layout: string, layouts: readonly string[]): void => {
+    const visitListed = (layout: string, layouts: readonly string[], inBranch: boolean): void => {
       const tree = MANAGED_LAYOUTS.has(layout) || layouts.includes(layout) ? undefined : layoutNamed(layout);
       if (!tree || typeof tree !== "object") return;
-      const place = layoutPlace(layout, true, parent);
-      visit((tree as { children?: BodyNode[] }).children, place, place.root, true, {
+      const place = layoutPlace(layout, inBranch, parent);
+      visit((tree as { children?: BodyNode[] }).children, place, place.root, inBranch, {
         seen: new Set(),
         layouts: [...layouts, layout],
-        calls: [],
       });
     };
     const walk = (nodes: readonly BodyNode[] | undefined, inBranch: boolean, at: HolderContext): void => {
@@ -316,7 +303,6 @@ export const imageHoldersIn = (
               seen: new Set([...at.seen, node.tag]),
               slots: { fills: slotFills(node.children), caller: at },
               layouts: at.layouts,
-              calls: [...at.calls, node],
             });
             continue;
           }
@@ -332,10 +318,6 @@ export const imageHoldersIn = (
             branch: inBranch,
             ...(inline ? { inline } : {}),
             ...(kind ? { kind } : {}),
-            written: writesContent(node),
-            waits: waitsForContent(node),
-            node,
-            calls: at.calls,
           };
           holders.push(entry);
           siblings.push(entry);
@@ -350,7 +332,7 @@ export const imageHoldersIn = (
         } else if (node.kind === "fill") {
           walk(node.children, inBranch, at);
         } else if (node.kind === "slot" && node.entries) {
-          node.entries.forEach((layout) => visitListed(layout, at.layouts));
+          node.entries.forEach((layout) => visitListed(layout, at.layouts, inBranch));
         } else if (node.kind === "slot" && at.slots) {
           walk(at.slots.fills.get(node.name ?? ""), inBranch, at.slots.caller);
         }
@@ -361,9 +343,9 @@ export const imageHoldersIn = (
   const root = tree as { children?: BodyNode[] } | undefined;
   if (kind === "layouts") {
     const place = layoutPlace(name, false);
-    visit(root?.children, place, place.root, false, { seen: new Set(), layouts: [name], calls: [] });
+    visit(root?.children, place, place.root, false, { seen: new Set(), layouts: [name] });
   } else {
-    visit(root && componentBody(root as ComponentNode), undefined, `components:${name}`, false, { seen: new Set([name]), layouts: [], calls: [] });
+    visit(root && componentBody(root as ComponentNode), undefined, `components:${name}`, false, { seen: new Set([name]), layouts: [] });
   }
   return holders;
 };

@@ -33,6 +33,7 @@ import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
 import { callBase, placeName, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
 import { showingName } from "../navigation/layoutPaths";
+import type { LineLabels } from "../state/UIStateStore";
 import type { LoopEntry } from "./loopItems";
 
 export type ScopeEnv = Record<string, unknown>;
@@ -772,6 +773,8 @@ export class TemplatedScopes {
           written: lineName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
+          node,
+          limits: this.limitsOf(node, from.env),
           certain: true,
           children: this.drawnFrom(node.children, from),
         },
@@ -786,6 +789,18 @@ export class TemplatedScopes {
       base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),
       slots: new Map([...fillsOf(node)].map(([name, children]) => [name, { children, from }])),
     });
+  }
+
+  protected limitsOf(node: ElementNode, env: ScopeEnv): LineLabels {
+    const limits: LineLabels = {};
+    for (const key of LABELS) {
+      const prop = Object.hasOwn(node.props, key) ? node.props[key] : undefined;
+      const value = prop && this._reads.resolve(prop, env);
+      if (value != null && value !== "") {
+        limits[key] = String(value);
+      }
+    }
+    return limits;
   }
 
   protected drawnEach(node: ForNode, from: DrawnFrom): ElementPlace[] {
