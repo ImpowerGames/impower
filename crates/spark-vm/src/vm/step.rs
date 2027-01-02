@@ -231,7 +231,7 @@ impl<H: Host> Vm<H> {
             let checks = options.watches == WatchCheck::Check && !story.watches.is_empty();
             story.observed = Observed::of(options, checks);
             let is_plain = limits.watched.is_nothing() && story.observed.is_none();
-            let stop = if is_plain && !story.watches.has_local() {
+            let stop = if is_plain && !story.follows_local() {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
             } else {
                 if checks {

@@ -25,7 +25,7 @@ use crate::refs::FunctionId;
 use crate::value::{SymbolRef, Value};
 
 /// What a frame is called that stands in no scene, no branch and no function.
-const NO_FLOW: &str = "global decl";
+pub(super) const NO_FLOW: &str = "global decl";
 
 /// One thread of a story, as it stands.
 #[derive(Clone, Copy)]

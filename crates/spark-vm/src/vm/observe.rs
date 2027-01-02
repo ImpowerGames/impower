@@ -54,8 +54,11 @@ impl Story {
         }
     }
 
-    /// Notes the instruction that is executed next, where there is one.
+    /// Notes the instruction that is executed next, where there is one and the run asks about instructions.
     pub(super) fn observe_ahead(&mut self) {
+        if self.observed.is_none() {
+            return;
+        }
         self.count_beginning();
         let next = self.fetch().map(|next| next.address);
         if let (Some(observed), Some(address)) = (&mut self.observed, next) {

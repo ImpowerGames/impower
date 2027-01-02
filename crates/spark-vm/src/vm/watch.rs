@@ -10,7 +10,9 @@ use core::mem;
 
 use super::frame::Frames;
 use super::globals::referred;
+use super::inspect::NO_FLOW;
 use super::link::GlobalSlot;
+use super::thread::Threads;
 use super::{Story, Vm};
 use crate::debug::{Break, Watch, WatchedCapture};
 use crate::heap::{CellId, Heap, StringId};
@@ -141,12 +143,17 @@ impl Watches {
         followed.any(|followed| followed.local.is_some())
     }
 
-    /// Has each watch let go of its local where `frames`, the call stack of the thread `running` once an instruction has run, no longer reaches it. A local of another thread stays, since that thread still holds it. Another local can have its place from then on. No instruction closes a scope and declares a local after that, so a place that is taken again was seen empty before.
-    fn leave_closed(&mut self, running: u32, frames: &Frames) {
+    /// Has each watch let go of its local where no thread holds it: the thread that runs has `frames` as its call stack now, which may no longer reach the local, and a thread that waits holds what it held. Another local can have its place from then on. No instruction closes a scope and declares a local after that, so a place that is taken again was seen empty before.
+    fn leave_closed(&mut self, threads: &Threads, frames: &Frames) {
+        let holds = |local: &Local| {
+            if local.thread == threads.running() {
+                return frames.at(local.place).is_some();
+            }
+            let mut waiting = threads.each().iter();
+            waiting.any(|thread| thread.number == local.thread)
+        };
         for followed in &mut self.followed {
-            followed.local = followed
-                .local
-                .filter(|local| local.thread != running || frames.at(local.place).is_some());
+            followed.local = followed.local.filter(holds);
         }
     }
 
@@ -280,11 +287,16 @@ impl Story {
         self.watches.checks = false;
     }
 
+    /// Whether a watch follows a local of a frame that the story still has, which a run has to have it let go of where the scope closes, whether or not the run checks watches.
+    pub(super) fn follows_local(&mut self) -> bool {
+        self.leave_closed_scopes();
+        self.watches.has_local()
+    }
+
     /// Notes for a run that checks no watch that an instruction of the story's own code has run, which may have closed the scope of a watched local.
     pub(super) fn leave_closed_scopes(&mut self) {
         if !self.watches.checks {
-            self.watches
-                .leave_closed(self.threads.running(), &self.frames);
+            self.watches.leave_closed(&self.threads, &self.frames);
         }
     }
 
@@ -363,12 +375,12 @@ impl Story {
         let mut frames = (0..self.frames.depth()).rev();
         let frame = frames.find(|frame| {
             let symbol = self.symbol_of_frame(*frame);
-            if symbol.is_none() || symbol == passed {
+            if passed == Some(symbol) {
                 return false;
             }
-            passed = symbol;
+            passed = Some(symbol);
             let label = symbol.and_then(|symbol| self.program.symbol_label(symbol));
-            label.is_some_and(|label| *label == *scope)
+            *scope == *label.as_deref().unwrap_or(NO_FLOW.as_bytes())
         })?;
         self.frames.newest(frame, name)
     }
@@ -464,16 +476,19 @@ mod tests {
     use alloc::vec::Vec;
 
     use spark_corpus::{Code, Function, Packed, Scene, Statement};
+    use spark_program::Instruction;
 
     use super::{Watches, mixed};
     use crate::debug::{Break, VariableScope, Watch, WatchCheck};
-    use crate::fixture::{Silent, library, local_function, number, run, vm, vm_with};
+    use crate::fixture::{
+        Silent, address_where, library, local_function, number, run, vm, vm_with,
+    };
     use crate::literal::Literal;
     use crate::native::{Builtin, NativeContext, NativeFault};
     use crate::save::Save;
     use crate::snapshot::{Placement, SnapshotKind};
     use crate::value::Value;
-    use crate::vm::{RunOptions, RunResult, Stop, Vm, VmOptions};
+    use crate::vm::{RunOptions, RunResult, StartTarget, Stop, Vm, VmOptions};
 
     fn watch(scope: Option<&str>, name: &str) -> Watch {
         Watch {
@@ -684,6 +699,55 @@ mod tests {
 
         let ran = vm.run(&RunOptions::default());
         assert!(matches!(ran.stop, Stop::Beat { .. }));
+        assert_eq!(hits(&mut vm), [[0]]);
+    }
+
+    #[test]
+    fn a_run_that_checks_no_watch_lets_go_of_the_local_of_a_thread_that_ended() {
+        let line = |words: &str| Statement::new(&[Code::text(words), Code::Newline]);
+        let mut packed = Packed::new();
+        packed.scene(&[
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("away")]),
+            line("Back."),
+            Statement::new(&[Code::Done]),
+        ]);
+        packed.add_scene(Scene::named(
+            "away",
+            &[
+                Statement::new(&[Code::Int(1), Code::local("x")]),
+                line("Away."),
+                Statement::new(&[Code::Done]),
+            ],
+        ));
+        let mut vm = vm(&packed);
+        vm.run(&RunOptions::default());
+        vm.set_watches(vec![watch(Some("away"), "x")]);
+        assert!(vm.story.follows_local());
+
+        vm.run(&RunOptions::default());
+
+        assert!(!vm.story.follows_local());
+    }
+
+    #[test]
+    fn a_watch_follows_a_local_of_a_frame_that_stands_in_no_flow() {
+        let mut packed = Packed::of_scene(&[Code::Done]);
+        packed.declare(Statement::new(&[
+            Code::Int(7),
+            Code::local("x"),
+            Code::Int(8),
+            Code::set("x"),
+        ]));
+        let mut vm = vm(&packed);
+        let address = address_where(&vm, |code| matches!(code, Instruction::Int(7)));
+        let start = StartTarget::Address {
+            address,
+            arguments: None,
+        };
+        vm.start(&start).unwrap();
+        let scope = vm.frames(0).unwrap().remove(0).scope;
+        vm.set_watches(vec![watch(Some(&scope), "x")]);
+
         assert_eq!(hits(&mut vm), [[0]]);
     }
 
