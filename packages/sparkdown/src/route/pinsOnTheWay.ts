@@ -4,7 +4,12 @@ import {
   type ProgramAddress,
 } from "../compiler/types/programAddress";
 import type { ProgramRoot } from "../program/ProgramRoot";
-import { NO_PINS, pinnedOfferKey, type PinnedOptions } from "./routePins";
+import {
+  NO_PINS,
+  pinnedOfferKey,
+  type OptionGate,
+  type PinnedOptions,
+} from "./routePins";
 
 export interface PinsOnTheWay {
   readonly pinned: PinnedOptions;
@@ -43,33 +48,46 @@ const withSources = (
   const offers = new Map(
     [...pinned.offers].filter(([source]) => isKept(source)),
   );
-  if (offers.size === pinned.offers.size) {
-    return pinned;
-  }
+  return offers.size === pinned.offers.size
+    ? pinned
+    : withOffers(pinned, offers);
+};
+
+const withOffers = (
+  pinned: PinnedOptions,
+  offers: PinnedOptions["offers"],
+): PinnedOptions => {
   if (offers.size === 0) {
     return NO_PINS;
   }
+  const isKept = ({ source }: OptionGate) => offers.has(source);
   const kept = {
     ...pinned,
     offers,
     gates: new Map(
       [...pinned.gates].flatMap(([site, gated]) => {
-        const left = gated.filter(({ source }) => isKept(source));
+        const left = gated.filter(isKept);
         return left.length > 0 ? [[site, left] as const] : [];
       }),
     ),
-    once: new Set([...pinned.once].filter(isKept)),
+    once: new Set([...pinned.once].filter((source) => offers.has(source))),
   };
   return { ...kept, key: keysOf(kept).sort().join(",") };
 };
 
-export const withoutPins = (
+export const onlyPins = (
   pinned: PinnedOptions,
   keys: ReadonlySet<string>,
 ): PinnedOptions =>
-  withSources(pinned, (source) =>
-    [...pinned.offers.get(source)!].some(
-      (offer) => !keys.has(pinnedOfferKey(source, offer)),
+  withOffers(
+    pinned,
+    new Map(
+      [...pinned.offers].flatMap(([source, offers]) => {
+        const kept = [...offers].filter((offer) =>
+          keys.has(pinnedOfferKey(source, offer)),
+        );
+        return kept.length > 0 ? [[source, new Set(kept)] as const] : [];
+      }),
     ),
   );
 

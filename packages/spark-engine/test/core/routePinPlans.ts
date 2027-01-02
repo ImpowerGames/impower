@@ -42,6 +42,8 @@ const newGame = (program: unknown) =>
     }) as any,
   } as any);
 
+const AGAIN = " again";
+
 const nodes = faithfulBudget.nodes;
 
 afterEach(() => {
@@ -75,7 +77,11 @@ export const planned = (
   const { compiler, program } = compileSrc(lines.join("\n"));
   const game: any = newGame(program);
   const offersOf = (options: readonly string[]) =>
-    options.map((option) => ({ uri: URI, line: lineOf(option), offer: 1 }));
+    options.map((option) => ({
+      uri: URI,
+      line: lineOf(option.replace(AGAIN, "")),
+      offer: option.endsWith(AGAIN) ? 2 : 1,
+    }));
   game.setRoutePins(offersOf(pins));
   game.setPlayedChoices(offersOf(played));
   game.setStartFrom({ file: URI, line: lineOf(target) });

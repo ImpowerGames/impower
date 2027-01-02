@@ -683,6 +683,103 @@ describe.each(planners)("%s", (_, budget) => {
     120_000,
   );
 
+  test.each([
+    [
+      "offered once, pinned at two offers",
+      ["    + [Dead.]", "      done", "    + [Go one.]"],
+      ["[Dead.]", "[Dead.] again"],
+    ],
+    [
+      "behind a way out of its own `if`",
+      [
+        "    if no then",
+        "      if not flag then",
+        "        if away then",
+        "          done",
+        "        end",
+        "        if away then",
+        "          done",
+        "        end",
+        "        -> goal",
+        "      end",
+        "      * [Dead.]",
+        "        done",
+        "    end",
+        "    + [Go one.]",
+      ],
+      ["[Dead.]"],
+    ],
+  ])(
+    "keeps the longer way through the menu of a pin it cannot follow: %s",
+    (_, menu, pins) => {
+      const lines = scene(
+        "  choose",
+        "    + [First.]",
+        "      choose",
+        ...menu.map((line) => `    ${line}`),
+        "      end",
+        "      choose",
+        "        + [Step.]",
+        "      end",
+        "    + [Second.]",
+        ...[1, 2, 3].flatMap(() => [
+          "      if no then",
+          "        done",
+          "      end",
+        ]),
+        "  end",
+        "  label goal",
+        "  Target.",
+      );
+      expect(routeOf(lines, "Target.", pins)).toEqual(
+        routeOf(lines, "Target.", []),
+      );
+    },
+    120_000,
+  );
+
+  test("says the search was cut where a played choice after the pinned option is left", () => {
+    const flags = Array.from({ length: 12 }, (_, at) => `f${at}`);
+    const lines = [
+      ...flags.map((name) => `store ${name} = false`),
+      ...scene(
+        "  choose",
+        "    + [Stay.]",
+        "      -> goal",
+        "    + [Horse.]",
+        "      choose",
+        "        + [Fast.]",
+        "          -> goal",
+        "        + [Long.]",
+        ...flags.flatMap((name) => [
+          "          choose",
+          `            + [Set ${name}.]`,
+          `              & ${name} = true`,
+          `            + [Leave ${name}.]`,
+          "          end",
+        ]),
+        "          -> goal",
+        "      end",
+        "  end",
+        "  label goal",
+        "  Target.",
+      ),
+    ];
+    const { decisions } = planned(lines, "Target.", ["[Horse.]"], budget, [
+      "[Long.]",
+    ]);
+    expect(
+      decisions.map(({ kind, text, playedNotFollowed }) => [
+        kind,
+        text.trim(),
+        playedNotFollowed,
+      ]),
+    ).toEqual([
+      ["pinned", "Horse.", undefined],
+      ["auto", "Fast.", "limit"],
+    ]);
+  }, 120_000);
+
   test("takes the first-listed pin where the second leads to a third", () => {
     const lines = scene(
       "  choose",

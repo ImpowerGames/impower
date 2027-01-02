@@ -2,19 +2,21 @@ import type { FaithfulSearch } from "./faithfulStep";
 import {
   compareAhead,
   everyEdge,
+  followablePins,
   pinnedEdgeOnly,
   PinnedRoutes,
   type RouteAhead,
 } from "./pinnedRoutes";
-import { pinsOnTheWay, withoutPins } from "./pinsOnTheWay";
+import { onlyPins, pinsOnTheWay } from "./pinsOnTheWay";
 import type { FaithfulBudget } from "./routeCandidates";
 import {
   NO_PINS,
   pinsTakenOn,
   playedLeftOn,
   takesEveryPin,
+  type PinnedOptions,
 } from "./routePins";
-import { extendSeq, firstPinMet, flattenTrail } from "./routeTrail";
+import { extendSeq, firstPinMet, flattenTrail, forcedOn } from "./routeTrail";
 import type {
   RouteChoice,
   RouteOverride,
@@ -111,27 +113,17 @@ export interface PinnedRouteSearch {
 export const pinnedNodes = (usualNodes: number): number =>
   Math.max(faithfulBudget.pinNodes, faithfulBudget.pinShare * usualNodes);
 
-interface FoundRoute {
-  readonly route: RouteAhead | undefined;
-  readonly refused: ReadonlySet<string>;
-}
-
-const findRoute = (start: StoryNode, edgesOf: EdgesOf): FoundRoute => {
-  const routes = new PinnedRoutes(edgesOf);
-  return { route: routes.from(start), refused: routes.refused };
-};
-
 const bestRoute = (
   graph: StoryGraph,
   start: StoryNode,
   edgesOf: EdgesOf,
-): FoundRoute => {
-  const found = findRoute(start, edgesOf);
+): RouteAhead | undefined => {
+  const route = new PinnedRoutes(edgesOf).from(start);
   if (!graph.isCut || graph.isFrozen) {
-    return found;
+    return route;
   }
   graph.freeze();
-  return findRoute(start, edgesOf);
+  return new PinnedRoutes(edgesOf).from(start);
 };
 
 const betterOf = (
@@ -140,15 +132,18 @@ const betterOf = (
 ): RouteAhead | undefined =>
   a && b ? (compareAhead(a, b) <= 0 ? a : b) : (a ?? b);
 
-const writePlan = (
-  { from, to }: RoutePlan,
-  menus: readonly RouteChoice[],
-  entry: RouteTrails,
+const goesRoundPin = (
+  usual: RoutePlan,
+  pinned: PinnedOptions,
+  graph: StoryGraph,
+  start: StoryNode,
   route: RouteAhead,
-): RoutePlan => {
-  const writer = new RouteWriter(menus);
-  writeRoute(writer, entry, route);
-  return { from, to, ...writer.route };
+): boolean => {
+  if (graph.isCut || forcedOn(usual.decisions) <= route.forced) {
+    return false;
+  }
+  const followable = onlyPins(pinned, followablePins(start));
+  return !graph.isCut && firstPinMet(usual, followable) >= 0;
 };
 
 export const followPins = (
@@ -178,25 +173,28 @@ export const followPins = (
   if (!landing) {
     return null;
   }
-  const { route: direct } = bestRoute(graph, landing.node, pinnedEdgeOnly);
+  const writePlan = (route: RouteAhead): RoutePlan => {
+    const writer = new RouteWriter(menus);
+    writeRoute(writer, landing.entry, route);
+    const plan = { from, to, ...writer.route };
+    return graph.isCut && playedLeftOn(plan.choices, played.pinned) > 0
+      ? { ...plan, playedCut: true }
+      : plan;
+  };
+  const direct = bestRoute(graph, landing.node, pinnedEdgeOnly);
   const fewestStrays = pins.pinned.gates.size === 0 ? fewestForced : 0;
   if (
     direct &&
     direct.strays <= fewestStrays &&
     direct.followed + pinsTakenOn(menus, pins.pinned).size === pins.keys.length
   ) {
-    return writePlan(usual, menus, landing.entry, direct);
+    return writePlan(direct);
   }
   const full = bestRoute(graph, landing.node, everyEdge);
-  const { isCut } = graph;
-  const route = isCut ? betterOf(full.route, direct) : full.route;
-  const followable = withoutPins(pins.pinned, full.refused);
-  const passesPin = !isCut && firstPinMet(usual, followable) >= 0;
-  if (!route || (!route.followed && !passesPin)) {
-    return null;
-  }
-  const plan = writePlan(usual, menus, landing.entry, route);
-  return isCut && playedLeftOn(plan.choices, played.pinned) > 0
-    ? { ...plan, playedCut: true }
-    : plan;
+  const route = graph.isCut ? betterOf(full, direct) : full;
+  return route &&
+    (route.followed > 0 ||
+      goesRoundPin(usual, pins.pinned, graph, landing.node, route))
+    ? writePlan(route)
+    : null;
 };
