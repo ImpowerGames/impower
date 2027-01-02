@@ -3750,7 +3750,6 @@ export default class UIManager extends Manager {
     if (gated) {
       this._unfired.gate();
     }
-    const told = this._wordStarts.foresaw(params);
     let moves = false;
     this._applying += 1;
     try {
@@ -3765,7 +3764,7 @@ export default class UIManager extends Manager {
     } finally {
       this._applying -= 1;
       if (gated) {
-        this._unfired.arm(params, now || told || !moves, atOnce);
+        this._unfired.arm(params, now || !moves, atOnce);
       }
     }
     if (before) {

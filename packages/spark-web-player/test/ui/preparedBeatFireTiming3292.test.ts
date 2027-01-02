@@ -534,8 +534,8 @@ describe("everything a line starts counts from the frame that first shows it (I-
   });
 
   test.each([
-    ["the game is paused", { paused: true, behind: 138 }, 1000 + FRAME],
-    ["the page is hidden", { hidden: true, behind: 138 }, 1000 + 9 * FRAME],
+    ["the game is paused", { paused: true, behind: 138 }, 1000],
+    ["the page is hidden", { hidden: true, behind: 138 }, 1000 + 8 * FRAME],
   ])("a line starts at once where %s, as no frame is to come", (_, how, fade) => {
     const line = started(how);
     expect(line.told.fade).toBeCloseTo(fade);

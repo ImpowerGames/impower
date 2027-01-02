@@ -316,7 +316,7 @@ describe("everything a line starts opens with its first frame, whatever comes be
     expect(anim.currentTime).toBe(50);
     hold.resume(1500);
     hold.release();
-    expect(anim.startTime).toBeCloseTo(1450 + FRAME);
+    expect(anim.startTime).toBeCloseTo(1450);
   });
 
   test("a motion further on stands still until the line's start", () => {

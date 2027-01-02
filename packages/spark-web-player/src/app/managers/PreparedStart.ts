@@ -72,7 +72,7 @@ export class PreparedStart<Batch> {
     }
     const precise = host.preciseNow(host.now());
     const now = this.storyNow();
-    const first = host.framed() ? now : nextFire(now, precise - host.lag(precise));
+    const first = host.framed() || !this.framesCome() ? now : nextFire(now, precise - host.lag(precise));
     this._applied ??= first;
     this._behind = Math.max(0, first - this._applied);
     host.hold.gate(this._behind);
@@ -147,10 +147,15 @@ export class PreparedStart<Batch> {
     return this._host.now() - this._host.lag();
   }
 
+  protected framesCome(): boolean {
+    const host = this._host;
+    return !host.paused() && !pageHidden(host.root()?.ownerDocument) && this.view?.requestAnimationFrame !== undefined;
+  }
+
   protected waitsForFrame(): boolean {
     const host = this._host;
     const starts = host.hold.waiting || (host.morphs()?.bending().length ?? 0) > 0 || host.asked();
-    return starts && !host.paused() && !pageHidden(host.root()?.ownerDocument) && this.view?.requestAnimationFrame !== undefined;
+    return starts && this.framesCome();
   }
 
   protected awaitFire(armed: Armed<Batch>): void {
@@ -211,8 +216,11 @@ export class PreparedStart<Batch> {
     const start = Math.max(drawn, this.lastFrame());
     const lag = host.lag();
     tickAround(host.swaps.starting());
+    const waited = host.hold.waiting;
     host.hold.open(start + lag, start - applied);
-    host.posed();
+    if (waited) {
+      host.posed();
+    }
     host.morphs()?.open(host.framed(), () => (this.storyNow() - start + PREPARED_FRAME_MS) / 1000);
     host.opened(start + lag, start - applied);
   }
