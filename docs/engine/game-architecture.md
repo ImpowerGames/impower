@@ -140,7 +140,9 @@ The other files in these folders are parts of one collaborator:
 | `packages/spark-engine/src/game/core/route/RouteChoices.ts` | `RoutePlanner` | Owns `_routePins`, `_pinnedOptions`, `_playedChoices`, `_playedOptions`: the pins and the choices last played, and the options they name in the loaded program. |
 | `packages/spark-engine/src/game/core/route/TargetWatch.ts` | `RoutePlanner` | Owns `_running`, `_wrote`, `_visits`: whether the target's own beat writes state. |
 | `packages/spark-engine/src/game/core/route/planGameRoute.ts` | `RoutePlanner` | Runs the search with the game's budget. |
-| `packages/spark-engine/src/game/core/route/keptRoute.ts` | `RoutePlanner` | Compares a new route with the one whose checkpoints were kept. |
+| `packages/spark-engine/src/game/core/classes/KeptCheckpoints.ts` | `CheckpointStore` | Owns `_runs`, `_keptOnly`: the checkpoints of the routes the preview left, the route used last first. Each run holds its checkpoints from the start and shares those it has in common with the live run and with the other runs. At most `KEPT_LIMIT` checkpoints that are not live are kept over all runs, and at most `KEPT_ROUTE_LIMIT` runs; past either, the run used longest ago gives way. `CheckpointStore.bytes` counts the live run alone. |
+| `packages/spark-engine/src/game/core/route/keptRoute.ts` | `RoutePlanner` | Finds the kept run a new route follows furthest. |
+| `packages/spark-engine/src/game/core/route/leavingRoute.ts` | `RoutePlanner` | Describes the route the preview leaves to the store: what each checkpoint needs to come back, and which kept runs hold all of it or are held by it. |
 | `packages/spark-engine/src/game/core/route/routeResumePoints.ts` | `RoutePlanner` | Finds the checkpoint a search or a replay can start from after an edit. |
 | `packages/spark-engine/src/game/core/route/routeEnding.ts` | `RoutePlanner` | Reads the ending ahead of a target that shows no beat. |
 | `packages/spark-engine/src/game/core/route/routeSearchFailure.ts` | `RoutePlanner` | Says why a search found no route. |

@@ -21,6 +21,7 @@ import {
 import type { Standing, Vm, VmCounts } from "@impower/sparkdown/src/vm";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
 import type { CheckpointStore, StoredCheckpoint } from "../classes/CheckpointStore";
+import type { KeptCheckpoints } from "../classes/KeptCheckpoints";
 import type { SimulationFailure } from "../classes/messages/GameExecutedMessage";
 import type { StartingDisplayMode } from "../classes/messages/SetStartingDisplayModeMessage";
 import { RuntimeState } from "../classes/RuntimeState";
@@ -35,12 +36,13 @@ import type { Instructions } from "../types/Instructions";
 import type { PreviewRoute, ScriptSource } from "../types/PreviewRoute";
 import type { RouteResumption } from "../types/RouteResumption";
 import { storyRuns } from "../utils/storyRuns";
+import { findKeptStep, sameChunksSince, type KeptRoute } from "./keptRoute";
 import {
-  findKeptStep,
-  followsKeptRoute,
-  sameChunksSince,
-  type KeptRoute,
-} from "./keptRoute";
+  leavingRoute,
+  type RouteCheckpointMark,
+  type RouteCheckpointMeta,
+  type RouteError,
+} from "./leavingRoute";
 import { LevelZeroWorks } from "./LevelZeroWorks";
 import { planGameRoute, type RouteBudget } from "./planGameRoute";
 import { previewRouteOf } from "./PreviewRoutePresenter";
@@ -51,22 +53,6 @@ import { routeSearchFailure, searchErrorsIn } from "./routeSearchFailure";
 import { TargetWatch } from "./TargetWatch";
 
 export type Simulation = "none" | "simulating" | "success" | "fail";
-
-interface RouteError {
-  at: number;
-  error: SimulationError;
-}
-
-export interface RouteCheckpointMeta {
-  readonly cursor: number;
-  readonly shown: Instructions | undefined;
-  readonly taken: number | undefined;
-}
-
-export interface RouteCheckpointMark {
-  readonly meta: RouteCheckpointMeta | undefined;
-  readonly errors: readonly RouteError[];
-}
 
 export interface ExpectedStep {
   address?: ProgramAddress;
@@ -705,48 +691,15 @@ export class RoutePlanner {
       checkpoints.truncate(count);
       return;
     }
-    const kept = checkpoints.kept;
-    if (kept && checkpoints.length > Math.max(count, kept.from)) {
-      const deepest = planned.steps.findLastIndex(
-        (step) => step.checkpoint != null,
-      );
-      const step = planned.steps[deepest];
-      if (
-        step &&
-        !followsKeptRoute(
-          kept.route,
-          planned,
-          deepest,
-          Math.max(
-            step.decision + 1,
-            this._routeCheckpoints.get(step.checkpoint!)?.taken ?? 0,
-          ),
-        )
-      ) {
-        checkpoints.dropKept();
-      }
-    }
-    const errors = new Map<number, RouteError[]>();
-    for (const e of this._routeErrors) {
-      if (e.at >= count) {
-        const at = errors.get(e.at);
-        if (at) {
-          at.push(e);
-        } else {
-          errors.set(e.at, [e]);
-        }
-      }
-    }
-    checkpoints.keep(
-      count,
-      () => ({
-        steps: planned.steps.map((step) => ({ ...step })),
-        decisions: planned.decisions,
-      }),
-      (index) => ({
-        meta: this._routeCheckpoints.get(index),
-        errors: errors.get(index) ?? [],
-      }),
+    checkpoints.keep(count, this.leaving(planned));
+  }
+
+  protected leaving(planned: RoutePlan) {
+    return leavingRoute(
+      planned,
+      this._host.checkpoints.length,
+      this._routeCheckpoints,
+      this._routeErrors,
     );
   }
 
@@ -754,26 +707,24 @@ export class RoutePlanner {
     newRoute: RoutePlan,
     deeperThan: number,
   ): StoredCheckpoint | null | undefined {
-    const checkpoints = this._host.checkpoints;
-    const kept = checkpoints.kept;
-    if (!kept || !this.keepsRouteCheckpoints(newRoute)) {
+    if (!this.keepsRouteCheckpoints(newRoute)) {
       return undefined;
     }
-    const at = findKeptStep(kept, newRoute, deeperThan, {
-      takenAt: (checkpoint) =>
-        checkpoints.keptMarkOf(checkpoint)?.meta?.taken ?? 0,
-      canResume: (checkpoint) => {
-        const snapshot = checkpoints.keptSnapshotOf(checkpoint);
-        return snapshot !== undefined && this._vm.canSaveAt(snapshot);
+    const found = findKeptStep(
+      this._host.checkpoints.kept,
+      newRoute,
+      deeperThan,
+      {
+        takenAt: (mark) => mark?.meta?.taken ?? 0,
+        canResume: (snapshot) => this._vm.canSaveAt(snapshot),
       },
-    });
+    );
+    if (!found) {
+      return undefined;
+    }
+    const { kept, at } = found;
     const { steps } = kept.route;
-    const checkpoint = at === undefined ? undefined : steps[at]?.checkpoint;
-    if (
-      at === undefined ||
-      checkpoint == null ||
-      !this.restoreKeptCheckpoints(kept.from, checkpoint)
-    ) {
+    if (!this.restoreKeptCheckpoints(kept, steps[at]!.checkpoint!)) {
       return undefined;
     }
     this.simulateRoute(
@@ -789,18 +740,26 @@ export class RoutePlanner {
     return this.newestCheckpoint();
   }
 
-  protected restoreKeptCheckpoints(from: number, through: number): boolean {
-    const marks = this._host.checkpoints.restoreKept(through);
-    if (!marks) {
+  protected restoreKeptCheckpoints(
+    kept: KeptCheckpoints<RouteCheckpointMark, KeptRoute>,
+    through: number,
+  ): boolean {
+    const restored = this._host.checkpoints.restoreKept(
+      kept,
+      through,
+      this.leaving(this._plannedRoute!),
+    );
+    if (!restored) {
       return false;
     }
+    const { from, marks } = restored;
     this.forgetCheckpointsFrom(from);
     const errors = this._routeErrors.filter((e) => e.at < from);
     for (const [index, mark] of marks.entries()) {
-      if (mark.meta) {
+      if (mark?.meta) {
         this._routeCheckpoints.set(from + index, mark.meta);
       }
-      errors.push(...mark.errors);
+      errors.push(...(mark?.errors ?? []));
     }
     this._routeErrors = errors;
     return true;
