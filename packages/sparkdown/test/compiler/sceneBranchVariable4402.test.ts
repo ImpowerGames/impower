@@ -50,6 +50,8 @@ const FORMS: [string, string][] = [
 const written = (form: string, word: string): string => form.replaceAll("W", word);
 const EACH = WORDS.flatMap((word) => FORMS.map(([form, start]) => ({ line: written(form, word), word, form, start })));
 
+const FLOOR_DIVISION = WORDS.map((word) => ({ line: `${word} \\= 2`, word, form: "W \\= 2" }));
+
 const PLACES: Record<string, (line: string, name: string) => string> = {
   "a function's body": (line, name) => `function f(${name}: any, x: any)\n  ${line}\n  return ${name}\nend\n`,
   "a function's body, at column 0": (line, name) => `function f(${name}: any, x: any)\n${line}\n  return ${name}\nend\n`,
@@ -100,7 +102,7 @@ const labelled = (output: string[]) => output.map((value, i) => `${EACH[i]!.line
 
 describe("a line that assigns to a variable named `scene` or `branch` opens no scene or branch", () => {
   describe.each(Object.entries(PLACES))("in %s", (_place, place) => {
-    test.each(EACH)("$line", ({ line, form, word }) => {
+    test.each([...EACH, ...FLOOR_DIVISION])("$line", ({ line, form, word }) => {
       const text = place(line, word);
       const plain = place(written(form, PLAIN[word]), PLAIN[word]);
       expect(flowBlocks(text)).toEqual(flowBlocks(plain).map((block) => ({ ...block, text: block.text.replaceAll(PLAIN[word], word) })));
