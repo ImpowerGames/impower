@@ -135,6 +135,7 @@ describe("label keyword completion", () => {
     const program = compileProject(option("Go"));
     expect(complete(option("@1"), { program }).labels).toEqual(["bunny", "label"]);
     expect(complete(option("@1"), { program, trigger: " " }).labels).toEqual([]);
-    expect(complete(option("l@1"), { program }).labels).toEqual(["bunny", "label"]);
+    expect(complete(option("l@1"), { program }).labels).toEqual(["label"]);
+    expect(complete(option("b@1"), { program }).labels).toEqual(["bunny"]);
   });
 });
