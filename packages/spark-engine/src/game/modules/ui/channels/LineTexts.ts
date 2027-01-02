@@ -38,7 +38,7 @@ export class LineTexts {
     this._source = instructions.source;
     const { store, styleImages } = this._parts;
     const system = this._port.context()?.system;
-    if (!system?.composeBeats || this._port.replaying() || system.simulating || !store.state.styleConditions) {
+    if (!system?.simulating && (!system?.composeBeats || this._port.replaying() || !store.state.styleConditions)) {
       styleImages.noteStyleConditions();
     }
     const targets = Object.keys(instructions.text ?? {}).filter((target) => !instructions.choices?.includes(target));

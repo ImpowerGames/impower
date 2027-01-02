@@ -93,7 +93,7 @@ describe("the line that is said", () => {
     expect(notes()).toBe(1);
     now.replaying = false;
     now.system = { composeBeats: true, simulating: "start" };
-    expect(notes()).toBe(1);
+    expect(notes()).toBe(0);
     now.system = {};
     expect(notes()).toBe(1);
     now.system = { composeBeats: true };
