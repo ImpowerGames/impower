@@ -101,6 +101,13 @@ variables:
     - ^(?!{{CHOICE_LINE_ENDS}})
     - (?<=[*][/])(?!{{CHOICE_LINE_ENDS}})
 
+  # lookaround: `SparkdownBlockComment` reads a comment that runs on past the line, and
+  # the surplus text before it is one match, which only its own characters can stop.
+  CHOICE_LABEL_SURPLUS_PART:
+    - '{{LINE_COMMENT_MARK}}[^\r\n]*'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{WS}}*{{BLOCK_COMMENT_RUNS_ON}})[^\r\n]
+
   CHOICE_ONLY_TEXT_END:
     - \]
     - $
@@ -594,15 +601,18 @@ repository:
   ChoiceLabelLine:
     begin: \G(?!^){{#ChoiceLabelAnchor}}
     patterns: [
-      SparkdownInlineComment, ChoiceLabelSurplus, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown
+      SparkdownInlineComment, ChoiceLabelSurplus, SparkdownBlockComment, ExtraWhitespace, Newline
     ]
     stopBefore: '{{CHOICE_LINE_UNDER_LABEL}}'
 
-  # lookaround: `ChoiceLabelLine` ends after a comment that text follows, where the
-  # comment ran over lines, and no end can see whether it did. On the label's own
-  # line the text is surplus, so it is read with the closed comments before it.
+  # lookaround: the rivals are `SparkdownBlockComment`, `SparkdownInlineComment` and
+  # `Newline`, which read a label's line that holds only comments. `ChoiceLabelLine`
+  # ends at text after a comment's close, as where a comment over lines closes before
+  # the option's text, so reading the comments first, by order, would leave the text
+  # to the option. An end that told the label's own line apart would have to look back
+  # over the whole line.
   ChoiceLabelSurplus:
-    match: (?<#SparkdownBlockComment>{{BLOCK_COMMENT_ON_LINE}}+)(?!{{CHOICE_LINE_ENDS}})(?<#ExtraWhitespace|#Unknown>.+)
+    match: (?<#SparkdownBlockComment>{{BLOCK_COMMENT_ON_LINE}}+)?(?!{{CHOICE_LINE_ENDS}})(?<#ExtraWhitespace|#Unknown>{{CHOICE_LABEL_SURPLUS_PART}}+)
 
   ChoiceLabelAnchor:
     node: LabelAnchor

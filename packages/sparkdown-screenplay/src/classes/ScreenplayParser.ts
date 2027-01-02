@@ -1,7 +1,7 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
 import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { cueVariant, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, frontMatterFieldParts, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import {
   isTextPart,
   joinParts,
@@ -140,6 +140,12 @@ const trimReading = (
   return { styled, at: placed.slice(lead, placed.length - trail) };
 };
 
+const trimmedStart = (reading: Reading): Reading =>
+  /^[ \t]/.test(reading.text) ? { text: reading.text.trimStart(), ...trimReading(reading, { end: false }) } : reading;
+
+const trimmedEnd = (reading: Reading): Reading =>
+  /[ \t]$/.test(reading.text) ? { text: reading.text.trimEnd(), ...trimReading(reading, { start: false }) } : reading;
+
 const trimAcrossCodes = (reading: { styled: PrintedPart[]; at?: number[] }): { styled: PrintedPart[]; at?: number[] } =>
   trimReading(reading);
 
@@ -199,6 +205,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     let frontMatterKey = "";
     let frontMatterValue = NO_TEXT;
     let frontMatterSource: number[] = [];
+    let titleParts: ReadonlyMap<number, "line" | "rest" | "unread"> = new Map();
     let title = NO_TEXT;
     let heading = NO_TEXT;
     let transitional = NO_TEXT;
@@ -452,8 +459,22 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           frontMatterValue = NO_TEXT;
           frontMatterSource = [];
         }
-        if (name === "FrontMatterString") {
-          frontMatterValue = join(frontMatterValue, readTitleLine(nodeRef.node, frontMatterSource));
+        if (name === "FrontMatterField") {
+          titleParts = new Map(
+            frontMatterFieldParts(nodeRef.node, read).lines.flatMap(({ parts, isIndented }) =>
+              parts.map((part, at) => [part.from, !isIndented ? "unread" : at === 0 ? "line" : "rest"] as const),
+            ),
+          );
+        }
+        const titlePart = name === "FrontMatterString" ? titleParts.get(from) : undefined;
+        if (titlePart === "line" || titlePart === "rest") {
+          const before = trimmedEnd(frontMatterValue);
+          const startsLine = titlePart === "line" && frontMatterValue.text !== "" && !frontMatterValue.text.endsWith("\n");
+          const line = readTitleLine(nodeRef.node, frontMatterSource);
+          const holdsOnlyComments = line.text.trim() === "" && read(from, to).trim() !== "";
+          if (titlePart === "rest" && before.text !== "" && !holdsOnlyComments) frontMatterValue = join(before, line);
+          else if (startsLine && !holdsOnlyComments) frontMatterValue = join(before, NEWLINE, trimmedStart(line));
+          else if (!holdsOnlyComments) frontMatterValue = join(frontMatterValue, trimmedStart(line));
         }
 
         if (name === "Scene") {

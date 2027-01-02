@@ -22,6 +22,7 @@ export { default as directiveDiagnostics } from "./directives.diagnostics.ts";
 export * from "./entryTemplates";
 export * from "./findKeywordNodes";
 export * from "./fingerprintSource";
+export * from "./frontMatterSyntax";
 export * from "./imagePreview";
 export * from "./imageResolution";
 export * from "./layoutElementNames";

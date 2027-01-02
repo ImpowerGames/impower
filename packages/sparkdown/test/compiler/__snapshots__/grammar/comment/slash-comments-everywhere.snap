@@ -6,7 +6,7 @@ sparkdown [0..1067]
  │   │   └─ FrontMatter_begin_c2 3
  │   ├─ FrontMatter_content [3..112]
  │   │   ├─ Newline [3..4]: "\n"
- │   │   ├─ FrontMatterField [4..28]
+ │   │   ├─ FrontMatterField [4..47]
  │   │   │   ├─ FrontMatterField_begin [4..28]
  │   │   │   │   ├─ FrontMatterField_begin_c1 [4..9]
  │   │   │   │   │   └─ FrontMatterFieldKeyword [4..9]: "title"
@@ -34,21 +34,22 @@ sparkdown [0..1067]
  │   │   │   │                   └─ FrontMatterString_end [27..28]
  │   │   │   │                       └─ FrontMatterString_end_c1 [27..28]
  │   │   │   │                           └─ Newline [27..28]: "\n"
- │   │   │   └─ FrontMatterField_end 28
- │   │   ├─ SparkdownBlockComment [28..46]
- │   │   │   ├─ SparkdownBlockComment_begin [28..30]
- │   │   │   │   ├─ SparkdownBlockComment_begin_c1 28
- │   │   │   │   │   └─ OptionalWhitespace 28
- │   │   │   │   └─ SparkdownBlockComment_begin_c2 [28..30]
- │   │   │   │       └─ BlockCommentOpen [28..30]: "/*"
- │   │   │   ├─ SparkdownBlockComment_content [30..44]
- │   │   │   │   ├─ SparkdownBlockCommentContent [30..35]: " note"
- │   │   │   │   ├─ Newline [35..36]: "\n"
- │   │   │   │   └─ SparkdownBlockCommentContent [36..44]: "   note "
- │   │   │   └─ SparkdownBlockComment_end [44..46]
- │   │   │       └─ SparkdownBlockComment_end_c1 [44..46]
- │   │   │           └─ BlockCommentClose [44..46]: "*/"
- │   │   ├─ Newline [46..47]: "\n"
+ │   │   │   ├─ FrontMatterField_content [28..47]
+ │   │   │   │   ├─ SparkdownBlockComment [28..46]
+ │   │   │   │   │   ├─ SparkdownBlockComment_begin [28..30]
+ │   │   │   │   │   │   ├─ SparkdownBlockComment_begin_c1 28
+ │   │   │   │   │   │   │   └─ OptionalWhitespace 28
+ │   │   │   │   │   │   └─ SparkdownBlockComment_begin_c2 [28..30]
+ │   │   │   │   │   │       └─ BlockCommentOpen [28..30]: "/*"
+ │   │   │   │   │   ├─ SparkdownBlockComment_content [30..44]
+ │   │   │   │   │   │   ├─ SparkdownBlockCommentContent [30..35]: " note"
+ │   │   │   │   │   │   ├─ Newline [35..36]: "\n"
+ │   │   │   │   │   │   └─ SparkdownBlockCommentContent [36..44]: "   note "
+ │   │   │   │   │   └─ SparkdownBlockComment_end [44..46]
+ │   │   │   │   │       └─ SparkdownBlockComment_end_c1 [44..46]
+ │   │   │   │   │           └─ BlockCommentClose [44..46]: "*/"
+ │   │   │   │   └─ Newline [46..47]: "\n"
+ │   │   │   └─ FrontMatterField_end 47
  │   │   ├─ FrontMatterField [47..74]
  │   │   │   ├─ FrontMatterField_begin [47..74]
  │   │   │   │   ├─ FrontMatterField_begin_c1 [47..53]

@@ -59,11 +59,17 @@ variables:
     - ${{NL}}?
     - (?={{BLOCK_COMMENT_RUNS_ON}})
 
+  FRONT_MATTER_NO_KEY:
+    - '{{WS}}+'
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
+
   # lookaround: FrontMatterStringBlock reads an indented line, which goes on with
   # the value above it, so a field's key opens only where no whitespace starts
   # the line. FrontMatterField reads its key before its own patterns are tried,
-  # so their order cannot leave the line to FrontMatterStringBlock.
-  FRONT_MATTER_KEY_AT_LINE_START: ^(?!{{WS}}+)
+  # so their order cannot leave the line to FrontMatterStringBlock, nor a comment's
+  # line, which ends no field, to the comment rules.
+  FRONT_MATTER_KEY_AT_LINE_START: ^(?!{{FRONT_MATTER_NO_KEY}})
 
   FRONT_MATTER_KEY_END:
     - $
@@ -506,7 +512,7 @@ repository:
   FrontMatterStringBlock:
     match: ^(?<#OptionalWhitespace>{{WS}}+)(?<#FrontMatterString>{{FRONT_MATTER_TEXT_UNIT}}*{{FRONT_MATTER_TEXT_END}})
 
-  # lookaround: Unknown reads what no rule of a field does. A value goes on where a comment over lines closes, which may be anywhere on a line. One that closes on its own line is inside FrontMatterString.
+  # lookaround: the rival is Unknown, which reads text that no rule of a field does, and FrontMatterStringBlock reads a value only from its line's start. SparkdownBlockComment comes before that rule, so that an indented line that holds only a comment is no empty line of the value, and it leaves the text after a comment that starts such a line, or that closes on it. Only the `*/` tells this text from text that belongs to no field.
   FrontMatterStringRest:
     match: (?<=[*][/])(?<#FrontMatterString>{{FRONT_MATTER_TEXT_UNIT}}+{{FRONT_MATTER_TEXT_END}})
 

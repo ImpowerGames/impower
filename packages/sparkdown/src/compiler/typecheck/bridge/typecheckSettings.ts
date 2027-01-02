@@ -4,7 +4,7 @@ import { amendRejection } from "../../syntax/amendHeaders";
 import { amendModeOf } from "../../syntax/amendSyntax";
 import { frontMatterValueText, withoutClosedFrontMatterComments } from "../../syntax/codeComments";
 import { topLevelNodes } from "../../syntax/cstTraversal";
-import { goesOnPastComment, startsFrontMatterField } from "../../syntax/frontMatterSyntax";
+import { frontMatterFieldParts, startsFrontMatterField } from "../../syntax/frontMatterSyntax";
 import { defineMemberContent, defineKindNode, propertyAssignment } from "../../syntax/defineSyntax";
 
 export interface TypecheckSetting {
@@ -52,18 +52,18 @@ export function frontMatterSetting(frontMatter: SyntaxNodeLike, read: Read): Typ
   for (const field of descendants(frontMatter, "FrontMatterField")) {
     const begin = descendant(field, "FrontMatterField_begin");
     if (!begin || !startsFrontMatterField(read(begin.from, begin.to))) continue;
-    const keyword = descendant(field, "FrontMatterFieldKeyword");
+    const { keyword, lines } = frontMatterFieldParts(field, read);
     if (!keyword || read(keyword.from, keyword.to).trim().toLowerCase() !== "typecheck") continue;
-    const parts = descendants(field, "FrontMatterString").flatMap((value) => {
-      const text = frontMatterValueText(read(value.from, value.to));
-      return text.trim() === "" ? [] : [{ isRest: goesOnPastComment(value), from: value.from + text.length - text.trimStart().length, to: value.from + text.length }];
-    });
-    const first = parts[0];
-    if (!first) return { value: "", from: keyword.to, to: keyword.to };
-    const goesOn = parts.findIndex(({ isRest }, at) => at > 0 && !isRest);
-    const written = parts.slice(0, goesOn < 0 ? parts.length : goesOn);
-    const value = written.map(({ from, to }, at) => (at > 0 && /\s/.test(read(from - 1, from)) ? " " : "") + withoutClosedFrontMatterComments(read(from, to))).join("");
-    return { value, from: first.from, to: written.at(-1)!.to };
+    for (const { parts, isIndented } of lines) {
+      const written = parts.flatMap((part) => {
+        const text = frontMatterValueText(read(part.from, part.to));
+        return text.trim() === "" ? [] : [{ from: part.from + text.length - text.trimStart().length, to: part.from + text.length }];
+      });
+      if (!isIndented || written.length === 0) continue;
+      const value = written.map(({ from, to }, at) => (at > 0 && /\s/.test(read(from - 1, from)) ? " " : "") + withoutClosedFrontMatterComments(read(from, to))).join("");
+      return { value, from: written[0]!.from, to: written.at(-1)!.to };
+    }
+    return { value: "", from: keyword.to, to: keyword.to };
   }
   return undefined;
 }

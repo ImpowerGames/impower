@@ -1,7 +1,7 @@
 import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { startsComment } from "./codeComments";
-import { goesOnPastComment } from "./frontMatterSyntax";
+import { frontMatterFieldParts } from "./frontMatterSyntax";
 import { topLevelNodes } from "./cstTraversal";
 import { nodeNameSet } from "./ruleNames";
 
@@ -177,7 +177,6 @@ const collect = (node: SyntaxNode, names: ReadonlySet<string>, found: SyntaxNode
 };
 
 const FIELD = new Set(["FrontMatterField"]);
-const PARTS = new Set(["FrontMatterFieldKeyword", "FrontMatterString"]);
 
 const ESCAPE_MARK = "EscapeMark";
 const UNWRITTEN = nodeNameSet(["SparkdownBlockComment", "SparkdownInlineComment", "LuauBlockComment", "LuauLineComment", "LuauDocLineComment", ESCAPE_MARK]);
@@ -200,21 +199,10 @@ export const frontMatterFields = (tree: Tree, read: Read): Record<string, string
       continue;
     }
     for (const field of collect(node, FIELD)) {
-      let keyword: string | undefined;
-      const lines: string[] = [];
-      for (const part of collect(field, PARTS)) {
-        if (part.name === "FrontMatterFieldKeyword") {
-          keyword ??= read(part.from, part.to).trim().toLowerCase();
-          continue;
-        }
-        const text = valueText(part, read);
-        const last = lines.at(-1);
-        if (last !== undefined && !last.endsWith("\n") && goesOnPastComment(part)) lines[lines.length - 1] = last.trimEnd() + text;
-        else lines.push(text);
-      }
-      if (keyword) {
-        setStructField(fields, keyword, lines.map((line) => line.trim()).filter(Boolean));
-      }
+      const { keyword, lines } = frontMatterFieldParts(field, read);
+      if (!keyword) continue;
+      const values = lines.filter(({ isIndented }) => isIndented).map(({ parts }) => parts.reduce((text, part) => text.trimEnd() + valueText(part, read), "").trim());
+      setStructField(fields, read(keyword.from, keyword.to).trim().toLowerCase(), values.filter(Boolean));
     }
   }
   return fields;

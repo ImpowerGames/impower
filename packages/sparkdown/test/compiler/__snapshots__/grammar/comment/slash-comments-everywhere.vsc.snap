@@ -17,14 +17,16 @@ text.source.sparkdown [0..1067]
  │               └─ comment.line.double-slash.content.sd [22..27]: " note"
  ├─ Newline [27..28]: "\n"
  ├─ meta.front-matter.sd [28..35]
- │   └─ comment.block.sd [28..35]
- │       ├─ punctuation.definition.comment.begin.sd [28..30]: "/*"
- │       └─ comment.block.content.sd [30..35]: " note"
+ │   └─ meta.front-matter.field.sd [28..35]
+ │       └─ comment.block.sd [28..35]
+ │           ├─ punctuation.definition.comment.begin.sd [28..30]: "/*"
+ │           └─ comment.block.content.sd [30..35]: " note"
  ├─ Newline [35..36]: "\n"
  ├─ meta.front-matter.sd [36..46]
- │   └─ comment.block.sd [36..46]
- │       ├─ comment.block.content.sd [36..44]: "   note "
- │       └─ punctuation.definition.comment.end.sd [44..46]: "*/"
+ │   └─ meta.front-matter.field.sd [36..46]
+ │       └─ comment.block.sd [36..46]
+ │           ├─ comment.block.content.sd [36..44]: "   note "
+ │           └─ punctuation.definition.comment.end.sd [44..46]: "*/"
  ├─ Newline [46..47]: "\n"
  ├─ meta.front-matter.sd [47..73]
  │   └─ meta.front-matter.field.sd [47..73]
