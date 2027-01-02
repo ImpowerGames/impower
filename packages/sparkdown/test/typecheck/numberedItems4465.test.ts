@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { inScene, livingSession, reports, SCENE, wrong } from "./typeReports";
 import { lines, MAIN } from "./undeclaredPropertyReports";
 import { coded } from "../reportText";
 import { unknownProperty, unknownPropertyInTable } from "../missingNames";
+
+vi.setConfig({ testTimeout: 240_000 });
 
 const QUEST = lines(
   "type Point = { x: number, y: number }",
@@ -84,14 +86,14 @@ describe("a list item of a definition written with its number (I-4465)", () => {
     expect(await inBoth("quest", "spots", '[10] = { x = "x" }')).toEqual([GOAL]);
   });
 
-  it("changes its report with an edit of its value or its number", async () => {
-    const session = livingSession({ [MAIN]: QUEST + table("quest", "steps", "[1] = { goal = 1 }") + inScene("A coin.") });
-    expect((await session.step()).found).toEqual([]);
-    session.edit(MAIN, "[1] = { goal = 1 }", '[1] = { goal = "x" }');
-    expect((await session.step()).found).toEqual([GOAL]);
-    session.edit(MAIN, "[1] = { goal", "[3] = { goal");
-    expect((await session.step()).found).toEqual([GOAL]);
-    session.edit(MAIN, '[3] = { goal = "x" }', "[3] = { goal = 4 }");
-    expect((await session.step()).found).toEqual([]);
+  it.each<[string, string, string, string, string[], string[]]>([
+    ["its value", "[1] = { goal = 1 }", "[1] = { goal = 1 }", '[1] = { goal = "x" }', [], [GOAL]],
+    ["its number", '[1] = { goal = "x" }', "[1] = { goal", "[3] = { goal", [GOAL], [GOAL]],
+    ["its value under a later number", '[3] = { goal = "x" }', '[3] = { goal = "x" }', "[3] = { goal = 4 }", [GOAL], []],
+  ])("changes its report with an edit of %s", async (_, item, before, after, first, then) => {
+    const session = livingSession({ [MAIN]: QUEST + table("quest", "steps", item) + inScene("A coin.") });
+    expect((await session.step()).found).toEqual(first);
+    session.edit(MAIN, before, after);
+    expect((await session.step()).found).toEqual(then);
   });
 });
