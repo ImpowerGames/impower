@@ -168,17 +168,19 @@ async function open<T>(source: string, play: boolean, run: (page: Page) => Promi
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const asked: string[] = [];
   try {
-    await context.route(/^https?:/, (route) => void asked.push(route.request().url()));
+    await context.route(/^https?:/, (route) => {
+      asked.push(route.request().url());
+      return route.abort();
+    });
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "pictureProbe" in window);
     await call(page, "boot", source, css, play);
-    const result = await run(page);
-    expect(asked, "addresses the page asked the network for").toEqual([]);
-    return result;
+    return await run(page);
   } finally {
     await context.close();
+    expect(asked, "addresses the page asked the network for").toEqual([]);
   }
 }
 
