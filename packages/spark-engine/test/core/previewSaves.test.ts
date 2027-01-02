@@ -194,6 +194,30 @@ describe("saves made while playing", () => {
     expect(next.map((save) => save.scene)).toEqual(["start"]);
   });
 
+  it("writes none for stepping back into an earlier scene, and a new one when the run enters the next scene again", async () => {
+    const { program, compiler } = compileSrc(
+      ["scene start", "  Opening.", "  -> hall", "end", "", "scene hall", "  The hall.", "  The stairs.", "end"].join("\n"),
+    );
+    const saves: GameSave[] = [];
+    const game = playFromLine(program, compiler, 2, (save) => saves.push(save));
+    advanceTo(game, "The stairs.");
+    expect(saves.map((save) => save.scene)).toEqual(["start", "hall"]);
+
+    await game.rollBack("beat");
+    await game.rollBack("beat");
+    expect(shownText(game)).toContain("Opening.");
+    expect(game.saveHere().scene).toBe("start");
+    await game.rollForward("beat");
+    expect(shownText(game)).toContain("The hall.");
+    expect(game.saveHere().scene).toBe("hall");
+    await game.rollBack("beat");
+    expect(saves).toHaveLength(2);
+
+    game.continue();
+    expect(shownText(game)).toContain("The hall.");
+    expect(saves.map((save) => save.scene)).toEqual(["start", "hall", "hall"]);
+  });
+
   it("names the scene's parameters in a Last run save loaded into its starting values", () => {
     const { program, compiler } = compileSrc(example.join("\n"));
     const saves: GameSave[] = [];

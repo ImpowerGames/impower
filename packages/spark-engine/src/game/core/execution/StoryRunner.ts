@@ -346,6 +346,11 @@ export class StoryRunner {
     this._executedSince = [];
   }
 
+  restoreExecuted(runtime: RuntimeState): void {
+    this._runtimeState = runtime;
+    this._executingAddress = null;
+  }
+
   standOnLastExecuted(): ScriptLocation | null {
     this._executingLocation =
       this.lastExecutedScriptLocation() ?? this._executingLocation;

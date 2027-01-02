@@ -394,6 +394,8 @@ const rollHost = (
       internals.dropCoordinator();
     },
     standOnRestored: () => {
+      parts.scenes.observe(parts.runner.lastExecutedAddress());
+      parts.saves.noteSceneEntry(null);
       const location = parts.runner.standOnLastExecuted();
       return location ? parts.view.documentLocation(location) : null;
     },
@@ -456,9 +458,7 @@ const saveHost = (
     get runtimeState() {
       return parts.runner.runtimeState;
     },
-    set runtimeState(runtime) {
-      parts.runner.runtimeState = runtime;
-    },
+    restoreExecuted: (runtime) => parts.runner.restoreExecuted(runtime),
     modules: () => internals.modules(),
     lastExecutedAddress: () => parts.runner.lastExecutedAddress(),
     lastExecutedLocation: () => parts.runner.lastExecutedDocumentLocation(),
