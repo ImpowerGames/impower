@@ -698,6 +698,22 @@ describe("a line with only directives that turns a page with `#swap=wait` (#5206
     expect(line.layouts).toEqual(["menu", "settings", "phone"]);
     expect(line.page.line).toBe("Words.");
   });
+
+  test("directives that close what the turn's line opened do not wait for the files of the next line once the turn has been sent", async () => {
+    const lines = [`${TURN} [[open phone]]`, "[[close phone using fade over 1s]]", "[[show backdrop dusk]] Words."];
+    const line = await LinePage.open(lines.join("\n"), { ...WAITS, holdAssets: true });
+    await line.click();
+    await line.page.run(200);
+    expect(line.page.h.heldAssetLoadCount()).toBeGreaterThan(0);
+    expect(line.page.h.game.module.ui.passing).toBe(false);
+    expect(timed(line)).toHaveLength(2);
+    expect(line.page.moving("fadeout")).toHaveLength(2);
+    expect(line.sent("Words.")).toBe(false);
+    line.page.h.releaseAssets();
+    await line.page.run(3000);
+    expect(line.layouts).toEqual(["menu", "settings"]);
+    expect(line.page.line).toBe("Words.");
+  });
 });
 
 describe("the files of the next line (#5177)", () => {

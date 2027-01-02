@@ -173,13 +173,13 @@ export class PassingLines {
   }
 
   sendLine(params: BatchElementsParams, beat: BeatWait | undefined, asks: boolean): void {
-    const earlierWait = this._port.groupsWait([...(this._passing?.beats ?? []).map(({ number }) => number), params.beat]);
-    if (earlierWait || (this._passing && (startsLate(params) || liftsMade(this._passing.params, params)))) {
+    const earlierWait = () => this._port.groupsWait([...(this._passing?.beats ?? []).map(({ number }) => number), params.beat]);
+    if (earlierWait() || (this._passing && (startsLate(params) || liftsMade(this._passing.params, params)))) {
       this.release(params.time);
     }
     const before = this._passing;
     const beats = [...(before?.beats ?? []), ...(beat ? [beat] : [])];
-    if (beat?.passes && !asks && !earlierWait && this.passes(params, beat)) {
+    if (beat?.passes && !asks && !earlierWait() && this.passes(params, beat)) {
       this._passedInStep += 1;
       this._passing = { params: before ? this.join(before, params, beats) : params, beats, claimed: false, waits: false };
       this._wentAlone = false;
