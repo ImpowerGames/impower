@@ -21,6 +21,8 @@ interface Shape {
   rule: CanvasFillRule;
 }
 
+type Appearance = "hidden" | { look: Look; shown: boolean; alpha: number; moved: Affine[] };
+
 type ViewBox = [number, number, number, number];
 
 const INITIAL: Look = { fill: "#000", "fill-opacity": "1", "fill-rule": "nonzero", visibility: "visible" };
@@ -74,28 +76,30 @@ function propertiesOf(element: Element): Map<string, string> | undefined {
   return properties;
 }
 
-function readShapes(element: Element, inherited: Look, outer: Affine[], box: ViewBox, shapes: Shape[]): boolean {
+function readAppearance(element: Element, inherited: Look): Appearance | undefined {
   const properties = propertiesOf(element);
-  if (!properties) return false;
-  const look = { ...inherited };
-  for (const name of LOOKS) {
+  if (!properties) return undefined;
+  const take = (name: string) => {
     const value = properties.get(name);
-    if (value !== undefined) look[name] = value;
     properties.delete(name);
-  }
-  const display = (properties.get("display") ?? "inline").toLowerCase();
-  const opacity = properties.get("opacity");
-  const transform = properties.get("transform");
-  const stroke = properties.get("stroke");
-  for (const read of ["display", "opacity", "transform", "stroke"]) properties.delete(read);
-  if (display === "none") return element.tagName !== "svg";
+    return value;
+  };
+  const look = { ...inherited };
+  for (const name of LOOKS) look[name] = take(name) ?? look[name];
+  const display = (take("display") ?? "inline").toLowerCase();
+  const opacity = take("opacity");
+  const transform = take("transform");
+  const stroke = take("stroke") ?? "none";
+  if (display === "none") return element.tagName === "svg" ? undefined : "hidden";
   const shown = SHOWN.get(look.visibility.toLowerCase());
   const own = parseTransform(transform);
   const alpha = opacity === undefined ? 1 : readAlpha(opacity);
-  if (display !== "inline" || shown === undefined || properties.size > 0 || (stroke !== undefined && stroke !== "none") || !own || alpha === undefined) return false;
-  const matrices = transform ? [...outer, own] : outer;
-  if (element.tagName === "svg" && matrices.length > 0) return false;
-  if (element.tagName !== "path") return alpha === 1 && readChildren(element, look, matrices, box, shapes);
+  if (display !== "inline" || stroke !== "none" || properties.size > 0) return undefined;
+  if (shown === undefined || !own || alpha === undefined) return undefined;
+  return { look, shown, alpha, moved: transform ? [own] : [] };
+}
+
+function readPath(element: Element, { look, shown, alpha }: Exclude<Appearance, "hidden">, matrices: Affine[], shapes: Shape[]): boolean {
   const d = element.attributes["d"] ?? "";
   if (d.includes("&") || element.children.some((child) => isElement(child) && !UNPAINTED.has(child.tagName))) return false;
   if (look.fill === "none" || !shown) return true;
@@ -104,6 +108,15 @@ function readShapes(element: Element, inherited: Look, outer: Affine[], box: Vie
   if (filled === undefined || readColor(look.fill)?.kind !== "color" || (rule !== "nonzero" && rule !== "evenodd")) return false;
   shapes.push({ d, matrices, color: look.fill, alpha: alpha * filled, rule });
   return true;
+}
+
+function readShapes(element: Element, inherited: Look, outer: Affine[], box: ViewBox, shapes: Shape[]): boolean {
+  const appearance = readAppearance(element, inherited);
+  if (appearance === undefined || appearance === "hidden") return appearance === "hidden";
+  const matrices = [...outer, ...appearance.moved];
+  if (element.tagName === "path") return readPath(element, appearance, matrices, shapes);
+  if (element.tagName === "svg" && matrices.length > 0) return false;
+  return appearance.alpha === 1 && readChildren(element, appearance.look, matrices, box, shapes);
 }
 
 function readChildren(element: Element, look: Look, matrices: Affine[], box: ViewBox, shapes: Shape[]): boolean {

@@ -70,7 +70,7 @@ interface ShownRaster {
   stretched?: boolean;
 }
 
-interface ReslicedPiece extends Omit<ShownRaster, "sliceKey"> {
+export interface ReslicedPiece extends Omit<ShownRaster, "sliceKey"> {
   srcGeometry?: SliceSourceGeometry;
   bitmap: PictureBitmap;
   want: RasterWant;
