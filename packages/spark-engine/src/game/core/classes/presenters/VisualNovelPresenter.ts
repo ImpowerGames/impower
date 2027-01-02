@@ -130,7 +130,7 @@ export class VisualNovelPresenter implements Presenter {
     }
     prepareBeatWrites(game.module.ui, writePlan);
     if (stage && !textOnly) {
-      clearStage(game, instructions, transientLayers);
+      clearStage(game, instructions, transientLayers, this._options);
     }
 
     game.module.ui.reveal();
