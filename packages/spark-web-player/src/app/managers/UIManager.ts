@@ -142,6 +142,7 @@ import { STAGE_STYLE, styleStaged, unstage } from "./stagedSpans";
 import { DrawAhead, type AheadDrawing } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
+import { kindsOf, showsStyledPictures, type StagedSlot, type StagedWrite, stageRun, writeOf } from "./RunPictures";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
@@ -213,7 +214,7 @@ interface HeldState {
 }
 
 interface PendingBatch {
-  params: BatchElementsParams;
+  params: Waiting;
   ops: IMessage[];
   plan: Map<IMessage, WriteDecision>;
   at: number;
@@ -518,11 +519,6 @@ interface StagedPicture {
   pictures?: LayeredPicture[];
 }
 
-interface StagedSlot {
-  property: "background_image" | "mask_image";
-  base: string;
-}
-
 interface PreparedSpan {
   span: HTMLElement;
   layer: MorphLayer;
@@ -531,6 +527,8 @@ interface PreparedSpan {
   property: string;
   base: string;
 }
+
+const startsAtOnce = ({ swap, passes }: BatchElementsParams): boolean => swap === true || passes === true;
 
 type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
 
@@ -790,7 +788,7 @@ export default class UIManager extends Manager {
       return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0}`;
     },
     kinds: (picture) =>
-      this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
+      kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
         .map(({ property }) => property)
         .join(","),
     mount: (picture) => this.mountAhead(picture),
@@ -1761,6 +1759,10 @@ export default class UIManager extends Manager {
           this.runDirect(next.direct);
           continue;
         }
+        if (next.passes && this._queue.awaitsRun(next)) {
+          this._waitingBatches.unshift(next);
+          break;
+        }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
           const parked = this._heldAt != null && !releases;
@@ -2517,9 +2519,10 @@ export default class UIManager extends Manager {
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       shiftBatch(params, ops, this.lag(now) - lag);
-      this.applyBatch(params, ops, plan, veil, force || params.swap === true, force);
+      this.applyBatch(params, ops, plan, veil, force || startsAtOnce(params), force);
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
+      this.discardPrepared(params.staged ?? []);
       if (force) {
         this._veil?.overdue();
       } else if (late.size > 0) {
@@ -2777,27 +2780,17 @@ export default class UIManager extends Manager {
     });
   }
 
-  protected kindsOf(slots: StagedSlot[][], prefix: string, fallback?: string): StagedSlot[] {
-    if (slots.length === 0 && fallback !== undefined) {
-      return [{ property: "background_image", base: `${prefix}:${fallback}:background_image:0` }];
-    }
-    const first = new Map<string, StagedSlot>();
-    for (const slot of slots.flat()) {
-      if (!first.has(slot.property)) {
-        first.set(slot.property, { property: slot.property, base: `${prefix}:${slot.base}` });
-      }
-    }
-    return [...first.values()];
-  }
-
   protected _prepared = new Map<WriteImageInstruction, PreparedSpan[]>();
 
   protected _adopted: MorphLayer[] = [];
 
-  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+  protected stagedFor(instruction: WriteImageInstruction): PreparedSpan[] {
     const stage = this._stage;
-    const staged = this._prepared.get(instruction)?.filter((entry) => entry.layer.active && !!stage && entry.span.parentElement === stage) ?? [];
-    return staged.find((entry) => entry.base.startsWith(`${id}:`))?.group;
+    return this._prepared.get(instruction)?.filter(({ layer, span }) => layer.active && !!stage && span.parentElement === stage) ?? [];
+  }
+
+  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+    return this.stagedFor(instruction).find((entry) => entry.base.startsWith(`${id}:`))?.group;
   }
 
   protected discardPrepared(instructions: readonly WriteImageInstruction[]): void {
@@ -2924,39 +2917,39 @@ export default class UIManager extends Manager {
     return reach;
   }
 
-  protected drawBatch(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
+  protected drawBatch(params: Waiting, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
     const stage = this.stageSlot();
     if (!this.morphs || !stage) {
       this.appendSettledPictures(params, ops, plan);
       return undefined;
     }
-    const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
-      WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
-    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
-    const all = [...ops, ...waiting];
+    const run = params.run ?? [];
+    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0 || run.some(showsStyledPictures);
+    const all = [...ops, ...waiting, ...run.flatMap((each) => [...each.messages, ...(each.waitsForPictures ?? [])])];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
-    const notes = new Set<string>();
+    const notes = params.notes ?? new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
-    const linePaints = this._paints.line(params.time != null && !params.settled && !this.passesUnseen());
-    const paintBitmaps = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">) =>
+    const linePaints = this._paints.line(!params.released && [params, ...run].some(({ time, settled }) => time != null && !settled) && !this.passesUnseen());
+    const paintBitmaps = ({ target, elements, instructions, travels }: StagedWrite) =>
       linePaints.write(
         instructions,
         () => page?.targets(target, elements) ?? [],
         (instruction) => this.pictureReach(target, instruction, instructions, page, all, elements, travels),
       );
-    const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">, waits = false) => {
+    const stagePrepared = ({ target, elements, instructions, travels }: StagedWrite, waits = false) => {
       paintBitmaps({ target, elements, instructions, travels });
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
-        const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
+        const staged = this.stagedFor(instruction);
+        const entries = staged.length > 0 ? staged : this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
         }
@@ -2994,9 +2987,8 @@ export default class UIManager extends Manager {
       stagePrepared(write.params);
     }
     const staged = new Set<string>();
-    const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
-      const { target, elements, instructions, travels } = write.params;
-      paintBitmaps(write.params);
+    const stageWaiting = ({ target, elements, instructions, travels }: StagedWrite, ahead = false) => {
+      paintBitmaps({ target, elements, instructions, travels });
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
@@ -3011,12 +3003,21 @@ export default class UIManager extends Manager {
             srcs.add(src);
           }
         }
-        const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later", target);
-        const entries = this.stageLayers(content, slots, reach, { notes, quiet: true });
+        const takes = !ahead && !!params.staged?.includes(instruction) && !prepared.includes(instruction);
+        const kept = ahead || takes ? this.stagedFor(instruction) : [];
+        const entries = kept.length > 0 ? kept : this.stageLayers(content, kindsOf(this.stagedSlots(target, elements, page), "later", target), reach, { notes, quiet: true });
+        if (ahead) {
+          this._prepared.set(instruction, entries);
+        } else if (takes) {
+          this._prepared.delete(instruction);
+        }
         linePaints.stage(entries);
         for (const { layer } of entries) {
           pictures.set(layer, picture);
           waits.add(layer);
+          if (ahead) {
+            later.add(layer);
+          }
         }
       }
     };
@@ -3024,7 +3025,7 @@ export default class UIManager extends Manager {
       page?.apply(op);
       const write = writeOf(op);
       if (write) {
-        stageWaiting(write);
+        stageWaiting(write.params);
       }
     }
     if (settled.length > 0) {
@@ -3033,9 +3034,20 @@ export default class UIManager extends Manager {
           ops.push(write);
           stagePrepared(write.params);
         } else {
-          stageWaiting(write);
+          stageWaiting(write.params);
         }
       }
+    }
+    const last = run.at(-1);
+    if (last) {
+      last.notes = notes;
+      last.staged = stageRun(run, {
+        page,
+        bends: this._styleBends,
+        settled: (each) => this.settledWritesFor(page, each),
+        stage: (write) => stagePrepared(write, true),
+        wait: (write) => stageWaiting(write, true),
+      });
     }
     const paints = linePaints.finish();
     const layers = [...pictures.keys(), ...this.stageRedraws()];
@@ -3237,7 +3249,7 @@ export default class UIManager extends Manager {
       return [];
     }
     const bitmaps = this._paints.bitmaps(picture.content, () => this.batchPage()?.targets(picture.target) ?? [], () => picture);
-    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
+    const slots = kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
     const staged = this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true });
     return [...staged.map(({ layer }) => layer), ...bitmaps, ...this._paints.canvases(staged)];
   }
@@ -3435,9 +3447,10 @@ export default class UIManager extends Manager {
       this._leaveCheck = undefined;
     }
     shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
-    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true, force);
+    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || startsAtOnce(pending.params), force);
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
+    this.discardPrepared(pending.params.staged ?? []);
     if (pending.late) {
       this._veil?.late(pending.late);
     }
@@ -3465,15 +3478,16 @@ export default class UIManager extends Manager {
   }
 
   protected waitToCommit(
-    params: BatchElementsParams,
+    params: Waiting,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     now: number,
   ): number {
-    if (params.time == null) {
+    const time = params.time ?? params.run?.at(-1)?.time;
+    if (time == null) {
       return 0;
     }
-    const shown = this.getDisplayTime(params.time);
+    const shown = this.getDisplayTime(time);
     const painted = this.documentNow();
     const missed = this._heldAt != null ? 0 : this.preciseNow(painted) - painted;
     if (!Number.isFinite(now) || shown == null || this.passesUnseen() || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {

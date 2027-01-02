@@ -12,6 +12,7 @@ export interface BatchElementsParams {
   sweep?: boolean;
   swap?: boolean;
   settled?: boolean;
+  passes?: boolean;
   after?: string[];
   waitsForSwap?: boolean;
   waitsForPictures?: IMessage[];
