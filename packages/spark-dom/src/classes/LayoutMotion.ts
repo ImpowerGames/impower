@@ -670,6 +670,7 @@ export default class LayoutMotion {
 
   play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutStart>): boolean {
     if (!boxes) {
+      this.rest();
       return false;
     }
     const targets = this.targetsOf(boxes);
@@ -773,6 +774,7 @@ export default class LayoutMotion {
     }
     if (started.length === 0) {
       this.release();
+      this.rest();
       return false;
     }
     for (const [el, { to, timing }] of targets) {
@@ -851,7 +853,7 @@ export default class LayoutMotion {
     this.rest();
   }
 
-  protected rest(): void {
+  rest(): void {
     if (this._moved && this._motions.size === 0) {
       this._moved = false;
       this._rested?.();

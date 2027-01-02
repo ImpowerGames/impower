@@ -92,4 +92,18 @@ describe("in Chromium, a bottom-stacking thread whose entries shrink to make roo
       await page.context().close();
     }
   }, 120_000);
+
+  test("stays where a reader scrolls to while the entries move", async () => {
+    const page = await browser.open(thread("30px", MOVES));
+    try {
+      await call(page, "follow", "message 9");
+      const { moved, read, rest } = await call<{ moved: boolean; read: ScrollSample; rest: ScrollSample }>(page, "readWhileMoving", "message 10", 20);
+      expect(moved).toBe(true);
+      expect(read.top).toBe(20);
+      expect(rest.height - rest.client).toBeGreaterThan(40);
+      expect(rest.top).toBe(20);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
 });

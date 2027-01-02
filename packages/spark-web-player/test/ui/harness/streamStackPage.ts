@@ -632,24 +632,41 @@ async function ride(text: string, held = false) {
   return samples;
 }
 
-async function skip(text: string) {
+const pressPage = () => coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+
+const layoutMoving = () =>
+  entriesOf().flatMap((el) => el.getAnimations().filter(isLayoutMotion)).some((animation) => animation.playState === "running");
+
+async function pressUntilMoving(text: string) {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     await tick(20);
   }
   await finish();
-  const press = () => coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
-  const moving = () => entriesOf().flatMap((el) => el.getAnimations().filter(isLayoutMotion)).some((animation) => animation.playState === "running");
-  press();
-  for (let i = 0; i < 500 && !(moving() && shown() === text); i += 1) {
+  pressPage();
+  for (let i = 0; i < 500 && !(layoutMoving() && shown() === text); i += 1) {
     await tick(20);
   }
-  const moved = moving();
-  press();
+  return layoutMoving();
+}
+
+async function skip(text: string) {
+  const moved = await pressUntilMoving(text);
+  pressPage();
   let ticks = 0;
-  for (; ticks < 500 && moving(); ticks += 1) {
+  for (; ticks < 500 && layoutMoving(); ticks += 1) {
     await tick(0);
   }
   return { moved, ticks, rest: await still() };
+}
+
+async function readWhileMoving(text: string, top: number) {
+  await pressUntilMoving(text);
+  const reached = await read(top);
+  const moved = layoutMoving();
+  for (let i = 0; i < 500 && layoutMoving(); i += 1) {
+    await tick(20);
+  }
+  return { moved, read: reached, rest: await still() };
 }
 
 const OFFSET_GETTERS = ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"];
@@ -864,6 +881,7 @@ function originHeld(selector: string) {
   follow,
   ride,
   skip,
+  readWhileMoving,
   hiddenMove,
   evaluate,
   until,
