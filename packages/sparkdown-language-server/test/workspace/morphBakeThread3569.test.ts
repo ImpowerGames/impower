@@ -1,5 +1,7 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
+import { report } from "@impower/sparkdown/src/compiler/diagnostics";
+import bakeDiagnostics from "@impower/sparkdown/src/morph/bake.diagnostics";
 import { channelRefs } from "@impower/sparkdown/src/morph/channel";
 import { afterEach, describe, expect, it, vi } from "vitest";
 const hashed = vi.hoisted(() => ({ texts: [] as string[] }));
@@ -217,7 +219,7 @@ describe("the language server's bake batch leaves the editing thread free (I-356
     compiled(workspace, compileProgram(MAIN, `${BLINK}\n[[bunny]]\n`, [bunny]));
     await settle();
     expect(workers[0]!.cancelled()).toEqual([1]);
-    await workers[0]!.answer(1, [{ code: "resource-missing", severity: "warning", message: "gone", morphs: ["blink"], uri: RABBIT }]);
+    await workers[0]!.answer(1, [{ report: report(bakeDiagnostics["pairing-count"], { label: "lip", drawings_fewer: 2, drawings_more: 3 }), morphs: ["blink"], uri: RABBIT }]);
     expect(workspace.morphDiagnostics.has(before.morphs.variants.rabbit[0].key)).toBe(false);
     expect(published(RABBIT).flat()).toEqual([]);
     expect(workers[0]!.received.filter(({ type }) => type === "bake").at(-1).input.uri).toBe(BUNNY);

@@ -85,6 +85,7 @@ const createGame = (previewing?: boolean) => {
     line: () => {},
     noteImageRecordsBeforeWrite: () => {},
     takeImageRecordsBeforeWrite: () => undefined,
+    noteSearchedConditions: () => undefined,
     afterCompose: (work: () => void) => work(),
     getTransientTargets: () => {
       uiWrites.push("getTransientTargets");

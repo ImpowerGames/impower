@@ -143,7 +143,9 @@ The other files in these folders are parts of one collaborator:
 | `packages/spark-engine/src/game/core/route/RouteHeadway.ts` | `RoutePlanner` | Owns `_exploring`, `_count`: the route steps a replay passed and the progress of searches and look-aheads, by which the page tells work that ends by itself from a loop that never does. |
 | `packages/spark-engine/src/game/core/route/routeCheckpointMark.ts` | `RoutePlanner` | Describes what the planner keeps with a checkpoint, and groups a route's errors by checkpoint. |
 | `packages/spark-engine/src/game/core/route/planGameRoute.ts` | `RoutePlanner` | Runs the search with the game's budget. |
-| `packages/spark-engine/src/game/core/route/keptRoute.ts` | `RoutePlanner` | Compares a new route with the one whose checkpoints were kept. |
+| `packages/spark-engine/src/game/core/classes/KeptCheckpoints.ts` | `CheckpointStore` | Owns `_runs`, `_keptOnly`: the checkpoints of the routes the preview left, the route used last first. Each run holds its checkpoints from the start and shares those it has in common with the live run and with the other runs. At most `KEPT_LIMIT` checkpoints that are not live are kept over all runs, and at most `KEPT_ROUTE_LIMIT` runs; past either, the run used longest ago gives way. `CheckpointStore.bytes` counts the live run alone. |
+| `packages/spark-engine/src/game/core/route/keptRoute.ts` | `RoutePlanner` | Finds the kept run a new route follows furthest. |
+| `packages/spark-engine/src/game/core/route/leavingRoute.ts` | `RoutePlanner` | Describes the route the preview leaves to the store: what each checkpoint needs to come back, and which kept runs hold all of it or are held by it. |
 | `packages/spark-engine/src/game/core/route/routeResumePoints.ts` | `RoutePlanner` | Finds the checkpoint a search or a replay can start from after an edit. |
 | `packages/spark-engine/src/game/core/route/routeEnding.ts` | `RoutePlanner` | Reads the ending ahead of a target that shows no beat. |
 | `packages/spark-engine/src/game/core/route/routeSearchFailure.ts` | `RoutePlanner` | Says why a search found no route. |

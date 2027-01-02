@@ -1,4 +1,4 @@
-import type { PlainText, Reported, Worded } from "../compiler/types/diagnosticTypes";
+import type { Reported } from "../compiler/types/diagnosticTypes";
 
 export type AttributeSelection = Record<string, string>;
 
@@ -10,7 +10,10 @@ export interface AttributePlace {
   group?: string;
 }
 
-export type AttributeDiagnostic = AttributePlace & { artworkReport?: Reported } & Worded<{ code: string; message: PlainText; severity: "warning" }>;
+export interface AttributeDiagnostic extends AttributePlace {
+  report: Reported;
+  artworkReport?: Reported;
+}
 
 export interface LayerCondition {
   group: string;

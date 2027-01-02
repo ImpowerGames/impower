@@ -497,11 +497,14 @@ describe("a drawn portrait's shadows keep its resting outline while a morph play
     expect(t.events.indexOf("outline 160x120")).toBeLessThan(t.events.indexOf("applied"));
     expect(t.outlinePaints()[0]!.draws).toEqual(["/src/base.png @160x120", "/src/closed.png @160x120"]);
     expect(t.masks()).toEqual(Array(SHADOWS).fill('none, url("blob:outline-1")'));
+    t.h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
+    const before = t.paints.length;
     t.playback.speak("nova", [[0, 2]]);
     for (let i = 0; i < 10; i++) {
       t.playback.advance(0.05);
       await flushMicrotasks(2);
     }
+    expect(t.paints.length).toBeGreaterThan(before);
     expect(t.outlines).toHaveLength(1);
     expect(t.masks()).toEqual(Array(SHADOWS).fill('none, url("blob:outline-1")'));
   });
@@ -524,6 +527,7 @@ describe("a drawn portrait's shadows keep its resting outline while a morph play
     expect(rest).toHaveLength(2);
     expect(rest[0]).toMatch(/^raster \/src\/base\.svg /);
     expect(rest[1]).toMatch(/^\/src\/closed\.png /);
+    t.h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
     const before = t.paints.length;
     t.playback.speak("nova", [[0, 2]]);
     for (let i = 0; i < 10; i++) {
