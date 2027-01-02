@@ -29,6 +29,8 @@ export interface ConnectionConfig {
 
 export type SendMessage = (message: Message, transfer?: ArrayBuffer[]) => void;
 
+export type Together = (work: () => void) => void;
+
 export class Connection {
   protected _send?: (message: Message, transfer?: ArrayBuffer[]) => void;
 
@@ -65,6 +67,8 @@ export class Connection {
     this._receive = config.onReceive;
   }
 
+  protected _together?: Together;
+
   protected _page = 0;
   get page() {
     return this._page;
@@ -75,8 +79,9 @@ export class Connection {
     return this._epoch;
   }
 
-  connectOutput(onSend: SendMessage) {
+  connectOutput(onSend: SendMessage, together?: Together) {
     this._send = onSend;
+    this._together = together;
     this._page += 1;
   }
 
@@ -91,6 +96,14 @@ export class Connection {
     >,
   ) {
     this._receive = onReceive;
+  }
+
+  together(work: () => void): void {
+    if (this._together) {
+      this._together(work);
+    } else {
+      work();
+    }
   }
 
   protected send(message: Message, transfer?: ArrayBuffer[]): void {

@@ -47,6 +47,8 @@ import {
   isInlineGluedAlternator,
   lowerInlineGluedAlternator,
 } from "../display/displaySegments";
+import { interpolationsIn } from "../display/alternators";
+import { refusesGluedOptionDivert, refusingShownTargets } from "../display/choiceTargets";
 import { readCueNode } from "../display/cueSource";
 import type { StoryCue } from "../../../display/storyParts";
 import { lowerTagContent } from "../display/tagContent";
@@ -203,7 +205,11 @@ export function lowerChoice(
   const { startContent, choiceOnlyContent, carry } = populated;
   let { innerContent } = populated;
 
-  const divertNode = getDescendent("Divert", nodeRef.node);
+  const divertAfterText = getDescendent("Divert", nodeRef.node);
+  const divertNode =
+    divertAfterText && !refusesGluedOptionDivert(nodeRef.node, divertAfterText, ctx)
+      ? divertAfterText
+      : undefined;
   const endsFlow = !divertNode && nextSignificantSiblingIsTerminator(nodeRef.node);
   recordEndsFlow(ctx, endsFlow);
   const hasVisibleText =
@@ -441,12 +447,13 @@ function appendNodeContent(
     flushText(m.from);
     flushBuffer();
     if (m.kind === "alt") {
-      for (const obj of lowerInlineGluedAlternator(m.node, ctx)) {
+      const interpolations = interpolationsIn(m.node);
+      for (const obj of refusingShownTargets(interpolations, ctx, () => lowerInlineGluedAlternator(m.node, ctx))) {
         list.AddContent(obj);
         appended = true;
       }
     } else if (m.kind === "expr") {
-      const expr = lowerExpressionFromContainer(m.node, ctx, "expression");
+      const expr = refusingShownTargets([m.node], ctx, () => lowerExpressionFromContainer(m.node, ctx, "expression"));
       if (expr) {
         expr.outputWhenComplete = true;
         list.AddContent(expr);
