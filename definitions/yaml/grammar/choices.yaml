@@ -585,6 +585,31 @@ variants:
       # only-text.
       ChoiceStartText:
         begin: \G{{$original}}
+        patterns: [
+          SuppressionStartChoiceOnlyTextContent, ChoiceStartTextContent, ChoiceTextUnit, ChoiceTextDots,
+          ChoiceStartSpans, ChoiceSpanMarkText
+        ]
+
+  # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+  SuppressionStart:
+    node: $original
+    of: [
+      ChoiceOnlyTextContent, NonDirectiveDisplayText, InlineTextAndLogic, InlineLogic,
+      LuauSparkdownInlineGluedSequentialAlternatorBlock, LuauSparkdownInlineGluedConditionalAlternatorBlock,
+      AlternatorGlue
+    ]
+    with:
+      ALTERNATOR_GLUE_PART:
+        - '{{ALTERNATOR_GLUE_PART}}'
+        - \[
+    replace:
+      # lookaround: the rival is the set ChoiceOnly's copy of
+      # ChoiceStartTextContent, which reads the same segment and to which a `..`
+      # that touches a bracket is text. The anchor tells the suppression's own
+      # `[` from one in its text, and the alternator's start tells a segment that
+      # opens on an alternator from one left to that rule.
+      ChoiceOnlyTextContent:
+        match: \G(?={{INLINE_GLUED_ALTERNATOR_START}}){{$original}}
 
   ChoiceInner:
     from: ChoiceStart

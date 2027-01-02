@@ -1,0 +1,704 @@
+sparkdown [0..321]
+ ├─ LuauSparkdownVariableDefinition [0..11]
+ │   ├─ LuauSparkdownVariableDefinition_begin [0..6]
+ │   │   ├─ LuauSparkdownVariableDefinition_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauSparkdownVariableDefinition_begin_c2 [0..5]
+ │   │   │   └─ LuauScopeModifier [0..5]: "store"
+ │   │   └─ LuauSparkdownVariableDefinition_begin_c3 [5..6]
+ │   │       └─ OptionalWhitespace [5..6]: " "
+ │   ├─ LuauSparkdownVariableDefinition_content [6..11]
+ │   │   └─ LuauSparkdownVariableAssignment [6..11]
+ │   │       ├─ LuauSparkdownVariableAssignment_begin [6..8]
+ │   │       │   ├─ LuauSparkdownVariableAssignment_begin_c1 [6..7]
+ │   │       │   │   └─ LuauVariableName [6..7]: "n"
+ │   │       │   └─ LuauSparkdownVariableAssignment_begin_c2 [7..8]
+ │   │       │       └─ OptionalWhitespace [7..8]: " "
+ │   │       ├─ LuauSparkdownVariableAssignment_content [8..11]
+ │   │       │   └─ LuauSparkdownAssignmentOperation [8..11]
+ │   │       │       ├─ LuauSparkdownAssignmentOperation_begin 8
+ │   │       │       │   └─ LuauSparkdownAssignmentOperation_begin_c1 8
+ │   │       │       │       └─ OptionalWhitespace 8
+ │   │       │       ├─ LuauSparkdownAssignmentOperation_content [8..11]
+ │   │       │       │   ├─ LuauAssignmentOperator [8..10]
+ │   │       │       │   │   ├─ LuauAssignmentOperator_begin [8..10]
+ │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [8..9]: "="
+ │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [9..10]
+ │   │       │       │   │   │       └─ OptionalWhitespace [9..10]: " "
+ │   │       │       │   │   └─ LuauAssignmentOperator_end 10
+ │   │       │       │   └─ LuauNumericDecimal [10..11]
+ │   │       │       │       ├─ LuauNumericDecimal_c1 [10..11]: "2"
+ │   │       │       │       └─ LuauNumericDecimal_c2 11
+ │   │       │       └─ LuauSparkdownAssignmentOperation_end 11
+ │   │       └─ LuauSparkdownVariableAssignment_end 11
+ │   └─ LuauSparkdownVariableDefinition_end 11
+ │       └─ LuauSparkdownVariableDefinition_end_c1 11
+ ├─ Newline [11..12]: "\n"
+ ├─ SceneBlock [12..320]
+ │   ├─ SceneBlock_begin 12
+ │   ├─ SceneBlock_content [12..317]
+ │   │   ├─ Scene [12..23]
+ │   │   │   ├─ Scene_begin [12..18]
+ │   │   │   │   ├─ Scene_begin_c1 12
+ │   │   │   │   │   └─ OptionalWhitespace 12
+ │   │   │   │   ├─ Scene_begin_c2 [12..17]
+ │   │   │   │   │   └─ SceneKeyword [12..17]: "scene"
+ │   │   │   │   └─ Scene_begin_c3 [17..18]
+ │   │   │   │       └─ RequiredWhitespace [17..18]: " "
+ │   │   │   ├─ Scene_content [18..23]
+ │   │   │   │   └─ SceneWithoutParametersDeclaration [18..23]
+ │   │   │   │       ├─ SceneWithoutParametersDeclaration_c1 [18..23]
+ │   │   │   │       │   └─ SceneDeclarationName [18..23]: "start"
+ │   │   │   │       └─ SceneWithoutParametersDeclaration_c2 23
+ │   │   │   └─ Scene_end 23
+ │   │   ├─ Newline [23..24]: "\n"
+ │   │   ├─ LuauSparkdownChooseBlock [24..316]
+ │   │   │   ├─ LuauSparkdownChooseBlock_begin [24..32]
+ │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c1 [24..26]
+ │   │   │   │   │   └─ OptionalWhitespace [24..26]: "  "
+ │   │   │   │   ├─ LuauSparkdownChooseBlock_begin_c2 [26..32]
+ │   │   │   │   │   └─ LuauChooseKeyword [26..32]: "choose"
+ │   │   │   │   └─ LuauSparkdownChooseBlock_begin_c3 32
+ │   │   │   │       └─ OptionalWhitespace 32
+ │   │   │   ├─ LuauSparkdownChooseBlock_content [32..311]
+ │   │   │   │   ├─ Newline [32..33]: "\n"
+ │   │   │   │   ├─ Choice [33..64]
+ │   │   │   │   │   ├─ Choice_begin [33..39]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [33..37]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [33..37]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [37..39]
+ │   │   │   │   │   │   │   └─ ChoiceMark [37..39]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 39
+ │   │   │   │   │   │   └─ Choice_begin_c4 39
+ │   │   │   │   │   ├─ Choice_content [39..64]
+ │   │   │   │   │   │   ├─ ChoiceStartText [39..42]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 39
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [39..42]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [39..42]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [39..42]
+ │   │   │   │   │   │   │   │           ├─ Word [39..41]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [41..42]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 42
+ │   │   │   │   │   │   └─ ChoiceSuppression [42..64]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [42..43]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [42..43]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 43
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [43..64]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [43..63]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 43
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [43..63]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [43..63]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [43..63]
+ │   │   │   │   │   │       │   │   │           ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [43..59]
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [43..52]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 43
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [43..45]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ AlternatorGlue [43..45]: ".."
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [45..46]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ ExtraWhitespace [45..46]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 46
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 46
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [46..51]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauControlKeyword [46..51]: "cycle"
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 [51..52]
+ │   │   │   │   │   │       │   │   │           │   │       └─ OptionalWhitespace [51..52]: " "
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [52..56]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [52..53]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 52
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [52..53]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 53
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 53
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [53..54]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 53
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [53..54]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ Word [53..54]: "a"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 54
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [54..55]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 54
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [54..55]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 55
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 55
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedAlternatorArm [55..56]
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 55
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [55..56]
+ │   │   │   │   │   │       │   │   │           │   │       │   └─ Word [55..56]: "b"
+ │   │   │   │   │   │       │   │   │           │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 56
+ │   │   │   │   │   │       │   │   │           │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [56..59]
+ │   │   │   │   │   │       │   │   │           │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [56..57]
+ │   │   │   │   │   │       │   │   │           │       │   └─ ExtraWhitespace [56..57]: " "
+ │   │   │   │   │   │       │   │   │           │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [57..59]
+ │   │   │   │   │   │       │   │   │           │           └─ AlternatorGlue [57..59]: ".."
+ │   │   │   │   │   │       │   │   │           ├─ Space [59..60]: " "
+ │   │   │   │   │   │       │   │   │           └─ Word [60..63]: "now"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 63
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [63..64]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [63..64]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [63..64]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [63..64]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 64
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 64
+ │   │   │   │   │   └─ Choice_end 64
+ │   │   │   │   ├─ Newline [64..65]: "\n"
+ │   │   │   │   ├─ Choice [65..101]
+ │   │   │   │   │   ├─ Choice_begin [65..71]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [65..69]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [65..69]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [69..71]
+ │   │   │   │   │   │   │   └─ ChoiceMark [69..71]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 71
+ │   │   │   │   │   │   └─ Choice_begin_c4 71
+ │   │   │   │   │   ├─ Choice_content [71..101]
+ │   │   │   │   │   │   ├─ ChoiceStartText [71..74]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 71
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [71..74]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [71..74]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [71..74]
+ │   │   │   │   │   │   │   │           ├─ Word [71..73]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [73..74]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 74
+ │   │   │   │   │   │   └─ ChoiceSuppression [74..101]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [74..75]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [74..75]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 75
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [75..101]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [75..97]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 75
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [75..97]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [75..97]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [75..97]
+ │   │   │   │   │   │       │   │   │           └─ LuauSparkdownInlineGluedSequentialAlternatorBlock [75..97]
+ │   │   │   │   │   │       │   │   │               ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [75..84]
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 75
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [75..77]
+ │   │   │   │   │   │       │   │   │               │   │   └─ AlternatorGlue [75..77]: ".."
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [77..78]
+ │   │   │   │   │   │       │   │   │               │   │   └─ ExtraWhitespace [77..78]: " "
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 78
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 78
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [78..83]
+ │   │   │   │   │   │       │   │   │               │   │   └─ LuauControlKeyword [78..83]: "cycle"
+ │   │   │   │   │   │       │   │   │               │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 [83..84]
+ │   │   │   │   │   │       │   │   │               │       └─ OptionalWhitespace [83..84]: " "
+ │   │   │   │   │   │       │   │   │               ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [84..94]
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauAlternatorSeparator [84..85]
+ │   │   │   │   │   │       │   │   │               │   │   ├─ LuauAlternatorSeparator_c1 84
+ │   │   │   │   │   │       │   │   │               │   │   ├─ LuauAlternatorSeparator_c2 [84..85]: "|"
+ │   │   │   │   │   │       │   │   │               │   │   └─ LuauAlternatorSeparator_c3 85
+ │   │   │   │   │   │       │   │   │               │   │       └─ OptionalWhitespace 85
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauSparkdownInlineGluedAlternatorArm [85..92]
+ │   │   │   │   │   │       │   │   │               │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 85
+ │   │   │   │   │   │       │   │   │               │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [85..92]
+ │   │   │   │   │   │       │   │   │               │   │   │   ├─ GluedArmBold [85..88]
+ │   │   │   │   │   │       │   │   │               │   │   │   │   ├─ GluedArmBold_begin [85..86]
+ │   │   │   │   │   │       │   │   │               │   │   │   │   │   └─ GluedArmBold_begin_c1 [85..86]
+ │   │   │   │   │   │       │   │   │               │   │   │   │   │       └─ SpanOpenMark [85..86]
+ │   │   │   │   │   │       │   │   │               │   │   │   │   │           └─ SpanOpenMark_c1 [85..86]
+ │   │   │   │   │   │       │   │   │               │   │   │   │   │               └─ SpanMarkText [85..86]: "*"
+ │   │   │   │   │   │       │   │   │               │   │   │   │   ├─ GluedArmBold_content [86..87]
+ │   │   │   │   │   │       │   │   │               │   │   │   │   │   └─ Word [86..87]: "a"
+ │   │   │   │   │   │       │   │   │               │   │   │   │   └─ GluedArmBold_end [87..88]
+ │   │   │   │   │   │       │   │   │               │   │   │   │       └─ GluedArmBold_end_c1 [87..88]
+ │   │   │   │   │   │       │   │   │               │   │   │   │           └─ SpanCloseMark [87..88]
+ │   │   │   │   │   │       │   │   │               │   │   │   │               └─ SpanCloseMark_c1 [87..88]
+ │   │   │   │   │   │       │   │   │               │   │   │   │                   └─ SpanMarkText [87..88]: "*"
+ │   │   │   │   │   │       │   │   │               │   │   │   ├─ Space [88..89]: " "
+ │   │   │   │   │   │       │   │   │               │   │   │   └─ LuauInterpolatedStringExpression [89..92]
+ │   │   │   │   │   │       │   │   │               │   │   │       ├─ LuauInterpolatedStringExpression_begin [89..90]
+ │   │   │   │   │   │       │   │   │               │   │   │       │   └─ LuauInterpolatedStringExpression_begin_c1 [89..90]
+ │   │   │   │   │   │       │   │   │               │   │   │       │       └─ PunctuationBraceOpen [89..90]: "{"
+ │   │   │   │   │   │       │   │   │               │   │   │       ├─ LuauInterpolatedStringExpression_content [90..91]
+ │   │   │   │   │   │       │   │   │               │   │   │       │   └─ LuauAccessPath [90..91]
+ │   │   │   │   │   │       │   │   │               │   │   │       │       ├─ LuauAccessPath_begin 90
+ │   │   │   │   │   │       │   │   │               │   │   │       │       ├─ LuauAccessPath_content [90..91]
+ │   │   │   │   │   │       │   │   │               │   │   │       │       │   └─ LuauAccessPart [90..91]
+ │   │   │   │   │   │       │   │   │               │   │   │       │       │       └─ LuauVariable [90..91]
+ │   │   │   │   │   │       │   │   │               │   │   │       │       │           └─ LuauVariable_c1 [90..91]
+ │   │   │   │   │   │       │   │   │               │   │   │       │       │               └─ LuauVariableName [90..91]: "n"
+ │   │   │   │   │   │       │   │   │               │   │   │       │       └─ LuauAccessPath_end 91
+ │   │   │   │   │   │       │   │   │               │   │   │       │           └─ LuauAccessPath_end_c1 91
+ │   │   │   │   │   │       │   │   │               │   │   │       └─ LuauInterpolatedStringExpression_end [91..92]
+ │   │   │   │   │   │       │   │   │               │   │   │           └─ LuauInterpolatedStringExpression_end_c1 [91..92]
+ │   │   │   │   │   │       │   │   │               │   │   │               └─ PunctuationBraceClose [91..92]: "}"
+ │   │   │   │   │   │       │   │   │               │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 92
+ │   │   │   │   │   │       │   │   │               │   ├─ LuauAlternatorSeparator [92..93]
+ │   │   │   │   │   │       │   │   │               │   │   ├─ LuauAlternatorSeparator_c1 92
+ │   │   │   │   │   │       │   │   │               │   │   ├─ LuauAlternatorSeparator_c2 [92..93]: "|"
+ │   │   │   │   │   │       │   │   │               │   │   └─ LuauAlternatorSeparator_c3 93
+ │   │   │   │   │   │       │   │   │               │   │       └─ OptionalWhitespace 93
+ │   │   │   │   │   │       │   │   │               │   └─ LuauSparkdownInlineGluedAlternatorArm [93..94]
+ │   │   │   │   │   │       │   │   │               │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 93
+ │   │   │   │   │   │       │   │   │               │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [93..94]
+ │   │   │   │   │   │       │   │   │               │       │   └─ Word [93..94]: "b"
+ │   │   │   │   │   │       │   │   │               │       └─ LuauSparkdownInlineGluedAlternatorArm_end 94
+ │   │   │   │   │   │       │   │   │               └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [94..97]
+ │   │   │   │   │   │       │   │   │                   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [94..95]
+ │   │   │   │   │   │       │   │   │                   │   └─ ExtraWhitespace [94..95]: " "
+ │   │   │   │   │   │       │   │   │                   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [95..97]
+ │   │   │   │   │   │       │   │   │                       └─ AlternatorGlue [95..97]: ".."
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 97
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [97..101]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [97..98]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [97..98]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [97..98]: "]"
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [98..101]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [98..101]
+ │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [98..101]
+ │   │   │   │   │   │       │       │           ├─ Space [98..99]: " "
+ │   │   │   │   │   │       │       │           └─ Word [99..101]: "on"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 101
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 101
+ │   │   │   │   │   └─ Choice_end 101
+ │   │   │   │   ├─ Newline [101..102]: "\n"
+ │   │   │   │   ├─ Choice [102..139]
+ │   │   │   │   │   ├─ Choice_begin [102..108]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [102..106]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [102..106]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [106..108]
+ │   │   │   │   │   │   │   └─ ChoiceMark [106..108]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 108
+ │   │   │   │   │   │   └─ Choice_begin_c4 108
+ │   │   │   │   │   ├─ Choice_content [108..139]
+ │   │   │   │   │   │   └─ ChoiceSuppression [108..139]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [108..109]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [108..109]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 109
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [109..139]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [109..138]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 109
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [109..138]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [109..138]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [109..138]
+ │   │   │   │   │   │       │   │   │           ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock [109..134]
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin [109..118]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c1 109
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c2 [109..111]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ AlternatorGlue [109..111]: ".."
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c3 [111..112]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ ExtraWhitespace [111..112]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c4 [112..118]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauControlKeyword [112..118]: "plural"
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_begin_c5 118
+ │   │   │   │   │   │       │   │   │           │   │       └─ OptionalWhitespace 118
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_content [118..131]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauConditionalAlternatorCondition [118..121]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauConditionalAlternatorCondition_begin 118
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauConditionalAlternatorCondition_content [118..121]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ LuauParenthetical [118..121]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       ├─ LuauParenthetical_begin [118..119]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │   └─ LuauParenthetical_begin_c1 [118..119]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       └─ PunctuationParenOpen [118..119]: "("
+ │   │   │   │   │   │       │   │   │           │   │   │   │       ├─ LuauParenthetical_content [119..120]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │   └─ LuauAccessPath [119..120]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       ├─ LuauAccessPath_begin 119
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       ├─ LuauAccessPath_content [119..120]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       │   └─ LuauAccessPart [119..120]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       │       └─ LuauVariable [119..120]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       │           └─ LuauVariable_c1 [119..120]
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       │               └─ LuauVariableName [119..120]: "n"
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │       └─ LuauAccessPath_end 120
+ │   │   │   │   │   │       │   │   │           │   │   │   │       │           └─ LuauAccessPath_end_c1 120
+ │   │   │   │   │   │       │   │   │           │   │   │   │       └─ LuauParenthetical_end [120..121]
+ │   │   │   │   │   │       │   │   │           │   │   │   │           ├─ LuauParenthetical_end_c1 [120..121]
+ │   │   │   │   │   │       │   │   │           │   │   │   │           │   └─ PunctuationParenClose [120..121]: ")"
+ │   │   │   │   │   │       │   │   │           │   │   │   │           └─ LuauParenthetical_end_c2 121
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauConditionalAlternatorCondition_end 121
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [121..123]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 [121..122]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ ExtraWhitespace [121..122]: " "
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [122..123]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c3 123
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ OptionalWhitespace 123
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c4 123
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c5 123
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c6 123
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c7 123
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [123..126]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 123
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [123..126]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ Word [123..126]: "one"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 126
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [126..127]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 126
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [126..127]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c3 127
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ OptionalWhitespace 127
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c4 127
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c5 127
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c6 127
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c7 127
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedAlternatorArm [127..131]
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 127
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [127..131]
+ │   │   │   │   │   │       │   │   │           │   │       │   └─ Word [127..131]: "many"
+ │   │   │   │   │   │       │   │   │           │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 131
+ │   │   │   │   │   │       │   │   │           │   └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_end [131..134]
+ │   │   │   │   │   │       │   │   │           │       ├─ LuauSparkdownInlineGluedConditionalAlternatorBlock_end_c1 [131..132]
+ │   │   │   │   │   │       │   │   │           │       │   └─ ExtraWhitespace [131..132]: " "
+ │   │   │   │   │   │       │   │   │           │       └─ LuauSparkdownInlineGluedConditionalAlternatorBlock_end_c2 [132..134]
+ │   │   │   │   │   │       │   │   │           │           └─ AlternatorGlue [132..134]: ".."
+ │   │   │   │   │   │       │   │   │           ├─ Space [134..135]: " "
+ │   │   │   │   │   │       │   │   │           └─ Word [135..138]: "now"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 138
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [138..139]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [138..139]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [138..139]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [138..139]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 139
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 139
+ │   │   │   │   │   └─ Choice_end 139
+ │   │   │   │   ├─ Newline [139..140]: "\n"
+ │   │   │   │   ├─ Choice [140..191]
+ │   │   │   │   │   ├─ Choice_begin [140..146]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [140..144]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [140..144]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [144..146]
+ │   │   │   │   │   │   │   └─ ChoiceMark [144..146]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 146
+ │   │   │   │   │   │   └─ Choice_begin_c4 146
+ │   │   │   │   │   ├─ Choice_content [146..191]
+ │   │   │   │   │   │   ├─ ChoiceStartText [146..149]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 146
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [146..149]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [146..149]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [146..149]
+ │   │   │   │   │   │   │   │           ├─ Word [146..148]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [148..149]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 149
+ │   │   │   │   │   │   └─ ChoiceSuppression [149..191]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [149..150]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [149..150]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 150
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [150..191]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [150..190]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 150
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [150..190]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [150..190]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [150..190]
+ │   │   │   │   │   │       │   │   │           ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [150..166]
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [150..159]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 150
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [150..152]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ AlternatorGlue [150..152]: ".."
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [152..153]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ ExtraWhitespace [152..153]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 153
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 153
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [153..158]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauControlKeyword [153..158]: "cycle"
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 [158..159]
+ │   │   │   │   │   │       │   │   │           │   │       └─ OptionalWhitespace [158..159]: " "
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [159..163]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [159..160]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 159
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [159..160]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 160
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 160
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [160..161]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 160
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [160..161]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ Word [160..161]: "a"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 161
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [161..162]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 161
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [161..162]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 162
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 162
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedAlternatorArm [162..163]
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 162
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [162..163]
+ │   │   │   │   │   │       │   │   │           │   │       │   └─ Word [162..163]: "b"
+ │   │   │   │   │   │       │   │   │           │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 163
+ │   │   │   │   │   │       │   │   │           │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [163..166]
+ │   │   │   │   │   │       │   │   │           │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [163..164]
+ │   │   │   │   │   │       │   │   │           │       │   └─ ExtraWhitespace [163..164]: " "
+ │   │   │   │   │   │       │   │   │           │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [164..166]
+ │   │   │   │   │   │       │   │   │           │           └─ AlternatorGlue [164..166]: ".."
+ │   │   │   │   │   │       │   │   │           ├─ Space [166..167]: " "
+ │   │   │   │   │   │       │   │   │           ├─ Word [167..169]: "or"
+ │   │   │   │   │   │       │   │   │           ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [169..186]
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [169..179]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [169..170]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ Whitespace [169..170]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [170..172]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ AlternatorGlue [170..172]: ".."
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [172..173]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ ExtraWhitespace [172..173]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 173
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 173
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [173..178]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauControlKeyword [173..178]: "cycle"
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 [178..179]
+ │   │   │   │   │   │       │   │   │           │   │       └─ OptionalWhitespace [178..179]: " "
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [179..183]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [179..180]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 179
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [179..180]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 180
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 180
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [180..181]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 180
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [180..181]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ Word [180..181]: "c"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 181
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [181..182]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 181
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [181..182]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 182
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 182
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedAlternatorArm [182..183]
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 182
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [182..183]
+ │   │   │   │   │   │       │   │   │           │   │       │   └─ Word [182..183]: "d"
+ │   │   │   │   │   │       │   │   │           │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 183
+ │   │   │   │   │   │       │   │   │           │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [183..186]
+ │   │   │   │   │   │       │   │   │           │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [183..184]
+ │   │   │   │   │   │       │   │   │           │       │   └─ ExtraWhitespace [183..184]: " "
+ │   │   │   │   │   │       │   │   │           │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [184..186]
+ │   │   │   │   │   │       │   │   │           │           └─ AlternatorGlue [184..186]: ".."
+ │   │   │   │   │   │       │   │   │           ├─ Space [186..187]: " "
+ │   │   │   │   │   │       │   │   │           └─ Word [187..190]: "now"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 190
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [190..191]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [190..191]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [190..191]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [190..191]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 191
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 191
+ │   │   │   │   │   └─ Choice_end 191
+ │   │   │   │   ├─ Newline [191..192]: "\n"
+ │   │   │   │   ├─ Choice [192..224]
+ │   │   │   │   │   ├─ Choice_begin [192..198]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [192..196]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [192..196]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [196..198]
+ │   │   │   │   │   │   │   └─ ChoiceMark [196..198]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 198
+ │   │   │   │   │   │   └─ Choice_begin_c4 198
+ │   │   │   │   │   ├─ Choice_content [198..224]
+ │   │   │   │   │   │   ├─ ChoiceStartText [198..201]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 198
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [198..201]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [198..201]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [198..201]
+ │   │   │   │   │   │   │   │           ├─ Word [198..200]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [200..201]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 201
+ │   │   │   │   │   │   └─ ChoiceSuppression [201..224]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [201..202]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [201..202]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 202
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [202..224]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [202..223]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 202
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [202..223]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [202..223]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [202..223]
+ │   │   │   │   │   │       │   │   │           ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock [202..219]
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin [202..212]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c1 [202..203]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ Whitespace [202..203]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c2 [203..205]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ AlternatorGlue [203..205]: ".."
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c3 [205..206]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ ExtraWhitespace [205..206]: " "
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c4 206
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c5 206
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c6 [206..211]
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauControlKeyword [206..211]: "cycle"
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_begin_c7 [211..212]
+ │   │   │   │   │   │       │   │   │           │   │       └─ OptionalWhitespace [211..212]: " "
+ │   │   │   │   │   │       │   │   │           │   ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_content [212..216]
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [212..213]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 212
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [212..213]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 213
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 213
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauSparkdownInlineGluedAlternatorArm [213..214]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_begin 213
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauSparkdownInlineGluedAlternatorArm_content [213..214]
+ │   │   │   │   │   │       │   │   │           │   │   │   │   └─ Word [213..214]: "a"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 214
+ │   │   │   │   │   │       │   │   │           │   │   ├─ LuauAlternatorSeparator [214..215]
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c1 214
+ │   │   │   │   │   │       │   │   │           │   │   │   ├─ LuauAlternatorSeparator_c2 [214..215]: "|"
+ │   │   │   │   │   │       │   │   │           │   │   │   └─ LuauAlternatorSeparator_c3 215
+ │   │   │   │   │   │       │   │   │           │   │   │       └─ OptionalWhitespace 215
+ │   │   │   │   │   │       │   │   │           │   │   └─ LuauSparkdownInlineGluedAlternatorArm [215..216]
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_begin 215
+ │   │   │   │   │   │       │   │   │           │   │       ├─ LuauSparkdownInlineGluedAlternatorArm_content [215..216]
+ │   │   │   │   │   │       │   │   │           │   │       │   └─ Word [215..216]: "b"
+ │   │   │   │   │   │       │   │   │           │   │       └─ LuauSparkdownInlineGluedAlternatorArm_end 216
+ │   │   │   │   │   │       │   │   │           │   └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end [216..219]
+ │   │   │   │   │   │       │   │   │           │       ├─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c1 [216..217]
+ │   │   │   │   │   │       │   │   │           │       │   └─ ExtraWhitespace [216..217]: " "
+ │   │   │   │   │   │       │   │   │           │       └─ LuauSparkdownInlineGluedSequentialAlternatorBlock_end_c2 [217..219]
+ │   │   │   │   │   │       │   │   │           │           └─ AlternatorGlue [217..219]: ".."
+ │   │   │   │   │   │       │   │   │           ├─ Space [219..220]: " "
+ │   │   │   │   │   │       │   │   │           └─ Word [220..223]: "now"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 223
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [223..224]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [223..224]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [223..224]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [223..224]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 224
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 224
+ │   │   │   │   │   └─ Choice_end 224
+ │   │   │   │   ├─ Newline [224..225]: "\n"
+ │   │   │   │   ├─ Choice [225..251]
+ │   │   │   │   │   ├─ Choice_begin [225..231]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [225..229]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [225..229]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [229..231]
+ │   │   │   │   │   │   │   └─ ChoiceMark [229..231]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 231
+ │   │   │   │   │   │   └─ Choice_begin_c4 231
+ │   │   │   │   │   ├─ Choice_content [231..251]
+ │   │   │   │   │   │   ├─ ChoiceStartText [231..234]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 231
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [231..234]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [231..234]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [231..234]
+ │   │   │   │   │   │   │   │           ├─ Word [231..233]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [233..234]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 234
+ │   │   │   │   │   │   └─ ChoiceSuppression [234..251]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [234..235]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [234..235]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 235
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [235..251]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [235..241]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 235
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [235..241]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [235..241]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [235..241]
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [235..236]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [236..237]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Space [237..238]: " "
+ │   │   │   │   │   │       │   │   │           └─ Word [238..241]: "now"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 241
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [241..251]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [241..242]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [241..242]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [241..242]: "]"
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_content [242..251]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerTextContent [242..251]
+ │   │   │   │   │   │       │       │       └─ ChoiceInnerTextContent_c1 [242..251]
+ │   │   │   │   │   │       │       │           ├─ Space [242..243]: " "
+ │   │   │   │   │   │       │       │           ├─ Word [243..244]: "a"
+ │   │   │   │   │   │       │       │           ├─ Punctuation [244..245]: "."
+ │   │   │   │   │   │       │       │           ├─ Punctuation [245..246]: "."
+ │   │   │   │   │   │       │       │           ├─ Word [246..247]: "b"
+ │   │   │   │   │   │       │       │           ├─ Space [247..248]: " "
+ │   │   │   │   │   │       │       │           ├─ Punctuation [248..249]: "."
+ │   │   │   │   │   │       │       │           ├─ Punctuation [249..250]: "."
+ │   │   │   │   │   │       │       │           └─ Punctuation [250..251]: "."
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 251
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 251
+ │   │   │   │   │   └─ Choice_end 251
+ │   │   │   │   ├─ Newline [251..252]: "\n"
+ │   │   │   │   ├─ Choice [252..288]
+ │   │   │   │   │   ├─ Choice_begin [252..258]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [252..256]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [252..256]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [256..258]
+ │   │   │   │   │   │   │   └─ ChoiceMark [256..258]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 258
+ │   │   │   │   │   │   └─ Choice_begin_c4 258
+ │   │   │   │   │   ├─ Choice_content [258..288]
+ │   │   │   │   │   │   ├─ ChoiceStartText [258..261]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 258
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [258..261]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [258..261]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [258..261]
+ │   │   │   │   │   │   │   │           ├─ Word [258..260]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [260..261]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 261
+ │   │   │   │   │   │   └─ ChoiceSuppression [261..288]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [261..262]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [261..262]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 262
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [262..288]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [262..287]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 262
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [262..287]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [262..287]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [262..287]
+ │   │   │   │   │   │       │   │   │           ├─ Word [262..265]: "see"
+ │   │   │   │   │   │       │   │   │           ├─ Space [265..266]: " "
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [266..267]: "["
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [267..268]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [268..269]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Space [269..270]: " "
+ │   │   │   │   │   │       │   │   │           ├─ Word [270..275]: "cycle"
+ │   │   │   │   │   │       │   │   │           ├─ Space [275..276]: " "
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [276..277]: "|"
+ │   │   │   │   │   │       │   │   │           ├─ Word [277..278]: "a"
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [278..279]: "|"
+ │   │   │   │   │   │       │   │   │           ├─ Word [279..280]: "b"
+ │   │   │   │   │   │       │   │   │           ├─ Space [280..281]: " "
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [281..282]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [282..283]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Space [283..284]: " "
+ │   │   │   │   │   │       │   │   │           └─ Word [284..287]: "now"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 287
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [287..288]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [287..288]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [287..288]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [287..288]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 288
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 288
+ │   │   │   │   │   └─ Choice_end 288
+ │   │   │   │   ├─ Newline [288..289]: "\n"
+ │   │   │   │   ├─ Choice [289..310]
+ │   │   │   │   │   ├─ Choice_begin [289..295]
+ │   │   │   │   │   │   ├─ Choice_begin_c1 [289..293]
+ │   │   │   │   │   │   │   └─ OptionalWhitespace [289..293]: "    "
+ │   │   │   │   │   │   ├─ Choice_begin_c2 [293..295]
+ │   │   │   │   │   │   │   └─ ChoiceMark [293..295]: "+ "
+ │   │   │   │   │   │   ├─ Choice_begin_c3 295
+ │   │   │   │   │   │   └─ Choice_begin_c4 295
+ │   │   │   │   │   ├─ Choice_content [295..310]
+ │   │   │   │   │   │   ├─ ChoiceStartText [295..298]
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 295
+ │   │   │   │   │   │   │   ├─ ChoiceStartText_content [295..298]
+ │   │   │   │   │   │   │   │   └─ ChoiceStartTextContent [295..298]
+ │   │   │   │   │   │   │   │       └─ ChoiceStartTextContent_c1 [295..298]
+ │   │   │   │   │   │   │   │           ├─ Word [295..297]: "Go"
+ │   │   │   │   │   │   │   │           └─ Space [297..298]: " "
+ │   │   │   │   │   │   │   └─ ChoiceStartText_end 298
+ │   │   │   │   │   │   └─ ChoiceSuppression [298..310]
+ │   │   │   │   │   │       ├─ ChoiceSuppression_begin [298..299]
+ │   │   │   │   │   │       │   ├─ ChoiceSuppression_begin_c1 [298..299]: "["
+ │   │   │   │   │   │       │   └─ ChoiceSuppression_begin_c4 299
+ │   │   │   │   │   │       ├─ ChoiceSuppression_content [299..310]
+ │   │   │   │   │   │       │   ├─ ChoiceOnlyText [299..309]
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_begin 299
+ │   │   │   │   │   │       │   │   ├─ ChoiceOnlyText_content [299..309]
+ │   │   │   │   │   │       │   │   │   └─ ChoiceOnlyTextContent [299..309]
+ │   │   │   │   │   │       │   │   │       └─ ChoiceOnlyTextContent_c1 [299..309]
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [299..300]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [300..301]: "."
+ │   │   │   │   │   │       │   │   │           ├─ Space [301..302]: " "
+ │   │   │   │   │   │       │   │   │           ├─ Word [302..307]: "queue"
+ │   │   │   │   │   │       │   │   │           ├─ Punctuation [307..308]: "."
+ │   │   │   │   │   │       │   │   │           └─ Word [308..309]: "x"
+ │   │   │   │   │   │       │   │   └─ ChoiceOnlyText_end 309
+ │   │   │   │   │   │       │   └─ ChoiceInnerText [309..310]
+ │   │   │   │   │   │       │       ├─ ChoiceInnerText_begin [309..310]
+ │   │   │   │   │   │       │       │   └─ ChoiceInnerText_begin_c1 [309..310]
+ │   │   │   │   │   │       │       │       └─ ChoiceSuppressionClose [309..310]: "]"
+ │   │   │   │   │   │       │       └─ ChoiceInnerText_end 310
+ │   │   │   │   │   │       └─ ChoiceSuppression_end 310
+ │   │   │   │   │   └─ Choice_end 310
+ │   │   │   │   └─ Newline [310..311]: "\n"
+ │   │   │   └─ LuauSparkdownChooseBlock_end [311..316]
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [311..313]
+ │   │   │       │   └─ OptionalWhitespace [311..313]: "  "
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [313..316]
+ │   │   │       │   └─ LuauEndKeyword [313..316]: "end"
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c3 316
+ │   │   └─ Newline [316..317]: "\n"
+ │   └─ SceneBlock_end [317..320]
+ │       └─ SceneBlock_end_c1 [317..320]
+ │           └─ LuauEndKeyword [317..320]: "end"
+ └─ Newline [320..321]: "\n"

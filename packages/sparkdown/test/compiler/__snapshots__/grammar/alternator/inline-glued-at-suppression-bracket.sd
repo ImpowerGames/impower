@@ -1,0 +1,13 @@
+store n = 2
+scene start
+  choose
+    + Go [.. cycle |a|b .. now]
+    + Go [.. cycle |*a* {n}|b ..] on
+    + [.. plural(n) |one|many .. now]
+    + Go [.. cycle |a|b .. or .. cycle |c|d .. now]
+    + Go [ .. cycle |a|b .. now]
+    + Go [.. now] a..b ...
+    + Go [see [.. cycle |a|b .. now]
+    + Go [.. queue.x]
+  end
+end
