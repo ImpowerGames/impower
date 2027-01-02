@@ -98,18 +98,18 @@ variables:
   LUAU_LINE_START_IF: (?<=^{{WS}}*)if{{LUAU_NAME_END}}
 
   LUAU_STORY_REASSIGNMENT_TARGET_REST:
-    - '{{WS}}*{{LUAU_REASSIGNMENT_TARGET_PART}}'
-    - '{{LUAU_STORY_REASSIGNMENT_METHOD_FIELD}}'
+    - '{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_LISTED_PART}}'
+    - ([:]{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_CALLS}})+{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_FIELD}}
 
   LUAU_STORY_REASSIGNMENT_TARGETS: '{{LUAU_IDENTIFIER}}{{LUAU_STORY_REASSIGNMENT_TARGET_REST}}*'
 
-  LUAU_STORY_REASSIGNMENT_START: '{{LUAU_STORY_REASSIGNMENT_TARGETS}}{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}}'
+  LUAU_STORY_REASSIGNMENT_START: '{{LUAU_STORY_REASSIGNMENT_TARGETS}}{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNMENT_OPERATORS}}'
 
-  LUAU_STORY_REASSIGNMENT_METHOD_FIELD: ([:]{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_CALLS}})+{{WS}}*{{LUAU_REASSIGNMENT_TARGET_FIELD}}
+  LUAU_COMMA_BEFORE_LINE_END: ',{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_LINE_END_OR_COMMENT_TO_IT}}'
 
   LUAU_REASSIGNMENT_TARGETS_END:
     - '{{LUAU_ASSIGNMENT_OPERATORS}}'
-    - ',{{WS}}*{{LUAU_LINE_END_OR_COMMENT}}'
+    - '{{LUAU_COMMA_BEFORE_LINE_END}}'
 
   LUAU_STORY_STATEMENT_KEYWORDS:
     words: [if, while, for, repeat, do, function, local]
@@ -252,9 +252,19 @@ variables:
     - '{{LUAU_REASSIGNMENT_STRING}}'
     - '{{LUAU_SQUARE_BEHIND}}'
 
+  LUAU_SQUARE_TEXT_BEHIND:
+    - '[^\[\]\n"''`]'
+    - '{{LUAU_REASSIGNMENT_STRING}}'
+
+  LUAU_INDEX_PART_BEHIND:
+    - '{{LUAU_SQUARE_TEXT_BEHIND}}'
+    - \[{{LUAU_SQUARE_TEXT_BEHIND}}*\]
+
+  LUAU_INDEX_BEHIND: \[{{LUAU_INDEX_PART_BEHIND}}*\]
+
   LUAU_SQUARE_PART_BEHIND:
-    - '{{LUAU_REASSIGNMENT_INDEX_TEXT}}'
-    - '{{LUAU_REASSIGNMENT_INDEX}}'
+    - '{{LUAU_SQUARE_TEXT_BEHIND}}'
+    - '{{LUAU_INDEX_BEHIND}}'
 
   LUAU_SQUARE_BEHIND: \[{{LUAU_SQUARE_PART_BEHIND}}*\]
 
@@ -303,8 +313,18 @@ variables:
 
   LUAU_STORY_TARGET_PART_BEHIND:
     - '[.:,]{{WS}}*{{LUAU_NAME_BEHIND}}'
-    - '{{LUAU_REASSIGNMENT_INDEX}}'
-    - '{{LUAU_REASSIGNMENT_CALL}}'
+    - '{{LUAU_INDEX_BEHIND}}'
+    - '{{LUAU_CALL_BEHIND}}'
+
+  LUAU_CALL_TEXT_BEHIND:
+    - '[^()\n"''`]'
+    - '{{LUAU_REASSIGNMENT_STRING}}'
+
+  LUAU_CALL_PART_BEHIND:
+    - '{{LUAU_CALL_TEXT_BEHIND}}'
+    - \({{LUAU_CALL_TEXT_BEHIND}}*\)
+
+  LUAU_CALL_BEHIND: \({{LUAU_CALL_PART_BEHIND}}*\)
 
   # lookaround: LuauForCondition and LuauWhileCondition own the line break
   # after a `for` or `while` that ends its line, since Luau lets the
@@ -666,7 +686,7 @@ variables:
 
   LUAU_STATEMENT_AFTER_VALUE:
     - '{{LUAU_UNTIL_CONDITION_END_KEYWORDS}}'
-    - '{{LUAU_REASSIGNMENT_TARGETS}}{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - '{{LUAU_REASSIGNMENT_START}}'
     - '{{LUAU_CALL_START}}'
     - '{{LUAU_UNRESERVED_IDENTIFIER}}{{LUAU_SHARED_UNTIL_ACCESS_SUFFIX}}*{{WS}}*<<'
     - '{{LUAU_TYPE_STATEMENT_WORDS}}(function{{WS}}+)?{{LUAU_IDENTIFIER}}'
@@ -720,8 +740,8 @@ repository:
       LuauTypeTrailingBlockCommentClose, LuauSparkdownExplicitListIf, LuauSparkdownExplicitUntilCondition,
       LuauFunctionDefinition, LuauSparkdownExplicitDoBlock, LuauSparkdownExplicitIfBlock, LuauSparkdownExplicitLoop,
       LuauSparkdownExplicitRepeatLoop, LuauSparkdownVariableDefinition, LuauSparkdownExplicitDeclarations,
-      LuauCommaSeparator, LuauSemicolonSeparator, LuauSparkdownExplicitExpression, ExtraWhitespace,
-      LuauInvalidStatementToken
+      LuauSparkdownExplicitLineReassignment, LuauCommaSeparator, LuauSemicolonSeparator,
+      LuauSparkdownExplicitExpression, ExtraWhitespace, LuauInvalidStatementToken
     ]
     end: '{{LUAU_DIVERT_AFTER_VALUE}}'
     stopBefore:
@@ -760,7 +780,7 @@ repository:
   # `LuauBlockBody`, since a list that goes on after a comma has read the line's indentation by
   # then.
   LuauReassignment:
-    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_REASSIGNMENT_TARGETS}})(?={{WS}}*{{LUAU_REASSIGNMENT_TARGETS_END}})'
+    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_REASSIGNMENT_TARGETS}})(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_TARGETS_END}})'
     patterns: [
       LuauCommaLineBreak, LuauCommentedPropertyAccess, LuauValueTrailingBlockComment,
       LuauLineStartTypeTrailingBlockComment, LuauComment, LuauCommaSeparator, LuauPictureReference,
@@ -778,7 +798,7 @@ repository:
   # are story text, which `Action` reads.
   LuauSparkdownReassignment:
     contentName: meta.embedded.line.luau
-    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_STORY_REASSIGNMENT_TARGETS}})(?={{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})'
+    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_STORY_REASSIGNMENT_TARGETS}})(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNMENT_OPERATORS}})'
     patterns: [
       LuauSparkdownExplicitCommentedPropertyAccess, LuauValueTrailingBlockComment, LuauComment, LuauCommaSeparator,
       LuauPictureReference, LuauSparkdownExplicitAccessPath, LuauSparkdownAssignmentOperation,
@@ -2226,6 +2246,19 @@ variants:
       LuauDivertTargetLiteral:
         replace:
           DivertPath: SparkdownExplicitDivertPath
+
+  # lookaround: on an `&` line `Divert` reads an arrow after a complete value, and
+  # `LuauSparkdownExplicitStatement` the next `&`. Its own end cannot run while the assignment is open.
+  LuauSparkdownExplicitLine:
+    from: LuauSparkdownExplicit
+    node: $original
+    of: [LuauSparkdownExplicitReassignment]
+    end:
+      - '{{$original}}'
+      - '{{LUAU_DIVERT_AFTER_VALUE}}'
+    stopBefore:
+      - '{{$original}}'
+      - '{{WS}}*[&]{{SPACE_OR_LINE_END}}'
 
   # lookaround: as for `LuauSparkdownExplicitIfCondition` and the other explicit conditions, and
   # `LUAU_UNTIL_CONDITION_START` for the until condition's begin.

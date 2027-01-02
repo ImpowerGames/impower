@@ -1,5 +1,7 @@
+import { GameExecutedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExecutedMessage";
 import { GameExitedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameExitedMessage";
 import { GameWorkerRestartedMessage } from "@impower/spark-engine/src/game/core/classes/messages/GameWorkerRestartedMessage";
+import { DEFAULT_SEARCH_TIMEOUT } from "@impower/sparkdown/src/route";
 import { describe, expect, it, vi } from "vitest";
 import { DisplayPreviewMessage } from "../../src/main/workers/messages/DisplayPreviewMessage";
 import { WorkerBusyMessage } from "../../src/main/workers/messages/WorkerBusyMessage";
@@ -160,11 +162,16 @@ describe("timing a stretch of story execution", () => {
   });
 });
 
-describe("a route that takes long to replay", () => {
+describe("a route that takes long to search or replay", () => {
   const SEARCH_PROGRESS_MS = 2;
   const REPLAY_PROGRESS_MS = 250;
 
-  const longestBusy = async (body: string[], target: string) => {
+  const longestBusy = async (
+    body: string[],
+    target: string,
+    searchProgressMs = SEARCH_PROGRESS_MS,
+    replayProgressMs = REPLAY_PROGRESS_MS,
+  ) => {
     const text = ["-> start", "", "scene start", ...body, "end", ""].join("\n");
     const line = text.split("\n").findIndex((l) => l.includes(target));
     const h = await createPlayerHarness({
@@ -176,12 +183,14 @@ describe("a route that takes long to replay", () => {
       const progress = systemConfiguration.progress!;
       let elapsed = 0;
       let replaying = 0;
+      let searching = 0;
       systemConfiguration.progress = (game, at) => {
         if (game.replaying) {
-          elapsed += REPLAY_PROGRESS_MS;
-          replaying += REPLAY_PROGRESS_MS;
+          elapsed += replayProgressMs;
+          replaying += replayProgressMs;
         } else {
-          elapsed += SEARCH_PROGRESS_MS;
+          elapsed += searchProgressMs;
+          searching += searchProgressMs;
         }
         progress(game, at);
       };
@@ -189,6 +198,7 @@ describe("a route that takes long to replay", () => {
       const earlier = h.toPage.length;
       elapsed = 0;
       replaying = 0;
+      searching = 0;
       const now = vi
         .spyOn(performance, "now")
         .mockImplementation(() => 1_000 + elapsed);
@@ -201,10 +211,17 @@ describe("a route that takes long to replay", () => {
         .slice(earlier)
         .filter((m: any) => m.method === WorkerBusyMessage.method)
         .map((m: any) => m.params.busyMs as number);
+      const executed = h.toPage
+        .slice(earlier)
+        .filter((m: any) => m.method === GameExecutedMessage.method)
+        .at(-1)?.params;
       return {
         replaying,
+        searching,
         longest: Math.max(0, ...busy),
         shown: h.overlay.textContent ?? "",
+        failure:
+          executed?.simulation === "fail" ? executed.simulationFailure : null,
       };
     } finally {
       h.dispose();
@@ -228,22 +245,97 @@ describe("a route that takes long to replay", () => {
     expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
   }, 60_000);
 
-  it("is still reported stuck when the script loops without end", async () => {
-    const { longest } = await longestBusy(
+  const BUILD = [
+    "  The way in.",
+    "",
+    "  & total = build()",
+    "  The list holds {total} items.",
+    "end",
+    "",
+    "function build()",
+    "  local t = {}",
+    "  for i = 1, 8000 do t[i] = i end",
+    "  return #t",
+  ];
+
+  it("is not reported stuck while it looks above an unreachable line, past long loops, for one that shows", async () => {
+    const { searching, longest, shown } = await longestBusy(
       [
         "  The way in.",
         "",
-        "  & total = spin(1)",
-        "  The way out.",
-        "end",
-        "",
-        "function spin(n)",
-        "  while true do",
-        "    n += 1",
-        "  end",
-        "  return n",
+        "  -> DONE",
+        "  & first = build()",
+        "  & second = build()",
+        "  & third = 1",
+        ...BUILD.slice(4),
       ],
+      "& third = 1",
+      10,
+      10,
+    );
+    expect(searching).toBeGreaterThan(WORKER_HANG_AFTER_MS);
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
+    expect(shown).toContain("The way in.");
+  }, 60_000);
+
+  it("is not reported stuck while it searches past and replays a long loop", async () => {
+    const { searching, replaying, longest, shown, failure } = await longestBusy(
+      BUILD,
+      "The list holds",
+      20,
+      100,
+    );
+    expect(searching).toBeGreaterThan(WORKER_HANG_AFTER_MS);
+    expect(replaying).toBeGreaterThan(WORKER_HANG_AFTER_MS);
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
+    expect(failure).toBeNull();
+    expect(shown).toContain("The list holds 8000 items.");
+  }, 60_000);
+
+  const SPIN = [
+    "end",
+    "",
+    "function spin(n)",
+    "  while true do",
+    "    n += 1",
+    "  end",
+    "  return n",
+  ];
+
+  it("ends at the search's own limit when the way there loops without end, and says so", async () => {
+    const { searching, longest, shown, failure } = await longestBusy(
+      ["  The way in.", "", "  & total = spin(1)", "  The way out.", ...SPIN],
       "The way out.",
+    );
+    expect(searching).toBeGreaterThan(WORKER_HANG_AFTER_MS);
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
+    expect(failure).toBe("timeout");
+    expect(shown).toContain("The way out.");
+  }, 60_000);
+
+  it("stops looking above an unreachable line at a limit when the lines there loop without end", async () => {
+    const { searching, longest } = await longestBusy(
+      [
+        "  The way in.",
+        "",
+        "  -> DONE",
+        ...Array.from({ length: 6 }, () => "  & total = spin(1)"),
+        "  & third = 1",
+        ...SPIN,
+      ],
+      "& third = 1",
+      10,
+      10,
+    );
+    expect(searching).toBeGreaterThan(DEFAULT_SEARCH_TIMEOUT);
+    expect(searching).toBeLessThan(2 * DEFAULT_SEARCH_TIMEOUT);
+    expect(longest).toBeLessThan(WORKER_HANG_AFTER_MS);
+  }, 60_000);
+
+  it("is still reported stuck when the line itself loops without end", async () => {
+    const { longest } = await longestBusy(
+      ["  The way in.", "", "  The way {spin(1)} out.", ...SPIN],
+      "out.",
     );
     expect(longest).toBeGreaterThanOrEqual(WORKER_HANG_AFTER_MS);
   }, 60_000);
