@@ -171,18 +171,15 @@ define style.box {
     const LITERAL = 'color = "blue"';
 
     test.each([
-      ["define", VARIABLE, LITERAL, "blue"],
-      ["define", LITERAL, VARIABLE, "red"],
-      ["define", VARIABLE, "color = ink", "white"],
-      ["override", VARIABLE, LITERAL, "blue"],
-      ["override", LITERAL, VARIABLE, "red"],
-      ["override", VARIABLE, "color = ink", "white"],
-      ["override", 'text_color = "black"\n  color = tint', LITERAL, "blue"],
-    ])("after `%s`: %j, then %j", (word, first, second, color) => {
-      const { warnings, ...both } = valuesOf(block(word, first), block("override", second));
+      [VARIABLE, LITERAL, "blue"],
+      [LITERAL, VARIABLE, "red"],
+      [VARIABLE, "color = ink", "white"],
+      ['text_color = "black"\n  color = tint', LITERAL, "blue"],
+    ])("%j, then %j", (first, second, color) => {
+      const both = valuesOf(block("override", first), block("override", second));
       expect(both.shown).toMatchObject({ color });
-      expect(warnings).toEqual(word === "define" ? [expect.stringMatching(/^(?:merged-redefinition|redefined-builtin|redefinition)[\w-]* \{"definition":"(?:`style`|style `box`)"/)] : []);
-      if (!first.includes("\n")) expect({ warnings: [], ...both }).toEqual(valuesOf(block("override", second)));
+      expect(both.warnings).toEqual([]);
+      if (!first.includes("\n")) expect(both).toEqual(valuesOf(block("override", second)));
     });
 
     test("in a state's block, one property at a time", () => {

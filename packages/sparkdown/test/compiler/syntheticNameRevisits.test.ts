@@ -272,7 +272,7 @@ describe("binding evaluator names", () => {
     expect(firstBindingValue(program, "lb")).toBe(2);
   });
 
-  it("a layout declared twice in one file compiles, and the later one is kept", () => {
+  it("a layout declared twice in one file is a redefinition, and the first one is kept", () => {
     const copy = ["layout la {", '  text "{a}"', "}", ""];
     const identical = compileOnce(["store a = 1", "", ...copy, ...copy].join("\n"));
     expect(diagnostics(identical).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
@@ -284,7 +284,7 @@ describe("binding evaluator names", () => {
     );
     expect(diagnostics(adapted).filter((m) => m.includes("Duplicate identifier"))).toEqual([]);
     expect(redefinitions(adapted)).toEqual(["redefined-element"]);
-    expect(firstBindingValue(adapted, "la")).toBe(2);
+    expect(firstBindingValue(adapted, "la")).toBe(1);
   });
 
   it("layouts declared in two files whose paths hash alike get an evaluator each", () => {

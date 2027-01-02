@@ -18,6 +18,13 @@ impl Writer {
         self.bytes
     }
 
+    /// A writer with room for `size` bytes, or `None` where there is no memory for them.
+    pub(crate) fn with_room(size: usize) -> Option<Self> {
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(size).ok()?;
+        Some(Self { bytes })
+    }
+
     pub(crate) fn u8(&mut self, value: u8) {
         self.bytes.push(value);
     }
@@ -30,7 +37,16 @@ impl Writer {
         self.bytes.extend(value.to_le_bytes());
     }
 
+    /// Writes a count as a `u32`, where one that is greater than any is the greatest.
+    pub(crate) fn count(&mut self, count: usize) {
+        self.u32(u32::try_from(count).unwrap_or(u32::MAX));
+    }
+
     pub(crate) fn u64(&mut self, value: u64) {
+        self.bytes.extend(value.to_le_bytes());
+    }
+
+    pub(crate) fn i64(&mut self, value: i64) {
         self.bytes.extend(value.to_le_bytes());
     }
 
@@ -41,7 +57,7 @@ impl Writer {
     }
 
     pub(crate) fn address(&mut self, address: Address) {
-        self.bytes.extend(address.to_number().to_le_bytes());
+        self.i64(address.to_number());
     }
 
     pub(crate) fn bytes(&mut self, bytes: &[u8]) {

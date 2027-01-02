@@ -32,7 +32,7 @@ const CHAIN = '\ndefine character.sidekick as hero {\n  color = "green"\n}\n\nde
 const SIDEKICK_COLOR: Edit = { uri: CHARACTERS, find: '  color = "green"', by: '  color = "teal"' };
 const INTERN_BADGE: Edit = { uri: CHARACTERS, find: '  badge = "paper"', by: '  badge = "gold"' };
 const TYPE_READER = { [DEFINITIONS]: "\ndefine style.box as hero_calm {\n}\n" };
-const CHARACTER_DEFAULT = '\ndefine character.$default {\n  color = "red"\n}\n';
+const CHARACTER_DEFAULT = '\noverride character {\n  color = "red"\n}\n';
 const CHARACTER_DEFAULT_CHANGED: Edit = { uri: CHARACTERS, find: '  color = "red"', by: '  color = "blue"' };
 const WRAPPED = {
   [PORTRAITS]: '\ndefine filteredimage.hero_wrapped {\n  image = image.hero_calm\n  attributes = { "gloves" }\n}\n',

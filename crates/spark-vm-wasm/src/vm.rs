@@ -14,11 +14,11 @@ use core::cell::RefCell;
 use spark_program::Program;
 use spark_vm::refs::SetEntryError;
 use spark_vm::{
-    ChooseError, LoadSnapshotError, OnError, Placement, RestoreError, SnapshotId, SnapshotKind,
-    Tracking, VariableScope, Vm,
+    ChooseError, LoadSnapshotError, OnError, Placement, RestoreError, Save, SaveAtError,
+    SnapshotId, SnapshotKind, Tracking, VariableScope, Vm,
 };
 use spark_wire::input::InputError;
-use spark_wire::{ProgramFailure, UpdateFailure, input, result};
+use spark_wire::{ProgramFailure, SaveFailure, UpdateFailure, input, result};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
 
@@ -340,6 +340,88 @@ impl WasmVm {
     /// Throws when a host function calls it from inside another call of this VM.
     pub fn history(&self) -> Result<Vec<u8>, JsValue> {
         self.call(|vm| result::history(&vm.history()))
+    }
+
+    /// Writes a save of the story with `game_version` as the game's own version, and gives in wire form the save's text, or why there is none.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = toSave)]
+    pub fn to_save(&self, game_version: &str) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::saved(&vm.to_save(game_version)))
+    }
+
+    /// Writes a save of the beat that `snapshot` holds, with as much of the beat history as `history` names, and gives in wire form the save's text, or why there is none.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `history` names none, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = toSaveAt)]
+    pub fn to_save_at(
+        &self,
+        snapshot: f64,
+        game_version: &str,
+        history: u8,
+    ) -> Result<Vec<u8>, JsValue> {
+        let snapshot = input::snapshot(snapshot).ok_or(SaveAtError::StaleSnapshot);
+        let history = input::save_history(history).map_err(JsError::from)?;
+        self.call(|vm| {
+            let saved = snapshot.and_then(|id| vm.to_save_at(id, game_version, history));
+            result::saved_at(&saved)
+        })
+    }
+
+    /// Whether `toSaveAt` would write a save of `snapshot` now.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = canSaveAt)]
+    pub fn can_save_at(&self, snapshot: f64) -> Result<bool, JsValue> {
+        let snapshot = input::snapshot(snapshot);
+        self.call(|vm| snapshot.is_some_and(|snapshot| vm.can_save_at(snapshot)))
+    }
+
+    /// What the text `save` says of itself, in wire form, or why it is no save this VM reads.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = parseSave)]
+    pub fn parse_save(&self, save: &str) -> Result<Vec<u8>, JsValue> {
+        self.call(|_| {
+            let save = Save::parse(save).map_err(SaveFailure::from);
+            result::parsed_save(save.as_ref().map(Save::header))
+        })
+    }
+
+    /// Whether `loadSave` would load the text `save`, in wire form, or why it would not.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = checkSave)]
+    pub fn check_save(&self, save: &str) -> Result<Vec<u8>, JsValue> {
+        let save = Save::parse(save).map_err(SaveFailure::from);
+        self.call(|vm| {
+            let checked = save.and_then(|save| Ok(vm.check_save(&save)?));
+            result::checked_save(&checked)
+        })
+    }
+
+    /// Replaces the story with the newest beat of the text `save` that the program has a place for, and gives in wire form what was loaded, or why nothing was.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM, and throws what a host function threw while the story ran to a menu to take its choice again, once the save is loaded.
+    #[wasm_bindgen(js_name = loadSave)]
+    pub fn load_save(&self, save: &str) -> Result<Vec<u8>, JsValue> {
+        let save = Save::parse(save).map_err(SaveFailure::from);
+        self.call(|vm| {
+            let loaded = save.and_then(|save| Ok(vm.load_save(&save)?));
+            result::loaded_save(&loaded)
+        })
     }
 
     /// What the global `name` holds, in wire form.

@@ -23,7 +23,7 @@ import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { setStructField } from "../../program/StructDefinition";
 import type { SparkdownCompilerConfig } from "../types/configTypes";
 import type { ScriptDeclarations } from "../types/declarationTypes";
-import type { DefinitionAmendment, DefinitionLayerByName, WrittenValue, WrittenValues } from "../types/definitionTypes";
+import type { DefinitionAmendment, DefinitionLayerByName, RedefinedBlockLookup, WrittenValue, WrittenValues } from "../types/definitionTypes";
 import type { DiagnosticOrigin } from "../types/diagnosticTypes";
 import type {
   File,
@@ -111,6 +111,7 @@ export interface MaterializeContributions {
     readonly layers?: DefinitionLayerByName;
   }[];
   readonly writtenValues: readonly WrittenValues[];
+  readonly redefined: RedefinedBlockLookup;
   readonly readsField?: (path: readonly string[], at: number) => boolean;
 }
 
@@ -450,6 +451,7 @@ export class ProgramMaterializer<
     const morphSources = this._morphs.collectSources(
       this._host.documents,
       program,
+      plan.contributions.redefined,
       work,
     );
     const writtenMorphs = this._morphs.readWrittenMorphs(

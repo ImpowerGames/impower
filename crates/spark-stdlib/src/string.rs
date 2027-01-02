@@ -17,7 +17,9 @@ use alloc::vec::Vec;
 use core::ops::Range;
 
 use spark_vm::heap::{Buffer, LONGEST_STRING};
-use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, NativeFunction, ScriptError};
+use spark_vm::native::{
+    Builtin, GMATCH_STEP, Library, NativeContext, NativeFault, NativeFunction, ScriptError,
+};
 use spark_vm::value::Value;
 
 use crate::arguments;
@@ -25,9 +27,6 @@ use crate::base::MOST_SLOTS;
 
 use pattern::{Given, Match, Matcher, Work};
 use replace::gsub;
-
-/// The step of a walk through the matches of a pattern, which `string.gmatch` hands out.
-const GMATCH_STEP: &str = "__gmatch_step";
 
 /// The key under which the iterator of such a walk keeps the place where its next search begins.
 const NEXT_START: Value = Value::Number(1.0);

@@ -5,9 +5,7 @@ const lines = (...rows: string[]): string => `${rows.join("\n")}\n`;
 
 const play = (definitions: readonly string[], body: readonly string[], context: RecordingContext): string[] => {
   const source = lines(...definitions, "scene start", ...body.map((line) => `  ${line}`), "end");
-  const { story, errorMessages, warningMessages } = makeRuntimeStoryFromSource(source, context);
-  const redefined = warningMessages.filter((message) => message.includes("redefined-builtin"));
-  expect(redefined).toHaveLength(source.split("define style {").length - 1);
+  const { story, errorMessages } = makeRuntimeStoryFromSource(source, context);
   const errors = [...errorMessages];
   story.onError = (message: string) => errors.push(message);
   const texts = continueBeats(story).map(({ text }) => text.trim());
@@ -424,7 +422,7 @@ describe("a block over a held definition whose own block is a table from a varia
 });
 
 describe("a block of a style", () => {
-  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "define style { hover { color = blue, opacity = 1, focus { color = thin } } }");
+  const STYLE = lines("store mine = { color = 'green' }", "store blue = 'blue'", "store thin = '1px'", "store full = 1", "override style { hover { color = blue, opacity = full, focus { color = thin } } }");
   const HOVER = "{style.box.hover == mine} {style.box.hover == style.hover} {style.box.hover.color} {style.box.hover.opacity}";
   const card = (block: string) => `define style.box { ${block} }`;
   const change = (block: string) => `override style.box { ${block} }`;
@@ -466,7 +464,7 @@ describe("a block of a style", () => {
   });
 
   test("that an override writes with constants alone puts no style into the story", (context) => {
-    expect(play([STYLE, card("opacity = 3"), change("hover { color = 'red' }")], ["{style.box == nil}"], context)).toEqual(["true"]);
+    expect(play([STYLE, "define style.span { size = blue }", card("opacity = 3"), change("hover { color = 'red' }")], ["{style.box == nil}"], context)).toEqual(["true"]);
   });
 });
 
