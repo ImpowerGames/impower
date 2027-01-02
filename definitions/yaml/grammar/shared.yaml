@@ -699,15 +699,17 @@ variables:
 
   # lookaround: LuauReassignment and LuauSparkdownReassignment read a variable
   # named `scene` or `branch` that a line assigns to (`scene = 1`,
-  # `scene .x = 1`), so such a line opens no scene or branch. The header's rules
-  # are tried before them, and only what follows the word tells the two lines
-  # apart.
+  # `scene .x = 1`), so such a line opens no scene or branch. Putting them
+  # before the header's rules cannot do this: SceneBlock and BranchBlock also
+  # end at a header (`stopBefore`), and a block's end is tried before any of its
+  # patterns. Only what follows the word tells the two lines apart.
   FLOW_HEADER_KEYWORD_END: (?!{{LUAU_REASSIGNMENT_AFTER_NAME}}){{EOK}}
 
-  LUAU_ASSIGNED_NAME_GOES_ON:
+  LUAU_ASSIGNED_TARGET_GOES_ON:
     - '{{LUAU_ASSIGNMENT_OPERATORS}}'
     - '[.,\[]'
-    - '[:(][^\r\n]*\){{LUAU_LINE_TRIVIA_AHEAD}}[.\[]'
+
+  LUAU_CALL_ON_ASSIGNED_NAME: '[:(][^\r\n]*\){{LUAU_LINE_TRIVIA_AHEAD}}'
 
   # lookaround: as FLOW_HEADER_KEYWORD_END, for a rule left open by a missing
   # closer, which ends at this pattern. Hundreds of rules hold it, and an
@@ -715,7 +717,7 @@ variables:
   # large again, so it asks only for what the target goes on with. No finished
   # header has that right after its keyword. It asks for no operator after the
   # target, since LuauReassignmentTargets reads the target's text without one.
-  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNED_NAME_GOES_ON}}){{EOK}}
+  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_CALL_ON_ASSIGNED_NAME}}?{{LUAU_ASSIGNED_TARGET_GOES_ON}}){{EOK}}
 
   LUAU_CLOSING_WORD:
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation

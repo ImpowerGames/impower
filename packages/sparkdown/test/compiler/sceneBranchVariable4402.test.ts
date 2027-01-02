@@ -152,10 +152,22 @@ describe("a header stays one", () => {
   });
 });
 
-test.each(WORDS)("an assignment to `%s` with no value yet has Luau's message", (word) => {
-  const text = `scene start\n  local ${word}: any = 1\n  & ${word} =\n  After.\nend\n`;
-  expect(header(text)).toEqual(["scene start"]);
-  expect(messages(text)).toEqual([expect.stringContaining("Expected identifier when parsing expression")]);
+describe.each(WORDS)("an assignment to `%s` that is not finished or not valid is no header", (word) => {
+  test.each(["W =", "W +=", "W .x =", "W (x) = 2"])("on a scene's line: `%s`", (form) => {
+    const text = `scene one\n${written(form, word)}\n  After.\nend\n`;
+    expect(header(text)).toEqual(["scene one"]);
+    expect(messages(text).join("\n")).not.toMatch(/unclosed-scene|text-after-header/);
+  });
+
+  test.each(["W =", "W .x =", "W [1] =", "W --[[c]] =", "W (x) = 2", "W (x), x = 1, 2"])("in a function, with the message of any other name: `%s`", (form) => {
+    for (const indent of ["", "  "]) {
+      const body = (name: string) => `function f(${name}: any, x: any)\n${indent}${written(form, name)}\nend\nscene start\n  After.\nend\n`;
+      expect(header(body(word))).toEqual(["scene start"]);
+      const found = messages(body(word));
+      expect(found.length).toBeGreaterThan(0);
+      expect(found).toEqual(messages(body(PLAIN[word])).map((message) => message.replaceAll(PLAIN[word], word)));
+    }
+  });
 });
 
 const STORY = `function f(scene: any, branch: any, x: any)\n${FORMS.map(([form]) => written(form, "scene")).join("\n")}\n  if x then\n${FORMS.map(([form]) => written(form, "branch")).join("\n")}\n  end\nend\nscene start\n  local scene: any = 1\nscene = 2\n  scene .x = 2\n  & branch --[[c]] = 2\n  branch inner\n    branch += 1\n    branch [1] = 2\n  end\nend\nscene next # tag\n  After.\nend\n`;
