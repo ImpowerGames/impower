@@ -135,6 +135,13 @@ describe("`@showing` of an element whose style sets its picture answers while a 
       [["emblem"], [], ["emblem", "crest"], ["emblem", "crest"], ["crest"]],
     ],
     [
+      "starts to hold on the first line, which hides it",
+      `${WHEN_CREST}${EMBLEM}`,
+      ["[[open hud]] [[show crest NIGHT]] [[hide emblem]] One.", "Two."],
+      dusk("showing:crest"),
+      [["emblem", "crest"], ["emblem", "crest"]],
+    ],
+    [
       "stops holding on the line of the hide",
       `${WHEN_KIM}${EMBLEM}`,
       [OPEN, "KIM: Two.", "[[hide emblem]] Three.", "[[hide emblem]] Four."],

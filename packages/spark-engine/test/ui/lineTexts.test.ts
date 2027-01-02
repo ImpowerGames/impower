@@ -99,6 +99,8 @@ describe("the line that is said", () => {
     now.system = { composeBeats: true };
     delete store.state.styleConditions;
     expect(notes()).toBe(1);
+    now.system = { composeBeats: true, simulating: "start" };
+    expect(notes()).toBe(1);
   });
 });
 
