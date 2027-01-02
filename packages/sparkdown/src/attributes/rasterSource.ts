@@ -145,7 +145,7 @@ const conflictingDefaults = (
   const marked = vocabulary.layers.filter((layer) =>
     layer.parent === diagnostic.path && layer.parsed.default &&
     layer.parsed.conditions.some((condition) => condition.group === diagnostic.group));
-  const written = { portrait, group: diagnostic.group!, layers: marked.map((layer) => labels.get(layer.key)!.label).join(", ") };
+  const written = { portrait, group: diagnostic.group!, layers: marked.map((layer) => labels.get(layer.key)!.label) };
   const conflicting =
     scope === portrait
       ? report(entries["conflicting-portrait-defaults"], written)

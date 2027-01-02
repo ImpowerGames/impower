@@ -29,6 +29,7 @@ import { isDefine } from "../../syntax/declarationPlacement";
 import { findWithin, unmarkedStatements } from "../../syntax/declarations";
 import { LUAU_BLOCKS } from "../../syntax/localScopes";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
+import { isLuauFile } from "../../syntax/parser";
 import {
   containsUnreadToken,
   isExplicitRuleName,
@@ -512,6 +513,18 @@ function inInlineOption(inline: boolean, ctx: LowerContext, lowerBody: () => Par
   return body;
 }
 
+function refusingExits(refused: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
+  if (!refused) return lowerBody();
+  const loop = ctx.loopStack?.[ctx.loopStack.length - 1];
+  const returnDepth = ctx.refusedReturnDepth;
+  if (loop) ctx.loopStack?.push({ ...loop, refusesExits: true });
+  ctx.refusedReturnDepth = ctx.functionScopeStack?.length;
+  const body = lowerBody();
+  ctx.refusedReturnDepth = returnDepth;
+  if (loop) ctx.loopStack?.pop();
+  return body;
+}
+
 function inArmScope(scoped: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
   if (!scoped) return lowerBody();
   ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
@@ -529,7 +542,7 @@ function valueArmBody(
   const { parts } = arm;
   const last = parts[parts.length - 1];
   if (!mode.discarded && !unnamed) reportArmWithoutValue(last, ctx);
-  if (!mode.exits) reportArmExits(arm.body, ctx);
+  if (!mode.exits) reportArmExits(arm.body, diagnostics["exit-from-valued-arm"], ctx);
   const lowerBody = () => {
     const body: ParsedObject[] = [];
     let value: Expression | null = null;
@@ -550,7 +563,7 @@ function valueArmBody(
     body.push(value ?? new NullExpression());
     return body;
   };
-  return inInlineOption(!mode.discarded, ctx, () => inArmScope(parts.some(isStatements), ctx, lowerBody));
+  return refusingExits(!mode.exits, ctx, () => inInlineOption(!mode.discarded, ctx, () => inArmScope(parts.some(isStatements), ctx, lowerBody)));
 }
 
 const isStatements = (part: AlternatorPart): part is AlternatorStatements => part.kind === "statements";
@@ -563,6 +576,7 @@ const declaresLocal = (stat: AstStat): boolean =>
 const DIVERT_LITERALS = nodeNameSet(["LuauDivertTargetLiteral", "LuauEmptyDivert"]);
 
 function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
+  reportArmExits(arm.body, diagnostics["exit-from-inline-arm"], ctx);
   const lowered = new Set<SyntaxNode>();
   const lowerBody = () => {
     const out: ParsedObject[] = [];
@@ -585,7 +599,7 @@ function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
     }
     return out;
   };
-  const body = inInlineOption(true, ctx, () => inArmScope(arm.body.body.some(declaresLocal), ctx, lowerBody));
+  const body = refusingExits(true, ctx, () => inInlineOption(true, ctx, () => inArmScope(arm.body.body.some(declaresLocal), ctx, lowerBody)));
   reportReadArm(arm, ctx, lowered);
   return body;
 }
@@ -603,6 +617,9 @@ const EXIT_KEYWORDS = new Map<unknown, string>([
   [AstStatContinue, "continue"],
   [AstStatReturn, "return"],
 ]);
+
+const isInStoryFlow = (ctx: LowerContext): boolean =>
+  !ctx.functionScopeStack?.length && ctx.sparkleOwner === undefined && !isLuauFile(ctx.filePath ?? "");
 
 const isInLoop = (ctx: LowerContext): boolean => (ctx.loopStack?.length ?? 0) > 0;
 
@@ -641,10 +658,12 @@ function reportExit(exit: AstNode, keyword: string, reported: Reported, ctx: Low
   ctx.diagnostics?.push({ report: reported, source: makeSource(from, from + keyword.length, ctx) });
 }
 
-function reportArmExits(root: AstNode, ctx: LowerContext): void {
+type ArmExitEntry = (typeof diagnostics)["exit-from-valued-arm" | "exit-from-inline-arm"];
+
+function reportArmExits(root: AstNode, entry: ArmExitEntry, ctx: LowerContext): void {
   visitArmExits(root, true, (exit, keyword) => {
-    if (keyword !== "return" && !isInLoop(ctx)) return;
-    reportExit(exit, keyword, report(diagnostics["exit-from-valued-arm"], { keyword }), ctx);
+    if (keyword === "return" ? isInStoryFlow(ctx) : !isInLoop(ctx)) return;
+    reportExit(exit, keyword, report(entry, { keyword }), ctx);
   });
 }
 

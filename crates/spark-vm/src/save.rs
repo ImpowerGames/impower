@@ -23,14 +23,17 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use spark_program::{Program, SymbolId};
+
 use crate::heap::{Heap, NoMemory, room_for};
 use crate::num::{number_text, read_number};
 use crate::value::Value;
-use crate::vm::Source;
+use crate::vm::{Placer, Source};
 
-use json::{Document, Json, JsonError};
+use json::{Document, Json, JsonError, Writer};
 
 pub(crate) use anchors::Anchors;
+pub(crate) use definitions::stored_names_of;
 pub(crate) use read::{Plan, ReadError, Reader, ToRead, names_shared_tables};
 pub(crate) use write::{ToWrite, write_save};
 
@@ -165,6 +168,39 @@ pub(crate) fn source_of(save: &Save) -> Result<Source, ReadError> {
     room_for(save.document.size().saturating_mul(GROWTH))?;
     let source = form::read_source(save.document.root());
     source.ok_or(ReadError::Unreadable(read::DAMAGED))
+}
+
+/// The member of the saved form of a count that holds the count.
+const COUNT: &[u8] = b"c";
+
+/// The saved form of the count of `symbol`, a symbol of `program`, by which [`placed_count`] finds it again in a later version of the program. It is the text that the TypeScript VM gives.
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the text.
+pub(crate) fn count_form(program: &Program, symbol: SymbolId) -> Result<String, NoMemory> {
+    let mut json = Writer::default();
+    let mut forms = form::FormWriter::new(program);
+    json.open_map()?;
+    json.name(b"forms")?;
+    json.open_map()?;
+    json.name(COUNT)?;
+    forms.symbol(&mut json, symbol)?;
+    json.close_map()?;
+    forms.finish(&mut json)?;
+    json.close_map()?;
+    json.finish()
+}
+
+/// The symbol of `program` whose count the saved form `text` names, or `None` where the program has no place for the form and for a text that is none.
+pub(crate) fn placed_count(program: &Program, text: &str) -> Option<SymbolId> {
+    let document = Document::read(text.as_bytes()).ok()?;
+    room_for(document.size()).ok()?;
+    let form = document.root();
+    let source = form::read_source(form)?;
+    let count = form.member("forms")?.member("c")?;
+    let symbol = form::read_symbol(count)?;
+    Placer::of_source(program, source).symbol(&symbol)
 }
 
 /// Adds `value` to `values`, which grow with the save, so that a want of memory is an error.

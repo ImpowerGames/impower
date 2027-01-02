@@ -7,6 +7,7 @@
     reason = "wasm-bindgen holds each exported struct in an `Rc`, and the guard that answers a call from inside a call is a `RefCell` whose borrow is only ever tried, so it cannot panic; a JavaScript value never leaves its thread"
 )]
 
+use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::cell::RefCell;
@@ -14,8 +15,8 @@ use core::cell::RefCell;
 use spark_program::Program;
 use spark_vm::refs::SetEntryError;
 use spark_vm::{
-    ChooseError, LoadSnapshotError, OnError, Placement, RestoreError, Save, SaveAtError,
-    SnapshotId, SnapshotKind, Tracking, VariableScope, Vm,
+    ChooseError, Declared, DefineError, LoadSnapshotError, OnError, Placement, RestoreError, Save,
+    SaveAtError, SnapshotId, SnapshotKind, Tracking, VariableScope, Vm, VmOptions,
 };
 use spark_wire::input::InputError;
 use spark_wire::{ProgramFailure, SaveFailure, UpdateFailure, input, result};
@@ -32,6 +33,8 @@ const NOT_REENTRANT: &str =
 #[wasm_bindgen]
 pub struct WasmVm {
     vm: RefCell<Vm<CatchingHost>>,
+    /// What a sibling that is given no options is made with.
+    options: VmOptions,
 }
 
 impl WasmVm {
@@ -60,14 +63,29 @@ impl WasmVm {
         })
     }
 
-    /// Places the story at `target`, in wire form, with nothing on its stack, and gives in wire form that it did, or why it did not. No bytes name the beginning.
+    /// Makes another VM over the program that this one holds, which calls the functions of `host`, with `options` in wire form or else with the options of this one.
     ///
     /// # Errors
     ///
-    /// Throws when `target` is not in wire form, and when a host function calls it from inside another call of this VM.
-    pub fn start(&self, target: &[u8]) -> Result<Vec<u8>, JsValue> {
+    /// Throws when `options` are not in wire form, when a host function calls it from inside another call of this VM, and what a function of `host` threw while the declarations ran, once they have run to their end.
+    pub fn sibling(&self, options: Option<Vec<u8>>, host: JsHost) -> Result<Made, JsValue> {
+        let options = options.map(|options| input::vm_options(&options));
+        let options = options.transpose().map_err(JsError::from)?;
+        let options = options.unwrap_or(self.options);
+        let (sibling, declared) = self.call(|vm| vm.sibling(CatchingHost::new(host), options))?;
+        Made::of(sibling, options, &declared)
+    }
+
+    /// Places the story at `target`, in wire form, with nothing on its stack, and gives in wire form that it did and what the start did beside that, or why it did not. No bytes name the beginning. The story starts from what its declarations give it and the values of `preset`, in wire form, where there is one.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `target` or `preset` is not in wire form, when a host function calls it from inside another call of this VM, and what a host function threw while the declarations ran, once they have run to their end.
+    pub fn start(&self, target: &[u8], preset: Option<Vec<u8>>) -> Result<Vec<u8>, JsValue> {
         let target = input::start_target(target).map_err(JsError::from)?;
-        self.call(|vm| result::started(&vm.start(&target.target())))
+        let preset = preset.map(|preset| input::start_preset(&preset));
+        let preset = preset.transpose().map_err(JsError::from)?;
+        self.call(|vm| result::started(&vm.start(&target.target(), preset.as_ref())))
     }
 
     /// Takes the choice at `index` of the menu that the story shows, and gives -1. Where it takes none it gives how many choices the menu has, which is 0 where the story shows no menu, since a menu always has one.
@@ -102,6 +120,100 @@ impl WasmVm {
     pub fn reset(&self, seed: Option<f64>) -> Result<Vec<u8>, JsValue> {
         let seed = seed.map(|seed| seed as i64);
         self.call(|vm| result::declared(&vm.reset(seed)))
+    }
+
+    /// Gives a story that is as its declarations left it the seed `seed`, without running them again, and gives in wire form that it did, or why it did not. A seed is a whole number, and one past 64 bits is the last on its side.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    pub fn reseed(&self, seed: f64) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::reseeded(vm.reseed(seed as i64)))
+    }
+
+    /// What the story holds under the keys an editor names it with, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = saveValues)]
+    pub fn save_values(&self) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::save_values(&vm.save_values()))
+    }
+
+    /// Writes each of `changes`, save values in wire form, and gives those that were not applied in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when `changes` are not in wire form, and when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = applySaveValues)]
+    pub fn apply_save_values(&self, changes: &[u8]) -> Result<Vec<u8>, JsValue> {
+        let changes = input::save_values(changes).map_err(JsError::from)?;
+        self.call(|vm| result::skipped(&vm.apply_save_values(&changes)))
+    }
+
+    /// Takes what the newest beat of the text `save` holds by value, and gives in wire form that it did, or why it did not.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = loadSaveValues)]
+    pub fn load_save_values(&self, save: &str) -> Result<Vec<u8>, JsValue> {
+        let save = Save::parse(save);
+        self.call(|vm| {
+            let loaded = save.and_then(|save| vm.load_save_values(&save));
+            result::checked_save(&loaded.map_err(SaveFailure::from))
+        })
+    }
+
+    /// The `form:` key of the count that the `place:` key `key` names, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = savedKey)]
+    pub fn saved_key(&self, key: &str) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::saved_key(vm.saved_key(key).as_deref()))
+    }
+
+    /// The `place:` key of the count that the `form:` key `key` names, in wire form.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = placeSavedKey)]
+    pub fn place_saved_key(&self, key: &str) -> Result<Vec<u8>, JsValue> {
+        self.call(|vm| result::saved_key(vm.place_saved_key(key).as_deref()))
+    }
+
+    /// Names, in wire form, the definition that the table belongs to which the names `path` lead to, a global's and then those of fields.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = defineOf)]
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "wasm-bindgen hands a list of strings over by value alone"
+    )]
+    pub fn define_of(&self, path: Vec<String>) -> Result<Vec<u8>, JsValue> {
+        let path: Vec<&str> = path.iter().map(String::as_str).collect();
+        self.call(|vm| {
+            let (global, fields) = path.split_first().ok_or(DefineError::UnknownGlobal)?;
+            vm.define_of(global, fields)
+        })
+        .map(|define| result::define_name(&define))
+    }
+
+    /// Names, in wire form, the definition that the table belongs to whose id has the number `table`.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = defineOfTable)]
+    pub fn define_of_table(&self, table: f64) -> Result<Vec<u8>, JsValue> {
+        let table = input::table(table).ok_or(DefineError::StaleTable);
+        self.call(|vm| result::define_name(&table.and_then(|table| vm.define_of_table(table))))
     }
 
     /// The addresses at which the frames of the story's threads go on, in wire form.
@@ -531,6 +643,24 @@ pub struct Made {
     answer: Vec<u8>,
 }
 
+impl Made {
+    /// The answer that `vm` was made with `options`, whose declarations raised `declared`, or else what a function of its host threw while they ran.
+    fn of(
+        mut vm: Vm<CatchingHost>,
+        options: VmOptions,
+        declared: &Declared,
+    ) -> Result<Self, JsValue> {
+        if let Some(thrown) = vm.host_mut().take_thrown() {
+            return Err(thrown);
+        }
+        let vm = RefCell::new(vm);
+        Ok(Self {
+            vm: Some(WasmVm { vm, options }),
+            answer: result::made(Ok(declared)),
+        })
+    }
+}
+
 #[wasm_bindgen]
 impl Made {
     /// What making the VM returned, in wire form: what the program's declarations raised, or why no VM was made.
@@ -561,15 +691,7 @@ pub fn create_vm(program: &[u8], options: &[u8], host: JsHost) -> Result<Made, J
                 .map_err(ProgramFailure::from)
         });
     match made {
-        Ok((mut vm, declared)) => match vm.host_mut().take_thrown() {
-            Some(thrown) => Err(thrown),
-            None => Ok(Made {
-                vm: Some(WasmVm {
-                    vm: RefCell::new(vm),
-                }),
-                answer: result::made(Ok(&declared)),
-            }),
-        },
+        Ok((vm, declared)) => Made::of(vm, options, &declared),
         Err(failure) => Ok(Made {
             vm: None,
             answer: result::made(Err(&failure)),

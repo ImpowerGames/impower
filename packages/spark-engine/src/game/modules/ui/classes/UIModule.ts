@@ -4,7 +4,7 @@ import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../../core/classes/Game";
 import { EventMessage } from "../../../core/classes/messages/EventMessage";
 import { Module } from "../../../core/classes/Module";
-import { layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
+import { keptThroughMenu, layoutsOpenByThemselves, routeLine } from "../../../core/classes/presenters/textLayouts";
 import type { HeldState } from "../../../core/saves/checkpointBody";
 import type { EventMap } from "../../../core/types/EventMap";
 import type {
@@ -259,7 +259,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.navigator.releaseClosed();
     this.scopes.reset();
     this.morphs.advance();
-    this.image.forgetCleared();
+    this.forgetCleared();
   }
 
   override async onLoad() {
@@ -267,7 +267,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.styleImages.bends.forget();
     const autos = this.stateStore.loaded();
     this.morphs.advance();
-    this.image.forgetCleared();
+    this.forgetCleared();
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -315,14 +315,25 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onPreview() {
-    this.image.forgetCleared();
+    this.forgetCleared();
   }
 
-  clearedPictureNames(
-    beat: Pick<Instructions, "image" | "extended">,
-    playing = false,
-  ): string[] {
-    return this.image.clearedNames(beat, playing);
+  forgetCleared(): void {
+    this.parts.unwrittenTargets.forgetCleared();
+  }
+
+  protected keptThrough(beat: Instructions): string[] {
+    return beat.choices
+      ? this.scopes.apart(() => keptThroughMenu(this._game, routeLine(this._game, beat), this.getTransientTargets()))
+      : [];
+  }
+
+  clearedPictureNames(beat: Instructions, playing = false): string[] {
+    return this.image.clearedNames(beat, playing, this.keptThrough(beat));
+  }
+
+  restoreClearedText(targets: readonly string[]): void {
+    void this.parts.unwrittenTargets.restoreCleared(targets);
   }
 
   override onRestart() {
@@ -353,7 +364,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  holdForPlay() {
+  holdForPlay(beat: Instructions) {
+    const kept = this.keptThrough(beat);
+    this.restoreClearedText(kept);
+    void this.image.restoreClearedBeforeBeat(beat, kept);
     this.parts.sweep.holdForPlay();
   }
 
@@ -463,10 +477,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     await this.parts.unwrittenTargets.clear(this.parts.unwrittenTargets.forConnect());
   }
 
-  override onRestore(): Promise<void> {
+  override onRestore(storyReplaced = false): Promise<void> {
     this.parts.openShowings.reach(undefined);
     this.navigator.dropUnsettled("superseded");
-    return this.parts.screenLayouts.restore();
+    return this.parts.screenLayouts.restore(storyReplaced);
   }
 
   noteSearchedConditions(): void {
@@ -565,7 +579,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   endCompose(options?: EndComposeOptions): Promise<void> {
-    return this.composer.end(options);
+    return this.composer.end({ ...options, passes: this._sendingPassedLine });
   }
 
   startBeat(): number {
@@ -612,6 +626,17 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   wordsTime<T extends number | undefined>(time: T): T | number {
     return this.motions.wordsTime(time);
+  }
+
+  protected _sendingPassedLine?: true;
+
+  passLine(work: () => void): void {
+    this._sendingPassedLine = true;
+    try {
+      work();
+    } finally {
+      this._sendingPassedLine = undefined;
+    }
   }
 
   joinBeat(): void {

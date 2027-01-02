@@ -23,6 +23,7 @@ const presenterFor = (
     module: {
       ui: {
         getTransientTargets: () => [],
+        restoreClearedText: () => {},
         setWaitingIndicator: (target: string, mode: IndicatorMode) => {
           if (target === "continuemark") {
             modes.push(mode);

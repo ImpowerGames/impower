@@ -37,7 +37,7 @@ export interface AssetCatalogPort {
   getFontNamesForLayout(layoutName: string): string[];
   layoutsShownWith(layoutName: string): string[];
   clearedPictureNames(
-    instructions: Pick<Instructions, "image" | "extended">,
+    instructions: Instructions,
     playing?: boolean,
   ): string[];
   resolveAudioLoadParams(
