@@ -4,7 +4,6 @@ import type { StreamMessage } from "../../../../spark-engine/src/game/core/class
 import { BatchElementsMessage, isPlainBatch } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
-import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
 import type { AskedDrawing, MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
 import { standsStill } from "../utils/remainingMs";
 
@@ -94,13 +93,13 @@ export class DrawAhead {
     }
     const pictures = received.map((picture) => ({ ...picture, ...this.reachOf(picture.target, picture.content.background) }));
     const listed = new Map(pictures.map((picture) => [drawnKey(picture), picture]));
-    for (const key of [...this.drawn.keys()]) if (!listed.has(key)) this.drawn.delete(key);
-    if (this.unfinished && !listed.has(this.unfinished.key)) this.unfinished = undefined;
     const changed = listed.size !== this.listed.size || [...listed.keys()].some((key) => !this.listed.has(key));
     this.listed = listed;
     this.changed ||= changed;
+    const applied = !this.host.busy();
+    if (applied) this.forgetUnlisted();
     const queue = [...pictures].sort((a, b) => a.distance - b.distance);
-    if (queue.length === 0) {
+    if (queue.length === 0 && applied) {
       this.held = undefined;
       this.claimDrawings();
       this.host.morphs()?.endForecast();
@@ -141,6 +140,11 @@ export class DrawAhead {
     if (queue) this.start(queue);
   }
 
+  protected forgetUnlisted() {
+    for (const key of [...this.drawn.keys()]) if (!this.listed.has(key)) this.drawn.delete(key);
+    if (this.unfinished && !this.listed.has(this.unfinished.key)) this.unfinished = undefined;
+  }
+
   protected claimDrawings() {
     const claims: { drawings: Map<string, AskedDrawing>; distance: number }[] = [];
     for (const [key, picture] of this.listed) {
@@ -158,9 +162,9 @@ export class DrawAhead {
     this.changed = false;
   }
 
-  protected keptText = (artifact: MorphArtifact, key: string): string | undefined => {
+  protected keptText = (key: string): string | undefined => {
     for (const work of [this.current?.work, this.unfinished, ...this.drawn.values()]) {
-      const text = work?.texts.get(artifact)?.get(key);
+      const text = work?.texts.get(key);
       if (text !== undefined) return text;
     }
     return undefined;
@@ -273,9 +277,15 @@ export class DrawAhead {
     await this.wait(0, run);
   }
 
-  protected async drawAll(run: number) {
+  protected async applied(run: number): Promise<boolean> {
     await this.painted(run);
-    if (run !== this.run) return;
+    while (run === this.run && this.host.busy()) await this.wait(BUSY_RETRY_MS, run);
+    return run === this.run;
+  }
+
+  protected async drawAll(run: number) {
+    if (!(await this.applied(run))) return;
+    this.forgetUnlisted();
     this.claimDrawings();
     while (this.queue.length > 0) {
       if (!(await this.settled(run)) || run !== this.run) return;
@@ -289,7 +299,7 @@ export class DrawAhead {
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
       if (known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
-      const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
+      const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new Map() };
       const recording = new Map<string, AskedDrawing>();
       if (morphs) {
         morphs.recording = recording;

@@ -158,15 +158,19 @@ async function setup() {
   const ui = h.ui;
   cleanups.push(() => ui.onDispose());
   const events: number[] = [];
+  const tasks: number[] = [];
+  let task = 0;
   const target = ui as unknown as { applyBatch: (...args: unknown[]) => void };
   const apply = target.applyBatch.bind(ui);
   target.applyBatch = (...args: unknown[]) => {
     events.push((args[0] as { source: { range: { start: { line: number } } } }).source.range.start.line);
+    tasks.push(task);
+    setTimeout(() => void (task += 1), 0);
     apply(...args);
   };
   let id = 0;
   const dialogue = (h.overlay.querySelector(".content[data-kind=dialogue]") as HTMLElement & { __sdId?: string }).__sdId;
-  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1) => {
+  const send = (line: number, messages: { id?: string; method: string; params: unknown }[], waitsForPictures?: { id: string; method: string; params: unknown }[], beatNumber = 1, more: Record<string, unknown> = {}) => {
     ui.onReceiveNotification({
       jsonrpc: "2.0",
       method: "ui/batch",
@@ -174,6 +178,7 @@ async function setup() {
         messages: messages.map((message) => ({ jsonrpc: "2.0", id: `op-${++id}`, ...message })),
         ...(waitsForPictures ? { waitsForPictures: waitsForPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         beat: beatNumber,
+        ...more,
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
     } as never);
@@ -192,7 +197,7 @@ async function setup() {
     await flushMicrotasks(10);
   };
   const heldOutlines = () => [...(playback as unknown as { outlines: Map<string, { holders: { idle: boolean } }> }).outlines.values()].filter((outline) => !outline.holders.idle).length;
-  return { h, ui, work, held, heldOutlines, gate, events, send, boxChange, line, peaks };
+  return { h, ui, work, held, heldOutlines, gate, events, tasks, send, boxChange, line, peaks };
 }
 
 describe("a beat whose morph portrait with a mask shadow comes in a later batch (#3546)", () => {
@@ -238,5 +243,72 @@ describe("a beat whose morph portrait with a mask shadow comes in a later batch 
     expect(Math.max(...t.peaks)).toBeLessThanOrEqual(2 * perLine);
     expect(outlinesAfter[0]).toBeGreaterThan(0);
     expect(outlinesAfter).toEqual(outlinesAfter.map(() => outlinesAfter[0]));
+  });
+});
+
+describe("a click that shows the rest of an exchange at once (I-5179)", () => {
+  const PASSES = { settled: true, passes: true };
+  const write = (look: number) => ({ id: `portrait-${look}`, method: "ui/write-image", params: show(look) });
+
+  async function pass(t: Awaited<ReturnType<typeof setup>>) {
+    await t.line(0);
+    t.gate.closed = true;
+    t.send(10, [t.boxChange(1), write(1)], undefined, 1, PASSES);
+    t.send(20, [t.boxChange(2), write(2)], undefined, 2, PASSES);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  async function open(t: Awaited<ReturnType<typeof setup>>, count: number) {
+    t.gate.closed = false;
+    for (let opened = 0; opened < 100 && t.events.length < count; opened++) {
+      for (const resolve of t.gate.waiting.splice(0)) resolve();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  }
+
+  test("the passed lines wait for the last line and every line's pictures, then all show in one task with nothing drawn again", async () => {
+    const t = await setup();
+    await pass(t);
+    expect(t.events).toEqual([0, 1]);
+    const before = { ...t.work };
+    t.send(30, [t.boxChange(3), write(3)], undefined, 3);
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(t.events).toEqual([0, 1]);
+    await open(t, 5);
+    expect(t.events).toEqual([0, 1, 10, 20, 30]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    const drawn = { ...t.work };
+    expect(drawn.rest - before.rest).toBe(3);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(t.work).toEqual(drawn);
+  });
+
+  test("the whole exchange shows at once when something forces it while its pictures are being drawn, and leaves nothing behind on the stage", async () => {
+    const t = await setup();
+    await pass(t);
+    t.send(30, [t.boxChange(3), write(3)], undefined, 3);
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    (t.ui as unknown as { flushPendingBatch: (force: boolean) => void }).flushPendingBatch(true);
+    expect(t.events).toEqual([0, 1, 10, 20, 30]);
+    expect([...(t.ui as unknown as { _prepared: Map<unknown, unknown[]> })._prepared.values()].flat()).toEqual([]);
+    await open(t, 5);
+  });
+
+  test("lines passed while the game pauses before the last one arrives still show", async () => {
+    const t = await setup();
+    await pass(t);
+    t.ui.onPause();
+    await open(t, 4);
+    expect(t.events).toEqual([0, 1, 10, 20]);
+  });
+
+  test("lines passed with no last line show once the time for drawing is over", async () => {
+    const t = await setup();
+    (t.ui as unknown as { drawSeconds: () => number }).drawSeconds = () => 0.3;
+    await pass(t);
+    expect(t.events).toEqual([0, 1]);
+    await until(() => t.events.length === 4, "the passed lines");
+    expect(t.events).toEqual([0, 1, 10, 20]);
   });
 });

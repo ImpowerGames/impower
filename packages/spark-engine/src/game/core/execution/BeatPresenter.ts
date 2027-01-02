@@ -81,6 +81,9 @@ const CARRY_LIMIT = 100;
 const hasChoices = (instructions: Instructions): boolean =>
   (instructions.choices?.length ?? 0) > 0;
 
+const writesPictures = ({ image }: Instructions): boolean =>
+  Object.values(image ?? {}).some((events) => events.length > 0);
+
 export const awaitsInteraction = (
   instructions: Instructions,
   presented: Pick<PresentedBeat, "shouldContinue">,
@@ -236,7 +239,12 @@ export class BeatPresenter {
         ownList(audio, channel).push(...events);
       }
     }
-    this.showBeat(instructions, "settled", true);
+    const pass = () => this.showBeat(instructions, "settled", true);
+    if (this.interpreter.queuedBeats.some(writesPictures)) {
+      this.ui.passLine(pass);
+    } else {
+      pass();
+    }
     return false;
   }
 

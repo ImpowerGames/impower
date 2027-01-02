@@ -536,6 +536,11 @@ interface PreparedSpan {
   base: string;
 }
 
+const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
+  WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
+
+const startsAtOnce = ({ swap, passes }: BatchElementsParams): boolean => swap === true || passes === true;
+
 function unstage(span: HTMLElement): void {
   for (const [name] of STAGED_SPAN_STYLE) {
     span.style.removeProperty(name);
@@ -1844,6 +1849,13 @@ export default class UIManager extends Manager {
           this.runDirect(next.direct);
           continue;
         }
+        if (next.passes) {
+          if (this._queue.awaitsRun(next)) {
+            this._waitingBatches.unshift(next);
+            break;
+          }
+          this._queue.endSwapWait();
+        }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
           const parked = this._heldAt != null && !releases;
@@ -2602,10 +2614,11 @@ export default class UIManager extends Manager {
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       shiftBatch(params, ops, this.lag(now) - lag);
-      this.applyBatch(params, ops, plan, veil, force || params.swap === true);
+      this.applyBatch(params, ops, plan, veil, force || startsAtOnce(params));
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
       if (force) {
+        this.discardPrepared(ops.flatMap((op) => writeOf(op)?.params.instructions ?? []));
         this._veil?.overdue();
       } else if (late.size > 0) {
         this._veil?.late(late);
@@ -2880,10 +2893,13 @@ export default class UIManager extends Manager {
 
   protected _adopted: MorphLayer[] = [];
 
-  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+  protected stagedFor(instruction: WriteImageInstruction): PreparedSpan[] {
     const stage = this._stage;
-    const staged = this._prepared.get(instruction)?.filter((entry) => entry.layer.active && !!stage && entry.span.parentElement === stage) ?? [];
-    return staged.find((entry) => entry.base.startsWith(`${id}:`))?.group;
+    return this._prepared.get(instruction)?.filter(({ layer, span }) => layer.active && !!stage && span.parentElement === stage) ?? [];
+  }
+
+  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+    return this.stagedFor(instruction).find((entry) => entry.base.startsWith(`${id}:`))?.group;
   }
 
   protected discardPrepared(instructions: readonly WriteImageInstruction[]): void {
@@ -3010,19 +3026,18 @@ export default class UIManager extends Manager {
     return reach;
   }
 
-  protected drawBatch(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
+  protected drawBatch(params: Waiting, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
     const stage = this.stageSlot();
     if (!this.morphs || !stage) {
       this.appendSettledPictures(params, ops, plan);
       return undefined;
     }
-    const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
-      WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
     const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
-    const all = [...ops, ...waiting];
+    const run = (params.run ?? []).flatMap((each) => [...each.messages, ...(each.waitsForPictures ?? [])]);
+    const all = [...ops, ...waiting, ...run];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
@@ -3030,11 +3045,12 @@ export default class UIManager extends Manager {
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
-    const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">, waits = false) => {
+    const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels"> = { target: "", instructions: [] }, waits = false) => {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
-        const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
+        const staged = this.stagedFor(instruction);
+        const entries = staged.length > 0 ? staged : this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
         }
@@ -3110,6 +3126,10 @@ export default class UIManager extends Manager {
           stageWaiting(write);
         }
       }
+    }
+    for (const op of run) {
+      page?.apply(op);
+      stagePrepared(writeOf(op)?.params, true);
     }
     const layers = [...pictures.keys(), ...this.stageRedraws()];
     if (layers.length === 0) {
@@ -3499,7 +3519,7 @@ export default class UIManager extends Manager {
       this._leaveCheck = undefined;
     }
     shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
-    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || startsAtOnce(pending.params));
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
     if (pending.late) {
@@ -3529,15 +3549,16 @@ export default class UIManager extends Manager {
   }
 
   protected waitToCommit(
-    params: BatchElementsParams,
+    params: Waiting,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     now: number,
   ): number {
-    if (params.time == null) {
+    const time = params.time ?? params.run?.at(-1)?.time;
+    if (time == null) {
       return 0;
     }
-    const shown = this.getDisplayTime(params.time);
+    const shown = this.getDisplayTime(time);
     const painted = this.documentNow();
     const missed = this._heldAt != null ? 0 : this.preciseNow(painted) - painted;
     if (!Number.isFinite(now) || shown == null || this.passesUnseen() || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {

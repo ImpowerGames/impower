@@ -40,6 +40,7 @@ export interface EndComposeOptions {
   time?: number;
   sweep?: boolean;
   swap?: boolean;
+  passes?: boolean;
   after?: string[];
 }
 
@@ -520,10 +521,9 @@ export class BeatComposer {
     c.ending = true;
     c.heldForBeat = false;
     c.settled = this._port.endsTransitions();
-    c.time = options.time;
     c.sweep = options.sweep || c.sweep;
-    c.swap = options.swap;
-    c.after = options.after;
+    const { time, swap, after, passes } = options;
+    Object.assign(c, { time, swap, after, passes });
     await this.realized(c);
     if (this._compose !== c) {
       return;
@@ -823,6 +823,7 @@ export class BeatComposer {
       ...(c.sweep ? { sweep: true } : {}),
       ...(c.swap ? { swap: true } : {}),
       ...(settled ? { settled: true } : {}),
+      passes: c.passes,
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
       ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),

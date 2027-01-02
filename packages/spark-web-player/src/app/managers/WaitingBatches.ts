@@ -15,7 +15,7 @@ export interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-export type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
+export type Waiting = BatchElementsParams & { run?: readonly Waiting[]; direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
 
 export interface WaitingBatchesHost extends PausableClock {
   pending(): Waiting | undefined;
@@ -52,6 +52,8 @@ export class WaitingBatches {
     this.markHeld();
     if (!this.releases()) {
       this.endSwapWait();
+    } else if (this._swapWait?.batch.passes) {
+      this._host.drain();
     }
   }
 
@@ -99,6 +101,15 @@ export class WaitingBatches {
   pushFollower(msg: NotificationMessage, follows: number): void {
     const last = this.list.findLastIndex((waiting) => waiting.beat === follows || waiting.follows === follows);
     this.list.splice(last + 1, 0, { messages: [], direct: { msg }, follows });
+  }
+
+  awaitsRun(batch: Waiting): boolean {
+    const end = this.list.findIndex(({ beat, passes }) => beat !== undefined && !passes);
+    if (end < 0) {
+      return !this._host.paused() && this.awaitSwap(batch);
+    }
+    batch.run = this.list.slice(0, end + 1);
+    return false;
   }
 
   awaitSwap(batch: Waiting): boolean {
