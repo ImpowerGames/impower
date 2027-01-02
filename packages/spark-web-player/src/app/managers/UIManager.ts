@@ -17,6 +17,7 @@ import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenVal
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
 import { STYLE_SCOPE, styleScopeOf } from "../utils/styleScopes";
 import { ReplacedPictures } from "../utils/ReplacedPictures";
+import { closesStartingScreen } from "../utils/startingScreen";
 import { leaveToNext, takeOver } from "../utils/takeOver";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
@@ -394,9 +395,6 @@ function batchOps(params: BatchElementsParams): IMessage[] {
       : [message],
   );
 }
-
-const closesStartingScreen = (op: IMessage): op is NotificationMessage<string, SweepReconcileParams> =>
-  SweepReconcileMessage.type.isNotification(op as NotificationMessage) && (op as NotificationMessage<string, SweepReconcileParams>).params?.beforeBeat === true;
 
 function retiredOnly(msg: IMessage): boolean {
   if (BatchElementsMessage.type.isNotification(msg as NotificationMessage)) {
