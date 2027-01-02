@@ -281,6 +281,12 @@ export class AssetModule extends Module<
     this.predictShown();
   }
 
+  onBeatRestored(): void {
+    if (!this.silent) {
+      this.predictShown();
+    }
+  }
+
   protected predictShown(): void {
     const flow = this._game.sceneTracker.current;
     if (flow) {

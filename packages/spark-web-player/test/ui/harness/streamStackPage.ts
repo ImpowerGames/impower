@@ -632,6 +632,43 @@ async function ride(text: string, held = false) {
   return samples;
 }
 
+const pressPage = () => coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+
+const layoutMoving = () =>
+  entriesOf().flatMap((el) => el.getAnimations().filter(isLayoutMotion)).some((animation) => animation.playState === "running");
+
+async function pressUntilMoving(text: string) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  await finish();
+  pressPage();
+  for (let i = 0; i < 500 && !(layoutMoving() && shown() === text); i += 1) {
+    await tick(20);
+  }
+  return layoutMoving();
+}
+
+async function skip(text: string) {
+  const moved = await pressUntilMoving(text);
+  pressPage();
+  let ticks = 0;
+  for (; ticks < 500 && layoutMoving(); ticks += 1) {
+    await tick(0);
+  }
+  return { moved, ticks, rest: await still() };
+}
+
+async function readWhileMoving(text: string, top: number) {
+  await pressUntilMoving(text);
+  const reached = await read(top);
+  const moved = layoutMoving();
+  for (let i = 0; i < 500 && layoutMoving(); i += 1) {
+    await tick(20);
+  }
+  return { moved, read: reached, rest: await still() };
+}
+
 const OFFSET_GETTERS = ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"];
 
 const CLIENT_GETTERS = ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"];
@@ -843,6 +880,8 @@ function originHeld(selector: string) {
   read,
   follow,
   ride,
+  skip,
+  readWhileMoving,
   hiddenMove,
   evaluate,
   until,
