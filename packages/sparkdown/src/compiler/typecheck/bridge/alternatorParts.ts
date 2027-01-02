@@ -52,6 +52,8 @@ const ASSIGNMENTS = nodeNameSet(["LuauReassignment"]);
 
 const ARMS_CONTENT = nodeNameSet(["LuauAlternatorArms_content"]);
 
+const ARM_SEPARATOR = "LuauAlternatorSeparator";
+
 export function contentNodes(node: SyntaxNode): SyntaxNode[] {
   const children: SyntaxNode[] = [];
   const content = node.getChild(`${node.name}_content`);
@@ -200,7 +202,7 @@ const mayContinuePart = ({ name }: SyntaxNode): boolean =>
 
 function partUpTo(last: SyntaxNode): SyntaxNode[] {
   const nodes = [last];
-  for (let node = last.prevSibling; node && node.name !== "LuauAlternatorSeparator"; node = node.prevSibling) {
+  for (let node = last.prevSibling; node && node.name !== ARM_SEPARATOR; node = node.prevSibling) {
     if (isTrivia(node)) continue;
     nodes.push(node);
     if (!mayContinuePart(node)) break;
@@ -209,6 +211,7 @@ function partUpTo(last: SyntaxNode): SyntaxNode[] {
 }
 
 function partsAround(node: SyntaxNode): ArmPartNodes[] {
+  if (node.name === ARM_SEPARATOR) return [];
   const content = node.parent;
   if (content && ARMS_CONTENT.has(content.name)) return armParts(partUpTo(node), true);
   const statement = content?.parent;
@@ -246,7 +249,7 @@ export function armsOf(candidate: SyntaxNode, text: string): ArmNodes[] {
   let arm = lead ? open(lead) : undefined;
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
     if (cut !== undefined && child.from >= cut) break;
-    if (child.name === "LuauAlternatorSeparator") {
+    if (child.name === ARM_SEPARATOR) {
       if (arm) arm.to = child.from;
       arm = open(child);
     } else if (arm) {

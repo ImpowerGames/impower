@@ -196,6 +196,17 @@ test("the bars of a one-line statement set keep their spaces (I-4372)", () => {
   queue | return 5 | return 6 end`);
 });
 
+test("a break and a continue inside a one-line value set are tight against the next bar (I-4303)", () => {
+  expectBody(
+    `  while x do
+    local v = cycle | break | continue | 2 end
+  end`,
+    `  while x do
+    local v = cycle|break|continue|2 end
+  end`,
+  );
+});
+
 test("a return inside a one-line value set is tight against the next bar, with or without a value (I-4599)", () => {
   expectBody(`  local v = cycle | return | return 5 | 2 end`, `  local v = cycle|return|return 5|2 end`);
   expectBody(
