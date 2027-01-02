@@ -83,18 +83,30 @@ const drawnAhead = (h: Harness): string | undefined =>
     ?.params.pictures.map((picture: any) => `${picture.content.imageNames}@${picture.distance}`)
     .join(" ");
 
+const fetchedAhead = (h: Harness): string => {
+  const fetches = sent(h, "assets/prefetch").map((m) => m?.params);
+  const list = fetches.slice(fetches.findLastIndex((fetch) => fetch.replace));
+  return list
+    .slice(0, list.findIndex((fetch) => !fetch.more) + 1)
+    .flatMap((fetch) => fetch.items.map((item: any, i: number) => `${item.src.match(/p[0-9]/)}@${fetch.lines?.[i]}`))
+    .join(" ");
+};
+
+const showing = (h: Harness) => ({ line: shownLine(h), ahead: drawnAhead(h), fetched: fetchedAhead(h) });
+
 async function shownAgain(h: Harness, go: () => unknown) {
-  h.reset();
+  const lists = sent(h, "assets/draw").length;
   await go();
   await settle(h);
   await typed(h);
-  return { line: shownLine(h), ahead: drawnAhead(h) };
+  expect(sent(h, "assets/draw").length).toBeGreaterThan(lists);
+  return showing(h);
 }
 
 async function firstShowings(source: string, last: string) {
   const h = await ways.started(source);
   await typed(h);
-  const showings = [{ line: shownLine(h), ahead: drawnAhead(h) }];
+  const showings = [showing(h)];
   while (showings.at(-1)!.line !== last && showings.length < 20) {
     const before = shownLine(h);
     for (let presses = 0; presses < 20 && shownLine(h) === before; presses += 1) {
@@ -102,24 +114,24 @@ async function firstShowings(source: string, last: string) {
       await settle(h);
     }
     await typed(h);
-    showings.push({ line: shownLine(h), ahead: drawnAhead(h) });
+    showings.push(showing(h));
   }
   expect(showings.at(-1)!.line).toBe(last);
   return { h, showings };
 }
 
-describe.each(STORIES)("the pictures drawn ahead of a restored line are those of its first showing, in $name (#5180)", ({ source, last, opening }) => {
+describe.each(STORIES)("the pictures drawn and fetched ahead of a restored line are those of its first showing, in $name (#5180)", ({ source, last, opening }) => {
   it("after stepping back to each line and forward again", async () => {
     const { h, showings } = await firstShowings(source, last);
-    expect(showings[0]).toEqual({ line: "Opening.", ahead: opening });
+    expect(showings[0]).toMatchObject({ line: "Opening.", ahead: opening, fetched: expect.stringContaining("p1@1 p2@2") });
     const back = [];
     while (h.game.history.canRollBack) {
       back.push(await shownAgain(h, () => h.game.rollBack("beat")));
     }
     expect(back.length).toBeGreaterThan(1);
     expect(back.at(-1)).toEqual(showings[0]);
-    for (const showing of back) {
-      expect(showings).toContainEqual(showing);
+    for (const again of back) {
+      expect(showings).toContainEqual(again);
     }
     while (h.game.history.canRollForward) {
       expect(showings).toContainEqual(await shownAgain(h, () => h.game.rollForward("beat")));
@@ -129,11 +141,11 @@ describe.each(STORIES)("the pictures drawn ahead of a restored line are those of
 
   it("after a save is loaded, in the game that played on and in a new one", async () => {
     const { showings } = await firstShowings(source, last);
-    for (const { line, ahead } of showings) {
-      for (const load of [() => ways.loaded(source, line, last), () => ways.resumed(source, line)]) {
+    for (const first of showings) {
+      for (const load of [() => ways.loaded(source, first.line, last), () => ways.resumed(source, first.line)]) {
         const h = await load();
         await typed(h);
-        expect({ line: shownLine(h), ahead: drawnAhead(h) }).toEqual({ line, ahead });
+        expect(showing(h)).toEqual(first);
       }
     }
   });

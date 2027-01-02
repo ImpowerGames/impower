@@ -535,7 +535,7 @@ describe("a list is ended by what arrives after it, not by the waiting batch it 
     (Object.keys(fromDisplay) as (keyof typeof fromDisplay)[]).flatMap((what) =>
       (["in the stopped preview", "in play"] as const).flatMap((where) => [
         [where, what, "the display that sent the list, which only pauses it", 7, ["/src/emblem.svg", "/src/hall.svg"]] as const,
-        ...(where === "in play" && fromDisplay[what] === "ui/batch" ? [] : [[where, what, "a later display, which ends it", 8, ["/src/emblem.svg"]] as const]),
+        [where, what, "a later display, which ends it", 8, ["/src/emblem.svg"]] as const,
       ]),
     ),
   )("%s %s comes from %s", async (where, what, _, epoch, drawn) => {
@@ -548,6 +548,16 @@ describe("a list is ended by what arrives after it, not by the waiting batch it 
     else void t.h.ui.onReceiveRequest({ ...picture, epoch } as never);
     await land(t, "/src/emblem.svg");
     expect(srcs(t)).toEqual(drawn);
+  });
+
+  test("in play an element made outside a batch, as the end of the story makes, ends the list", async () => {
+    const t = await waiting();
+    t.h.ui.onReceiveNotification({ ...DrawAheadMessage.type.notification({ pictures: [emblem, hall] }), epoch: 7 } as never);
+    await passed();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    void t.h.ui.onReceiveRequest({ ...(create() as object), epoch: 7 } as never);
+    await land(t, "/src/emblem.svg");
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
   });
 
   test("the list ends with the player, also while one of its pictures is being drawn", async () => {

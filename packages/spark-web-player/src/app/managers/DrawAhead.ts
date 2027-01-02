@@ -119,8 +119,8 @@ export class DrawAhead {
     const batch = BatchElementsMessage.type.isNotification(msg);
     const startsLine = batch && !isPlainBatch(msg.params);
     const { epoch } = msg as StreamMessage;
-    const sameLine = (batch && !this.previewing) || (epoch !== undefined && epoch === this.epoch);
-    if (halts && !received && (startsLine || !sameLine)) this.halt();
+    const sameDisplay = epoch === this.epoch && (this.previewing ? epoch !== undefined : batch || msg.method === "ui/write-image");
+    if (halts && !received && (startsLine || !sameDisplay)) this.halt();
     else this.interrupt();
   }
 
