@@ -13,6 +13,10 @@ a-shuffle-queue-picks-the-same-arms-each-time-the-story-is-made-9cb83cc9
 a-shuffle-under-the-largest-safe-whole-seed-is-dealt-from-all-o-7a8ca07d
 a-story-made-with-no-seed-takes-one-from-the-host-s-time
 a-story-under-one-seed-draws-1000-numbers-and-deals-40-rounds-o-f66a3ac7
+an-edit-that-writes-a-shuffle-above-its-equal-hands-the-new-one-941a8c71
 each-alternator-counts-for-itself-and-one-in-a-choice-s-text-go-466042cc
 each-round-deals-each-arm-once-after-a-seed-with-a-fraction-who-cb474988
 the-arm-that-opens-a-round-of-a-shuffle-of-three-arms-moves-by-fb3e2b78
+two-shuffles-alike-in-one-scene-are-dealt-apart-under-every-seed
+two-shuffles-alike-in-two-functions-whose-names-hold-the-same-l-ffa648ce
+two-shuffles-in-one-scene-with-their-arms-turned-round-are-deal-4712bc01

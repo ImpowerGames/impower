@@ -62,8 +62,8 @@ impl Random {
         self.previous
     }
 
-    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed. Each round begins a generator of its own from the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. The sum of the name and the seed is scattered, and so is that with the round added, so the rounds of one shuffle, and those of two whose names or seeds are close, have nothing to do with each other. It counts as one draw. A shuffle of no arms deals the arm 0. Dealing takes as many steps as the arm's place in its round.
-    pub(crate) fn deal(&mut self, name: u64, place: u64, arms: usize) -> usize {
+    /// The arm, counted from 0, that a shuffle of `arms` arms deals at `place`, counted from 0 on through its rounds. `name` tells one shuffle from another under the same seed, and is the number that [`Random::name_number`] gives its name. Each round begins a generator of its own from the three, whose steps pick each arm out of those the round has left, so the story's own draws are as they were. The sum of the name and the seed is scattered, and so is that with the round added, so the rounds of one shuffle, and those of two whose names or seeds are close, have nothing to do with each other. It counts as one draw. A shuffle of no arms deals the arm 0. Dealing takes as many steps as the arm's place in its round.
+    pub(crate) fn deal(&mut self, name: u32, place: u64, arms: usize) -> usize {
         self.draws = self.draws.saturating_add(1);
         let in_round = (arms as u64).max(1);
         let round = place / in_round;
@@ -81,6 +81,11 @@ impl Random {
             .rev()
             .fold(last, |arm, dealt| if arm < *dealt { arm } else { arm + 1 });
         arm as usize
+    }
+
+    /// The number that stands for a shuffle's name, given by its UTF-16 units. Each unit is joined by an exclusive or to what the units before it came to and the result is scattered, so the number follows from the order of the units as well as from what they are.
+    pub(crate) fn name_number(units: impl Iterator<Item = u16>) -> u32 {
+        units.fold(0, |number, unit| scatter(number ^ u32::from(unit)))
     }
 
     /// Begins again from `seed`, as if nothing had been drawn.
@@ -255,6 +260,17 @@ mod tests {
             dealt.sort_unstable();
             assert_eq!(dealt, [0, 1, 2, 3, 4]);
         }
+    }
+
+    #[test]
+    fn a_name_s_number_follows_from_the_order_of_its_letters() {
+        let number = |name: &str| Random::name_number(name.encode_utf16());
+
+        assert_eq!(number(""), 0);
+        assert_eq!(number("ab"), number("ab"));
+        assert_ne!(number("ab"), number("ba"));
+        assert_ne!(number("ab"), number("abab"));
+        assert_ne!(number("bb"), number("ac"));
     }
 
     #[test]

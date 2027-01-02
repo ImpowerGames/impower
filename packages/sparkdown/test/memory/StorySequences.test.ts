@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
-import { choicesOf, lines, memoryStory, playOn, run, shownText } from "./memoryRecordingHarness";
+import { choicesOf, lines, mainFile, memoryStory, playOn, run, shownText } from "./memoryRecordingHarness";
 
 const reset = (story: CorpusStory, seed: number) => story.perform({ op: "reset", seed });
 
@@ -8,7 +8,7 @@ const ROLLS = 1000;
 
 const ROUNDS = 40;
 
-const SHUFFLE_NAME_SUM = 3174;
+const SHUFFLE_NAME_NUMBER = 3260347371;
 
 const SHORT_ROUNDS = 24;
 
@@ -164,24 +164,99 @@ describe("a shuffle under a seed", () => {
     expect([rolls.length, rolls.slice(0, 20), new Set(rolls).size]).toEqual([ROLLS, "29646645059211232625", 10]);
     const rounds = dealt.match(/.{5}/g) ?? [];
     expect(rounds.map((round) => [...round].sort().join(""))).toEqual(rounds.map(() => "abcde"));
-    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["cabed", "ebdac", "cbdea", "ceadb"], 33]);
+    expect([rounds.length, rounds.slice(0, 4), new Set(rounds).size]).toEqual([ROUNDS, ["ecbda", "cbead", "cdbae", "acbde"], 33]);
+  });
+
+  test.for([
+    [
+      "alike in one scene",
+      [],
+      'shuffle | "a" | "b" end',
+      'shuffle | "a" | "b" end',
+    ],
+    [
+      "in one scene with their arms turned round",
+      [],
+      'shuffle | "a" | "b" end',
+      'shuffle | "b" | "a" end',
+    ],
+    [
+      "alike in two functions whose names hold the same letters",
+      ["function ab()", '  return shuffle | "a" | "b" end', "end", "function ba()", '  return shuffle | "a" | "b" end', "end"],
+      "ab()",
+      "ba()",
+    ],
+  ] as const)("two shuffles %s are dealt apart under every seed", ([, functions, one, two], context) => {
+    const story = memoryStory(
+      lines(
+        'store ones = ""',
+        'store twos = ""',
+        ...functions,
+        "scene start",
+        `  for i = 1, ${SHORT_ROUNDS * 2} do`,
+        `    & ones = ones .. (${one})`,
+        `    & twos = twos .. (${two})`,
+        "  end",
+        "  {ones} {twos}",
+        "end",
+      ),
+      context,
+    );
+    for (const seed of SEEDS) {
+      reset(story, seed);
+      const played = picks(story).trim();
+      const [ones = "", twos = ""] = played.split(" ").map((dealt) => dealt.match(/.{2}/g) ?? []);
+      expect([ones.length, twos.length]).toEqual([SHORT_ROUNDS, SHORT_ROUNDS]);
+      const alike = [...ones].filter((round, index) => round === twos[index]).length;
+      expect(alike, `seed ${seed}: ${played}`).toBeGreaterThan(4);
+      expect(alike, `seed ${seed}: ${played}`).toBeLessThan(20);
+    }
+  });
+
+  test("an edit that writes a shuffle above its equal hands the new one its order, and one that removes it gives the order back", (context) => {
+    const script = (above: boolean): string =>
+      lines(
+        'store ones = ""',
+        'store twos = ""',
+        "scene start",
+        `  for i = 1, ${SHORT_ROUNDS * 2} do`,
+        ...(above ? ['    & ones = ones .. (shuffle | "a" | "b" end)'] : []),
+        '    & twos = twos .. (shuffle | "a" | "b" end)',
+        "  end",
+        "  {ones}-{twos}",
+        "end",
+      );
+    const story = memoryStory(script(false), context);
+    const played = (): string[] => {
+      reset(story, 5);
+      return picks(story).split("-");
+    };
+    const [, alone = ""] = played();
+    expect(alone).toHaveLength(SHORT_ROUNDS * 2);
+    expect(story.edit(mainFile(script(true)))).toMatchObject({ ok: true });
+    const [ones, twos] = played();
+    expect(ones).toBe(alone);
+    expect(twos).toHaveLength(SHORT_ROUNDS * 2);
+    expect(twos).not.toBe(alone);
+    expect(story.edit(mainFile(script(false)))).toMatchObject({ ok: true });
+    expect(played()).toEqual(["", alone]);
   });
 
   test("a round whose generator would begin at 0 is dealt in an order of its own", (context) => {
     const story = memoryStory(picking("shuffle", 5), context);
-    reset(story, -SHUFFLE_NAME_SUM);
+    reset(story, -SHUFFLE_NAME_NUMBER);
     expect(picks(story)).toBe("bcdae");
   });
 
   test("a shuffle under the largest safe whole seed is dealt from all of its digits", (context) => {
     const story = memoryStory(picking("shuffle", 10), context);
     reset(story, Number.MAX_SAFE_INTEGER);
-    expect(picks(story)).toBe("cdaebedcab");
+    expect(picks(story)).toBe("caedbbaedc");
   });
 
   test("each round deals each arm once after a seed with a fraction, whose whole part is the seed", (context) => {
     const story = memoryStory(picking("shuffle", 10, "  & math.randomseed(1.5)"), context);
-    expect(picks(story)).toBe("edcabdbeca");
+    expect(picks(story)).toBe("adcebaebdc");
   });
 
   test("a story made with no seed takes one from the host's time", (context) => {

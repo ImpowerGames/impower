@@ -268,6 +268,10 @@ export class ProgramRoot {
     return id === undefined ? undefined : this.parts.sequences.get(id);
   }
 
+  declarationSequences(): SequenceRow[] {
+    return [...this.parts.declarations.values()].map((id) => this.parts.sequences.get(id)!);
+  }
+
   flowSequences(): SequenceRow[] {
     return [...this.parts.flows.values()].map((id) => this.parts.sequences.get(id)!);
   }

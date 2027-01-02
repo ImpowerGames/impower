@@ -1,12 +1,13 @@
 //! Which arm an alternator is at.
 //!
-//! An alternator is code like any other. It counts a visit of its own symbol, takes the visits before that one for its place, which the code after it cuts to the last arm or counts round the arms, and tests the arms for that place in turn. One that shuffles asks for the arm that is dealt at its place instead: a shuffle deals every arm out once in each round, in an order that follows from the alternator's name, the round and the story's seed ([`Random::deal`](super::random::Random::deal)). So a story under one seed plays the same each time, two alternators with the same arms are shuffled apart, and the story keeps nothing of an order beside the count of the visits.
+//! An alternator is code like any other. It counts a visit of its own symbol, takes the visits before that one for its place, which the code after it cuts to the last arm or counts round the arms, and tests the arms for that place in turn. One that shuffles asks for the arm that is dealt at its place instead: a shuffle deals every arm out once in each round, in an order that follows from the alternator's name, the round and the story's seed ([`Random::deal`](super::random::Random::deal)). The name is the alternator's flow and its own source, and where the flow holds the same alternator more than once, the second and each later one has its place among them in its name too. So a story under one seed plays the same each time, two alternators with the same arms are shuffled apart wherever they are written, and the story keeps nothing of an order beside the count of the visits.
 
 use alloc::string::String;
 
 use spark_program::SymbolId;
 
 use super::Story;
+use super::random::Random;
 use crate::error::Fault;
 use crate::native::VmAbort;
 use crate::value::Value;
@@ -33,7 +34,7 @@ impl Story {
         let arms = arms.ok_or(VmAbort::Unlinked)?;
         let name = self.program.symbol_label(symbol).unwrap_or_default();
         let name = String::from_utf8_lossy(&name);
-        let name = name.encode_utf16().map(u64::from).sum();
+        let name = Random::name_number(name.encode_utf16());
         let arm = self.random.deal(name, place, arms);
         self.stack.push(Value::Number(arm as f64));
         Ok(())
@@ -122,6 +123,8 @@ mod tests {
         let own = dealt(&mut story(&turns("start.one")), 3);
         let other = dealt(&mut story(&turns("start.two")), 3);
         assert_ne!(own, other);
+        let turned_round = dealt(&mut story(&turns("start.eno")), 3);
+        assert_ne!(own, turned_round);
 
         let mixed = turns("start.one").into_iter().zip(turns("start.two"));
         let mixed: Vec<Statement> = mixed.flat_map(|(one, two)| [one, two]).collect();

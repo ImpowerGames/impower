@@ -1,7 +1,6 @@
 import { LABEL_CLASH } from "../compiler/story/unsupportedConstructMessage";
 import { createProgramTable, reseedProgramTable, type ProgramTable } from "./ProgramTable";
 import {
-  alternatorSourceOf,
   functionShapeOf,
   isLoopInternal,
   loopExitOf,
@@ -10,7 +9,6 @@ import {
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { ChoiceStartValue } from "../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
@@ -24,7 +22,6 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { Text } from "../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { PartObject } from "../compiler/lower/display/partObjects";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
@@ -57,6 +54,8 @@ import { declarationSiteOf, failureRangeOf, lastLineOf, raisedInRunFile, type De
 import { StepLimitExceeded } from "./StepLimitExceeded";
 import { carryOverruns } from "./declarationOverruns";
 import { declaresGlobal } from "./declaresGlobal";
+import { AlternatorNames } from "./AlternatorNames";
+import { alternatorFingerprint, choiceFingerprint, numberGeneratedNames } from "./partFingerprints";
 import type { SourceLocation } from "../compiler/types/programAddress";
 import {
   ChunkTable,
@@ -82,7 +81,6 @@ import {
   internSymbol,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
-  NUMBERED_SYNTHETIC_NAMES,
   renumberAnonymousSymbols,
   snapshotTable,
   SymbolKind,
@@ -413,6 +411,7 @@ export class ChunkStore {
   protected _readers = new Map<number, Set<ProgramChunk>>();
   protected _committedFacts = new Map<number, string>();
   protected _committedLabels = new Map<number, string>();
+  protected _committedAlternators = this.noAlternators();
   protected _placed = new Map<object, ProgramChunk>();
   protected _placedDeclarations = new Map<object, ProgramChunk>();
   protected _orders = new WeakMap<
@@ -467,6 +466,7 @@ export class ChunkStore {
     this._anonymousDefinitions = new Map();
     this._functionSymbols = new Map();
     this._labels = new Map(this._committedLabels);
+    this._alternators = this._committedAlternators.fork();
     this._plans = new Map();
     this._statementValues = new WeakMap();
     this._statementIdentities = new WeakMap();
@@ -747,6 +747,7 @@ export class ChunkStore {
       rebuilt: new Map(),
       droppedRows: new Set(),
       placed: new Map(),
+      reordered: [],
       live: new Set(),
       inFunction: new Map(),
       statements: previous ? this.statementCountOf(previous) : 0,
@@ -932,6 +933,7 @@ export class ChunkStore {
       symbolRemaps: this._symbolRemaps,
       tables,
     });
+    this.nameAlternators(root, build, dropped, previous);
     if (program.builtins) {
       this._builtinsOf.set(root, program.builtins);
     }
@@ -1071,6 +1073,7 @@ export class ChunkStore {
     }
     this._committedFacts = new Map(facts);
     this._committedLabels = this._labels;
+    this._committedAlternators = this._alternators;
     for (const [id, inFunction] of build.inFunction) {
       this._sequenceInFunction.set(id, inFunction);
     }
@@ -1169,7 +1172,7 @@ export class ChunkStore {
         defs.parent[symbols[f]!] = scene;
       }
     });
-    for (const [chunk, place] of build.placed) {
+    for (const chunk of build.placed.keys()) {
       passes.definitions += 1;
       for (let r = 0; r < exportCount(chunk); r += 1) {
         const symbol = exportSymbol(chunk, r);
@@ -1188,12 +1191,9 @@ export class ChunkStore {
         defs.offset[symbol] = offset;
         defs.kind[symbol] = label ? SymbolKind.Label : SymbolKind.Function;
       }
-      const row = build.sequences.get(place.sequence);
       for (const part of this._info.get(chunk)?.alternators ?? []) {
         if (part.symbol < defs.kind.length) {
           defs.kind[part.symbol] = SymbolKind.Alternator;
-          const flow = row && row.flow >= 0 ? this.table.symbols[row.flow] : "";
-          this._labels.set(part.symbol, `${flow}:${part.fingerprint}`);
         }
       }
       for (const part of this._info.get(chunk)?.choices ?? []) {
@@ -1203,6 +1203,36 @@ export class ChunkStore {
       }
     }
     return { arrays: defs, clash };
+  }
+
+  protected noAlternators(): AlternatorNames {
+    return new AlternatorNames((chunk) => this._info.get(chunk)?.alternators ?? []);
+  }
+
+  protected flowNameOf(row: SequenceRow | undefined): string {
+    return row && row.flow >= 0 ? this.table.symbols[row.flow]! : "";
+  }
+
+  protected nameAlternators(
+    root: ProgramRoot,
+    build: SequenceBuild,
+    dropped: ReadonlySet<ProgramChunk>,
+    previous: ProgramRoot | undefined,
+  ): void {
+    const names = this._alternators;
+    for (const chunk of dropped) {
+      names.drop(chunk);
+    }
+    for (const [chunk, place] of build.placed) {
+      names.place(chunk, this.flowNameOf(root.sequence(place.sequence)));
+    }
+    names.reorder(root, build.reordered);
+    const scripts = (of: ProgramRoot | undefined) =>
+      (of?.declarationSequences() ?? []).map((row) => row.id).join();
+    if (scripts(previous) !== scripts(root)) {
+      names.reorderFlow(this.flowNameOf(undefined));
+    }
+    names.settle(root, this._labels);
   }
 
   protected readonly _declarationHost = new DeclarationHost();
@@ -1251,6 +1281,7 @@ export class ChunkStore {
     this._readers = new Map();
     this._committedFacts = new Map();
     this._committedLabels = new Map();
+    this._committedAlternators = this.noAlternators();
     this._symbolRemaps[remap.generation - 1] = remap.symbols;
     for (const chunk of chunks) {
       const info = this._info.get(chunk);
@@ -1284,6 +1315,7 @@ export class ChunkStore {
   >();
   protected _functionSymbols = new Map<object, number>();
   protected _labels = new Map<number, string>();
+  protected _alternators = this.noAlternators();
   protected _plans = new Map<StatementSource, FunctionPlan>();
   protected _used = new Set<ProgramChunk>();
   protected _inherit = new Map<StatementSource, ProgramChunk>();
@@ -1919,6 +1951,7 @@ export class ChunkStore {
       to: window?.oldTo ?? before?.arrays.chunks.length ?? 0,
       held: window ? new Set(arrays.chunks.slice(from, to)) : undefined,
     });
+    const kept: ProgramChunk[] = [];
     for (let entry = from; entry < to; entry += 1) {
       const chunk = arrays.chunks[entry]!;
       if (
@@ -1928,7 +1961,22 @@ export class ChunkStore {
       ) {
         this.passesLastBuild.placement += 1;
         build.placed.set(chunk, { sequence: id, inFunction });
+        if (blockCount(chunk) > 0) {
+          build.reordered.push(chunk);
+        }
+      } else {
+        kept.push(chunk);
       }
+    }
+    const old = before?.arrays.chunks ?? [];
+    let at = window?.oldFrom ?? 0;
+    for (const chunk of kept) {
+      while (at < old.length && old[at] !== chunk) {
+        at += 1;
+      }
+    }
+    if (at >= old.length) {
+      build.reordered.push(...kept);
     }
   }
 
@@ -2560,6 +2608,7 @@ export class ChunkStore {
         defs.parent[symbols[f]!] = scene;
       }
     });
+    const names = this.noAlternators();
     for (const row of root.sequences()) {
       for (const chunk of row.arrays.chunks) {
         for (let r = 0; r < exportCount(chunk); r += 1) {
@@ -2570,13 +2619,10 @@ export class ChunkStore {
             ? SymbolKind.Label
             : SymbolKind.Function;
         }
+        names.place(chunk, this.flowNameOf(row));
         for (const part of this._info.get(chunk)?.alternators ?? []) {
           if (part.symbol < defs.kind.length) {
             defs.kind[part.symbol] = SymbolKind.Alternator;
-            const flow = row.flow >= 0 ? this.table.symbols[row.flow] : "";
-            if (this._labels.get(part.symbol) !== `${flow}:${part.fingerprint}`) {
-              fail(`alternator ${part.symbol} is labelled ${this._labels.get(part.symbol)}`);
-            }
           }
         }
         for (const part of this._info.get(chunk)?.choices ?? []) {
@@ -2584,6 +2630,13 @@ export class ChunkStore {
             defs.kind[part.symbol] = SymbolKind.Choice;
           }
         }
+      }
+    }
+    const labels = new Map<number, string>();
+    names.settle(root, labels);
+    for (const [symbol, label] of labels) {
+      if (this._labels.get(symbol) !== label) {
+        fail(`alternator ${symbol} is labelled ${this._labels.get(symbol)}, a cold build gives ${label}`);
       }
     }
     const built = root.definitionArrays;
@@ -3489,6 +3542,7 @@ interface SequenceBuild {
   placedFor?: Map<StatementSource, ProgramChunk>;
   droppedRows: Set<number>;
   placed: Map<ProgramChunk, { sequence: number; inFunction: boolean }>;
+  reordered: ProgramChunk[];
   live: Set<number>;
   inFunction: Map<number, boolean>;
   statements: number;
@@ -3682,60 +3736,6 @@ const choicesOf = (statement: StatementSource): Choice[] => {
   };
   statement.objects.forEach(visit);
   return out;
-};
-
-const choiceFingerprint = (
-  choice: Choice,
-  fingerprintOf?: (from: number, to: number) => string,
-): string => {
-  const range = alternatorSourceOf.get(choice);
-  if (range && fingerprintOf) {
-    return `choice|${fingerprintOf(range.from, range.to)}`;
-  }
-  const text = (list: ParsedObject): string =>
-    list.content
-      .map((obj): string =>
-        obj instanceof ChoiceStartValue ? text(obj) : obj instanceof Text ? obj.text : obj instanceof PartObject ? `Run:${JSON.stringify(obj.part)}` : obj.typeName,
-      )
-      .join("");
-  return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;
-};
-
-const numberGeneratedNames = (text: string): string => {
-  const generated = new Map<string, number>();
-  return text.replace(NUMBERED_SYNTHETIC_NAMES, (name) => {
-    if (!generated.has(name)) {
-      generated.set(name, generated.size);
-    }
-    return `__synth#${generated.get(name)}`;
-  });
-};
-
-const alternatorFingerprint = (
-  sequence: Sequence,
-  fingerprintOf?: (from: number, to: number) => string,
-): string => {
-  const range = alternatorSourceOf.get(sequence);
-  if (range && fingerprintOf) {
-    return `${sequence.sequenceType}|${fingerprintOf(range.from, range.to)}`;
-  }
-  const arms = (seq: Sequence): string =>
-    `${seq.sequenceType}|${seq.sequenceElements.map(text).join("|")}`;
-  const text = (obj: ParsedObject): string => {
-    if (obj instanceof Text) {
-      return obj.text;
-    }
-    if (obj instanceof Sequence) {
-      return `Sequence(${arms(obj)})`;
-    }
-    if (obj instanceof PartObject) {
-      return `Run:${JSON.stringify(obj.part)}`;
-    }
-    const children = obj instanceof FunctionCall ? obj.args : (obj.content ?? []);
-    const own = `${obj.typeName}:${String(obj)}`;
-    return children.length > 0 ? `${own}(${children.map(text).join("")})` : own;
-  };
-  return numberGeneratedNames(arms(sequence));
 };
 
 const fingerprintOf = (body: BodySource): string => body.partFingerprint?.() ?? "";
