@@ -89,6 +89,7 @@ const createGame = (
         line: () => {},
         noteImageRecordsBeforeWrite: () => {},
         takeImageRecordsBeforeWrite: () => undefined,
+        noteSearchedConditions: () => undefined,
         beginPresentation: () => 0,
         layoutHolds: () => true,
         getTransientTargets: () => [],

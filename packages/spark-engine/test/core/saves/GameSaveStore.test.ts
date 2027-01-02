@@ -34,6 +34,7 @@ const storeOf = (options: { savesSceneEntries?: boolean; host?: Partial<SaveHost
     restorePointAt: (index: number) => checkpoints.points.get(index) ?? null,
     jsonOf: (_checkpoint: StoredCheckpoint) => checkpoints.json,
   };
+  let runtime = new RuntimeState();
   const host: SaveHost = {
     connection: {
       emit: async (message: any) => {
@@ -56,7 +57,10 @@ const storeOf = (options: { savesSceneEntries?: boolean; host?: Partial<SaveHost
     ending: null,
     endingError: null,
     beatStartInterpreter: { queue: "beat start" },
-    runtimeState: new RuntimeState(),
+    get runtimeState() {
+      return runtime;
+    },
+    restoreExecuted: (restored) => void (runtime = restored),
     modules: () =>
       Object.keys(states).map((name) => [
         name,
