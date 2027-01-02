@@ -84,7 +84,7 @@ function castOf(entries: CastEntry[] = []) {
       return el;
     },
     updateElement: () => {},
-    createImage: () => {},
+    createImage: (parent) => parent,
     mountChildren: (parent: Element, children: BodyNode[], scope: ReactiveScope) =>
       void reconciler.mountChildren(parent, children, scope, null),
     created: () => {},

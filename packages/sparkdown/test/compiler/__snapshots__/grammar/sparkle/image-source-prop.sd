@@ -1,0 +1,10 @@
+layout hud {
+  image #src=image.paper
+  image.wide #src = image.mia@night #opacity=1
+  image #src=image.mia:face.sad
+  image #src=image.mia:face.sad.extra
+  image #src=image.mia.face.sad
+  picture #src=image.min.png
+  picture #src=image.example:8080/a.png
+  picture #src=https://example.com/a.png
+}

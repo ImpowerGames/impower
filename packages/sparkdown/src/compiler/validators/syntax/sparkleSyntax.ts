@@ -1,12 +1,14 @@
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import {
   isPictureWithOptions,
+  readImageSourceMistake,
   readStyleImageSliceProps,
   readStylePictureProps,
   STYLE_IMAGE_SLICE_HOSTS,
   STYLE_PICTURE_HOSTS,
   type StyleImageSliceProp,
 } from "../../documents/stylePictureProp";
+import type { SyntaxNode } from "@lezer/common";
 import { sparkleAttributeName } from "../../syntax/braceBlocks";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
@@ -19,6 +21,7 @@ import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
 import diagnostics from "./sparkleSyntax.diagnostics.ts";
+import pictureDiagnostics from "./unfinishedPictureOption.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent"]);
@@ -118,8 +121,21 @@ function checkPropClosure(node: NodeView): Outcome[] {
   return [];
 }
 
+function checkImageSource(node: NodeView): Outcome[] {
+  const found = node.inTree((tree, text) => {
+    const mistake = readImageSourceMistake(tree as SyntaxNode, text);
+    return mistake && { kind: mistake.kind, from: mistake.from - tree.from, to: mistake.to - tree.from };
+  });
+  if (!found) return [];
+  const reported =
+    found.kind === "options"
+      ? report(diagnostics["options-on-background-image"])
+      : report(pictureDiagnostics["dot-before-picture-options"]);
+  return [validationDiagnostic(reported, node.from + found.from, node.from + found.to)];
+}
+
 function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
-  const outcomes: Outcome[] = [];
+  const outcomes: Outcome[] = checkImageSource(node);
   if (node.name === "LuauSparklePropParenAttribute") {
     const content = findExplicitChild(node, "LuauSparklePropParenAttribute_content");
     const overflow = content && firstDescendant(content, PROP_PAREN_OVERFLOW);

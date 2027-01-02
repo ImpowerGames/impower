@@ -143,6 +143,7 @@ export function makeScope(env: ReactiveEnv, from: ScopeContext = {}): ReactiveSc
     attrs: [],
     styles: [],
     sliderFills: [],
+    images: [],
     streams: [],
     casts: [],
     ...(from.slots ? { slots: from.slots } : {}),

@@ -4,6 +4,7 @@ import {
   callsAlong,
   CONTENT_TAGS,
   holdsElement,
+  imageSourceOf,
   isContent,
   isEmptyContent,
   isTemplated,
@@ -105,7 +106,7 @@ const ownsContent = (
     }
     return (
       [node.tag, ...node.classes].some((name) => CONTENT_OF[kind].includes(name)) &&
-      (!!node.content?.length || !!node.params?.length || node.children.length > 0)
+      (!!node.content?.length || !!imageSourceOf(node) || !!node.params?.length || node.children.length > 0)
     );
   });
 

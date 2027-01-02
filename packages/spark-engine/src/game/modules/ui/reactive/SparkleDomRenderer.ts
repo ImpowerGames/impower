@@ -1,7 +1,9 @@
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import {
   BOOLEAN_ATTRIBUTES,
+  drawsSource,
   ENGINE_PROPS,
+  imageSourceOf,
   isAttributeProp,
   isReservedAttribute,
   toDataAttributeName,
@@ -12,6 +14,7 @@ import type {
   ContentPart,
   ElementNode,
   EventBinding,
+  PictureValue,
   PropValue,
 } from "@impower/sparkdown/src/compiler/types";
 import type { Argument, ValueMap } from "@impower/sparkdown/src/vm";
@@ -58,6 +61,13 @@ export interface ReactiveStyle {
   deps: ReactiveDeps;
 }
 
+export interface ReactiveImage {
+  element: Element;
+  source: PropValue;
+  last: string | undefined;
+  deps: ReactiveDeps;
+}
+
 export interface EntryLabels {
   parent: Element;
   entry: StreamEntry;
@@ -69,6 +79,7 @@ export interface ElementScope {
   attrs: ReactiveAttr[];
   styles: ReactiveStyle[];
   sliderFills: ReactiveSliderFill[];
+  images: ReactiveImage[];
   labels?: EntryLabels;
 }
 
@@ -81,7 +92,7 @@ export interface CreatedProps {
 export interface SparkleDomHost<Scope extends ElementScope> {
   createElement(parent: Element, state: ElementState, before?: Element | null): Element;
   updateElement(element: Element, state: ElementState): void;
-  createImage(parent: Element, images: unknown[], property: string): void;
+  createImage(parent: Element, images: unknown[], property: string): Element;
   mountChildren(parent: Element, children: BodyNode[], scope: Scope): void;
   listen(element: Element, event: string, respond: (event: Event) => void): void;
   created(element: Element, node: ElementNode, scope: Scope, props: CreatedProps): void;
@@ -164,7 +175,9 @@ interface ElementProps {
 }
 
 const renderedProps = (node: ElementNode): PropEntry[] =>
-  Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop));
+  Object.entries(node.props).filter(([prop]) => !ENGINE_PROPS.has(prop) && !drawsSource(node.tag, prop));
+
+export const imageKey = (image: PictureValue | string | undefined): string | undefined => JSON.stringify(image);
 
 const attributeNameOf = (prop: string): string | undefined =>
   isAttributeProp(prop) ? toDataAttributeName(prop) : undefined;
@@ -274,7 +287,10 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
 
   protected mountContent(el: Element, node: ElementNode, scope: Scope): void {
     const implicitLabel = ownEntry(IMPLICIT_LABEL_TAGS, node.tag);
-    if (implicitLabel && node.content && node.content.length > 0) {
+    const source = imageSourceOf(node);
+    if (source) {
+      this.mountImageSource(el, source, scope);
+    } else if (implicitLabel && node.content && node.content.length > 0) {
       const labelEl = this._host.createElement(el, { name: implicitLabel.name, type: implicitLabel.type });
       this.mountTextContent(labelEl, node.content, scope);
     } else if (node.tag === "image") {
@@ -422,6 +438,14 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
   ): void {
     const value = content && content.length > 0 ? this._props.resolveContent(content, env) : undefined;
     this._host.createImage(parent, [value], property);
+  }
+
+  protected mountImageSource(parent: Element, source: PropValue, scope: Scope): void {
+    const { value: image, deps } = this._bindings.tracked(() => this._props.resolveImage(source, scope.env));
+    const element = this._host.createImage(parent, [image], "background_image");
+    if (isReactiveProp(source)) {
+      scope.images.push({ element, source, last: imageKey(image), deps });
+    }
   }
 
   computeFillPercentage(value: PropValue, min: PropValue, max: PropValue, env: ReactiveEnv): string {

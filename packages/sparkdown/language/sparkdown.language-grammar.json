@@ -606,6 +606,7 @@
       "bg_image",
       "image"
     ],
+    "SPARKLE_IMAGE_SOURCE_VALUE": "(?:image[.]{{LUAU_IDENTIFIER}}(?:[:][^\\s;{}\"(),`\\[/]*)?{{SPARKLE_VALUE_END}})",
     "SPARKLE_BRACED_AHEAD": "(?=[{])",
     "SPARKLE_NO_ASSIGNMENT": "(?!{{WS}}*=)",
     "SPARKLE_ANY_ATTR_NAME": "(?:{{SPARKLE_HYPHEN_JOINED}}|{{LUAU_WORD}})",
@@ -8451,6 +8452,9 @@
         },
         {
           "include": "#LuauSparklePicturePropAttribute"
+        },
+        {
+          "include": "#LuauSparkleImageSourcePropAttribute"
         },
         {
           "include": "#LuauSparklePropAttribute"
@@ -23169,6 +23173,40 @@
     },
     "LuauSparklePicturePropAttribute": {
       "match": "(#)((?<!(?:[0-9_\\p{L}]|[0-9_\\p{L}][@]))(?:backgroundImage|background_image|bgImage|bg_image|image)(?!(?:[0-9_\\p{L}]|(?:[@][0-9_\\p{L}]))))[^\\S\\n\\r]*([=])[^\\S\\n\\r]*(image[.](?!(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))[a-zA-Z_][a-zA-Z0-9_]*(?:[@][a-zA-Z0-9_]+)*(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_]))(?:(?!'(?:[^'\\\\\\n]|\\\\.)*')(?:`(?:\\\\.|[^`\\\\{\\n]|[{](?:(?:[^{}`\"'\\n\\[-]|[-](?![-])|\\[(?!=*\\[)|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\\\n]|\\\\.)*`|(?:[-][-])?\\[\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\])|[{](?:[^{}`\"'\\n\\[-]|[-](?![-])|\\[(?!=*\\[)|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'|`(?:[^`\\\\\\n]|\\\\.)*`|(?:[-][-])?\\[\\[(?:[^\\]\\n]|\\](?!\\]))*\\]\\])*[}])*[}])*(?:`|$)|(?:\\[(={0,7})\\[(?:[^\\]\\n]|\\](?!\\5\\]))*(?:\\]\\5\\]|$)|\\[={8,}\\[[^\\n]*$)|[^\\s;{}\"(,`\\[]|\\[(?!=*\\[)|,(?!(?:[^\\S\\n\\r]|$|[;}])))+(?!(?:[^\\s;{}\",]|,(?!(?:[^\\S\\n\\r]|$|[;}])))))?(?!(?:[^\\s;{}\",]|,(?!(?:[^\\S\\n\\r]|$|[;}])))))",
+      "captures": {
+        "1": {
+          "patterns": [
+            {
+              "include": "#StyleAttributeOperator"
+            }
+          ]
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#StyleAttributeName"
+            }
+          ]
+        },
+        "3": {
+          "patterns": [
+            {
+              "include": "#EqualOperator"
+            }
+          ]
+        },
+        "4": {
+          "patterns": [
+            {
+              "include": "#LuauSparklePictureReference"
+            }
+          ]
+        }
+      },
+      "node": "LuauSparklePropAttribute"
+    },
+    "LuauSparkleImageSourcePropAttribute": {
+      "match": "(#)(src)[^\\S\\n\\r]*([=])[^\\S\\n\\r]*(image[.](?!(?:and|break|do|else|elseif|end|false|for|function|if|in|local|nil|not|or|repeat|return|then|true|until|while)(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_])))[a-zA-Z_][a-zA-Z0-9_]*(?:[@][a-zA-Z0-9_]+)*(?!(?:[a-zA-Z0-9_]|[@][a-zA-Z0-9_]))(?:[:][^\\s;{}\"(),`\\[/]*)?(?!(?:[^\\s;{}\",]|,(?!(?:[^\\S\\n\\r]|$|[;}])))))",
       "captures": {
         "1": {
           "patterns": [

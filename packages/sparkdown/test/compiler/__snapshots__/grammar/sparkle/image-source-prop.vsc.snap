@@ -1,0 +1,117 @@
+text.source.sparkdown [0..299]
+ ├─ meta.layout.luau [0..12]
+ │   ├─ keyword.control.layout.luau [0..6]: "layout"
+ │   ├─ punctuation.whitespace.optional.sd [6..7]: " "
+ │   └─ meta.embedded.block.luau [7..12]
+ │       ├─ entity.name.type.define.luau [7..10]: "hud"
+ │       ├─ punctuation.whitespace.sd [10..11]: " "
+ │       └─ punctuation.definition.template-expression.begin.sd [11..12]: "{"
+ ├─ Newline [12..13]: "\n"
+ ├─ meta.layout.luau [13..37]
+ │   └─ meta.embedded.block.luau [13..37]
+ │       ├─ punctuation.whitespace.sd [13..15]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [15..20]: "image"
+ │       ├─ punctuation.whitespace.required.sd [20..21]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [21..22]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [22..25]: "src"
+ │       ├─ keyword.operator.assignment.sd [25..26]: "="
+ │       ├─ variable.other.readwrite.luau [26..31]: "image"
+ │       ├─ meta.template.expression.accessor.sd [31..32]: "."
+ │       └─ variable.other.property.luau [32..37]: "paper"
+ ├─ Newline [37..38]: "\n"
+ ├─ meta.layout.luau [38..84]
+ │   ├─ meta.embedded.block.luau [38..55]
+ │   │   ├─ punctuation.whitespace.sd [38..40]: "  "
+ │   │   ├─ keyword.other.component.builtin.name.sd [40..45]: "image"
+ │   │   ├─ punctuation.definition.class.sd [45..46]: "."
+ │   │   ├─ entity.name.type.class.view.sd [46..50]: "wide"
+ │   │   ├─ punctuation.whitespace.required.sd [50..51]: " "
+ │   │   ├─ variable.other.constant.attribute.style.sd [51..52]: "#"
+ │   │   └─ variable.other.constant.attribute.style.sd [52..55]: "src"
+ │   ├─ meta.embedded.block.luau [55..56]: " "
+ │   ├─ meta.embedded.block.luau [56..57]
+ │   │   └─ keyword.operator.assignment.sd [56..57]: "="
+ │   ├─ meta.embedded.block.luau [57..58]: " "
+ │   └─ meta.embedded.block.luau [58..84]
+ │       ├─ variable.other.readwrite.luau [58..63]: "image"
+ │       ├─ meta.template.expression.accessor.sd [63..64]: "."
+ │       ├─ variable.other.property.luau [64..73]: "mia@night"
+ │       ├─ punctuation.whitespace.required.sd [73..74]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [74..75]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [75..82]: "opacity"
+ │       ├─ keyword.operator.assignment.sd [82..83]: "="
+ │       └─ constant.numeric.sd [83..84]: "1"
+ ├─ Newline [84..85]: "\n"
+ ├─ meta.layout.luau [85..116]
+ │   └─ meta.embedded.block.luau [85..116]
+ │       ├─ punctuation.whitespace.sd [85..87]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [87..92]: "image"
+ │       ├─ punctuation.whitespace.required.sd [92..93]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [93..94]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [94..97]: "src"
+ │       ├─ keyword.operator.assignment.sd [97..98]: "="
+ │       ├─ variable.other.readwrite.luau [98..103]: "image"
+ │       ├─ meta.template.expression.accessor.sd [103..104]: "."
+ │       ├─ variable.other.property.luau [104..107]: "mia"
+ │       ├─ variable.other.property.filter.sd [107..108]: ":"
+ │       └─ variable.other.constant.asset.filter.sd [108..116]: "face.sad"
+ ├─ Newline [116..117]: "\n"
+ ├─ meta.layout.luau [117..154]
+ │   └─ meta.embedded.block.luau [117..154]
+ │       ├─ punctuation.whitespace.sd [117..119]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [119..124]: "image"
+ │       ├─ punctuation.whitespace.required.sd [124..125]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [125..126]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [126..129]: "src"
+ │       ├─ keyword.operator.assignment.sd [129..130]: "="
+ │       ├─ variable.other.readwrite.luau [130..135]: "image"
+ │       ├─ meta.template.expression.accessor.sd [135..136]: "."
+ │       ├─ variable.other.property.luau [136..139]: "mia"
+ │       ├─ variable.other.property.filter.sd [139..140]: ":"
+ │       ├─ variable.other.constant.asset.filter.sd [140..148]: "face.sad"
+ │       └─ invalid.illegal.picture-reference.sd [148..154]: ".extra"
+ ├─ Newline [154..155]: "\n"
+ ├─ meta.layout.luau [155..186]
+ │   └─ meta.embedded.block.luau [155..186]
+ │       ├─ punctuation.whitespace.sd [155..157]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [157..162]: "image"
+ │       ├─ punctuation.whitespace.required.sd [162..163]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [163..164]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [164..167]: "src"
+ │       ├─ keyword.operator.assignment.sd [167..168]: "="
+ │       └─ string.unquoted.sd [168..186]: "image.mia.face.sad"
+ ├─ Newline [186..187]: "\n"
+ ├─ meta.layout.luau [187..215]
+ │   └─ meta.embedded.block.luau [187..215]
+ │       ├─ punctuation.whitespace.sd [187..189]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [189..196]: "picture"
+ │       ├─ punctuation.whitespace.required.sd [196..197]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [197..198]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [198..201]: "src"
+ │       ├─ keyword.operator.assignment.sd [201..202]: "="
+ │       └─ string.unquoted.sd [202..215]: "image.min.png"
+ ├─ Newline [215..216]: "\n"
+ ├─ meta.layout.luau [216..255]
+ │   └─ meta.embedded.block.luau [216..255]
+ │       ├─ punctuation.whitespace.sd [216..218]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [218..225]: "picture"
+ │       ├─ punctuation.whitespace.required.sd [225..226]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [226..227]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [227..230]: "src"
+ │       ├─ keyword.operator.assignment.sd [230..231]: "="
+ │       └─ string.unquoted.sd [231..255]: "image.example:8080/a.png"
+ ├─ Newline [255..256]: "\n"
+ ├─ meta.layout.luau [256..296]
+ │   └─ meta.embedded.block.luau [256..296]
+ │       ├─ punctuation.whitespace.sd [256..258]: "  "
+ │       ├─ keyword.other.component.builtin.name.sd [258..265]: "picture"
+ │       ├─ punctuation.whitespace.required.sd [265..266]: " "
+ │       ├─ variable.other.constant.attribute.style.sd [266..267]: "#"
+ │       ├─ variable.other.constant.attribute.style.sd [267..270]: "src"
+ │       ├─ keyword.operator.assignment.sd [270..271]: "="
+ │       └─ string.unquoted.sd [271..296]: "https://example.com/a.png"
+ ├─ Newline [296..297]: "\n"
+ ├─ meta.layout.luau [297..298]
+ │   └─ meta.embedded.block.luau [297..298]
+ │       └─ punctuation.definition.template-expression.end.sd [297..298]: "}"
+ └─ Newline [298..299]: "\n"

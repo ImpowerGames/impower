@@ -82,7 +82,10 @@ function rendererOver(globals: Globals = {}) {
       return el;
     },
     updateElement: (el, state) => log.push(`update ${label(el)} ${JSON.stringify(state)}`),
-    createImage: (parent, images, property) => log.push(`image in ${label(parent)} ${property} ${JSON.stringify(images)}`),
+    createImage: (parent, images, property) => {
+      log.push(`image in ${label(parent)} ${property} ${JSON.stringify(images)}`);
+      return parent;
+    },
     mountChildren: (parent, children, scope) => {
       for (const child of children) renderer.mountElement(parent, child as ElementNode, scope, null);
     },
@@ -94,7 +97,7 @@ function rendererOver(globals: Globals = {}) {
     },
   });
   const root = new Element(null, "root", "div", "");
-  const newScope = (): ElementScope => ({ env: {}, texts: [], attrs: [], styles: [], sliderFills: [] });
+  const newScope = (): ElementScope => ({ env: {}, texts: [], attrs: [], styles: [], sliderFills: [], images: [] });
   const mount = (node: ElementNode, scope = newScope(), before: Element | null = null) => ({
     el: renderer.mountElement(root, node, scope, before),
     scope,
@@ -350,7 +353,7 @@ describe("SparkleDomRenderer", () => {
   test("a named handler gets the event's fields, and a closure gets them beside its scope", () => {
     const { mount, calls, listeners } = rendererOver();
     const closure = { ...(bindingOf("closure") as object), params: ["row", "event"] } as never;
-    const scope: ElementScope = { env: { row: 7 }, texts: [], attrs: [], styles: [], sliderFills: [] };
+    const scope: ElementScope = { env: { row: 7 }, texts: [], attrs: [], styles: [], sliderFills: [], images: [] };
     mount(
       element("input", {
         events: [...CHANGE, { event: "input", handler: { kind: "closure", binding: closure } }],

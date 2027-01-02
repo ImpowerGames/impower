@@ -1,5 +1,5 @@
 import { getSparklePropertyName } from "../../../../sparkle-style-transformer/src/utils/getCssEquivalent";
-import type { PictureValue } from "../types/sparkleTypes";
+import type { ElementNode, PictureValue, PropValue } from "../types/sparkleTypes";
 import { PICTURE_KIND } from "./luauTreeHelpers";
 
 export type StylePictureName = "image" | "background-image";
@@ -15,6 +15,15 @@ export const pictureValue = (look: string): PictureValue => ({
   $type: look.includes(":") ? "filteredimage" : PICTURE_KIND,
   $name: look,
 });
+
+const IMAGE_ELEMENT = "image";
+
+export const IMAGE_SOURCE_PROP = "src";
+
+export const drawsSource = (tag: string, prop: string): boolean => tag === IMAGE_ELEMENT && prop === IMAGE_SOURCE_PROP;
+
+export const imageSourceOf = ({ tag, props }: Pick<ElementNode, "tag" | "props">): PropValue | undefined =>
+  tag === IMAGE_ELEMENT && Object.hasOwn(props, IMAGE_SOURCE_PROP) ? props[IMAGE_SOURCE_PROP] : undefined;
 
 const PICTURE_TYPES: ReadonlySet<unknown> = new Set(["image", "layeredimage", "filteredimage"]);
 

@@ -180,12 +180,11 @@ Write a `;` between elements on one line even when they look separate without it
 
 ## 2.3 Content
 
-**Content** is the text (or image source) shown inside an element. You write it in quotes:
+**Content** is the text shown inside an element. You write it in quotes:
 
 ```sparkdown
 text "A monster approaches!"
 button "ATTACK"
-image "goblin_portrait"
 ```
 
 You can **interpolate** dynamic values with `{ }`:
@@ -206,7 +205,21 @@ text "HP bar: {{render_hp(player.hp)}}"
 
 In layouts, story text, choices and tags, an interpolated value is written as Luau's `tostring` writes it: `nil`, `true` or `false`, a number in Luau's form, a function as `function: name`, a table with a `__tostring` metamethod as the string the metamethod returns, and any other table as its identity, such as `table: 0x00000001`. A `__tostring` that returns neither a string nor a number raises `'__tostring' must return a string`. A layout shows a table with `__tostring` again when anything the metamethod read changes, and shows nothing for a value whose expression raised.
 
-For `image`, the quoted content is the image source. You can also set it with the `#src` prop — handy when the source is dynamic: `image #src={item.icon}`.
+An `image` element shows the picture its `#src` prop names, as tall as the element and in the picture's own proportions. Write the picture as `image.` and its name, or put a value in `{ }` to choose the picture while the game runs:
+
+```sparkdown
+image #src=image.goblin_portrait
+image #src={item.icon}
+```
+
+A value in `{ }` is drawn again when it changes, and `nil` shows nothing. The picture is drawn still, so a written `#src` takes no options: `image #src=image.mia:happy` gets the warning "A background image is drawn still and takes no options. Set `image` to choose a layered picture's options." To choose a layered picture's options, set [`#image`](./StyleProps.md#image) on the element that holds the `image`: `portrait #image=image.mia:happy { image }`.
+
+The quoted content of an `image` is a color or a CSS image. When an `image` has both content and `#src`, `#src` is shown.
+
+```sparkdown
+image "black"
+image "linear-gradient(red, blue)"
+```
 
 ---
 

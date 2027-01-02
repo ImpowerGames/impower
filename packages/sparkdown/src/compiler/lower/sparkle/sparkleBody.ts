@@ -119,7 +119,7 @@ function buildBracedElement(node: SyntaxNode, ctx: LowerContext): BodyNode {
     reportSlotHeadParts("fill", args, parts, ctx);
     return { kind: "fill", ...named, children: buildBlockEntries() };
   }
-  const read = readParts(parts, ctx);
+  const read = readParts(parts, tag, ctx);
   if (TEMPLATED_TAGS.has(tag)) {
     const sub = buildBlockEntries();
     if (read.content && name) {
