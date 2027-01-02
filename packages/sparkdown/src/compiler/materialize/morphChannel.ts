@@ -35,6 +35,7 @@ import {
 import { KeywordIndex } from "../syntax/findKeywordNodes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
+import type { RedefinedBlockLookup } from "../types/definitionTypes";
 import type { ProjectReadView, WrittenMorphInput } from "../validators/contracts";
 import { morphTables, type MorphTables } from "../validators/tables/morphs";
 
@@ -104,6 +105,7 @@ export class MorphChannelMaterializer {
   collectSources(
     documents: SparkdownDocumentRegistry,
     program: SparkProgram,
+    redefined: RedefinedBlockLookup,
     passWork: PassWorkCounter,
   ): MorphSourcesSnapshot {
     const scripts: (MorphScript & { uri: string })[] = [];
@@ -143,14 +145,17 @@ export class MorphChannelMaterializer {
         this._morphNodes.set(tree, found);
       }
       if (found.starts.length === 0) continue;
+      const isRedefinition = (from: number) => redefined.has(scriptUri, from);
       scripts.push({
         uri: scriptUri,
         read: (from, to) => doc.read(from, to),
         position: (offset) => doc.positionAt(offset),
         tree,
+        isRedefinition,
       });
       starts.set(scriptUri, found.starts);
-      parts.push(`U${scriptUri}`, ...found.shapes);
+      const dropped = found.starts.flatMap((from, index) => (isRedefinition(from) ? [index] : []));
+      parts.push(`U${scriptUri}`, ...found.shapes, ...(dropped.length > 0 ? [`D${dropped.join(",")}`] : []));
     }
     return { scripts, signature: parts.join("\u0000"), starts };
   }

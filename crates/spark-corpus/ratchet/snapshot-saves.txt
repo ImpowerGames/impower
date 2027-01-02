@@ -1,0 +1,12 @@
+after-a-choice-first-captured-by-capture-holds-the-choice
+after-a-choice-that-another-choice-replaces-with-history-beat
+after-a-choice-that-another-choice-replaces-with-history-history
+after-a-choice-that-another-choice-replaces-with-history-reached
+as-reached-at-a-plain-capture-before-and-after-a-later-run
+at-a-menu-before-and-after-a-choice-there-with-history-beat
+at-a-menu-before-and-after-a-choice-there-with-history-history
+at-a-menu-before-and-after-a-choice-there-with-history-reached
+of-a-beat-the-story-has-played-past-with-history-beat
+of-a-beat-the-story-has-played-past-with-history-history
+of-a-beat-the-story-has-played-past-with-history-reached
+of-a-released-snapshot-is-declined-as-stale

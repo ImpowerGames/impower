@@ -12,6 +12,8 @@ import type {
   ProgramSet,
   ProgramUpdate,
   RunResult,
+  SaveFailure,
+  SaveLoaded,
   Standing,
   StartFailure,
   StartTarget,
@@ -20,6 +22,7 @@ import type {
   Variable,
   VmDebug,
   VmReactive,
+  VmSaves,
   VmSearch,
   VmSnapshots,
   VmValues,
@@ -29,17 +32,22 @@ import {
   decodeAssignedGlobal,
   decodeCalled,
   decodeChanges,
+  decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
   decodeHistory,
+  decodeLoadedSave,
   decodeLoadedSnapshot,
   decodeMade,
   decodeNeeds,
+  decodeParsedSave,
   decodeProgramSet,
   decodeRestored,
   decodeRun,
+  decodeSaved,
+  decodeSavedAt,
   decodeStack,
   decodeStanding,
   decodeStarted,
@@ -52,6 +60,7 @@ import {
   encodeChanges,
   encodeEntry,
   encodeRunOptions,
+  encodeSaveHistory,
   encodeStartTarget,
   encodeValues,
   encodeVerdicts,
@@ -100,6 +109,12 @@ interface VmHandle {
   snapshotNeeds(snapshot: number): Uint8Array;
   snapshotsSize(snapshots: Float64Array): number | undefined;
   history(): Uint8Array;
+  toSave(gameVersion: string): Uint8Array;
+  toSaveAt(snapshot: number, gameVersion: string, history: number): Uint8Array;
+  canSaveAt(snapshot: number): boolean;
+  parseSave(save: string): Uint8Array;
+  checkSave(save: string): Uint8Array;
+  loadSave(save: string): Uint8Array;
 }
 
 interface MadeHandle {
@@ -112,7 +127,8 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking {
+export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
+  loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
   setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
@@ -209,6 +225,16 @@ const vmOver = (handle: VmHandle): RustVm => ({
   snapshotNeeds: (snapshot) => decodeNeeds(handle.snapshotNeeds(snapshot)),
   snapshotsSize: (snapshots) => handle.snapshotsSize(Float64Array.from(snapshots)) ?? null,
   history: () => decodeHistory(handle.history()),
+  toSave: (gameVersion) => {
+    const saved = decodeSaved(handle.toSave(gameVersion));
+    return saved.ok ? { ...saved, watched: [] } : saved;
+  },
+  toSaveAt: (snapshot, gameVersion, history) =>
+    decodeSavedAt(handle.toSaveAt(snapshot, gameVersion, encodeSaveHistory(history))),
+  canSaveAt: (snapshot) => handle.canSaveAt(snapshot),
+  parseSave: (save) => decodeParsedSave(handle.parseSave(save)),
+  checkSave: (save) => decodeCheckedSave(handle.checkSave(save)),
+  loadSave: (save) => decodeLoadedSave(handle.loadSave(save)),
 });
 
 export const rustVmOver =
