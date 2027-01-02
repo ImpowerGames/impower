@@ -201,7 +201,8 @@ export class ClearPlaces {
         const stream = layoutStreams(this._sparkle, layout).indexOf(node);
         const everyDrawing = `${root}:stream/${stream}`;
         const key = this.drawingKey(everyDrawing, node, path);
-        this.note({ ...found, key, everyDrawing, kind: "stream", owner: streamKey(at, stream), from: path.length });
+        const from = readsScope(boundValue(node.props["clear"]!)) ? 0 : path.length;
+        this.note({ ...found, key, everyDrawing, kind: "stream", owner: streamKey(at, stream), from });
       }
       return;
     }

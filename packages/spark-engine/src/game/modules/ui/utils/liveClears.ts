@@ -364,8 +364,7 @@ export class LiveClears {
     if (emptied.length === 0) {
       return { entries, emptied };
     }
-    const drawn = places.filter((place) => !this.reading(place)?.hidden);
-    const holding = drawn.length > 0 ? drawn : places;
+    const holding = places.filter((place) => this.hasPasses(place));
     const staying = entries.flatMap((entry) => {
       const left = [...new Set([...(entry.left ?? []), ...emptied])];
       if (holding.every((place) => this.allGone(place, left))) {
@@ -541,9 +540,14 @@ export class LiveClears {
     return (this.reading(place)?.on ?? []).map((pass) => `${place.key}${pass}`);
   }
 
-  protected allGone(place: ClearPlace, gone: readonly string[]): boolean {
+  protected hasPasses(place: ClearPlace): boolean {
     const { on, off } = this.reading(place) ?? NO_PASSES;
-    return on.length + off.length > 0 && off.every((pass) => gone.includes(`${place.key}${pass}`));
+    return on.length + off.length > 0;
+  }
+
+  protected allGone(place: ClearPlace, gone: readonly string[]): boolean {
+    const { off } = this.reading(place) ?? NO_PASSES;
+    return this.hasPasses(place) && off.every((pass) => gone.includes(`${place.key}${pass}`));
   }
 
   protected all(place: ClearPlace): boolean {
@@ -573,9 +577,6 @@ export class LiveClears {
       reading.failed = true;
     } else if (place.byPass || reading.on.length + reading.off.length === 0) {
       this.readPasses(place, reading, "every");
-    }
-    if (place.kind === "stream" && place.readsScope && !this.shows(place)) {
-      reading.hidden = true;
     }
     return reading;
   }

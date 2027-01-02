@@ -4,7 +4,7 @@ import type { MountedStream } from "../../src/game/modules/ui/reactive/reactiveR
 import { drawnInLayouts } from "./harness/drawnElements";
 import { settle, storyWays, type Harness } from "./harness/storyWays";
 
-const { played, playTo, previewed, everyWay } = storyWays({});
+const { played, playTo, previewed, loaded, resumed, everyWay } = storyWays({});
 
 const threadOf = (params = "wipe", clear = "#clear={wipe}", template = "template #kind=dialogue { text }") =>
   `component thread(${params}) {
@@ -37,6 +37,9 @@ store on_only = { true }
 store on_off = { true, false }
 store off_on = { false, true }
 store rows = { { wipe = true }, { wipe = false } }
+store tabs = { { open = true, wipe = true }, { open = true, wipe = false } }
+store none = {}
+store open = true
 
 ${components}
 layout phone {
@@ -133,11 +136,68 @@ describe("each drawing of a stream clears by its own #clear value (I-5155)", () 
   });
 });
 
-describe("a stream whose drawn values agree keeps no entry (I-5155)", () => {
+const inOpenTabs = (body: string) => `for tab in tabs do
+    if tab.open then
+      ${body}
+    end
+  end`;
+
+const TABS = inOpenTabs("stream #clear={tab.wipe} { template #kind=dialogue { text } }");
+
+const TAB_CALLS = inOpenTabs("thread(tab.wipe)");
+
+const ifOpen = (body: string) => `if open then
+    ${body}
+  end`;
+
+const hiddenWhile = (value: string) =>
+  MORE_LINES.replace(QUIET, `& ${value} = false\n  ${QUIET}\n  & ${value} = true`);
+
+describe("a drawing that is hidden when a line clears goes by its own value (I-5155)", () => {
+  test.each([
+    ["the loop's pass that keeps its entries", TABS, "tabs[2].open", [0], []],
+    ["the loop's pass that clears", TABS, "tabs[1].open", [1], ["One."]],
+    ["the loop's call that keeps its entries", TAB_CALLS, "tabs[2].open", [0], []],
+    ["the loop's call that clears", TAB_CALLS, "tabs[1].open", [1], ["One."]],
+  ])("%s", async (_name, layout, value, drawn, words) => {
+    const { play, after } = await everyWay(story(layout, threadOf(), hiddenWhile(value)), QUIET, "Two.", shown);
+    expect(play).toEqual({ threads: drawn, words });
+    expect(after).toEqual({ threads: [1, 2], words: ["Two.", "One.", "Two."] });
+  });
+
+  const BOTH = { threads: [1, 2], words: ["Two.", "One.", "Two."] };
+
+  test.each([
+    ["the call that keeps its entries", `thread(yes)\n  ${ifOpen("thread(no)")}`, hiddenWhile("open"), [0], [], BOTH],
+    ["the call that clears", `${ifOpen("thread(yes)")}\n  thread(no)`, hiddenWhile("open"), [1], ["One."], BOTH],
+    [
+      "the call in the `else`",
+      "if open then\n    thread(yes)\n  else\n    thread(no)\n  end",
+      MORE_LINES.replace("  MARA: Two.\n", "  & open = false\n  MARA: Two.\n"),
+      [0],
+      [],
+      { threads: [2], words: ["One.", "Two."] },
+    ],
+  ])("%s, in play, after a load and in the preview", async (_name, layout, lines, drawn, words, after) => {
+    const source = story(layout, threadOf(), lines);
+    const ways = [
+      await played(source, QUIET),
+      await loaded(source, QUIET, "Two."),
+      await resumed(source, QUIET),
+    ];
+    for (const h of ways) {
+      expect(shown(h)).toEqual({ threads: drawn, words });
+      expect(shown(await playTo(h, "Two."))).toEqual(after);
+    }
+    expect(shown(await previewed(source, QUIET))).toEqual({ threads: drawn, words });
+    expect(shown(await previewed(source, "Two."))).toEqual(after);
+  });
+});
+
+describe("a stream whose drawings all clear keeps no entry (I-5155)", () => {
   test.each([
     ["every drawing's value is true", "thread(yes)\n  thread(yes)", [0, 0]],
-    ["the loop's other pass draws no stream", each("on_off", `if flag then\n ${INLINE}\n end`), [0]],
-    ["the other call is in a branch that is not drawn", "if yes then\n thread(yes)\n else\n thread(no)\n end", [0]],
+    ["a loop over an empty list draws no other", `thread(yes)\n  ${each("none", "thread(flag)")}`, [0]],
   ])("where %s", async (_name, layout, drawn) => {
     const h = await played(story(layout), QUIET);
     expect(shown(h)).toEqual({ threads: drawn, words: [] });
