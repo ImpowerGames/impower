@@ -635,7 +635,7 @@ export class LayoutCatalog {
     let placed = false;
     const fill = (places: readonly ElementPlace[]): ElementPlace[] =>
       places.flatMap((place) => {
-        if (place.name !== undefined) {
+        if (place.name !== undefined || place.node) {
           return [{ ...place, children: fill(place.children) }];
         }
         if (placed || !place.lists) {

@@ -1,6 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { ChunkStore } from "../../src/program/ChunkStore";
-import { buildDefinesContext, compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { SparkdownCompilerConfig } from "../../src/compiler/types/configTypes";
 import type { SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { REDEFINITION_CODES } from "../../src/compiler/validators/statement/redefinitions";
@@ -36,7 +34,7 @@ const redefinitions = (program: SparkProgram): string[] =>
 const builtin = (shown: string, suggestion: string, purpose: string) =>
   coded(purpose === "replace" ? "redefined-builtin-element" : "redefined-builtin", { definition: shown, form: suggestion });
 
-describe("a declaration of something built in warns on its target", () => {
+describe("a declaration of something built in is an error on its target", () => {
   test.each([
     ["define config.assets {\n  predict_distance = 10\n}\n", "0:7-0:20", "config `assets`", "override config.assets { … }", "change"],
     ["define style.button {\n  opacity = 1\n}\n", "0:7-0:19", "style `button`", "override style.button { … }", "change"],
@@ -50,12 +48,12 @@ describe("a declaration of something built in warns on its target", () => {
     ['layout loading {\n  text "x"\n}\n', "0:0-0:14", "layout `loading`", "replace layout loading { … }", "replace"],
     ['layout textbox {\n  text "x"\n}\n', "0:0-0:14", "layout `textbox`", "replace layout textbox { … }", "replace"],
   ])("%s", (text, at, shown, suggestion, purpose) => {
-    expect(redefinitions(compile(text))).toEqual([`main.sd ${at} warning ${builtin(shown, suggestion, purpose)}`]);
+    expect(redefinitions(compile(text))).toEqual([`main.sd ${at} error ${builtin(shown, suggestion, purpose)}`]);
   });
 
   test("a define with a parent also says that `override` leaves the parent out", () => {
     expect(redefinitions(compile("define style.button as text {\n}\n"))).toEqual([
-      `main.sd 0:7-0:19 warning ${coded("redefined-builtin-with-parent", { definition: "style `button`", form: "override style.button { … }", parent: "text" })}`,
+      `main.sd 0:7-0:19 error ${coded("redefined-builtin-with-parent", { definition: "style `button`", form: "override style.button { … }", parent: "text" })}`,
     ]);
     const tools = "define tool {\n}\ndefine tool.big {\n}\ndefine tool.axe {\n}\n";
     expect(redefinitions(compile(`${tools}define tool.axe as big {\n}\n`))).toEqual([
@@ -76,35 +74,35 @@ describe("a declaration of something built in warns on its target", () => {
 });
 
 describe("a second definition of the project's own", () => {
-  const own = (definition: string, line: number, form: string, purpose: string, level = "error", path?: string) => {
-    const code = purpose === "replace" ? "redefined-element" : level === "error" ? "redefinition" : "merged-redefinition";
-    return `${level} ${path === undefined ? coded(code, { definition, line, form }) : coded(`${code}-of-other-file`, { definition, line, path, form })}`;
+  const own = (definition: string, line: number, form: string, purpose: string, path?: string) => {
+    const code = purpose === "replace" ? "redefined-element" : "redefinition";
+    return `error ${path === undefined ? coded(code, { definition, line, form }) : coded(`${code}-of-other-file`, { definition, line, path, form })}`;
   };
 
   test.each([
-    ["define item {\n}\n", 7, "`item`", "item", "override item { … }", "change", "error", "error"],
-    ["define character.mia {\n}\n", 7, "character `mia`", "character.mia", "override character.mia { … }", "change", "error", "error"],
-    ["define style.box {\n  opacity = 1\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change", "warning", "warning"],
-    ["define style.box {\n  opacity = seen\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change", "error", "error"],
-    ["define style {\n  opacity = 1\n}\n", 7, "`style`", "style", "override style { … }", "change", "error", "error"],
-    ["define animation.sway {\n}\n", 7, "animation `sway`", "animation.sway", "override animation.sway { … }", "change", "error", "error"],
-    ['layout menu {\n  text "x"\n}\n', 0, "layout `menu`", "layout menu", "replace layout menu { … }", "replace", "warning", "error"],
-    ['component panel(title) {\n  text "x"\n}\n', 0, "component `panel`", "component panel", "replace component panel(title) { … }", "replace", "warning", "error"],
-  ])("%s", (text, column, shown, target, suggestion, purpose, here, across) => {
+    ["define item {\n}\n", 7, "`item`", "item", "override item { … }", "change"],
+    ["define character.mia {\n}\n", 7, "character `mia`", "character.mia", "override character.mia { … }", "change"],
+    ["define style.box {\n  opacity = 1\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change"],
+    ["define style.box {\n  opacity = seen\n}\n", 7, "style `box`", "style.box", "override style.box { … }", "change"],
+    ["define style {\n  opacity = 1\n}\n", 7, "`style`", "style", "override style { … }", "change"],
+    ["define animation.sway {\n}\n", 7, "animation `sway`", "animation.sway", "override animation.sway { … }", "change"],
+    ['layout menu {\n  text "x"\n}\n', 0, "layout `menu`", "layout menu", "replace layout menu { … }", "replace"],
+    ['component panel(title) {\n  text "x"\n}\n', 0, "component `panel`", "component panel", "replace component panel(title) { … }", "replace"],
+  ])("%s", (text, column, shown, target, suggestion, purpose) => {
     const seen = text.includes("seen") ? "store seen = 1\n" : "";
     const builtinFirst = text.startsWith("define style {") ? 1 : 0;
     const second = text.split("\n").length;
     const range = (line: number) => `${line}:${column}-${line}:${column + target.length}`;
     const oneFile = compile(`${text}\n${text}${seen}`);
     expect(redefinitions(oneFile).slice(builtinFirst)).toEqual([
-      `main.sd ${range(second)} ${own(shown, 1, suggestion, purpose, here)}`,
+      `main.sd ${range(second)} ${own(shown, 1, suggestion, purpose)}`,
     ]);
-    expect(errorsOf(oneFile)).toHaveLength(here === "error" ? 1 : 0);
+    expect(errorsOf(oneFile)).toHaveLength(1 + builtinFirst);
     const twoFiles = compile({ [MAIN_URI]: `\n${text}${seen}`, [OTHER_URI]: text });
     expect(redefinitions(twoFiles).slice(builtinFirst)).toEqual([
-      `other.sd ${range(0)} ${own(shown, 2, suggestion, purpose, across, "main.sd")}`,
+      `other.sd ${range(0)} ${own(shown, 2, suggestion, purpose, "main.sd")}`,
     ]);
-    expect(errorsOf(twoFiles)).toHaveLength(across === "error" ? 1 : 0);
+    expect(errorsOf(twoFiles)).toHaveLength(1 + builtinFirst);
   });
 
   const JOINED_TYPES = "define a {\n}\ndefine a_b {\n}\n";
@@ -128,26 +126,17 @@ describe("a second definition of the project's own", () => {
     expect(recordedScript(text, context).ContinueMaximally()).toBe("9 1\n");
   });
 
-  test("a style that repeats is an error only when an earlier one reads the script too", () => {
-    const written = (value: string) => `define style.box {\n  opacity = ${value}\n}\n`;
-    const program = compile(`store seen = 1\n${written("seen")}${written("1")}${written("seen")}`);
-    expect(redefinitions(program).map((line) => line.split(" ").slice(1, 3))).toEqual([
-      ["4:7-4:16", "warning"],
-      ["7:7-7:16", "error"],
-    ]);
-  });
-
   test("names the file by its path in the project", () => {
     const texts = { [OTHER_URI]: "define character.mia {\n}\n", "inmemory:///scripts/zoe.sd": "define character.mia {\n}\n" };
     expect(redefinitions(compile(texts))).toEqual([
-      `zoe.sd 0:7-0:20 ${own("character `mia`", 1, "override character.mia { … }", "change", "error", "scripts/other.sd")}`,
+      `zoe.sd 0:7-0:20 ${own("character `mia`", 1, "override character.mia { … }", "change", "scripts/other.sd")}`,
     ]);
   });
 
-  test("of a built-in one, the first is the warning and each later one the error", () => {
+  test("of a built-in one, the first names the built-in ones and each later one the first", () => {
     const text = "define color.red {\n}\n";
     expect(redefinitions(compile(text.repeat(3)))).toEqual([
-      `main.sd 0:7-0:16 warning ${builtin("color `red`", "override color.red { … }", "change")}`,
+      `main.sd 0:7-0:16 error ${builtin("color `red`", "override color.red { … }", "change")}`,
       `main.sd 2:7-2:16 ${own("color `red`", 1, "override color.red { … }", "change")}`,
       `main.sd 4:7-4:16 ${own("color `red`", 1, "override color.red { … }", "change")}`,
     ]);
@@ -157,7 +146,7 @@ describe("a second definition of the project's own", () => {
     for (const [text, shown] of [
       ["function f()\nend\nfunction f()\nend\n", "`f`. A function named `f`"],
       ["scene s\nend\nscene s\nend\n", "`s`. A scene named `s`"],
-      ["const X = 1\ndefine X {\n}\ndefine X {\n}\n", "`X`. A const named `X`"],
+      ["const X = 1\ndefine X {\n}\n", "`X`. A const named `X`"],
     ]) {
       const program = compile(text!);
       expect(redefinitions(program)).toEqual([]);
@@ -167,7 +156,7 @@ describe("a second definition of the project's own", () => {
   });
 });
 
-describe("what never warns", () => {
+describe("what is never reported", () => {
   test("`override`, `replace` and a new name", () => {
     const program = compile(
       'override config.assets {\n  predict_distance = 10\n}\noverride config {\n}\nreplace style.button {\n}\nreplace layout main {\n  text "x"\n}\ndefine color.mine {\n}\ndefine character.red {\n}\ndefine item {\n}\nlayout menu {\n  text "x"\n}\n',
@@ -188,50 +177,6 @@ describe("what never warns", () => {
     const program = compile("", { files: files as never });
     expect(program.context!["image"]!["photo"]).toMatchObject({ src: "photo.png" });
     expect(redefinitions(program)).toEqual([]);
-  });
-});
-
-describe("a declaration that warns compiles as it did", () => {
-  const tables = (program: SparkProgram) => {
-    expect(errorsOf(program)).toEqual([]);
-    const defines = new ChunkStore().runtimeDefines(program.chunks!);
-    const live = buildDefinesContext(defines) as Record<string, any>;
-    return [program.context as Record<string, any>, { ...live, style: mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {}) }];
-  };
-
-  test("a define merges into the built-in, on the compiled context and the live table", () => {
-    const before = tables(compile(""));
-    tables(compile("define config.ui {\n  breakpoints {\n    xs = 1\n  }\n}\ndefine animation {\n  timing {\n    duration = 7\n  }\n}\ndefine style.button {\n  opacity = 0.5\n}\n")).forEach((after, i) => {
-      const own = before[i]!["config"].ui;
-      expect(after["config"].ui).toEqual({ ...own, breakpoints: { ...own.breakpoints, xs: 1 } });
-      expect(after["animation"].$default?.timing ?? after["animation"].timing).toMatchObject({ duration: 7 });
-      expect(after["style"].button).toMatchObject({ ...before[i]!["style"].button, opacity: expect.anything() });
-      expect(String(after["style"].button.opacity)).toBe("0.5");
-    });
-  });
-
-  test("a layout replaces the built-in whole", () => {
-    const program = compile('layout main {\n  text "Mine"\n}\nlayout textbox {\n  text "Box"\n}\n');
-    expect(errorsOf(program)).toEqual([]);
-    const { layouts } = program.sparkle!;
-    expect(layouts!["main"]!.children).toHaveLength(1);
-    expect(JSON.stringify(layouts!["main"])).toContain("Mine");
-    expect(layouts!["textbox"]!.children).toHaveLength(1);
-  });
-
-  test.each([
-    ["define config.assets {\n  predict_distance = 10\n}\n", "define", "override"],
-    ["define config.ui {\n  breakpoints {\n    xs = 1\n  }\n}\n", "define", "override"],
-    ["define animation {\n  timing {\n    duration = 7\n  }\n}\n", "define", "override"],
-    ["define style.button {\n  opacity = 0.5\n}\n", "define", "override"],
-    ["define animation.pulse {\n  timing {\n    duration = 7\n  }\n}\n", "define", "override"],
-    ["define color.red {\n  value = \"#f00\"\n}\n", "define", "override"],
-    ['layout main {\n  text "Mine"\n}\n', "layout", "replace layout"],
-  ])("%s gives the tables its suggestion gives", (text, word, suggested) => {
-    const [context, live] = tables(compile(text));
-    const [amended, amendedLive] = tables(compile(text.replace(word, suggested)));
-    expect(context).toEqual(amended);
-    expect(live).toEqual(amendedLive);
   });
 });
 

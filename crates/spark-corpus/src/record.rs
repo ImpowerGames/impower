@@ -6,10 +6,11 @@ use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::refs::{Scalar, ValueRef};
 use spark_vm::{
-    Beat, BeatRecord, CallError, Called, ChooseError, ConditionTaken, DecisionCursors,
-    DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending, GlobalError,
-    LoadSnapshotError, Menu, RestoreError, RunOptions, RunResult, Severity, Standing, StartError,
-    Status, Stop, StoryPart, SurfaceValue,
+    Beat, BeatRecord, CallError, Called, ChooseError, ChosenAgain, ConditionTaken, DecisionCursors,
+    DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending, GlobalError, LoadError,
+    LoadSnapshotError, Loaded, Menu, RestoreError, RunOptions, RunResult, SaveAtError,
+    SaveReadError, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
+    WriteSaveError,
 };
 
 use crate::case::Positions;
@@ -119,6 +120,94 @@ pub(crate) fn loaded_snapshot(loaded: Result<(), LoadSnapshotError>) -> Value {
         Err(LoadSnapshotError::Unloadable) => "unloadable",
     };
     json!({ "op": "loadSnapshot", "ok": false, "failure": { "kind": kind } })
+}
+
+/// The record of a `toSave` step.
+#[must_use]
+pub(crate) fn saved(saved: Result<(), WriteSaveError>) -> Value {
+    let kind = match saved {
+        Ok(()) => return json!({ "op": "toSave", "ok": true }),
+        Err(WriteSaveError::NoBeatStart) => "noBeatStart",
+        Err(WriteSaveError::NoMemory) => "outOfMemory",
+    };
+    json!({ "op": "toSave", "ok": false, "failure": { "kind": kind } })
+}
+
+/// The record of a `toSaveAt` step.
+#[must_use]
+pub(crate) fn saved_at(saved: Result<(), SaveAtError>) -> Value {
+    let kind = match saved {
+        Ok(()) => return json!({ "op": "toSaveAt", "ok": true }),
+        Err(SaveAtError::StaleSnapshot) => "staleSnapshot",
+        Err(SaveAtError::Unrestorable) => "unrestorable",
+        Err(SaveAtError::NoMemory) => "outOfMemory",
+    };
+    json!({ "op": "toSaveAt", "ok": false, "failure": { "kind": kind } })
+}
+
+/// The record of a `loadSave` step whose text is no save this VM reads.
+#[must_use]
+pub(crate) fn refused_save(error: &SaveReadError) -> Value {
+    let message = error.to_string();
+    let failure = match error {
+        SaveReadError::Unreadable { .. } => json!({ "kind": "unreadable", "message": message }),
+        SaveReadError::NewerFormat { format } => {
+            json!({ "kind": "newerFormat", "format": format, "message": message })
+        }
+    };
+    json!({ "op": "loadSave", "ok": false, "failure": failure })
+}
+
+/// The record of a `loadSave` step.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn loaded_save(
+    loaded: &Result<Loaded, LoadError>,
+    positions: &Positions,
+) -> Result<Value, Unplaced> {
+    let loaded = match loaded {
+        Ok(loaded) => loaded,
+        Err(error) => {
+            let message = error.to_string();
+            let failure = match error {
+                LoadError::Unreadable { .. } => {
+                    json!({ "kind": "unreadable", "message": message })
+                }
+                LoadError::Unplaced { flow } => {
+                    json!({ "kind": "unplaced", "flow": flow, "message": message })
+                }
+            };
+            return Ok(json!({ "op": "loadSave", "ok": false, "failure": failure }));
+        }
+    };
+    let report = &loaded.report;
+    let chose = loaded.chose.as_ref().map(|taken| {
+        let mut chose = menu_fields("chose", &taken.menu, positions)?;
+        chose.remove("kind");
+        chose.insert("index".to_owned(), json!(taken.index));
+        Ok(Value::Object(chose))
+    });
+    let diagnostics = loaded.diagnostics.iter();
+    let diagnostics =
+        diagnostics.map(|raised| Ok(Value::Object(diagnostic_fields(raised, positions)?)));
+    Ok(json!({
+        "op": "loadSave",
+        "ok": true,
+        "report": {
+            "beat": report.beat,
+            "beats": report.beats,
+            "exact": report.exact,
+            "warnings": report.warnings,
+            "chosen": report.chosen.map(|chosen| match chosen {
+                ChosenAgain::Taken => "taken",
+                ChosenAgain::Unplaced => "unplaced",
+            }),
+        },
+        "chose": chose.transpose()?,
+        "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()?,
+    }))
 }
 
 /// One record of a `history` step, whose snapshot the case names `name`.

@@ -211,7 +211,7 @@ export const inlinePicture = (value: unknown): string | undefined => {
   return undefined;
 };
 
-const inlineImage = (node: ElementNode): "shows" | "none" | undefined => {
+export const inlineImage = (node: ElementNode): "shows" | "none" | undefined => {
   const props = node.props as Record<string, unknown> | undefined;
   if (!props || !("image" in props)) {
     return undefined;

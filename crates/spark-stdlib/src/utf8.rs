@@ -9,15 +9,12 @@
 use alloc::vec::Vec;
 
 use spark_vm::heap::{Buffer, NoMemory};
-use spark_vm::native::{Builtin, Library, LibraryConstant, NativeContext, NativeFault};
+use spark_vm::native::{Builtin, CODES_STEP, Library, LibraryConstant, NativeContext, NativeFault};
 use spark_vm::value::Value;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::arguments;
 use crate::base::MOST_SLOTS;
-
-/// The step of a walk through the characters of a string, which `utf8.codes` hands out.
-const CODES_STEP: &str = "__codes_step";
 
 /// The pattern that matches the bytes of one character, in a string that is UTF-8.
 const CHARACTER_PATTERN: &[u8] = b"[\0-\x7F\xC2-\xF4][\x80-\xBF]*";

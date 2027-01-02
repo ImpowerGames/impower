@@ -1,4 +1,4 @@
-//! The names a case gives what a VM names by an id.
+//! The names a case gives what a VM names by an id, and the saves the VM wrote.
 //!
 //! An id belongs to one VM, so a record names a snapshot, a table or a function in its place, as Running a case of `corpus/README.md` says: by the name an earlier record gave the same one, and otherwise by the one its step proposes. A name stands for one of them from then on, whether or not the VM keeps it.
 
@@ -7,7 +7,7 @@ use alloc::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::refs::{FunctionId, TableRefId};
-use spark_vm::{RunResult, SnapshotId, Stop};
+use spark_vm::{Menu, RunResult, SnapshotId, Stop};
 
 use crate::case::Positions;
 use crate::track::ChangedSets;
@@ -25,6 +25,8 @@ pub(crate) struct Names {
     pub(crate) digests: BTreeMap<u64, String>,
     /// The decision that each position stands for.
     pub(crate) decisions: DecisionPlaces,
+    /// The texts of the saves that the case holds and of those that the VM wrote.
+    pub(crate) saves: BTreeMap<String, String>,
 }
 
 /// The position that a record writes for the site of a menu that shows before the story executed anything.
@@ -46,15 +48,18 @@ impl DecisionPlaces {
         }
     }
 
+    /// Notes the site and the choices of `menu`.
+    pub(crate) fn note_menu(&mut self, menu: &Menu, positions: &Positions) {
+        self.note(menu.site, positions);
+        for choice in &menu.choices {
+            self.note(Some(choice.address), positions);
+        }
+    }
+
     /// Notes each decision that the record of a run writes.
     pub(crate) fn note_run(&mut self, run: &RunResult, positions: &Positions) {
         match &run.stop {
-            Stop::Choices { menu } | Stop::Chose { menu, .. } => {
-                self.note(menu.site, positions);
-                for choice in &menu.choices {
-                    self.note(Some(choice.address), positions);
-                }
-            }
+            Stop::Choices { menu } | Stop::Chose { menu, .. } => self.note_menu(menu, positions),
             Stop::Decision { site, raised, .. } => {
                 for address in [site].into_iter().chain(raised) {
                     self.note(Some(*address), positions);

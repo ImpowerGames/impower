@@ -1,11 +1,17 @@
 calls-a-closure-the-local-holds
 calls-a-method-of-a-local-that-takes-a-stdlib-namespace-s-name
 gives-its-methods-the-locals-of-each-call
+has-methods-that-keep-the-function-s-local-across-a-save-and-a-load
+has-methods-that-keep-the-function-s-local-across-a-save-and-a-load-2
 has-methods-that-reach-the-function-s-local-through-a-call
 has-methods-that-read-nil-before-the-function-runs
 has-methods-that-read-the-function-s-local
 keeps-its-own-local-of-the-name
 leaves-the-methods-of-another-define-of-its-name-alone
+loads-and-a-method-whose-define-reads-a-scene-s-local-passes-it-2d704c76
+loads-and-a-method-whose-define-reads-a-scene-s-local-passes-it-2d704c76-2
+loads-into-a-fresh-game-where-the-function-and-a-closure-still-a2d089f1
+loads-into-a-fresh-game-where-the-function-and-a-closure-still-a2d089f1-2
 passes-the-local-to-a-closure-it-makes
 reads-a-const
 reads-a-local-that-takes-a-stdlib-namespace-s-name

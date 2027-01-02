@@ -1,25 +1,13 @@
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
+import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { lineNumber, report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { type ConfigField, readDefine } from "../../lower/define/configDefineReading";
-import { pathNames } from "../../lower/expression/pathNames";
-import { KIND_DEFAULTS, amendKeywordNode } from "../../syntax/amendSyntax";
-import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
-import {
-  defineBody,
-  defineHeader,
-  defineParentNode,
-  defineWrittenKindNode,
-  firstUnexpectedHeaderToken,
-  hasTypedValueCheck,
-  isConfigDefineKind,
-  OWN_KEYWORD_KINDS,
-  ownKeywordNode,
-} from "../../syntax/defineSyntax";
-import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
-import { namesRootStyle } from "../../syntax/uniqueNames";
-import { isLibraryFunctionName } from "../../../program/stdlib/libraryFunctionNames";
-import type { AmendMode } from "../../types/definitionTypes";
 import { DUPLICATE_NAME_CODES } from "../../diagnostics/loweringCodes";
+import { KIND_DEFAULTS, amendKeywordNode } from "../../syntax/amendSyntax";
+import { keywordBraceBody } from "../../syntax/braceBlocks";
+import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
+import { defineParentNode, ownKeywordNode } from "../../syntax/defineSyntax";
+import { definitionHeaderOf, namesLibraryFunction, type DefinitionHeader } from "../../syntax/definitionTargets";
+import { namesRootStyle } from "../../syntax/uniqueNames";
+import type { AmendMode } from "../../types/definitionTypes";
 import type { RedefinitionData } from "../../types/diagnosticTypes";
 import type { FactPlace, GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
 import { BUILTIN_ENTRY } from "../inputTables";
@@ -37,70 +25,43 @@ export interface DefinitionFact {
   amends: boolean;
   form: string;
   droppedParent?: string;
-  readsScript: boolean;
   before: string;
   from: number;
   to: number;
 }
 
-const readsScriptValue = (fields: readonly ConfigField[]): boolean =>
-  fields.some((field) => {
-    if (field.kind === "pending") return false;
-    if (field.value.kind === "table") return readsScriptValue(field.value.fields);
-    const path = pathNames(field.value.expr);
-    return path?.length === 1 || (path?.length === 2 && !hasTypedValueCheck(path[0]!.name));
-  });
-
 const DEFINE_BEFORE_TARGET = /define\s+$/;
 
-function defineFact(node: NodeView): DefinitionFact | undefined {
-  const header = defineHeader(node);
-  const nameNode = header && getDescendent("LuauDefineName", header);
-  const kindNode = defineWrittenKindNode(node);
-  const named = nameNode?.text().trim();
-  if (!header || !nameNode || !named || firstUnexpectedHeaderToken(node)?.name !== "LuauDefineBody" || !defineBody(node)) {
-    return undefined;
-  }
-  if (!kindNode && getDescendent("LuauDefineParentName", header)) return undefined;
-  const kind = kindNode?.text().trim() ?? named;
-  if (OWN_KEYWORD_KINDS.has(kind)) return undefined;
+const textOf = (node: SyntaxNodeLike): string => (node as NodeView).text();
+
+function defineFact(node: NodeView, { target: { type, name }, nameNode, kindNode }: DefinitionHeader<NodeView>): DefinitionFact {
   const from = (kindNode ?? nameNode).from;
-  const target = kindNode ? `${kind}.${named}` : kind;
+  const target = kindNode ? `${type}.${name}` : type;
   return {
-    kind,
-    name: kindNode ? named : KIND_DEFAULTS,
+    kind: type,
+    name,
     target,
     mode: "override",
     amends: amendKeywordNode(node) !== null,
     form: `override ${target} { … }`,
     droppedParent: defineParentNode(node)?.text().trim(),
-    readsScript:
-      kindNode !== null &&
-      kind === "style" &&
-      node.inTree((define, text) => readsScriptValue(readDefine(define, text).fields)),
     before: DEFINE_BEFORE_TARGET.exec(node.text().slice(0, from - node.from))?.[0] ?? "",
     from,
     to: nameNode.to,
   };
 }
 
-function keywordFact(node: NodeView, keyword: NodeView): DefinitionFact | undefined {
-  const nameNode = getDescendent("LuauDefineName", node);
-  const body = keywordBraceBody(node);
-  const name = nameNode?.text().trim();
-  if (!nameNode || !name || !body || skippedHeaderToken(node)) return undefined;
-  const kind = keyword.text().trim();
-  const written = node.text().slice(keyword.from - node.from, body.from - node.from);
+function keywordFact(node: NodeView, { target: { type, name }, nameNode }: DefinitionHeader<NodeView>, { from }: NodeView): DefinitionFact {
+  const written = node.text().slice(from - node.from, keywordBraceBody(node)!.from - node.from);
   return {
-    kind,
+    kind: type,
     name,
-    target: node.text().slice(keyword.from - node.from, nameNode.to - node.from),
+    target: node.text().slice(from - node.from, nameNode.to - node.from),
     mode: "replace",
     amends: amendKeywordNode(node) !== null,
     form: `replace ${written.trim().replace(/\s+/g, " ")} { … }`,
-    readsScript: false,
     before: "",
-    from: keyword.from,
+    from,
     to: nameNode.to,
   };
 }
@@ -110,29 +71,16 @@ export const DEFINITION_HEADERS: StatementValidator<NodeView, DefinitionFact> = 
   items: { nodes: AMENDMENT_NODES },
   check(node, _read, emit) {
     if (node.parent) return [];
+    const header = definitionHeaderOf(node, textOf);
+    if (!header || namesLibraryFunction(header.target)) return [];
     const keyword = ownKeywordNode(node) as NodeView | undefined;
-    const fact = keyword ? keywordFact(node, keyword) : defineFact(node);
-    if (fact) emit(`${fact.kind}\u0000${fact.name}`, fact);
+    const fact = keyword ? keywordFact(node, header, keyword) : defineFact(node, header);
+    emit(`${fact.kind}\u0000${fact.name}`, fact);
     return [];
   },
 };
 
-const isBuiltIn = (read: ProjectReadView, { kind, name }: DefinitionFact): boolean =>
-  read.get(BUILTIN_ENTRY, [kind, name]) || (name === KIND_DEFAULTS && isConfigDefineKind(kind));
-
-const ERRORS = {
-  same: diagnostics["redefinition"],
-  sameWithParent: diagnostics["redefinition-with-parent"],
-  other: diagnostics["redefinition-of-other-file"],
-  otherWithParent: diagnostics["redefinition-of-other-file-with-parent"],
-} as const;
-
-const WARNINGS = {
-  same: diagnostics["merged-redefinition"],
-  sameWithParent: diagnostics["merged-redefinition-with-parent"],
-  other: diagnostics["merged-redefinition-of-other-file"],
-  otherWithParent: diagnostics["merged-redefinition-of-other-file-with-parent"],
-} as const;
+const isBuiltIn = (read: ProjectReadView, { kind, name }: DefinitionFact): boolean => read.get(BUILTIN_ENTRY, [kind, name]);
 
 const shownDefinition = ({ kind, name }: DefinitionFact): string => (name === KIND_DEFAULTS ? `\`${kind}\`` : `${kind} \`${name}\``);
 
@@ -145,27 +93,20 @@ function builtinReport(definition: DefinitionFact): Reported {
     : report(diagnostics["redefined-builtin"], values);
 }
 
-function repeatReport(fact: number, facts: readonly DefinitionFact[], first: FactPlace, here: FactPlace): Reported {
-  const definition = facts[fact]!;
-  const { kind, name, readsScript, mode, form, droppedParent } = definition;
+function repeatReport(definition: DefinitionFact, first: FactPlace, here: FactPlace): Reported {
+  const { mode, form, droppedParent } = definition;
   const values = { definition: shownDefinition(definition), form, line: lineNumber(first.line + 1) };
   const path = first.uri === here.uri ? undefined : (first.path ?? first.uri);
   if (mode === "replace") {
     return path === undefined ? report(diagnostics["redefined-element"], values) : report(diagnostics["redefined-element-of-other-file"], { ...values, path });
   }
-  const isMerged =
-    kind === "style" &&
-    name !== KIND_DEFAULTS &&
-    !(readsScript && facts.slice(0, fact).some((earlier) => !earlier.amends && earlier.readsScript));
-  const entries = isMerged ? WARNINGS : ERRORS;
-  if (path === undefined) return droppedParent ? report(entries.sameWithParent, { ...values, parent: droppedParent }) : report(entries.same, values);
-  return droppedParent ? report(entries.otherWithParent, { ...values, path, parent: droppedParent }) : report(entries.other, { ...values, path });
+  if (path === undefined) {
+    return droppedParent ? report(diagnostics["redefinition-with-parent"], { ...values, parent: droppedParent }) : report(diagnostics["redefinition"], values);
+  }
+  return droppedParent
+    ? report(diagnostics["redefinition-of-other-file-with-parent"], { ...values, path, parent: droppedParent })
+    : report(diagnostics["redefinition-of-other-file"], { ...values, path });
 }
-
-const isRefusedKindName = ({ kind, name }: DefinitionFact): boolean =>
-  name === KIND_DEFAULTS && isLibraryFunctionName(kind);
-
-const appliesToNothing = (fact: DefinitionFact): boolean => isRefusedKindName(fact) || namesRootStyle(fact.kind, fact.name);
 
 const keepsProgramAmended = (fact: number, facts: readonly DefinitionFact[]): boolean =>
   facts[fact]!.name !== KIND_DEFAULTS &&
@@ -188,7 +129,7 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
   facts: DEFINITION_HEADERS,
   check(_key, facts, read, place) {
     const [first, ...repeats] = facts.flatMap(({ amends }, fact) => (amends ? [] : [fact]));
-    if (first === undefined || appliesToNothing(facts[first]!)) return [];
+    if (first === undefined || namesRootStyle(facts[first]!.kind, facts[first]!.name)) return [];
     const outcomes: GroupOutcome[] = isBuiltIn(read, facts[first]!)
       ? [redefinition(first, facts, builtinReport(facts[first]!))]
       : [];
@@ -196,7 +137,7 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
     const at = place(first, facts[first]!.from);
     return [
       ...outcomes,
-      ...repeats.map((fact) => redefinition(fact, facts, repeatReport(fact, facts, at, place(fact, facts[fact]!.from)))),
+      ...repeats.map((fact) => redefinition(fact, facts, repeatReport(facts[fact]!, at, place(fact, facts[fact]!.from)))),
     ];
   },
 };

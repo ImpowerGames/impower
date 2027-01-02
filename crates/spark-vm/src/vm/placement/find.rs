@@ -374,7 +374,7 @@ impl<'program> Placer<'program> {
 
     /// The place, among the parts of its kind that the statement `chunk` has, of the part that `part` was.
     fn part_now(&self, chunk: &Chunk, part: PartRef) -> Option<usize> {
-        let was = self.source.parts.get(part.list)?;
+        let was = &self.source.parts.get(part.list)?.prints;
         let now = prints_of(self.program, chunk.id(), part.kind);
         let paired = pairs(&now, was);
         paired.iter().position(|was| *was == Some(part.index))
