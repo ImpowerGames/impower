@@ -103,7 +103,7 @@ describe("`@showing` of what is shown inside an element that waits for content a
     ["with a filled one inside it", hud('outer.lit #image="DAY" {\n    image\n    emblem { image }\n  }'), SHOWN, [["outer"], ["emblem", "outer"], ["emblem", "outer"]]],
     ["inside an `if`", `store on = true\n${hud(`if on then\n  left { ${DAY} }\n  end`)}`, [OPEN, "& on = false\n  Two."], [["emblem", "left"], []]],
     ["in a component that a layout uses twice, once inside one that waits", `${medal(DAY)}${hud(`left { medal }\n  ${wrapped("outer", "image", "medal")}`)}`, [OPEN], [["emblem", "left"]]],
-    ["by the style of the element before it", `define style.badge {\n  (+ inner) { image = "DAY" }\n}\n${hud("left { badge { text }\n    inner.lit { image } }\n  outer { inner { image } }")}`, [OPEN], [["left", "inner"]]],
+    ["by the style of the element before it", `define style.hud {\n  (>> badge + inner) { image = "DAY" }\n}\n${hud("left { badge { text }\n    inner.lit { image } }\n  outer { inner { image } }")}`, [OPEN], [["left", "inner"]]],
   ])("an element whose style sets its picture, %s", async (_, layouts, lines, names) => {
     expect(await read(layouts, lines, "lit")).toEqual(names);
   });
