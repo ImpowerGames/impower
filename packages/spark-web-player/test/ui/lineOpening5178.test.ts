@@ -236,53 +236,63 @@ describe("everything a line starts opens with its first frame, whatever comes be
     expect(animating.call(ui, picture)).toBe(false);
   });
 
-  test("words given their time while the line stands at its first step stand there too", () => {
+  test.each([
+    ["before its first step is drawn", 995, 0, false],
+    ["before its first step is drawn", 995, 50, false],
+    ["while it stands at its first step", 995, 50, true],
+    ["while it stands at its first step, for later", 1050, 0, true],
+    ["while it stands at its first step, for later", 1050, 50, true],
+  ])("words given the sound's time %s keep it: %i, in a line %i ms late", (_, heard, late, stands) => {
     const { restore } = installJSDOM();
     cleanups.push(restore);
     const hold = new AnimationHold();
     hold.gate();
-    hold.pose();
-
-    const anim = makeAnim(1000, -600_000, 300);
-    void hold.add(anim, true);
-    hold.retime(anim, 1000);
-    hold.pose();
-
-    expect(anim.currentTime).toBeCloseTo(FRAME);
-  });
-
-  test("words given a later time after they stood at the first step keep that time", () => {
-    const { restore } = installJSDOM();
-    cleanups.push(restore);
-    const hold = new AnimationHold();
-    hold.gate();
-
-    const anim = makeAnim(1000, 0, 300);
-    void hold.add(anim, true);
-    hold.pose();
-    hold.retime(anim, 1050);
-
-    anim.timeline = { currentTime: 1000 + 2 * FRAME } as never;
-    hold.open(1000 + FRAME, 0);
-    hold.release();
-
-    expect(anim.startTime).toBeCloseTo(1050);
-  });
-
-  test.each([0, 50])("words given the sound's time keep it, as much later as the line is late: %i ms", (late) => {
-    const { restore } = installJSDOM();
-    cleanups.push(restore);
-    const hold = new AnimationHold();
-    hold.gate();
-    const anim = makeAnim(1000, -600_000, 300);
-    void hold.add(anim, true);
-    hold.retime(anim, 995);
-    hold.pose();
-    expect(anim.currentTime).toBeCloseTo(FRAME);
-    anim.timeline = { currentTime: 1000 + late + 2 * FRAME } as never;
+    const letter = makeAnim(1000, -600_000);
+    const fade = makeAnim(1000, 0);
+    void hold.add(letter, true, true);
+    void hold.add(fade);
+    if (stands) hold.pose();
+    hold.retime(letter, heard);
+    if (!stands) hold.pose();
+    expect([letter.playState, letter.startTime]).toEqual(["running", heard]);
+    expect([fade.playState, fade.currentTime]).toEqual(["paused", expect.closeTo(FRAME)]);
+    letter.timeline = fade.timeline = { currentTime: 1000 + late + 2 * FRAME } as never;
     hold.open(1000 + late + FRAME, late);
     hold.release();
-    expect(anim.startTime).toBeCloseTo(995 + late);
+    expect(letter.startTime).toBe(heard);
+    expect(fade.startTime).toBeCloseTo(1000 + late);
+  });
+
+  test("words that start with their line keep the time they were played at, however late it is drawn", () => {
+    const { restore } = installJSDOM();
+    cleanups.push(restore);
+    const hold = new AnimationHold();
+    hold.gate();
+    const letter = makeAnim(1000, 5);
+    void hold.add(letter, true, true);
+    hold.pose();
+    letter.timeline = { currentTime: 1050 + 2 * FRAME } as never;
+    hold.open(1050 + FRAME, 50);
+    hold.release();
+    expect(letter.startTime).toBeCloseTo(995);
+  });
+
+  test.each([
+    ["is due before the line is drawn starts whole with it", 20, 1030],
+    ["is due after the line is drawn keeps its time", 500, 1000],
+  ])("a picture that waits for a word and %s", (_, delay, starts) => {
+    const { restore } = installJSDOM();
+    cleanups.push(restore);
+    const hold = new AnimationHold();
+    hold.gate();
+    const picture = makeAnim(1000, 0);
+    picture.effect.getComputedTiming = () => ({ delay, endTime: delay + 300 }) as never;
+    void hold.add(picture, true);
+    hold.pose();
+    picture.timeline = { currentTime: 1050 + 2 * FRAME } as never;
+    hold.open(1050 + FRAME);
+    hold.release();
+    expect(picture.startTime).toBeCloseTo(starts);
   });
 
   test("a motion further on stands still when its line opens in a pause", () => {

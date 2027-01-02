@@ -311,7 +311,7 @@ describe("in Chromium, what a line starts moves one step on from its first frame
     const { frames, starts } = await started(STORY(TALL, TYPED, ""), "as it starts");
     const seen = summed(frames, starts);
     const clocks = frames.flatMap((frame) => frame.clocks).filter(({ start }) => start !== null);
-    const startOf = (kind: string) => clocks.find(({ name }) => name === kind)!.start!;
+    const startOf = (kind: string) => clocks.find(({ name, start }) => name === kind && start! < frames.at(-1)!.at + MOTION_MS)!.start!;
     expect(starts, seen).toHaveLength(1);
     expect(Math.abs(starts[0]!.resize! - startOf("player") - MOTION_MS), seen).toBeLessThan(1);
     expect(Math.abs(startOf("letter") - starts[0]!.resize!), seen).toBeLessThan(1);
@@ -327,14 +327,13 @@ describe("in Chromium, what a line starts moves one step on from its first frame
     expect(Math.abs(letter.start! - starts[0]!.resize!), seen).toBeLessThan(1);
   }, 60_000);
 
-  test.each(["as it starts", "as it is first drawn"])("where the words were told before the line is drawn and it is slow %s, they are as late as the pictures", async (when) => {
+  test.each(["as it starts", "as it is first drawn"])("where the words were told before the line is drawn and it is slow %s, they keep the sound's time", async (when) => {
     const { frames, starts } = await started(STORY(STILL, TYPED, ""), when, HEARD_MS);
     const seen = summed(frames, starts);
     const clocks = frames.flatMap((frame) => frame.clocks).filter(({ start }) => start !== null);
-    const [pictures, letters] = ["transition", "letter"].map((kind) => clocks.find(({ name }) => name === kind)!.origin!);
-    const late = pictures! + STEP_MS - frames.find(({ line }) => line === "TOBY")!.at;
+    const letters = new Set(clocks.filter(({ name }) => name === "letter").map(({ origin }) => origin! - starts[0]!.resize! - HEARD_MS));
     expect(starts[0]!.own, seen).toBeUndefined();
     expect(clockIn(firstMoved(frames, "transition")!, "transition")!.time, seen).toBeLessThan(TWO_STEPS);
-    expect(Math.abs(letters! - starts[0]!.resize! - HEARD_MS - late), seen).toBeLessThan(1);
+    expect(Math.max(...[...letters].map(Math.abs)), seen).toBeLessThan(1);
   }, 60_000);
 });

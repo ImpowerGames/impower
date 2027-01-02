@@ -227,12 +227,13 @@ export class PreparedStart<Batch> {
     const lag = host.lag();
     tickAround(host.swaps.starting());
     const waited = host.hold.waiting;
-    host.hold.open(start + lag, start - applied);
+    const late = host.asked() ? start - applied : 0;
+    host.hold.open(start + lag, late);
     if (waited) {
       host.posed();
     }
     host.morphs()?.open(host.framed(), () => (this.storyNow() - start + PREPARED_FRAME_MS) / 1000);
-    host.opened(start + lag, start - applied);
+    host.opened(start + lag, late);
   }
 
   protected lastFrame(): number {

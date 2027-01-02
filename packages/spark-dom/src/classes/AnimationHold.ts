@@ -62,7 +62,7 @@ export default class AnimationHold {
 
   protected _begun = new Map<Animation, OwnStart | undefined>();
 
-  protected _retimed = new WeakSet<Animation>();
+  protected _spoken = new WeakSet<Animation>();
 
   protected _behind = 0;
 
@@ -86,9 +86,12 @@ export default class AnimationHold {
     return this._restarts.get(animation);
   }
 
-  add(animation: Animation, timed = false): Promise<unknown> {
+  add(animation: Animation, timed = false, spoken = false): Promise<unknown> {
     if (timed) {
       this._timed.add(animation);
+    }
+    if (spoken) {
+      this._spoken.add(animation);
     }
     const reachedBefore = this._animations.get(animation);
     let reached!: () => void;
@@ -159,19 +162,8 @@ export default class AnimationHold {
     this._waits.delete(animation);
     this._begun.delete(animation);
     this._gated?.delete(animation);
-    const reached = this._animations.get(animation);
-    const now = this.paintedTime(animation);
-    if (this._gated && !this._held && reached && now !== undefined) {
-      this._gated.add(animation);
-      this._timed.add(animation);
-      this._retimed.add(animation);
-      this.hold(animation, reached, (now - startTime) * this.rateOf(animation));
-      if (this._posing) {
-        this.begin(animation);
-      }
-      return;
-    }
     animation.startTime = startTime;
+    const reached = this._animations.get(animation);
     if (this._held && reached) {
       this.hold(animation, reached, this.position(animation));
     }
@@ -325,14 +317,22 @@ export default class AnimationHold {
     const frame = FRAME_MS * rate;
     const step = Math.min(frame, end - END_SLACK_MS);
     const timed = this._timed.has(animation);
-    const due = time + (timed ? (now - painted + DUE_SLACK_MS) * rate : 0);
-    if (!(due >= 0)) {
+    const due = time + (timed ? (now - painted + DUE_SLACK_MS) * rate : 0) >= 0;
+    const atOnce = end <= frame && Number(animation.effect?.getComputedTiming().activeDuration) === 0;
+    if (this._spoken.has(animation) && !(due && atOnce)) {
+      this._gated?.delete(animation);
+      if (!this._held) {
+        this.restart(animation, painted);
+      }
+      return;
+    }
+    if (!due) {
       if (timed) {
         this._begun.set(animation, { at: painted, since: painted, behind: this._behind });
       }
       return;
     }
-    if (end <= frame && Number(animation.effect?.getComputedTiming().activeDuration) === 0) {
+    if (atOnce) {
       if (this._held) {
         animation.currentTime = Math.max(time, end);
       } else {
@@ -346,7 +346,7 @@ export default class AnimationHold {
     if (time > step) {
       return;
     }
-    this._begun.set(animation, this._retimed.has(animation) ? { at: painted - time / rate + FRAME_MS, since: painted, behind: this._behind } : undefined);
+    this._begun.set(animation, timed && this.delayOf(animation) > 0 ? { at: painted - time / rate + FRAME_MS, since: painted, behind: this._behind } : undefined);
     this.hold(animation, reached, step);
   }
 
@@ -360,12 +360,18 @@ export default class AnimationHold {
       return now;
     }
     const own = this._begun.get(animation);
-    const at = own ? this.startsAt(own, now) + Math.max(0, shift - own.behind) : start;
+    const at = own ? this.ownStart(animation, own, start, now, shift) : start;
     if (at > now) {
       return at;
     }
     animation.currentTime = Number(animation.currentTime) + (now - at) * this.rateOf(animation);
     return now;
+  }
+
+  protected ownStart(animation: Animation, own: OwnStart, start: number, now: number, shift: number): number {
+    const at = this.startsAt(own, now) + Math.max(0, shift - own.behind);
+    const moves = at + (this.delayOf(animation) - Number(animation.currentTime)) / this.rateOf(animation);
+    return at + Math.max(0, start - FRAME_MS - moves);
   }
 
   protected startFrom(animation: Animation, start: number | undefined): number | undefined {
@@ -470,6 +476,10 @@ export default class AnimationHold {
 
   protected endsBy(animation: Animation, time: number): boolean {
     return this.rateOf(animation) > 0 ? time >= this.endOf(animation) : time <= 0;
+  }
+
+  protected delayOf(animation: Animation): number {
+    return Number(animation.effect?.getComputedTiming().delay ?? 0);
   }
 
   protected endOf(animation: Animation): number {

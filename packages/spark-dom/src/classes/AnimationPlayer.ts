@@ -281,6 +281,7 @@ export default class AnimationPlayer {
     startTime?: number,
     onEnd?: (animation: Animation) => void,
     timed = startTime != null,
+    spoken = false,
   ): Promise<void> {
     await Promise.allSettled(
       this._instances.map(async (instance) => {
@@ -292,7 +293,7 @@ export default class AnimationPlayer {
         }
         keepAnimation(instance.animation);
         await (this._hold
-          ? this._hold.add(instance.animation, timed)
+          ? this._hold.add(instance.animation, timed, spoken)
           : instance.animation.finished);
         this.release(instance.animation, instance.element);
         onEnd?.(instance.animation);

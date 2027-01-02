@@ -374,7 +374,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     cleanups.push(() => restoreProperty(page, "timeline", timeline));
     Object.defineProperty(page, "timeline", { configurable: true, value: { currentTime: 1000 } });
     await player.play(...given);
-    expect(added).toHaveBeenCalledWith(animation, timed);
+    expect(added).toHaveBeenCalledWith(animation, timed, false);
   });
 
   test("a game pause while the batch is prepared keeps it held when the batch fires, until the game resumes", () => {

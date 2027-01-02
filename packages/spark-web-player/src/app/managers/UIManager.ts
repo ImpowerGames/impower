@@ -5602,6 +5602,8 @@ export default class UIManager extends Manager {
       await player.play(
         held ? this.documentNow() + HELD_REVEAL_MS : startTime,
         settle,
+        held || startTime != null,
+        true,
       );
     }
     await showing;
