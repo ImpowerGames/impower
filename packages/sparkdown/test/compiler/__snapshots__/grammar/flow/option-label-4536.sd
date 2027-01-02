@@ -1,0 +1,34 @@
+scene start
+  choose
+    * label sore
+      "Damn right[."] I'm sore. # hurt
+      Body.
+    + label lock // a note
+
+      // another note
+      ADA [send]: Pick the lock
+    * label home
+      -> start
+    * label shout
+      [Shout]
+    * (name) Text
+    * \label maker
+    * label
+      Body.
+    * label 3 things
+    * label sore Text after
+      Text
+    * label empty
+    * label also
+      if x then
+        Hi.
+      end
+    match 1
+      | 1 => * label held
+          Held
+      | 2 => * label bare
+    end
+  then
+    label after
+  end
+end

@@ -4,7 +4,7 @@ layout letter in menu as home { row {text "Hi"} }
   HERO: {a > b} [[cg > 1]] ((sfx > 2)) # tag > x
     + Go {if true then "/*" else tostring({})} home
 @[deprecated{reason = [====[x]y]====]}] function s() return 6 end
-    * (firstChoice) [Hi] -> Foo
+    * label firstChoice
 store badge = @`<color=amber_60>*WANTED*</color>`
   local r6: { a: {}, b: (n: number) -> number? }r4 = {}
   if if c then nil elseif not n then 3 else nil then

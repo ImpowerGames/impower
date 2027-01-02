@@ -173,6 +173,7 @@ export class BeatPresenter {
         ? interpreter.joinLayoutBefore(beat, screenLine)
         : undefined;
     if (joined) {
+      this.ui.followReplay(screenLine.layout);
       interpreter.flush();
       interpreter.requeue(joined);
       return;

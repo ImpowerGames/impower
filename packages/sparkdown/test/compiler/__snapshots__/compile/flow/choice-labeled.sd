@@ -1,5 +1,6 @@
 scene start
   choose
-    * (firstChoice) [Hi] -> Foo
+    * label firstChoice
+      [Hi] -> Foo
   end
 end

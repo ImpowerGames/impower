@@ -4,13 +4,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
+import { withShallowerSnippets } from "../luau-conformance/typecheck/shallowerSnippets";
 import { compileTyped } from "./compiledTypes";
 
 const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../luau-conformance/typecheck/portedCases")>()),
   portUpstreamFile: (file: string, cases: PortedCase[]) => {
-    ports.set(file, cases);
+    ports.set(file, withShallowerSnippets(file, cases));
   },
 }));
 const { checksOf } = await import("../luau-conformance/typecheck/portedCases");

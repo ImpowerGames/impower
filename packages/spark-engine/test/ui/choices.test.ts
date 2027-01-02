@@ -23,13 +23,16 @@ const CHOICE_STORY = `${LAYOUT}
 scene start
   choose
     Pick a fruit:
-    + (a) Apple
+    + label a
+      Apple
       You chose apple.
       -> DONE
-    + (b) Banana
+    + label b
+      Banana
       You chose banana.
       -> DONE
-    + (c) Cherry
+    + label c
+      Cherry
       You chose cherry.
       -> DONE
   end
