@@ -148,7 +148,7 @@ async function setup() {
     messages: { id?: string | null; method: string; params: unknown }[],
     waitsForPictures?: { id: string; method: string; params: unknown }[],
     beatNumber: number | null = 1,
-    settled: { settles?: boolean; settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[]; openingPictures?: { id: string; method: string; params: unknown }[]; time?: number } = {},
+    settled: { settles?: boolean; settledBy?: { id?: string; method: string; params: unknown }[]; settledPictures?: { id: string; method: string; params: unknown }[]; openingPictures?: { id: string; method: string; params: unknown }[]; time?: number; passes?: boolean } = {},
   ) => {
     h.ui.onReceiveNotification({
       jsonrpc: "2.0",
@@ -161,6 +161,7 @@ async function setup() {
         ...(settled.openingPictures ? { openingPictures: settled.openingPictures.map((message) => ({ jsonrpc: "2.0", ...message })) } : {}),
         ...(settled.time !== undefined ? { time: settled.time } : {}),
         ...(settled.settles ? { settled: true } : {}),
+        ...(settled.passes ? { passes: true } : {}),
         ...(beatNumber !== null ? { beat: beatNumber } : {}),
         source: { uri: "file:///main.sd", range: { start: { line, character: 0 }, end: { line, character: 1 } } },
       },
@@ -291,6 +292,24 @@ describe("what a batch draws for its settled style pictures lives until the beat
 
     t.send(380, [comesIn], undefined, null, { openingPictures: [art("old_box"), art("line_box")] });
     expect([...other.querySelectorAll(".instance")].map((el) => el.getAttribute("image"))).toEqual(["line_box"]);
+  });
+
+  test("a passed line waits for the picture a later line of its exchange gets from a style, and both show with nothing left prepared (I-5179)", async () => {
+    const t = await setup();
+    styledImage(t, (el) => (el.classList.contains("other") ? '"box:plain"' : ""));
+    const src = "/src/box-plain.svg";
+    const art = { id: "art-plain", method: "ui/write-image", params: { ...show("other", "box:plain", src), elements: [t.idOf(".other")] } };
+    t.send(390, [boxChange(t)], undefined, 2, { settles: true, passes: true });
+    t.send(392, [shownIn(t, ".other")], undefined, 3, { openingPictures: [art] });
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the later line's box picture");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    expect(t.rasters.map((asked) => asked.src)).toEqual([src]);
+    t.rasters[0]!.resolve(raster(src, DRAWN.width, DRAWN.height));
+    await until(() => t.events.length === 2, "both lines");
+    expect(t.events).toEqual(["applied 390", "applied 392"]);
+    expect(t.rasters).toHaveLength(1);
+    expect((t.ui as unknown as { _prepared: Map<unknown, unknown> })._prepared.size).toBe(0);
   });
 
   test("an unwritten style-picture holder carrying inline display none from initial hiding still draws when its settled style names a picture", async () => {

@@ -140,6 +140,7 @@ import { BoxForecast } from "./BoxForecast";
 import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
+import { showsStyledPictures, type StagedWrite, stageRun, writeOf } from "./RunPictures";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
@@ -210,7 +211,7 @@ interface HeldState {
 }
 
 interface PendingBatch {
-  params: BatchElementsParams;
+  params: Waiting;
   ops: IMessage[];
   plan: Map<IMessage, WriteDecision>;
   at: number;
@@ -535,9 +536,6 @@ interface PreparedSpan {
   property: string;
   base: string;
 }
-
-const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
-  WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
 
 const startsAtOnce = ({ swap, passes }: BatchElementsParams): boolean => swap === true || passes === true;
 
@@ -1849,12 +1847,9 @@ export default class UIManager extends Manager {
           this.runDirect(next.direct);
           continue;
         }
-        if (next.passes) {
-          if (this._queue.awaitsRun(next)) {
-            this._waitingBatches.unshift(next);
-            break;
-          }
-          this._queue.endSwapWait();
+        if (next.passes && this._queue.awaitsRun(next)) {
+          this._waitingBatches.unshift(next);
+          break;
         }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
@@ -2617,8 +2612,8 @@ export default class UIManager extends Manager {
       this.applyBatch(params, ops, plan, veil, force || startsAtOnce(params));
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
+      this.discardPrepared(params.staged ?? []);
       if (force) {
-        this.discardPrepared(ops.flatMap((op) => writeOf(op)?.params.instructions ?? []));
         this._veil?.overdue();
       } else if (late.size > 0) {
         this._veil?.late(late);
@@ -3035,9 +3030,9 @@ export default class UIManager extends Manager {
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
-    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
-    const run = (params.run ?? []).flatMap((each) => [...each.messages, ...(each.waitsForPictures ?? [])]);
-    const all = [...ops, ...waiting, ...run];
+    const run = params.run ?? [];
+    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0 || run.some(showsStyledPictures);
+    const all = [...ops, ...waiting, ...run.flatMap((each) => [...each.messages, ...(each.waitsForPictures ?? [])])];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
@@ -3045,7 +3040,7 @@ export default class UIManager extends Manager {
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
-    const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels"> = { target: "", instructions: [] }, waits = false) => {
+    const stagePrepared = ({ target, elements, instructions, travels }: StagedWrite, waits = false) => {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
@@ -3127,9 +3122,9 @@ export default class UIManager extends Manager {
         }
       }
     }
-    for (const op of run) {
-      page?.apply(op);
-      stagePrepared(writeOf(op)?.params, true);
+    const last = run.at(-1);
+    if (last) {
+      last.staged = stageRun(run, { page, bends: this._styleBends, settled: (each) => this.settledWritesFor(page, each), stage: (write) => stagePrepared(write, true) });
     }
     const layers = [...pictures.keys(), ...this.stageRedraws()];
     if (layers.length === 0) {
@@ -3522,6 +3517,7 @@ export default class UIManager extends Manager {
     this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || startsAtOnce(pending.params));
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
+    this.discardPrepared(pending.params.staged ?? []);
     if (pending.late) {
       this._veil?.late(pending.late);
     }

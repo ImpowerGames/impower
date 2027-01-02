@@ -44,6 +44,8 @@ export interface EndComposeOptions {
   after?: string[];
 }
 
+const marksOf = ({ sweep, swap, passes }: Composition) => ({ ...(sweep && { sweep }), ...(swap && { swap }), ...(passes && { passes }) });
+
 export class BeatComposer {
   protected _uiBatch: IMessage[] = [];
 
@@ -820,10 +822,8 @@ export class BeatComposer {
     return {
       messages: holder ? this.releasedFrom(holder, messages) : messages,
       ...(c.time != null ? { time: c.time } : {}),
-      ...(c.sweep ? { sweep: true } : {}),
-      ...(c.swap ? { swap: true } : {}),
+      ...marksOf(c),
       ...(settled ? { settled: true } : {}),
-      passes: c.passes,
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
       ...(waitsForPictures.length > 0 ? { waitsForPictures: structuredClone(waitsForPictures) } : {}),

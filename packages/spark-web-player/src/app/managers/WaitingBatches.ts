@@ -4,6 +4,7 @@ import {
   BatchElementsMessage,
   type BatchElementsParams,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import type { WriteImageInstruction } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
 import type { Manager } from "../Manager";
 import { pausableLimit, type PausableClock } from "../utils/pausableLimit";
@@ -15,7 +16,7 @@ export interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-export type Waiting = BatchElementsParams & { run?: readonly Waiting[]; direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
+export type Waiting = BatchElementsParams & { run?: readonly Waiting[]; released?: boolean; staged?: readonly WriteImageInstruction[]; direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
 
 export interface WaitingBatchesHost extends PausableClock {
   pending(): Waiting | undefined;
@@ -104,11 +105,18 @@ export class WaitingBatches {
   }
 
   awaitsRun(batch: Waiting): boolean {
-    const end = this.list.findIndex(({ beat, passes }) => beat !== undefined && !passes);
-    if (end < 0) {
-      return !this._host.paused() && this.awaitSwap(batch);
+    if (batch.released) {
+      return false;
     }
-    batch.run = this.list.slice(0, end + 1);
+    const end = this.list.findIndex(({ beat, passes }) => beat !== undefined && !passes);
+    if (end < 0 && !this._host.paused() && this.awaitSwap(batch)) {
+      return true;
+    }
+    this.endSwapWait();
+    batch.run = end < 0 ? this.list.filter(({ passes }) => passes) : this.list.slice(0, end + 1);
+    for (const each of batch.run) {
+      each.released = true;
+    }
     return false;
   }
 

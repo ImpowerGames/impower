@@ -250,13 +250,16 @@ describe("a click that shows the rest of an exchange at once (I-5179)", () => {
   const PASSES = { settled: true, passes: true };
   const write = (look: number) => ({ id: `portrait-${look}`, method: "ui/write-image", params: show(look) });
 
-  async function pass(t: Awaited<ReturnType<typeof setup>>) {
+  async function pass(t: Awaited<ReturnType<typeof setup>>, clicked = () => {}) {
     await t.line(0);
+    clicked();
     t.gate.closed = true;
     t.send(10, [t.boxChange(1), write(1)], undefined, 1, PASSES);
     t.send(20, [t.boxChange(2), write(2)], undefined, 2, PASSES);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flushMicrotasks(10);
   }
+
+  const prepared = (t: Awaited<ReturnType<typeof setup>>) => (t.ui as unknown as { _prepared: Map<unknown, unknown[]> })._prepared;
 
   async function open(t: Awaited<ReturnType<typeof setup>>, count: number) {
     t.gate.closed = false;
@@ -273,15 +276,28 @@ describe("a click that shows the rest of an exchange at once (I-5179)", () => {
     const before = { ...t.work };
     t.send(30, [t.boxChange(3), write(3)], undefined, 3);
     await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await flushMicrotasks(10);
     expect(t.events).toEqual([0, 1]);
     await open(t, 5);
     expect(t.events).toEqual([0, 1, 10, 20, 30]);
     expect(new Set(t.tasks.slice(2)).size).toBe(1);
     const drawn = { ...t.work };
     expect(drawn.rest - before.rest).toBe(3);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await until(() => !t.ui.batchWaiting, "the last line to settle");
+    await flushMicrotasks(10);
     expect(t.work).toEqual(drawn);
+    expect(prepared(t).size).toBe(0);
+  });
+
+  test("a picture the last line repeats and one it waits for leave nothing prepared once the exchange shows", async () => {
+    const t = await setup();
+    await pass(t);
+    t.send(30, [t.boxChange(3), { ...write(2), id: "portrait-again" }], [write(3)], 3);
+    await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
+    await open(t, 5);
+    expect(t.events).toEqual([0, 1, 10, 20, 30]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect(prepared(t).size).toBe(0);
   });
 
   test("the whole exchange shows at once when something forces it while its pictures are being drawn, and leaves nothing behind on the stage", async () => {
@@ -291,7 +307,7 @@ describe("a click that shows the rest of an exchange at once (I-5179)", () => {
     await until(() => t.gate.waiting.length > 0, "the portraits' drawings to be asked for");
     (t.ui as unknown as { flushPendingBatch: (force: boolean) => void }).flushPendingBatch(true);
     expect(t.events).toEqual([0, 1, 10, 20, 30]);
-    expect([...(t.ui as unknown as { _prepared: Map<unknown, unknown[]> })._prepared.values()].flat()).toEqual([]);
+    expect(prepared(t).size).toBe(0);
     await open(t, 5);
   });
 
@@ -303,12 +319,21 @@ describe("a click that shows the rest of an exchange at once (I-5179)", () => {
     expect(t.events).toEqual([0, 1, 10, 20]);
   });
 
-  test("lines passed with no last line show once the time for drawing is over", async () => {
+  test("lines passed with no last line all show together once the time for drawing is over, after one wait", async () => {
     const t = await setup();
-    (t.ui as unknown as { drawSeconds: () => number }).drawSeconds = () => 0.3;
-    await pass(t);
+    const limits: (() => void)[] = [];
+    const timeout = globalThis.setTimeout;
+    await pass(t, () => {
+      (t.ui as unknown as { drawSeconds: () => number }).drawSeconds = () => 777;
+      vi.spyOn(globalThis, "setTimeout").mockImplementation(((callback: () => void, ms?: number, ...rest: unknown[]) =>
+        ms === 777_000 ? (limits.push(callback), 0) : timeout(callback, ms, ...(rest as []))) as typeof setTimeout);
+    });
     expect(t.events).toEqual([0, 1]);
-    await until(() => t.events.length === 4, "the passed lines");
+    expect(limits).toHaveLength(1);
+    limits[0]!();
+    await open(t, 4);
     expect(t.events).toEqual([0, 1, 10, 20]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect(prepared(t).size).toBe(0);
   });
 });
