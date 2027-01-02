@@ -128,6 +128,39 @@ describe("the forms that stay hold no error node (I-4537)", () => {
   });
 });
 
+describe("a header whose function goes over lines (I-4537)", () => {
+  const BODY = ["  & n = n + 1", "  if n == 2 then", "    break", "  end", "end", "Shown {n}."];
+  const HEADERS: [name: string, header: string[], last: string, body: string[], shown: string[]][] = [
+    ["a `while`", ["while function()", "  return 1"], "end do", BODY, ["Shown 2."]],
+    ["a `for`", ["for i = 1, (function()", "  return 9"], "end)() do", BODY, ["Shown 2."]],
+    ["an `if`", ["if function()", "  return 1"], "end then", ["  Yes.", "end"], ["Yes."]],
+  ];
+
+  test.for(HEADERS)("%s opens its block", ([, header, last, body, shown], context) => {
+    const script = inScene(...header, last, ...body);
+    expect(errorNodesIn(script)).toEqual([]);
+    expect(reportsIn(script, 1)).toEqual([]);
+    expect(shownBy(script, context)).toEqual(shown);
+  });
+
+  test.each(HEADERS)("text after %s is one error node", (_name, header, last, body) => {
+    const script = inScene(...header, `${last} Hello.`, ...body);
+    expect(errorNodesIn(script)).toEqual(["Hello."]);
+    expect(reportsIn(script, 1)).toHaveLength(1);
+  });
+});
+
+describe("a line that holds its block's `end` closes the block, so a mistake below it is reported (I-4537)", () => {
+  test.each([
+    ["a `do`", ["do n = 2 end He left."]],
+    ["an `if`", ["if x then n = 2 end He left."]],
+    ["an `else`", ["if x then", "  Yes.", "else n = 2 end He left."]],
+  ])("%s", (_name, lines) => {
+    const script = inScene(...lines, "done then");
+    expect(reportsIn(script, 1).map(([line]) => line)).toEqual([PRELUDE.length + lines.length, PRELUDE.length + lines.length + 1]);
+  });
+});
+
 describe("the tree of an edited script is that of a fresh parse (I-4537)", () => {
   const typed = (lines: string[], at: number, text: string) => {
     const uri = "file:///typed.sd";

@@ -610,7 +610,11 @@ sparkdown [0..643]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 343
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 343
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 343
- │   │   │       └─ LuauSparkdownIfBlock_end_c8 343
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c8 343
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c9 343
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c10 343
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c11 343
+ │   │   │       └─ LuauSparkdownIfBlock_end_c12 343
  │   │   ├─ Newline [343..344]: "\n"
  │   │   ├─ LuauSparkdownSequentialAlternatorBlock [344..394]
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [344..351]
@@ -698,7 +702,11 @@ sparkdown [0..643]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 394
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 394
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 394
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 394
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 394
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 394
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 394
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 394
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 394
  │   │   ├─ Newline [394..395]: "\n"
  │   │   ├─ LuauSparkdownConditionalAlternatorBlock [395..504]
  │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin [395..403]
@@ -896,7 +904,11 @@ sparkdown [0..643]
  │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 504
  │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 504
  │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 504
- │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c12 504
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c12 504
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c13 504
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c14 504
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c15 504
+ │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c16 504
  │   │   ├─ Newline [504..505]: "\n"
  │   │   ├─ LuauSparkdownSequentialAlternatorBlock [505..586]
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [505..512]
@@ -1142,7 +1154,11 @@ sparkdown [0..643]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 586
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 586
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 586
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 586
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 586
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 586
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 586
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 586
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 586
  │   │   ├─ Newline [586..587]: "\n"
  │   │   ├─ LuauSparkdownSequentialAlternatorBlock [587..619]
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [587..594]
@@ -1233,7 +1249,11 @@ sparkdown [0..643]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 619
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 619
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 619
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 619
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 619
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 619
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 619
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 619
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 619
  │   │   ├─ ImplicitAction [619..638]
  │   │   │   ├─ ImplicitAction_begin [619..620]
  │   │   │   │   └─ ImplicitAction_begin_c1 [619..620]

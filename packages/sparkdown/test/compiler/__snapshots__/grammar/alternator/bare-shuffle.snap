@@ -179,7 +179,11 @@ sparkdown [0..187]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 182
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 182
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 182
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 182
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 182
  │   │   └─ Newline [182..183]: "\n"
  │   └─ SceneBlock_end [183..186]
  │       ├─ SceneBlock_end_c1 [183..186]

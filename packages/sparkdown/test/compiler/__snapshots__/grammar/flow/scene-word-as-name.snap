@@ -155,7 +155,11 @@ sparkdown [0..155]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 82
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 82
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 82
- │   │   │       └─ LuauSparkdownIfBlock_end_c8 82
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c8 82
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c9 82
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c10 82
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c11 82
+ │   │   │       └─ LuauSparkdownIfBlock_end_c12 82
  │   │   ├─ Newline [82..83]: "\n"
  │   │   ├─ LuauSparkdownReassignment [83..100]
  │   │   │   ├─ LuauSparkdownReassignment_begin [83..96]

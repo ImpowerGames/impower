@@ -116,7 +116,11 @@ sparkdown [0..96]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 84
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 84
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 84
- │   │   │       └─ LuauSparkdownChooseBlock_end_c8 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c8 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c9 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c10 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c11 84
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c12 84
  │   │   ├─ Newline [84..85]: "\n"
  │   │   ├─ DoneStatement [85..91]
  │   │   │   ├─ DoneStatement_c1 [85..87]

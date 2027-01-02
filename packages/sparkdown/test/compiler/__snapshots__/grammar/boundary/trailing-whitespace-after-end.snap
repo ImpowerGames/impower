@@ -79,7 +79,11 @@ sparkdown [0..117]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 40
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 40
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 40
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 40
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 40
  │   │   │   └─ LuauSparkdownWhileLoop_end 40
  │   │   ├─ TrailingWhitespace [40..42]: "  "
  │   │   ├─ Newline [42..43]: "\n"

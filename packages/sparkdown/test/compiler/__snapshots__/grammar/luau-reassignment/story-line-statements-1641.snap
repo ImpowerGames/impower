@@ -1400,7 +1400,11 @@ sparkdown [0..742]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 441
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 441
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 441
- │   │   │       └─ LuauSparkdownIfBlock_end_c8 441
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c8 441
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c9 441
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c10 441
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c11 441
+ │   │   │       └─ LuauSparkdownIfBlock_end_c12 441
  │   │   ├─ Newline [441..442]: "\n"
  │   │   ├─ LuauSparkdownReassignment [442..449]
  │   │   │   ├─ LuauSparkdownReassignment_begin [442..445]
@@ -1981,7 +1985,11 @@ sparkdown [0..742]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 611
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 611
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 611
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 611
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 611
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 611
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 611
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 611
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 611
  │   │   ├─ Newline [611..612]: "\n"
  │   │   ├─ LuauSparkdownVariableDefinition [612..647]
  │   │   │   ├─ LuauSparkdownVariableDefinition_begin [612..620]
@@ -2413,7 +2421,11 @@ sparkdown [0..742]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 737
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 737
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 737
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 737
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 737
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 737
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 737
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 737
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 737
  │   │   └─ Newline [737..738]: "\n"
  │   └─ SceneBlock_end [738..741]
  │       ├─ SceneBlock_end_c1 [738..741]

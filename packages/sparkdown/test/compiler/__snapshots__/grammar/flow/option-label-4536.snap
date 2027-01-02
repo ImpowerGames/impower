@@ -576,7 +576,11 @@ sparkdown [0..549]
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 428
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 428
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 428
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c8 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c9 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c10 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c11 428
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c12 428
  │   │   │   │   ├─ Newline [428..429]: "\n"
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock [429..515]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin [429..439]
@@ -720,7 +724,11 @@ sparkdown [0..549]
  │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 515
  │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 515
  │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 515
- │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c12 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c12 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c13 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c14 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c15 515
+ │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c16 515
  │   │   │   │   ├─ Newline [515..516]: "\n"
  │   │   │   │   └─ LuauSparkdownChooseThenClause [516..539]
  │   │   │   │       ├─ LuauSparkdownChooseThenClause_begin [516..522]
@@ -756,7 +764,11 @@ sparkdown [0..549]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 544
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 544
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 544
- │   │   │       └─ LuauSparkdownChooseBlock_end_c8 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c8 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c9 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c10 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c11 544
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c12 544
  │   │   └─ Newline [544..545]: "\n"
  │   └─ SceneBlock_end [545..548]
  │       ├─ SceneBlock_end_c1 [545..548]

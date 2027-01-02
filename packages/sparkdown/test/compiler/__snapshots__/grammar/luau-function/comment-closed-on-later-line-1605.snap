@@ -1841,7 +1841,11 @@ sparkdown [0..712]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 707
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 707
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 707
- │   │   │       └─ LuauSparkdownIfBlock_end_c8 707
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c8 707
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c9 707
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c10 707
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c11 707
+ │   │   │       └─ LuauSparkdownIfBlock_end_c12 707
  │   │   └─ Newline [707..708]: "\n"
  │   └─ SceneBlock_end [708..711]
  │       ├─ SceneBlock_end_c1 [708..711]

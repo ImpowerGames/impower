@@ -129,7 +129,11 @@ sparkdown [0..184]
  │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c5 84
  │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c6 84
  │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c7 84
- │   │   │   │       │   │       └─ LuauSparkdownChooseBlock_end_c8 84
+ │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c8 84
+ │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c9 84
+ │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c10 84
+ │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c11 84
+ │   │   │   │       │   │       └─ LuauSparkdownChooseBlock_end_c12 84
  │   │   │   │       │   └─ Newline [84..85]: "\n"
  │   │   │   │       └─ LuauSparkdownElseBlock_end 85
  │   │   │   └─ LuauSparkdownIfBlock_end [85..90]
@@ -142,7 +146,11 @@ sparkdown [0..184]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 90
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 90
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 90
- │   │   │       └─ LuauSparkdownIfBlock_end_c8 90
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c8 90
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c9 90
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c10 90
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c11 90
+ │   │   │       └─ LuauSparkdownIfBlock_end_c12 90
  │   │   ├─ Newline [90..91]: "\n"
  │   │   ├─ LuauSparkdownDoBlock [91..105]
  │   │   │   ├─ LuauSparkdownDoBlock_begin [91..96]
@@ -162,7 +170,11 @@ sparkdown [0..184]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c6 [96..105]
  │   │   │       │   └─ TextAfterKeyword [96..105]: "n = 1 end"
  │   │   │       ├─ LuauSparkdownDoBlock_end_c7 105
- │   │   │       └─ LuauSparkdownDoBlock_end_c8 105
+ │   │   │       ├─ LuauSparkdownDoBlock_end_c8 105
+ │   │   │       ├─ LuauSparkdownDoBlock_end_c9 105
+ │   │   │       ├─ LuauSparkdownDoBlock_end_c10 105
+ │   │   │       ├─ LuauSparkdownDoBlock_end_c11 105
+ │   │   │       └─ LuauSparkdownDoBlock_end_c12 105
  │   │   ├─ Newline [105..106]: "\n"
  │   │   └─ LuauSparkdownConditionalAlternatorBlock [106..155]
  │   │       ├─ LuauSparkdownConditionalAlternatorBlock_begin [106..114]
@@ -266,7 +278,11 @@ sparkdown [0..184]
  │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 155
  │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 155
  │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 155
- │   │           └─ LuauSparkdownConditionalAlternatorBlock_end_c12 155
+ │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c12 155
+ │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c13 155
+ │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c14 155
+ │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c15 155
+ │   │           └─ LuauSparkdownConditionalAlternatorBlock_end_c16 155
  │   └─ SceneBlock_end [155..159]
  │       ├─ SceneBlock_end_c1 155
  │       ├─ SceneBlock_end_c2 [155..156]

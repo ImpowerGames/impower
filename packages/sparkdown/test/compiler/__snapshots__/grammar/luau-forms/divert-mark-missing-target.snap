@@ -468,7 +468,11 @@ sparkdown [0..250]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 209
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 209
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 209
- │   │   │       └─ LuauSparkdownIfBlock_end_c8 209
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c8 209
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c9 209
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c10 209
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c11 209
+ │   │   │       └─ LuauSparkdownIfBlock_end_c12 209
  │   │   ├─ Newline [209..210]: "\n"
  │   │   ├─ LuauSparkdownVariableDefinition [210..227]
  │   │   │   ├─ LuauSparkdownVariableDefinition_begin [210..218]

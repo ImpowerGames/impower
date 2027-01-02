@@ -255,6 +255,11 @@ function readValue(from: number, limit: number, read: ReadText): Value {
   return { to: from + end, broken: first < end || (errors.length > 0 && first === end && /\bgot <eof>$/.test(errors[0]!.message)) };
 }
 
+function hasLuauError(from: number, to: number, read: ReadText): boolean {
+  const value = readValue(from, to, read);
+  return read(from, to).trim() !== "" && (value.broken || /^\s*[)\]}]/.test(read(value.to, to)));
+}
+
 function holdsLoopValues(from: number, limit: number, read: ReadText): boolean {
   for (let at = from; ; ) {
     const value = readValue(at, limit, read);
@@ -341,7 +346,7 @@ function headerOf(node: SyntaxNodeLike, keyword: SyntaxNodeLike, name: string, r
     case "match":
     case "plural": {
       const text = textInHeader(node) ?? textInEnd(node) ?? textRightAfter(keyword.to, node, read);
-      if (!text) return null;
+      if (!text || (CODE_AFTER.test(read(text.from, text.to)) && hasLuauError(keyword.to, text.from, readNamed))) return null;
       return { to: text.from, text, complete: holdsWhole(name, keyword.to, text.from, readNamed), touches: !/\s$/.test(withoutClosedComments(read(text.from - 1, text.from))) };
     }
     case "queue":
