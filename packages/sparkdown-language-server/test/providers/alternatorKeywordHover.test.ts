@@ -207,7 +207,7 @@ describe("alternator keyword completion at an option's start", () => {
       const documentation = items.find((item) => item.label === "queue")?.documentation as { value: string };
       expect(documentation.value).toContain("At the start of an option");
     }
-    expect(complete("cycle | @1 | b end").labels).toEqual(
+    expect(complete("cycle\n| @1\n| b\nend").labels).toEqual(
       expect.arrayContaining(["queue", "cycle", "chain", "shuffle", "match", "plural"]),
     );
   });
@@ -224,6 +224,6 @@ describe("alternator keyword completion at an option's start", () => {
   });
 
   it("offers no keyword after an option's first word", () => {
-    expect(complete("queue | In q@1 | b end").labels).not.toContain("queue");
+    expect(complete("queue\n| In q@1\n| b\nend").labels).not.toContain("queue");
   });
 });

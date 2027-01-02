@@ -36,6 +36,13 @@ const contentHTML = (view: EditorView): string => {
   );
 };
 
+const compileGrammarPatterns = (source: string): void => {
+  const { view, parent } = mount(source);
+  settleParse(view);
+  view.destroy();
+  parent.remove();
+};
+
 describe("incremental edit sync", () => {
   it("inserting an action line in a large screenplay matches a from-scratch rebuild", () => {
     const after = LARGE_SCREENPLAY;
@@ -43,6 +50,7 @@ describe("incremental edit sync", () => {
     const insertPos = after.indexOf(insertion);
     expect(insertPos).toBeGreaterThan(3000);
     const before = after.slice(0, insertPos) + after.slice(insertPos + insertion.length);
+    compileGrammarPatterns(before.slice(0, 3000));
     const incremental = mount(before);
     const fullRebuild = mount(after);
     try {

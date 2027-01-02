@@ -160,7 +160,7 @@ variables:
     words: [queue, cycle, chain, shuffle, match, plural]
 
   LUAU_STORY_FOLLOWING_START:
-    - (?={{LUAU_CALL_START}})(?!{{LUAU_STORY_REASSIGNMENT_START}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
+    - '(?={{LUAU_CALL_START}})(?![\w.: ]*(\([^()\n=]*\)[\w.:\[\] ]*)+[-+*/%^.]*=(?!=))(?!{{LUAU_STORY_BLOCK_OVER_LINES}})'
     - (?={{LUAU_FLOW_BLOCK_KEYWORDS}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
     - (?={{LUAU_LINE_ALTERNATOR_KEYWORDS}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
     - '{{LUAU_STORY_FOLLOWING_WORDS}}'
