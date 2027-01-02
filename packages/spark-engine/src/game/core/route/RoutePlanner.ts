@@ -877,7 +877,7 @@ export class RoutePlanner {
   }
 
   searchesFromLevelZeroWork(from: string, to: ProgramAddress): boolean {
-    return this._levelZeroWorks.reaches(from, to, this.pinnedOptions.key);
+    return this._levelZeroWorks.reaches(from, to);
   }
 
   replayPlannedRoute(

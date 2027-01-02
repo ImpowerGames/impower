@@ -15,6 +15,8 @@ export const faithfulBudget = {
   steps: 150_000,
   total: 600_000,
   timeoutMs: 20_000,
+  pinShare: 4,
+  pinNodes: 2048,
 };
 
 export const RUN_TURN_STEPS = 16_384;

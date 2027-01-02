@@ -793,7 +793,7 @@ describe("a pin on an option in a block of its menu", () => {
     expect(choice!.unofferedPins).toEqual([pin(7)]);
   }, 120_000);
 
-  test("is not counted against a way to the line that never meets its menu", () => {
+  test("leaves the route the search takes without it where another way never meets its menu", () => {
     const lines = [
       "store a = false",
       "store no = false",
@@ -822,11 +822,13 @@ describe("a pin on an option in a block of its menu", () => {
       "end",
       "",
     ];
-    const { route } = preview(lines, 24, [pin(13)]);
-    expect(route.decisions.map((d) => [d.kind, d.text.trim(), Boolean(d.notFollowed)])).toEqual([
-      ["forced", "a", false],
-      ["auto", "Shortcut.", false],
+    const taken = (pins: readonly ReturnType<typeof pin>[]) =>
+      preview(lines, 24, [...pins]).route.decisions.map(({ kind, text }) => [kind, text.trim()]);
+    expect(taken([])).toEqual([
+      ["auto", "Leave."],
+      ["forced", "b"],
     ]);
+    expect(taken([pin(13)])).toEqual(taken([]));
   }, 120_000);
 
   test.each([

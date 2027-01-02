@@ -5,6 +5,8 @@ import {
   blockCount,
   blockField,
   blockFlags,
+  chunkOfAddress,
+  offsetOfAddress,
   type ProgramChunk,
 } from "./ProgramChunk";
 import type { ProgramRoot, SequenceRow } from "./ProgramRoot";
@@ -38,6 +40,11 @@ interface PlacedJump {
 
 interface Reached {
   readonly from: Map<number, { entry: number; offset: number }>;
+}
+
+export interface PlacesAhead {
+  includes(address: number): boolean;
+  includesNested(address: number): boolean;
 }
 
 const isAtOrAfter = (
@@ -90,10 +97,31 @@ export class CountsAhead {
     return reads;
   }
 
-  protected findReadsFrom(
+  placesFrom(story: StoryPlaces, within?: string): PlacesAhead | null {
+    const reached = this.reachedFrom(story, within);
+    if (!reached) {
+      return null;
+    }
+    const { outer, inner } = reached;
+    const includesNested = (address: number) => this.holds(address, inner);
+    return {
+      includes: (address) => this.holds(address, outer) || includesNested(address),
+      includesNested,
+    };
+  }
+
+  protected holds(address: number, reached: Reached): boolean {
+    const at = this._root.position(chunkOfAddress(address));
+    return (
+      at !== undefined &&
+      this.isReached({ ...at, offset: offsetOfAddress(address) }, reached)
+    );
+  }
+
+  protected reachedFrom(
     { places, nested }: StoryPlaces,
     within: string | undefined,
-  ): ReadsCount {
+  ): { outer: Reached; inner: Reached } | null {
     const outer: Reached = { from: new Map() };
     const inner: Reached = { from: new Map() };
     const open: { place: StoryPlace; reached: Reached }[] = places.map((place) => ({
@@ -106,7 +134,7 @@ export class CountsAhead {
     for (let next = open.pop(); next; next = open.pop()) {
       for (const { symbol, returns } of this.newlyReached(next.place, next.reached)) {
         if (symbol === null) {
-          return readsEvery;
+          return null;
         }
         const place = this._root.place(symbol);
         if (!place) {
@@ -125,6 +153,18 @@ export class CountsAhead {
         }
       }
     }
+    return { outer, inner };
+  }
+
+  protected findReadsFrom(
+    story: StoryPlaces,
+    within: string | undefined,
+  ): ReadsCount {
+    const reached = this.reachedFrom(story, within);
+    if (!reached) {
+      return readsEvery;
+    }
+    const { outer, inner } = reached;
     const read = new Map<number, boolean>();
     return (symbol) => {
       let isRead = read.get(symbol);

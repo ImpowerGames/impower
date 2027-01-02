@@ -79,12 +79,7 @@ export const pinnedOptionsOf = (
       }
     }
   }
-  const key = [...offers]
-    .flatMap(([source, pinned]) =>
-      [...pinned].map((offer) => `${source}:${offer}`),
-    )
-    .sort()
-    .join(",");
+  const key = pinnedOfferKeys(offers).sort().join(",");
   return { offers, gates, once, unresolved, key };
 };
 
@@ -127,12 +122,13 @@ export const heldOffersKey = (
 export const pinnedOfferKey = (source: string, offer: number): string =>
   `${source}:${offer}`;
 
-const pickedBefore = (menus: readonly RouteChoice[], source: string): boolean =>
-  menus.some((menu) => menu.sources?.[menu.selected] === source);
+export const pinnedOfferKeys = (offers: PinnedOptions["offers"]): string[] =>
+  [...offers].flatMap(([source, pinned]) =>
+    [...pinned].map((offer) => pinnedOfferKey(source, offer)),
+  );
 
 export interface DueGate {
   readonly key: string;
-  readonly source: string;
   readonly verdict: boolean;
 }
 
@@ -140,42 +136,20 @@ export const dueGatesAt = (
   pinned: PinnedOptions,
   site: ProgramAddress,
   raised: readonly ProgramAddress[],
-  menusBefore: () => readonly RouteChoice[],
-): readonly DueGate[] => {
-  const gates = pinned.gates.get(site);
-  if (!gates) {
-    return [];
-  }
-  const menus = menusBefore();
-  const counts = pinnedOfferCounts(menus, pinned);
-  const isDue = (source: string) =>
-    pinsNextOffer(pinned, source, counts.get(source) ?? 0);
-  if (raised.some((option) => isDue(String(option)))) {
-    return [];
-  }
-  return gates
+  offered: ReadonlyMap<string, number>,
+  picked: ReadonlySet<string>,
+): readonly DueGate[] =>
+  (pinned.gates.get(site) ?? [])
     .filter(
       ({ source }) =>
-        isDue(source) && !(pinned.once.has(source) && pickedBefore(menus, source)),
+        pinsNextOffer(pinned, source, offered.get(source) ?? 0) &&
+        !raised.includes(Number(source)) &&
+        !(pinned.once.has(source) && picked.has(source)),
     )
     .map(({ source, verdict }) => ({
-      key: pinnedOfferKey(source, (counts.get(source) ?? 0) + 1),
-      source,
+      key: pinnedOfferKey(source, (offered.get(source) ?? 0) + 1),
       verdict,
     }));
-};
-
-export const isListedAfter = (option: string, other: string): boolean =>
-  chunkOfAddress(parseInt(option)) === chunkOfAddress(parseInt(other)) &&
-  parseInt(option) > parseInt(other);
-
-export const gatesPassedBy = (
-  gated: readonly string[],
-  offered: readonly string[],
-): string[] =>
-  gated.filter(
-    (key) => !offered.includes(key) && !(offered[0] && isListedAfter(key, offered[0])),
-  );
 
 export const pinnedAtMenu = (
   pinned: PinnedOptions,

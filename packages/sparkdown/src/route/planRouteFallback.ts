@@ -2,20 +2,18 @@ import { plainText } from "../display/storyParts";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import type { DecisionCursors, Stop, Vm } from "../vm";
 import type { ProgramAddress } from "../compiler/types/programAddress";
+import { followPins, pinnedNodes } from "./planRoutePinned";
 import {
-  dueGatesAt,
-  isListedAfter,
   NO_PINS,
   offersKey,
   pinnedAtMenu,
   pinnedOfferCounts,
-  pinnedOfferKey,
-  pinsTakenOn,
   playedLeftAt,
   playedLeftOn,
-  type DueGate,
   type PinnedOptions,
 } from "./routePins";
+import { firstNode } from "./routeStart";
+import { spentNodes, spentSteps, type FaithfulBudget } from "./routeCandidates";
 import { extendSeq, forcedOn } from "./routeTrail";
 import type {
   ChoiceOverride,
@@ -35,6 +33,7 @@ import {
   DEFAULT_MAX_NODES,
   DEFAULT_MAX_STEPS,
   DEFAULT_SEARCH_TIMEOUT,
+  faithfulBudget,
   followsNaturally,
   lastSearchStats,
   noteSearchError,
@@ -51,22 +50,6 @@ import {
 import { enqueueInOrder } from "./searchQueue";
 import { enterStart, SearchStates } from "./searchStates";
 
-interface PassedPin {
-  readonly key: string;
-  readonly source: string;
-  readonly at: number;
-}
-
-interface MissedPin extends PassedPin {
-  readonly menu: number;
-  readonly gated: boolean;
-  readonly instead: boolean;
-}
-
-interface FollowedPin extends MissedPin {
-  readonly before: readonly RouteOverride[];
-}
-
 interface FallbackNode {
   state: SearchState;
   seq: string;
@@ -74,8 +57,6 @@ interface FallbackNode {
   decisions: RouteOverride[];
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
-  menuGates: readonly (readonly PassedPin[])[];
-  gates: readonly PassedPin[];
   overrides: RouteOverride[];
   playedLeft: number;
 }
@@ -90,11 +71,6 @@ interface FallbackRunResult {
   terminal: boolean;
 }
 
-interface FallbackPlan {
-  readonly plan: RoutePlan;
-  readonly menuGates: readonly (readonly PassedPin[])[];
-}
-
 interface FallbackBudget {
   stepsRemaining: number;
   nodesRemaining: number;
@@ -107,7 +83,6 @@ interface UsualPlan {
   readonly played: PinnedOptions;
   readonly playedLeft: number;
   readonly forced: number;
-  readonly pinsTaken: ReadonlySet<string>;
 }
 
 interface FallbackSearch {
@@ -119,8 +94,6 @@ interface FallbackSearch {
   readonly within: string | undefined;
   readonly tunnelAtBase: "error" | "end";
   readonly callDepthLimit: number;
-  readonly pinned: PinnedOptions;
-  readonly following: FollowedPin | null;
   readonly usual: UsualPlan | null;
   readonly raisedErrors: Set<string>;
 }
@@ -181,16 +154,10 @@ const pendingOverrideSignature = (
   return signature;
 };
 
-const costKey = (
-  { pinned, usual }: FallbackSearch,
-  node: FallbackNode,
-): string =>
-  [
-    offersKey(pinned, node.choices),
-    ...(usual
-      ? [forcedOn(node.decisions), offersKey(usual.played, node.choices)]
-      : []),
-  ].join("|");
+const costKey = ({ usual }: FallbackSearch, node: FallbackNode): string =>
+  usual
+    ? [forcedOn(node.decisions), offersKey(usual.played, node.choices)].join("|")
+    : "";
 
 const claimForkSite = (
   search: FallbackSearch,
@@ -226,8 +193,6 @@ const makeStartNode = (
     decisions: [],
     conditions: [],
     choices: [],
-    menuGates: [],
-    gates: [],
     overrides: [],
     playedLeft: 0,
   };
@@ -243,8 +208,6 @@ const makeResumeNode = (
   decisions: [...resumeFrom.decisions],
   conditions: [...resumeFrom.conditions],
   choices: [...resumeFrom.choices],
-  menuGates: resumeFrom.choices.map(() => []),
-  gates: [],
   overrides: [],
   playedLeft: playedLeftOn(resumeFrom.choices, played),
 });
@@ -256,7 +219,6 @@ const forkCondition = (
   stepsEncountered: RouteStep[],
   ov: ConditionOverride,
   programVerdict: boolean | null,
-  gates: readonly PassedPin[],
 ): FallbackNode => {
   const recorded: ConditionOverride =
     programVerdict === null
@@ -272,8 +234,6 @@ const forkCondition = (
     decisions: [...parent.decisions, recorded],
     conditions: [...parent.conditions, { selected: recorded.value }],
     choices: [...parent.choices],
-    menuGates: parent.menuGates,
-    gates,
     overrides: [recorded],
     playedLeft: parent.playedLeft,
   };
@@ -296,8 +256,6 @@ const forkChoice = (
     decisions: [...parent.decisions, ov],
     conditions: [...parent.conditions],
     choices: [...parent.choices, choice],
-    menuGates: [...parent.menuGates, parent.gates],
-    gates: [],
     overrides: [ov],
     playedLeft: parent.playedLeft + playedLeft,
   };
@@ -324,42 +282,6 @@ const recordFallbackAddress = (
   return previous !== undefined && previous === ctx.search.target;
 };
 
-const pendingPin = (
-  ctx: FallbackStepContext,
-  counts: ReadonlyMap<string, number>,
-): FollowedPin | null => {
-  const { following } = ctx.search;
-  return following &&
-    ctx.followed.decisions.length >= following.before.length &&
-    pinnedOfferKey(following.source, (counts.get(following.source) ?? 0) + 1) ===
-      following.key
-    ? following
-    : null;
-};
-
-const keptDecision = (ctx: FallbackStepContext): RouteOverride | undefined =>
-  ctx.search.following?.before[ctx.followed.decisions.length];
-
-const choiceOrder = (
-  ctx: FallbackStepContext,
-  sources: readonly string[],
-): readonly number[] => {
-  const { pinned } = ctx.search;
-  const all = sources.map((_, i) => i);
-  const kept = keptDecision(ctx);
-  if (kept) {
-    return all.filter((i) => sources[i] === kept.value).slice(0, 1);
-  }
-  const counts = pinnedOfferCounts(ctx.node.choices, pinned);
-  const pending = pendingPin(ctx, counts);
-  const followed = pending ? sources.indexOf(pending.source) : -1;
-  if (followed >= 0) {
-    return [followed];
-  }
-  const first = pinnedAtMenu(pinned, sources, counts)[0] ?? 0;
-  return [first, ...all.filter((i) => i !== first)];
-};
-
 const handleFallbackChoices = (
   ctx: FallbackStepContext,
   stop: Extract<Stop, { kind: "choices" }>,
@@ -384,57 +306,33 @@ const handleFallbackChoices = (
     sources,
     pinnedOfferCounts(ctx.node.choices, played),
   );
-  for (const i of choiceOrder(ctx, sources)) {
+  sources.forEach((source, i) => {
     ctx.branches.push(
       forkChoice(
         states,
         forkState,
         ctx.followed,
         ctx.stepsEncountered,
-        { kind: "choice", site, value: sources[i]! },
+        { kind: "choice", site, value: source },
         { options, selected: i, sources },
         playedLeftAt(playedHere, i),
       ),
     );
-  }
+  });
   states.settle(forkState);
   return false;
-};
-
-const verdictOrder = (
-  ctx: FallbackStepContext,
-  stop: Extract<Stop, { kind: "decision" }>,
-  gates: readonly DueGate[],
-): readonly boolean[] => {
-  const kept = keptDecision(ctx);
-  if (kept) {
-    return [Boolean(kept.value)];
-  }
-  const pending = pendingPin(
-    ctx,
-    pinnedOfferCounts(ctx.node.choices, ctx.search.pinned),
-  );
-  const gate = pending?.gated
-    ? gates.find(({ key }) => key === pending.key)
-    : undefined;
-  if (gate) {
-    return [gate.verdict];
-  }
-  return stop.value === false
-    ? [false, true]
-    : [true, false];
 };
 
 const handleFallbackDecision = (
   ctx: FallbackStepContext,
   stop: Extract<Stop, { kind: "decision" }>,
 ): "continue" | "break" | "terminal" => {
-  const { vm, root, states, pinned } = ctx.search;
+  const { vm, root, states } = ctx.search;
   ctx.stepsEncountered.pop();
   ctx.seq = ctx.stepsEncountered.at(-1)?.seq ?? ctx.node.seq;
   const site = stop.site;
   const programVerdict = stop.value;
-  if (programVerdict !== null && followsNaturally(root, pinned, site)) {
+  if (programVerdict !== null && followsNaturally(root, NO_PINS, site)) {
     ctx.followed.decisions.push({ kind: "condition", site, value: programVerdict });
     ctx.followed.conditions.push({ selected: programVerdict });
     vm.extendDecisions([{ kind: "condition", site, value: programVerdict }]);
@@ -447,16 +345,6 @@ const handleFallbackDecision = (
     states.settle(forkState);
     return "terminal";
   }
-  const due = dueGatesAt(pinned, site, [], () => ctx.node.choices).filter(
-    ({ source }) => !stop.raised.some((option) => String(option) === source),
-  );
-  const at = ctx.followed.decisions.length;
-  const gates = [
-    ...ctx.node.gates,
-    ...due
-      .filter(({ key }) => !ctx.node.gates.some((passed) => passed.key === key))
-      .map(({ key, source }) => ({ key, source, at })),
-  ];
   const forkVerdict = (value: boolean) =>
     forkCondition(
       states,
@@ -465,11 +353,9 @@ const handleFallbackDecision = (
       ctx.stepsEncountered,
       { kind: "condition", site, value },
       programVerdict,
-      gates,
     );
-  for (const value of verdictOrder(ctx, stop, due)) {
-    ctx.branches.push(forkVerdict(value));
-  }
+  const first = programVerdict !== false;
+  ctx.branches.push(forkVerdict(first), forkVerdict(!first));
   states.settle(forkState);
   return "break";
 };
@@ -621,21 +507,13 @@ const enqueueBranch = (
   }
 };
 
-const keepsUsualPins = (
-  { usual, pinned }: FallbackSearch,
-  choices: readonly RouteChoice[],
-): boolean => {
-  const taken = usual?.pinsTaken.size ? pinsTakenOn(choices, pinned) : null;
-  return !taken || [...usual!.pinsTaken].every((key) => taken.has(key));
-};
-
 const runFallbackQueue = (
   search: FallbackSearch,
   from: string,
   to: ProgramAddress,
   isBfs: boolean,
   startNode: FallbackNode,
-): { found: FallbackPlan | null; nodeErrored: boolean } => {
+): { found: RoutePlan | null; nodeErrored: boolean } => {
   const { budget } = search;
   const queue: FallbackNode[] = [];
   let nodeErrored = false;
@@ -652,20 +530,14 @@ const runFallbackQueue = (
     try {
       const result = runUntilDecisionOrBranch(search, node);
       if (result.hitTarget) {
-        if (!keepsUsualPins(search, result.choices)) {
-          continue;
-        }
         return {
           found: {
-            plan: {
-              from,
-              to,
-              steps: result.steps,
-              decisions: result.decisions,
-              conditions: result.conditions,
-              choices: result.choices,
-            },
-            menuGates: node.menuGates,
+            from,
+            to,
+            steps: result.steps,
+            decisions: result.decisions,
+            conditions: result.conditions,
+            choices: result.choices,
           },
           nodeErrored,
         };
@@ -681,78 +553,11 @@ const runFallbackQueue = (
   return { found: null, nodeErrored };
 };
 
-const missedPins = (
-  { plan, menuGates }: FallbackPlan,
-  pinned: PinnedOptions,
-): MissedPin[] => {
-  const taken = pinsTakenOn(plan.choices, pinned);
-  const menuSites = plan.decisions.flatMap(({ kind }, at) => (kind === "choice" ? [at] : []));
-  const offeredAt = new Map<string, number>();
-  const missed = plan.choices.flatMap(({ sources = [], selected }, menu): MissedPin[] => {
-    const at = menuSites[menu]!;
-    const counts = pinnedOfferCounts(plan.choices.slice(0, menu), pinned);
-    const pins = pinnedAtMenu(pinned, sources, counts);
-    const offered = pins.map((option): MissedPin => {
-      const source = sources[option]!;
-      const key = pinnedOfferKey(source, (counts.get(source) ?? 0) + 1);
-      offeredAt.set(key, menu);
-      return { key, source, at, menu, gated: false, instead: false };
-    });
-    const takes = pins.includes(selected) ? sources[selected] : undefined;
-    const gated = menuGates[menu]!
-      .filter(({ key, source }) => offeredAt.get(key) !== menu && !(takes && !isListedAfter(takes, source)))
-      .map((pin): MissedPin => ({ ...pin, menu, gated: true, instead: takes !== undefined }));
-    return takes ? gated : [...offered, ...gated];
-  });
-  const turn = ({ key, menu }: MissedPin) => offeredAt.get(key) ?? menu;
-  return missed
-    .filter(({ key }) => !taken.has(key))
-    .sort(
-      (a, b) =>
-        turn(a) - turn(b) ||
-        parseInt(a.source) - parseInt(b.source) ||
-        Number(a.gated) - Number(b.gated),
-    );
-};
-
-const takenOn = ({ plan }: FallbackPlan, pinned: PinnedOptions): number =>
-  pinsTakenOn(plan.choices, pinned).size;
-
-const followMissedPins = (
-  natural: FallbackPlan,
-  pinned: PinnedOptions,
-  planFollowing: (pin: FollowedPin) => FallbackPlan | null,
-): RoutePlan => {
-  const follow = (from: FallbackPlan, start: number): FallbackPlan => {
-    let instead: FallbackPlan | null = null;
-    for (const pin of missedPins(from, pinned)) {
-      if (pin.at < start) {
-        continue;
-      }
-      const found = planFollowing({ ...pin, before: from.plan.decisions.slice(0, pin.at) });
-      if (!found) {
-        continue;
-      }
-      const next = follow(found, pin.at + 1);
-      const gained = takenOn(next, pinned) - takenOn(from, pinned);
-      if (gained > 0) {
-        return next;
-      }
-      if (pin.instead && gained === 0) {
-        instead ??= next;
-      }
-    }
-    return instead ?? from;
-  };
-  return follow(natural, 0).plan;
-};
-
 const followPlayed = (
   usual: RoutePlan,
-  pinned: PinnedOptions,
   played: PinnedOptions,
   budget: FallbackBudget,
-  search: (usual: UsualPlan) => FallbackPlan | null,
+  search: (usual: UsualPlan) => RoutePlan | null,
 ): RoutePlan => {
   const playedLeft = playedLeftOn(usual.choices, played);
   if (playedLeft === 0) {
@@ -764,7 +569,6 @@ const followPlayed = (
     played,
     playedLeft,
     forced: forcedOn(usual.decisions),
-    pinsTaken: pinsTakenOn(usual.choices, pinned),
   });
   const cut = found === null && budget.cut !== null;
   lastSearchStats.playedSearch = {
@@ -772,7 +576,47 @@ const followPlayed = (
     stepsUsed: stepsRemaining - budget.stepsRemaining,
     cut,
   };
-  return found?.plan ?? (cut ? { ...usual, playedCut: true } : usual);
+  return found ?? (cut ? { ...usual, playedCut: true } : usual);
+};
+
+const followPinsWithin = (
+  usual: RoutePlan,
+  { budget, usual: _, ...search }: FallbackSearch,
+  mostNodes: number,
+  options: SearchOptions | undefined,
+): RoutePlan | null => {
+  const maxSteps = budget.stepsRemaining;
+  const maxNodes = Math.min(mostNodes, budget.nodesRemaining);
+  const pinBudget: FaithfulBudget = {
+    stepsRemaining: maxSteps,
+    nodesRemaining: maxNodes,
+    maxSteps,
+    maxNodes,
+    deadlineTime: budget.deadlineTime,
+    cut: null,
+    arrivals: new Map(),
+    decided: 0,
+    maxDecided: faithfulBudget.total,
+  };
+  const route = followPins(usual, {
+    search,
+    options,
+    budget: pinBudget,
+    start: () => firstNode(search.vm, search.states, usual.from, options),
+  });
+  budget.stepsRemaining -= spentSteps(pinBudget);
+  budget.nodesRemaining -= spentNodes(pinBudget);
+  lastSearchStats.exhaustedBudget ||= pinBudget.cut !== null;
+  return route
+    ? {
+        ...route,
+        steps: route.steps.map(({ seq, address, decision }) => ({
+          seq,
+          address,
+          decision,
+        })),
+      }
+    : null;
 };
 
 export const planRouteFallback = (
@@ -796,6 +640,7 @@ export const planRouteFallback = (
 
   let routePlan: RoutePlan | null = null;
   const startingSteps = budget.stepsRemaining;
+  const startingNodes = budget.nodesRemaining;
   const states = new SearchStates(vm, searchWithin(from, options));
   const search: FallbackSearch = {
     vm,
@@ -806,8 +651,6 @@ export const planRouteFallback = (
     within: searchWithin(from, options),
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
     callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
-    pinned: options?.pins ?? NO_PINS,
-    following: null,
     usual: null,
     raisedErrors: new Set<string>(),
   };
@@ -818,20 +661,24 @@ export const planRouteFallback = (
 
   try {
     const outcome = runFallbackQueue(search, from, to, isBfs, startNode());
-    if (outcome.found) {
-      routePlan = followMissedPins(outcome.found, search.pinned, (following) => {
-        budget.visited = new Set();
-        return runFallbackQueue({ ...search, following }, from, to, isBfs, startNode()).found;
-      });
-    }
+    routePlan = outcome.found;
     lastSearchStats.exhaustedBudget = budget.cut !== null;
     lastSearchStats.endReason = routePlan
       ? "found"
       : (budget.cut ?? (outcome.nodeErrored ? "errored" : "exhausted"));
-    if (routePlan && options?.played) {
+    const pinned =
+      outcome.found &&
+      followPinsWithin(
+        outcome.found,
+        search,
+        pinnedNodes(startingNodes - budget.nodesRemaining),
+        options,
+      );
+    if (pinned) {
+      routePlan = pinned;
+    } else if (routePlan && options?.played) {
       routePlan = followPlayed(
         routePlan,
-        search.pinned,
         options.played,
         budget,
         (usual) => {

@@ -2,7 +2,6 @@ import {
   chunkOfAddress,
   type ProgramAddress,
 } from "../compiler/types/programAddress";
-import { pinnedOfferKey, type PinnedOptions } from "./routePins";
 import { flattenTrail, trailLength } from "./routeTrail";
 import type {
   ForkArrival,
@@ -53,9 +52,7 @@ export interface SearchLevel {
 
 export interface RouteCandidate {
   plan: RoutePlan;
-  left: number;
   forced: number;
-  met: readonly string[];
 }
 
 let lastRoute = 0;
@@ -67,7 +64,7 @@ export const newLevel = (index: number): SearchLevel => ({
   notTaken: new Map(),
 });
 
-export const notTakenKey = (notTaken: NotTaken): string =>
+const notTakenKey = (notTaken: NotTaken): string =>
   `${notTaken.route}|${notTaken.site}`;
 
 export const nextLevelQueue = (level: SearchLevel): QueueEntry[] =>
@@ -124,7 +121,6 @@ export const levelZeroKey = (
     faithfulBudget.steps,
     faithfulBudget.total,
     options?.start?.key ?? null,
-    options?.pins?.key ?? "",
     options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
   ]);
 
@@ -211,17 +207,9 @@ const comparePaths = (
     flattenTrail(b.choices),
   );
 
-export const servesAsWellAs = (
-  earlier: ForkArrival,
-  later: ForkArrival,
-  isRequired: (pin: string) => boolean,
-): boolean =>
+const servesAsWellAs = (earlier: ForkArrival, later: ForkArrival): boolean =>
   earlier.forced <= later.forced &&
-  earlier.left <= later.left &&
   earlier.playedLeft <= later.playedLeft &&
-  later.metPins.every(
-    (key) => !isRequired(key) || earlier.metPins.includes(key),
-  ) &&
   (earlier.forced < later.forced ||
     earlier.playedLeft < later.playedLeft ||
     comparePaths(earlier, later) <= 0);
@@ -230,14 +218,13 @@ export const claimFork = (
   arrivals: ForkArrivals,
   key: string,
   arrival: ForkArrival,
-  isRequired: (pin: string) => boolean = () => true,
 ): boolean => {
   const earlier = arrivals.get(key);
   if (!earlier) {
     arrivals.set(key, [arrival]);
     return true;
   }
-  if (earlier.some((other) => servesAsWellAs(other, arrival, isRequired))) {
+  if (earlier.some((other) => servesAsWellAs(other, arrival))) {
     lastSearchStats.forkSitesSkipped += 1;
     return false;
   }
@@ -259,50 +246,8 @@ export const beatenBy = (node: SearchNode, best: RoutePlan): boolean => {
   );
 };
 
-export const pinKeysOf = (pinned: PinnedOptions): string[] =>
-  [...pinned.offers].flatMap(([source, offers]) =>
-    [...offers].map((offer) => pinnedOfferKey(source, offer)),
-  );
-
-export const isFullCandidate = (
-  candidate: RouteCandidate,
-  pinsMet: ReadonlySet<string>,
-): boolean => {
-  if (candidate.left !== 0) {
-    return false;
-  }
-  for (const key of pinsMet) {
-    if (!candidate.met.includes(key)) {
-      return false;
-    }
-  }
-  return true;
-};
-
-export const prunesNode = (
-  candidate: RouteCandidate,
-  node: SearchNode,
-  pinKeys: readonly string[],
-): boolean => {
-  const complete =
-    candidate.left === 0 &&
-    pinKeys.every((key) => candidate.met.includes(key));
-  if (complete) {
-    return (
-      node.left + node.passedPins.length > 0 || beatenBy(node, candidate.plan)
-    );
-  }
-  return (
-    node.left > 0 &&
-    (candidate.left === 0
-      ? node.forced >= candidate.forced
-      : candidate.left < node.left ||
-        (candidate.left === node.left && candidate.forced < node.forced))
-  );
-};
-
 export const fewestCandidate = (
-  list: RouteCandidate[],
+  list: readonly RouteCandidate[],
 ): RouteCandidate | null =>
   list.reduce<RouteCandidate | null>(
     (min, candidate) =>
@@ -312,18 +257,3 @@ export const fewestCandidate = (
         : min,
     null,
   );
-
-export const pickCandidate = (
-  list: RouteCandidate[],
-  pinsMet: ReadonlySet<string>,
-): RouteCandidate | null => {
-  const followed = list.filter((c) => isFullCandidate(c, pinsMet));
-  if (followed.length > 0) {
-    return fewestCandidate(followed);
-  }
-  const held = fewestCandidate(list.filter((c) => c.left === 0));
-  const departed = list.filter((c) => c.left > 0);
-  const tier = Math.min(...departed.map((c) => c.left));
-  const first = fewestCandidate(departed.filter((c) => c.left === tier));
-  return held && (!first || held.forced <= first.forced) ? held : first;
-};

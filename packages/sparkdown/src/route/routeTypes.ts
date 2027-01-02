@@ -58,11 +58,7 @@ export interface SearchNode {
   choices: Trail<RouteChoice> | null;
   overrides: RouteOverride[];
   forced: number;
-  left: number;
   playedLeft: number;
-  metPins: readonly string[];
-  gatedPins: readonly string[];
-  passedPins: readonly string[];
   route: number;
   work: number;
   continued?: true;
@@ -70,9 +66,7 @@ export interface SearchNode {
 
 export interface ForkArrival {
   readonly forced: number;
-  readonly left: number;
   readonly playedLeft: number;
-  readonly metPins: readonly string[];
   readonly choices: Trail<RouteChoice> | null;
   readonly decisions: Trail<RouteOverride> | null;
 }
@@ -155,10 +149,8 @@ export interface LevelZeroWork {
   readonly moves: ReadonlyMap<number, ReadonlySet<number>>;
   readonly first: number | null;
   readonly ends: ReadonlySet<number>;
-  readonly pins: string;
   readonly queue: readonly (SearchNode | (() => SearchNode | null))[];
   readonly snapshots: readonly SnapshotId[];
-  readonly pinsMet: readonly string[];
   readonly cut: SearchCutReason | null;
   readonly stepsRemaining: number;
   readonly nodesRemaining: number;
@@ -197,8 +189,7 @@ export interface RunResult {
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
   terminal: boolean;
-  metPins?: readonly string[];
-  left: number;
+  clipped: boolean;
 }
 
 export type SearchCutReason = "max-steps" | "max-nodes" | "timeout";
