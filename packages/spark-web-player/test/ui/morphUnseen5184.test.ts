@@ -131,6 +131,14 @@ async function setup() {
 
 type Subject = Awaited<ReturnType<typeof setup>>;
 
+const collapsed = (side: "width" | "height") => ({
+  hide: (t: Subject) => {
+    clip(t.holder);
+    layOut(t.holder, { ...PLACE, [side]: 0 });
+  },
+  show: (t: Subject) => layOut(t.holder, { ...PLACE, [side]: 2 }),
+});
+
 const WAYS: Record<string, { hide: (t: Subject) => void; show: (t: Subject) => void }> = {
   "its own `opacity = 0`": { hide: (t) => (t.span.style.opacity = "0"), show: (t) => (t.span.style.opacity = "0.05") },
   "a parent's `opacity = 0`": { hide: (t) => (t.holder.style.opacity = "0"), show: (t) => (t.holder.style.opacity = "1") },
@@ -138,6 +146,8 @@ const WAYS: Record<string, { hide: (t: Subject) => void; show: (t: Subject) => v
   "a parent's `display = none`": { hide: (t) => (t.holder.style.display = "none"), show: (t) => (t.holder.style.display = "block") },
   "no size on the page": { hide: (t) => layOut(t.span, { ...PLACE, width: 0, height: 0 }), show: (t) => layOut(t.span, { ...PLACE, width: 4, height: 3 }) },
   "a place off screen": { hide: (t) => layOut(t.span, { ...PLACE, left: -4000 }), show: (t) => layOut(t.span, { ...PLACE, left: -390 }) },
+  "a parent that clips, with no width": collapsed("width"),
+  "a parent that clips, with no height": collapsed("height"),
   "a place outside a parent that clips": {
     hide: (t) => {
       clip(t.holder);
@@ -233,6 +243,14 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     expect(t.play(8)).toBeGreaterThanOrEqual(4);
   });
 
+  test("a picture in several boxes counts as seen, whatever its first box is", async () => {
+    const t = await setup();
+    const box = { ...PLACE, x: 0, y: 0, right: 0, bottom: 300, width: 0 };
+    t.span.getClientRects = () => [box, { ...box, width: 400, right: 400 }] as unknown as DOMRectList;
+    await t.lineChanges();
+    expect(t.play(8)).toBeGreaterThanOrEqual(4);
+  });
+
   test.each([
     ["inset(100%)", true],
     ["inset(0% 100% 0% 0%)", true],
@@ -242,6 +260,7 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     ["circle(0px at 50% 50%)", true],
     ["circle(50% at 0px 0px)", false],
     ["ellipse(20px 0% at 50% 50%)", true],
+    ["circle(at 0px 50%)", false],
     ["polygon(0px 0px, 0px 0px)", false],
     ["none", false],
   ])("`clip_path = %s` cuts the whole picture away: %s", (path, away) => {

@@ -38,8 +38,8 @@ export function clipsAway(clipPath: string | undefined): boolean {
   const [, shape, body] = /^(inset|circle|ellipse)\(([^()]*)\)$/.exec(clipPath ?? "") ?? [];
   if (!shape) return false;
   if (shape !== "inset") {
-    const radii = body!.split(" at ")[0]!.trim().split(/\s+/);
-    return radii.some((radius) => radius !== "" && Number.parseFloat(radius) === 0);
+    const [radii = ""] = body!.split(/(?:^|\s)at\s/);
+    return radii.split(" ").some((radius) => Number.parseFloat(radius) === 0);
   }
   const [top, right = top, bottom = top, left = right] = body!.split(" round ")[0]!.trim().split(/\s+/).map(percent);
   return top! + bottom! >= 100 || left! + right! >= 100;
@@ -47,7 +47,10 @@ export function clipsAway(clipPath: string | undefined): boolean {
 
 const cutAway = ({ clipPath }: CSSStyleDeclaration): boolean => clipsAway(clipPath);
 
-const boxOf = (element: Element): DOMRect | undefined => element.getClientRects?.()[0];
+const boxOf = (element: Element): DOMRect | undefined => {
+  const boxes = element.getClientRects?.();
+  return boxes?.length === 1 ? boxes[0] : undefined;
+};
 
 const sized = (box: DOMRect | undefined): boolean => !box || (box.width > 0 && box.height > 0);
 
@@ -68,8 +71,8 @@ const outside = (box: Edges, frame: Edges, { x, y, slack }: Axes): boolean => {
   const across = EDGE_PIXELS + (frame.right - frame.left) * slack;
   const down = EDGE_PIXELS + (frame.bottom - frame.top) * slack;
   return (
-    (x && (box.right <= frame.left - across || box.left >= frame.right + across)) ||
-    (y && (box.bottom <= frame.top - down || box.top >= frame.bottom + down))
+    (x && (frame.right <= frame.left || box.right <= frame.left - across || box.left >= frame.right + across)) ||
+    (y && (frame.bottom <= frame.top || box.bottom <= frame.top - down || box.top >= frame.bottom + down))
   );
 };
 
