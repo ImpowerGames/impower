@@ -549,6 +549,19 @@ export class GameSaveStore {
     return true;
   }
 
+  restoreScreen(index: number): void {
+    const before = index < 0 ? null : this._checkpoints.restorePointAt(index);
+    if (index >= 0 && !before) {
+      return;
+    }
+    const states = before ? readCheckpointBody(before.body).modules : {};
+    for (const [name, module] of this._host.modules()) {
+      if (name !== "interpreter") {
+        module.load(states[name] ?? {});
+      }
+    }
+  }
+
   protected checkSaveModules(saveData: SaveData): void {
     if (!isRecord(saveData.modules)) {
       throw new Error("The save holds no module states to load");

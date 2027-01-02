@@ -67,6 +67,7 @@ export interface PlannerHost {
   readonly system: GameContext["system"];
   readonly beats: Pick<
     BeatPresenter,
+    | "joinScreenLine"
     | "linesGathered"
     | "playNext"
     | "readsAhead"
@@ -80,6 +81,7 @@ export interface PlannerHost {
   replayEnded(): void;
   simulationFailed(): void;
   restoreCheckpoint(index: number): boolean;
+  restoreScreen(index: number, joined?: Instructions): void;
   checkpoint(): void;
   play(): void;
 }
@@ -802,7 +804,16 @@ export class RoutePlanner {
       this._routeTargetShows = shows;
       return;
     }
-    interpreter.requeue({ ...this._shownBeat, hold: true });
+    const before = this.checkpointBefore(last, this._shownBeat);
+    const above = this._routeCheckpoints.get(before)?.shown;
+    const joined =
+      above && this._host.beats.joinScreenLine(above, this._shownBeat);
+    interpreter.requeue({ ...(joined ?? this._shownBeat), hold: true });
+    if (joined) {
+      this._host.restoreScreen(this.checkpointBefore(before, above), above);
+    } else {
+      this._host.restoreScreen(before);
+    }
     const meta = this._routeCheckpoints.get(last);
     checkpoints.truncate(last);
     this._host.checkpoint();
@@ -810,6 +821,20 @@ export class RoutePlanner {
       this._routeCheckpoints.set(last, { ...meta, shown: this._shownBeat });
     }
     this._routeTargetShows = true;
+  }
+
+  protected checkpointBefore(
+    last: number,
+    shown: Instructions | undefined,
+  ): number {
+    let index = last;
+    while (
+      index >= 0 &&
+      this._routeCheckpoints.get(index)?.shown === shown
+    ) {
+      index -= 1;
+    }
+    return index;
   }
 
   protected aheadOfTarget(): RunAhead {
