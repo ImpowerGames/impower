@@ -1,0 +1,10 @@
+layout hud {
+  panel #background_image=image.paper
+  panel #bg_image = image.mia@night #opacity=1
+  badge #image=image.ui_box:shape.action:header.on { image }
+  badge #image=image.ui_box.shape.action { image }
+  badge #image=image.ui_box:shape.action.extra { image }
+  badge #image=image.ui-box { image }
+  badge #image=ui_box:shape.action { image }
+  badge #text_shadow=image.paper
+}

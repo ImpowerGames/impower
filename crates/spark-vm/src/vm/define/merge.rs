@@ -1,6 +1,6 @@
 //! What a second `define` of a name, and an `override`, make of the definition that is there.
 //!
-//! Both join tables of fields. [`Story::fill`] keeps what the new table states and takes the rest from the earlier one, as a second `define` does, and [`Story::join_entries`] puts what the new table states over what is there. A field that holds a table on both sides is joined inside, except that a list, and a table a script gave a metatable, replaces what is there whole. The field of a kind that a definition's name hides is joined beside the listing, as `crate::heap`'s module `form` describes.
+//! Both join tables of fields. [`Story::fill`] keeps what the new table states and takes the rest from the earlier one, as a second `define` does, and [`Story::join_entries`] puts what the new table states over what is there. A field that holds a table on both sides is joined inside, except that a list, a table that only names a definition, and a table a script gave a metatable, replaces what is there whole. The field of a kind that a definition's name hides is joined beside the listing, as `crate::heap`'s module `form` describes.
 
 use alloc::vec::Vec;
 
@@ -141,7 +141,7 @@ impl Story {
         };
         let is_member = self.heap.is_member(into, held, key);
         let has_metatable = self.heap.table(into).and_then(Table::metatable).is_some();
-        let record = self.heap.as_record(value);
+        let record = self.heap.as_joined(value);
         if has_metatable && is_member {
             let is_undeclared = self.heap.defined(into).is_some_and(|own| own.undeclared);
             let is_beside = is_undeclared || self.heap.displaced(into, key).is_some();
@@ -180,7 +180,7 @@ impl Story {
     ) {
         let held = self.heap.shadowed(kind, key);
         let held = held.and_then(|held| self.heap.as_mergeable(held));
-        let held = held.filter(|_| self.heap.as_record(value).is_some());
+        let held = held.filter(|_| self.heap.as_joined(value).is_some());
         let merged = held.and_then(|held| {
             let copy = self.copy_records(value).as_table()?;
             Some(Value::Table(self.merged_record(held, copy, active)))
@@ -199,7 +199,9 @@ impl Story {
 
     /// Gives `into` what `from` holds and it does not, inside the tables that both hold too. `holder` is the table that the fields of `from` stand in, where `from` is a copy of its stated ones.
     pub(super) fn fill(&mut self, into: TableId, from: TableId, holder: Option<TableId>) {
-        self.fill_within(into, from, holder.unwrap_or(from), &mut Vec::from([into]));
+        let holder = holder.unwrap_or(from);
+        let is_styled = self.heap.is_in_style(holder);
+        self.fill_within(into, from, holder, is_styled, &mut Vec::from([into]));
     }
 
     fn fill_within(
@@ -207,6 +209,7 @@ impl Story {
         into: TableId,
         from: TableId,
         holder: TableId,
+        is_styled: bool,
         active: &mut Vec<TableId>,
     ) {
         for (key, held) in self.heap.own_entries(from) {
@@ -224,7 +227,14 @@ impl Story {
                 continue;
             };
             let own = self.unlinked(given);
-            let joined = self.filled(from, (key, value), own, active);
+            let names_definition = |side: Value| {
+                let table = side.as_table();
+                table.is_some_and(|table| self.heap.names_definition(table))
+            };
+            if is_styled && (names_definition(own) || names_definition(value)) {
+                continue;
+            }
+            let joined = self.filled(from, (key, value), own, is_styled, active);
             if let Some(joined) = joined {
                 self.writes(into);
                 self.hold(into, key, Value::Table(joined));
@@ -238,10 +248,12 @@ impl Story {
         from: TableId,
         field: (Value, Value),
         own: Value,
+        is_styled: bool,
         active: &mut Vec<TableId>,
     ) -> Option<TableId> {
         let (key, value) = field;
         let beneath = self.heap.as_mergeable(value)?;
+        let record = self.heap.as_joined(own)?;
         if let Some(own) = self.plain_record(own)
             && (self.heap.holds_definition(from, value, key) || self.is_changed_definition(value))
         {
@@ -249,7 +261,6 @@ impl Story {
                 Some(story.merged_record(beneath, own, active))
             });
         }
-        let record = self.heap.as_record(own)?;
         if active.contains(&record) || self.is_changed_definition(own) {
             return None;
         }
@@ -257,7 +268,7 @@ impl Story {
             let below = story.unlinked(value).as_table().unwrap_or(beneath);
             let filled = story.new_record(record, record, below);
             active.push(record);
-            story.fill_within(filled, below, below, active);
+            story.fill_within(filled, below, below, is_styled, active);
             active.retain(|table| *table != record);
             Some(story.kept_in_place(filled, beneath))
         })
@@ -384,7 +395,7 @@ impl Story {
         let fields = self.written_fields(held);
         let stated = self.heap.own_entries(table);
         let is_reference = earlier == Some(value);
-        let is_whole = amending == Amending::Replaces || self.heap.as_record(value).is_none();
+        let is_whole = amending == Amending::Replaces || self.heap.as_joined(value).is_none();
         if is_whole && (is_reference || fields.len() != stated.len()) {
             return false;
         }
@@ -510,13 +521,20 @@ impl Story {
                 Some(inner) if inner.0.is_empty() => {}
                 Some(inner) => {
                     let own = self.stated_in(target, key, own);
-                    if let (Some(own), Value::Table(stated)) = (self.heap.as_record(own), stated) {
+                    let own = self.cleared_record(own);
+                    if let (Some(own), Value::Table(stated)) = (own, stated) {
                         let left = self.without_cleared(own, stated, &inner);
                         self.set_field(target, key, Value::Table(left));
                     }
                 }
             }
         }
+    }
+
+    /// The record that `value` is where a property of it can be cleared: the name of a picture with options has none.
+    fn cleared_record(&self, value: Value) -> Option<TableId> {
+        let record = self.heap.as_record(value)?;
+        self.heap.as_mergeable(Value::Table(record))
     }
 
     /// A copy of the record `own` without the properties `cleared`. Where it is a list and `given` is none, `given` takes the items that are left.
@@ -528,7 +546,7 @@ impl Story {
                 continue;
             };
             let held = self.heap.held(kept, *key).unwrap_or(Value::Nil);
-            if let Some(held) = self.heap.as_record(held)
+            if let Some(held) = self.cleared_record(held)
                 && let Some(Value::Table(given)) = self.heap.held(given, *key)
             {
                 let left = self.without_cleared(held, given, inner);
