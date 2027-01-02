@@ -1,13 +1,15 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { type SyntaxNode, Tree } from "@lezer/common";
-import { type FormattingOptions } from "vscode-languageserver";
 import { isElseBlock } from "../elseIfInside";
-import { type FormattingEdits, type Span } from "../formattingEdits";
+import { type Span } from "../formattingEdits";
+import { type FormattingScope } from "../formattingScope";
+import { type TextChange } from "../textChanges";
 import { compactEmptyBlocks, isCompactableBlock } from "./compactEmptyBlocks";
 import { compactEmptyBraces, isBraceBody } from "./compactEmptyBraces";
 import { foldElseIf } from "./foldElseIf";
-import { type FragmentFormatter, isHeaderOpener, type JoinedHeader, joinHeaders } from "./joinHeaders";
+import { isHeaderOpener, joinHeaders } from "./joinHeaders";
 import { isSingleQuotedString, normalizeQuotes } from "./normalizeQuotes";
+import { type Rewrite, RewriteChanges } from "./rewrite";
 import { isTable, rewriteTables } from "./rewriteTables";
 
 const WANTED_NODES = {
@@ -47,21 +49,22 @@ function collectNodes(tree: Tree, walk: Partial<Span>): Record<NodeKind, SyntaxN
   return nodes;
 }
 
-export function applyRewrites(
-  document: SparkdownDocument,
-  tree: Tree,
-  walk: Partial<Span>,
-  edits: FormattingEdits,
-  options: FormattingOptions,
-  formatFragment: FragmentFormatter,
-): JoinedHeader[] {
+export function findRewrites(document: SparkdownDocument, tree: Tree, { walk, range }: FormattingScope): TextChange[] {
   const nodes = collectNodes(tree, walk);
-  const rewriting = { document, tree, edits };
-  foldElseIf({ ...rewriting, nodes: nodes.elseBlocks });
-  compactEmptyBlocks({ ...rewriting, nodes: nodes.compactableBlocks });
-  compactEmptyBraces({ ...rewriting, nodes: nodes.braceBodies });
-  const joinedHeaders = joinHeaders({ ...rewriting, nodes: nodes.headerOpeners }, options, formatFragment);
-  normalizeQuotes({ ...rewriting, nodes: nodes.singleQuotedStrings });
-  rewriteTables({ ...rewriting, nodes: nodes.tables }, joinedHeaders);
-  return joinedHeaders;
+  const changes = new RewriteChanges(document, range);
+  const joined = joinHeaders({ document, tree, changes, nodes: nodes.headerOpeners });
+  const awayFromJoined = (node: SyntaxNode) =>
+    !joined.some((header) => node.from < header.to && header.from < node.to);
+  const rewriting = (kind: NodeKind): Rewrite => ({
+    document,
+    tree,
+    changes,
+    nodes: nodes[kind].filter(awayFromJoined),
+  });
+  foldElseIf(rewriting("elseBlocks"));
+  compactEmptyBlocks(rewriting("compactableBlocks"));
+  compactEmptyBraces(rewriting("braceBodies"));
+  normalizeQuotes(rewriting("singleQuotedStrings"));
+  rewriteTables(rewriting("tables"));
+  return changes.inOrder();
 }

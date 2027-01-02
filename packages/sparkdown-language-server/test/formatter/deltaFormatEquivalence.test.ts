@@ -1,19 +1,10 @@
 import { Text } from "@codemirror/state";
-import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, test } from "vitest";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
 import { applyTextEdits, diffDirtyRange } from "../../src/utils/providers/getFormatDirtyRange";
-
-let cachedParser: TextmateGrammarParser | undefined;
-function getParser(): TextmateGrammarParser {
-  if (!cachedParser) {
-    cachedParser = new TextmateGrammarParser(GRAMMAR_DEFINITION as any);
-  }
-  return cachedParser;
-}
 
 const OPTIONS = {
   tabSize: 2,
@@ -28,15 +19,14 @@ function format(
   dirtyRange?: { from: number; to: number },
 ): string {
   const normalized = source.replace(/\r\n|\r/g, "\n");
-  const tree = getParser().parse(normalized);
+  const tree = sharedSparkdownParser().parse(normalized);
   const doc = new SparkdownDocument("test://f.sd", "sparkdown", 1, normalized);
-  const annotators = new SparkdownCombinedAnnotator();
-  annotators.create(tree, Text.of(normalized.split("\n")));
-  const annotations = annotators.get();
+  const annotator = new SparkdownCombinedAnnotator();
+  annotator.create(tree, Text.of(normalized.split("\n")));
   const edits = getDocumentFormattingEdits(
     doc,
     tree,
-    annotations,
+    annotator,
     OPTIONS,
     undefined,
     undefined,
@@ -192,6 +182,29 @@ describe("diff-driven dirty range ≡ full format", () => {
       const full = format(source);
       const delta = format(source, dirty!);
       expect(delta).toBe(full);
+    });
+  }
+});
+
+describe("diff-driven dirty range ≡ full format, for an edit that moves a line", () => {
+  const MOVED: { label: string; lineMatch: RegExp }[] = [
+    { label: "a function's first line behind its header", lineMatch: /local total/ },
+    { label: "a function's end behind its last line", lineMatch: /^end$/ },
+    { label: "a layout element's brace behind its last line", lineMatch: /^  }$/ },
+    { label: "a define's brace behind its last line", lineMatch: /^}$/ },
+    { label: "a keyframe behind its brace", lineMatch: /\(from\) \{ opacity/ },
+    { label: "a style's first line behind its brace", lineMatch: /bg_color/ },
+  ];
+  for (const { label, lineMatch } of MOVED) {
+    test(label, () => {
+      const lines = CANONICAL.split("\n");
+      const at = lines.findIndex((line) => lineMatch.test(line));
+      expect(at).toBeGreaterThan(0);
+      lines.splice(at - 1, 2, `${lines[at - 1]} ${lines[at]!.trimStart()}`);
+      const source = lines.join("\n");
+      const full = format(source);
+      expect(full).toBe(CANONICAL);
+      expect(format(source, diffDirtyRange(CANONICAL, source)!)).toBe(full);
     });
   }
 });

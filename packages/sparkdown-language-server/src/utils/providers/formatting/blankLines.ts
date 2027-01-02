@@ -68,7 +68,6 @@ export class BlankLines {
   endFile(): void {
     const { document, edits, options, typedAt } = this;
     const lastLine = document.positionAt(document.length).line;
-    if (typedAt?.line === lastLine) return;
     if (options.insertFinalNewline && !this.isBlank(lastLine)) {
       edits.push({ from: document.length, to: document.length }, "\n", "final_newline");
     }

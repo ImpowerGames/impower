@@ -10,7 +10,7 @@ export interface FormattingEdit extends TextEdit {
   type: string;
 }
 
-export const isInRange = (
+const isInRange = (
   document: SparkdownDocument,
   innerRange: Range,
   outerRange: Range | Position,
@@ -25,6 +25,9 @@ export const isInRange = (
   return document.offsetAt(innerRange.start) >= document.offsetAt(outerRange);
 };
 
+export const isWithin = (document: SparkdownDocument, { from, to }: Span, range: Range | Position | undefined): boolean =>
+  !range || isInRange(document, document.range(from, to), range);
+
 export class FormattingEdits {
   protected edits: FormattingEdit[] = [];
 
@@ -33,8 +36,8 @@ export class FormattingEdits {
     protected readonly range: Range | Position | undefined,
   ) {}
 
-  accepts({ from, to }: Span): boolean {
-    return !this.range || isInRange(this.document, this.document.range(from, to), this.range);
+  accepts(span: Span): boolean {
+    return isWithin(this.document, span, this.range);
   }
 
   push({ from, to }: Span, newText: string, type: string): void {

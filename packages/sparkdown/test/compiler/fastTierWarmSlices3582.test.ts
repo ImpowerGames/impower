@@ -120,6 +120,15 @@ describe("an opened script lowered in slices reports what a cold compile does (I
     expect(tier.isWarming(MAIN)).toBe(false);
   }, 600_000);
 
+  test("a request for the annotator while the script is lowered in slices finishes the lowering first", () => {
+    const texts = fixture();
+    const tier = opened(texts);
+    expect(slice(tier, MAIN, 5)).toBe(false);
+    const { current } = tier.documents.annotator(MAIN, "compilations");
+    expect(tier.isWarming(MAIN)).toBe(false);
+    expect(current.compilations.current.size).toBe(opened(texts).documents.annotations(MAIN).compilations.size);
+  }, 600_000);
+
   test("the script added again with other text while it is lowered in slices starts the slices again on the new text", () => {
     const texts = fixture();
     const tier = opened(texts);

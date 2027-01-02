@@ -4,7 +4,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { type Position, type Range, type TextEdit } from "vscode-languageserver";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { getFormatting } from "../../src/utils/providers/getDocumentFormattingEdits";
+import { findRewrites } from "../../src/utils/providers/formatting/rewrites/findRewrites";
 import { editsOf, readSource } from "./formatSource";
 
 type Script = ReturnType<typeof readSource>;
@@ -201,9 +201,7 @@ end
 });
 
 test("the rewrites enter each node of a whole script once", () => {
-  const { document, tree, annotations } = cutTo(1789);
-  const { nodes } = workOf(() =>
-    getFormatting(document, tree, annotations, { tabSize: 2, insertSpaces: true }, () => []),
-  );
+  const { document, tree } = cutTo(1789);
+  const { nodes } = workOf(() => findRewrites(document, tree, { from: 0, walk: {}, reachesEnd: true }));
   expect(nodes).toBe(nodeCount(tree));
 }, TIMEOUT_MS);

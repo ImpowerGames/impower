@@ -1,4 +1,5 @@
 import { type FormatType, SparkdownAnnotations, SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { ChangeSet } from "@codemirror/state";
 import { Tree } from "@lezer/common";
 import { type Position, type Range } from "vscode-languageserver";
 import { outermostFlowAt } from "./flowBodies";
@@ -96,5 +97,27 @@ export function formattingScope(
     range: selection ?? document.range(section.from, section.to),
     walk: section,
     reachesEnd: section.to >= document.length,
+  };
+}
+
+export function scopeThrough(
+  { from, to, range, walk, reachesEnd }: FormattingScope,
+  before: SparkdownDocument,
+  after: SparkdownDocument,
+  changes: ChangeSet,
+): FormattingScope {
+  const start = (at: number) => changes.mapPos(at, -1);
+  const end = (at: number) => changes.mapPos(at, 1);
+  const startPosition = (at: Position) => after.positionAt(start(before.offsetAt(at)));
+  const endPosition = (at: Position) => after.positionAt(end(before.offsetAt(at)));
+  return {
+    from: start(from),
+    to: to === undefined ? undefined : end(to),
+    range: range && ("start" in range ? { start: startPosition(range.start), end: endPosition(range.end) } : startPosition(range)),
+    walk: {
+      from: walk.from === undefined ? undefined : start(walk.from),
+      to: walk.to === undefined ? undefined : end(walk.to),
+    },
+    reachesEnd,
   };
 }
