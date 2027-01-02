@@ -107,7 +107,10 @@ pub unsafe extern "C" fn spark_vm_start(vm: *mut SparkVm) -> SparkStatus {
     // SAFETY: the caller promised that `vm` is null or a VM that is still held, which no other thread is calling.
     unsafe {
         call(vm, |state| {
-            state.vm.start(&StartTarget::Beginning).unwrap_or_default();
+            state
+                .vm
+                .start(&StartTarget::Beginning, None)
+                .unwrap_or_default();
         })
     }
 }
@@ -318,7 +321,7 @@ mod tests {
 
         // SAFETY: `made.vm` is a VM this test made and has not freed.
         assert_eq!(unsafe { spark_vm_start(made.vm) }, SparkStatus::Ok);
-        native.start(&StartTarget::Beginning).unwrap();
+        native.start(&StartTarget::Beginning, None).unwrap();
         assert_eq!(
             run(made.vm),
             result::run(&native.run(&RunOptions::default()))
@@ -558,7 +561,7 @@ mod tests {
             // SAFETY: `made.vm` is a VM this test made and has not freed.
             assert_eq!(unsafe { spark_vm_start(made.vm) }, SparkStatus::Ok);
         }
-        native.start(&StartTarget::Beginning).unwrap();
+        native.start(&StartTarget::Beginning, None).unwrap();
         assert_eq!(
             run(made.vm),
             result::run(&native.run(&RunOptions::default()))

@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 import { storyVmOf } from "../tsVmInternals";
+import { testVm } from "../engineUnderTest";
+import { programSession } from "../program/programHarness";
 
 const STORY = script(
   "store gold = 1",
@@ -258,4 +260,191 @@ describe("the story VM's snapshot operations over ProgramStory", () => {
     };
     expect(sizeAtMenu(`<b>${"y".repeat(4000)}</b>`) - sizeAtMenu("<b>y</b>")).toBeGreaterThanOrEqual(4 * 3999);
   });
+});
+
+describe("the size of snapshots asked for within a budget", () => {
+  const WIDE = 2000;
+
+  const HOLDING = script(
+    "store bag = {}",
+    "store spare = {}",
+    "store gold = 1",
+    "function counter()",
+    "  local n = 0",
+    "  return function()",
+    "    n = n + 1",
+    "    return n",
+    "  end",
+    "end",
+    "store count = nil",
+    "scene start",
+    "  & count = counter()",
+    "  First.",
+    "  & bag.first = { name = 'one' }",
+    "  & count()",
+    "  Second.",
+    `  & bag.first.name = string.rep('y', ${WIDE})`,
+    "  & count()",
+    "  Third.",
+    "  & spare = bag",
+    "  & bag = { again = spare }",
+    "  & spare.loop = bag",
+    "  Fourth.",
+    "  & table.clear(spare)",
+    "  Fifth.",
+    "  & gold = 2",
+    "  Sixth.",
+    "  fin",
+    "end",
+  );
+
+  const nextBeat = (vm: ReturnType<typeof vmOf>["vm"]): boolean => {
+    for (let guard = 0; guard < 100; guard += 1) {
+      const kind = vm.run().stop.kind;
+      if (kind === "beat" || kind === "ended") {
+        return kind === "beat";
+      }
+    }
+    throw new Error("The story did not reach a beat within 100 runs.");
+  };
+
+  test("counts no more tables at a beat as the snapshots already listed grow in number", () => {
+    const interval = 50;
+    const beats = interval * 6;
+    const { vm } = vmOf(
+      script(
+        "store payload = {}",
+        "scene start",
+        ...Array.from({ length: beats }, (_, i) => [
+          `  & payload = { name = "table ${i}", inner = { at = ${i} } }`,
+          `  Beat ${i}.`,
+        ]).flat(),
+        "  fin",
+        "end",
+      ),
+    );
+    const counting = vi.spyOn(storyVmOf(vm).story.snapshots, "pristineTable");
+    const held: number[] = [];
+    const counted = Array.from({ length: beats / interval }, () => {
+      let tables = 0;
+      for (let beat = 0; beat < interval; beat += 1) {
+        expect(nextBeat(vm)).toBe(true);
+        held.push(vm.captureBeat(held.length % interval === 0 ? "keyframe" : "delta"));
+        const before = counting.mock.calls.length;
+        vm.snapshotsSize(held, Infinity);
+        tables += counting.mock.calls.length - before;
+      }
+      return tables;
+    });
+    const early = counted[1]!;
+    const late = counted.at(-1)!;
+    expect(early).toBeGreaterThan(0);
+    expect(late, `${early} tables were counted over ${interval} beats early in the run and ${late} later`).toBeLessThanOrEqual(early);
+  });
+
+  test("answers at least the estimate while the story changes what the snapshots hold", () => {
+    const { vm } = vmOf(HOLDING);
+    const held: number[] = [];
+    while (nextBeat(vm)) {
+      held.push(vm.captureBeat(held.length % 3 === 0 ? "keyframe" : "delta"));
+      const size = vm.snapshotsSize(held)!;
+      expect(vm.snapshotsSize(held, Infinity), `after beat ${held.length}`).toBeGreaterThanOrEqual(size);
+      expect(vm.snapshotsSize(held, 0), `after beat ${held.length}`).toBe(size);
+    }
+    expect(held).toHaveLength(6);
+  });
+
+  test("counts what the host writes into a table the snapshots hold", () => {
+    const { vm } = vmOf(HOLDING);
+    nextBeat(vm);
+    const held = [vm.captureBeat("keyframe")];
+    const before = vm.snapshotsSize(held, Infinity)!;
+    expect(vm.setHostField(["bag", "label"], "x".repeat(WIDE))).toEqual({ ok: true });
+    const after = vm.snapshotsSize(held, Infinity)!;
+    expect(after - before).toBeGreaterThanOrEqual(WIDE * 2);
+    expect(after).toBeGreaterThanOrEqual(vm.snapshotsSize(held)!);
+  });
+
+  test("counts what a restore puts back into a table the snapshots hold", () => {
+    const { vm } = vmOf(HOLDING);
+    const held: number[] = [];
+    for (let beat = 0; beat < 5; beat += 1) {
+      nextBeat(vm);
+      held.push(vm.captureBeat("delta"));
+    }
+    vm.snapshotsSize(held, Infinity);
+    for (const snapshot of [...held].reverse()) {
+      expect(vm.restore(snapshot)).toEqual({ ok: true });
+      expect(vm.snapshotsSize(held, Infinity)).toBeGreaterThanOrEqual(vm.snapshotsSize(held)!);
+    }
+  });
+
+  test("answers for the listed snapshots after one is taken out of the list, and declines a stale one", () => {
+    const { vm } = vmOf(HOLDING);
+    const held: number[] = [];
+    for (let beat = 0; beat < 5; beat += 1) {
+      nextBeat(vm);
+      held.push(vm.captureBeat("delta"));
+    }
+    vm.snapshotsSize(held, Infinity);
+    const fewer = held.slice(0, 2);
+    expect(vm.snapshotsSize(fewer, Infinity)).toBe(vm.snapshotsSize(fewer));
+    const loose = vm.capture("keyframe");
+    expect(vm.snapshotsSize([...held, loose], Infinity)).not.toBeNull();
+    vm.releaseSnapshot(loose);
+    expect(vm.snapshotsSize([...held, loose], Infinity)).toBeNull();
+    expect(vm.snapshotsSize(held, Infinity)).toBe(vm.snapshotsSize(held));
+  });
+
+  test("declines a released snapshot once the history that kept it moves on", () => {
+    const { vm } = vmOf(HOLDING, { rewindBeats: 2, saveHistory: 2 });
+    nextBeat(vm);
+    const first = vm.captureBeat("keyframe");
+    nextBeat(vm);
+    const second = vm.captureBeat("keyframe");
+    vm.releaseSnapshot(first);
+    expect(vm.snapshotsSize([first, second], Infinity)).not.toBeNull();
+    for (let beat = 0; beat < 4; beat += 1) {
+      nextBeat(vm);
+    }
+    expect(vm.history().some((record) => record.snapshot === first)).toBe(false);
+    expect(vm.snapshotsSize([first, second], Infinity)).toBeNull();
+  });
+
+  const afterAnEdit = (asked: "before the edit" | "after the edit") => {
+    const session = programSession(
+      script(
+        "store bag = {}",
+        "function grow()",
+        `  bag.label = string.rep('x', ${WIDE})`,
+        "end",
+        "scene start",
+        "  First.",
+        "  fin",
+        "end",
+      ),
+    );
+    const { vm } = testVm(session.root);
+    const held = [vm.capture("keyframe")];
+    const ask = () => vm.snapshotsSize(held, Infinity)!;
+    let before = asked === "before the edit" ? ask() : 0;
+    expect(storyVmOf(vm).setProgramRoot(session.edit("First.", "Changed."))).toMatchObject({
+      ok: true,
+      declarations: "carried",
+    });
+    if (asked === "after the edit") {
+      before = ask();
+    }
+    expect(vm.call("grow", [])).toMatchObject({ ok: true });
+    return { grown: ask() - before, short: vm.snapshotsSize(held)! - ask() };
+  };
+
+  test.each(["before the edit", "after the edit"] as const)(
+    "counts what a carried table gains after an edit of the program, when last asked %s",
+    (asked) => {
+      const { grown, short } = afterAnEdit(asked);
+      expect(grown).toBeGreaterThanOrEqual(WIDE * 2);
+      expect(short).toBeLessThanOrEqual(0);
+    },
+  );
 });

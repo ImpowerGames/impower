@@ -183,6 +183,9 @@ const checkSnapshots = (id: string, steps: readonly Step[], expected: readonly S
   };
   steps.forEach((step, index) => {
     const record = expected[index]!;
+    if (step.op === "sibling") {
+      named.clear();
+    }
     if (step.op === "capture" || step.op === "captureBeat" || step.op === "history") {
       if (proposed.has(step.as)) {
         throw new Error(`Step ${index + 1} of ${id} names its snapshots ${step.as}, and an earlier step took that name.`);
@@ -394,6 +397,12 @@ const checkRefs = (id: string, steps: readonly Step[], expected: readonly StepRe
       if (name !== null && named.get(name) !== argument.kind) {
         throw new Error(`Step ${index + 1} of ${id} passes the ${argument.kind} ${name}, and no earlier record gave a ${argument.kind} that name.`);
       }
+    }
+    if (step.op === "sibling") {
+      named.clear();
+    }
+    if (step.op === "defineOf" && "table" in step && named.get(step.table) !== "table") {
+      throw new Error(`Step ${index + 1} of ${id} asks for the define of the table ${step.table}, and no earlier record gave a table that name.`);
     }
     if (step.op === "setEntry" && named.get(step.table) !== "table") {
       throw new Error(`Step ${index + 1} of ${id} writes the table ${step.table}, and no earlier record gave a table that name.`);

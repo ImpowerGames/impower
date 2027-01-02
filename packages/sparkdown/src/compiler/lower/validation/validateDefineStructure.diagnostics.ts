@@ -3,7 +3,8 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "invalid-define-name": {
     severity: "error",
-    text: "`{{name}}` cannot be a define name. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).",
+    text: "`{{name}}` cannot be a define name. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters.",
+    example: "mia@night",
   },
   "unnamed-define": {
     severity: "error",
@@ -15,11 +16,13 @@ export default defineDiagnostics({
   },
   "invalid-define-parent": {
     severity: "error",
-    text: "`{{parent}}` cannot be an `as` parent. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).",
+    text: "`{{parent}}` cannot be an `as` parent. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters.",
+    example: "mia@night",
   },
   "unread-define-header": {
     severity: "error",
-    text: "This define header cannot be read past `{{header}}`. A define header is `define KIND.NAME [as PARENT] {` or `define NAME {`, and its body goes inside the braces. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters (`mia@night`).",
+    text: "This define header cannot be read past `{{header}}`. A define header is `define KIND.NAME [as PARENT] {` or `define NAME {`, and its body goes inside the braces. Define names and `as` parents use only A–Z, a–z, 0–9 and `_`, start with a letter or `_`, and may hold an `@` between two of those characters.",
+    example: "mia@night",
   },
   "define-brace-on-later-line": {
     severity: "error",
@@ -39,26 +42,26 @@ export default defineDiagnostics({
   },
   "builtin-type-name": {
     severity: "warning",
-    text: "'{{name}}' is a reserved builtin type/namespace. The bare name now refers to this variable, which will break '{{name}}.<member>' access — rename this variable.",
+    text: "`{{name}}` is a reserved builtin type/namespace. The bare name now refers to this variable, which will break `{{name}}.<member>` access — rename this variable.",
   },
   "shadowed-define-type": {
     severity: "warning",
-    text: "'{{name}}' shadows the define type of the same name. The bare name now refers to this variable — reference the define as '{{name}}.<member>' or rename this variable.",
+    text: "`{{name}}` shadows the define type of the same name. The bare name now refers to this variable — reference the define as `{{name}}.<member>` or rename this variable.",
   },
   "declaration-inside-body": {
     severity: "error",
-    text: "'{{declaration}}' is a top-level declaration and cannot be written inside a {{body}}",
+    text: "`{{declaration}}` is a top-level declaration and cannot be written inside a {{body}}.",
   },
   "declaration-inside-block": {
     severity: "error",
-    text: "'{{declaration}}' is a top-level declaration and cannot be written inside a {{block}} block",
+    text: "`{{declaration}}` is a top-level declaration and cannot be written inside a `{{block}}` block.",
   },
   "declaration-inside-if-block": {
     severity: "error",
-    text: "'{{declaration}}' is a top-level declaration and cannot be written inside an {{block}} block",
+    text: "`{{declaration}}` is a top-level declaration and cannot be written inside an `{{block}}` block.",
   },
   "declaration-inside-loop": {
     severity: "error",
-    text: "'{{declaration}}' is a top-level declaration and cannot be written inside a {{loop}} loop",
+    text: "`{{declaration}}` is a top-level declaration and cannot be written inside a `{{loop}}` loop.",
   },
 });

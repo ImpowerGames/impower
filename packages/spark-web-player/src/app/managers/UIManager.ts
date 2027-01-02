@@ -17,6 +17,7 @@ import { getCssTokenValue } from "../../../../spark-dom/src/utils/getCssTokenVal
 import { getElementContent } from "../../../../spark-dom/src/utils/getElementContent";
 import { STYLE_SCOPE, styleScopeOf } from "../utils/styleScopes";
 import { ReplacedPictures } from "../utils/ReplacedPictures";
+import { closesStartingScreen } from "../utils/startingScreen";
 import { leaveToNext, takeOver } from "../utils/takeOver";
 import { getHiddenUntilAnimation } from "../../../../spark-dom/src/utils/getHiddenUntilAnimation";
 import { getRevealAnimation } from "../../../../spark-dom/src/utils/getRevealAnimation";
@@ -395,9 +396,6 @@ function batchOps(params: BatchElementsParams): IMessage[] {
       : [message],
   );
 }
-
-const closesStartingScreen = (op: IMessage): op is NotificationMessage<string, SweepReconcileParams> =>
-  SweepReconcileMessage.type.isNotification(op as NotificationMessage) && (op as NotificationMessage<string, SweepReconcileParams>).params?.beforeBeat === true;
 
 function retiredOnly(msg: IMessage): boolean {
   if (BatchElementsMessage.type.isNotification(msg as NotificationMessage)) {
@@ -2920,7 +2918,7 @@ export default class UIManager extends Manager {
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
     const run = params.run ?? [];
-    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0 || run.some(showsStyledPictures);
+    const styled = settled.length > 0 || bends || ops.some(closesStartingScreen) || (params.openingPictures?.length ?? 0) > 0 || run.some(showsStyledPictures);
     const all = [...ops, ...waiting, ...run.flatMap((each) => [...each.messages, ...(each.waitsForPictures ?? [])])];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
@@ -2959,11 +2957,14 @@ export default class UIManager extends Manager {
         }
       }
     };
-    for (const op of ops) {
+    for (const op of [...ops]) {
       if (plan.get(op) === "skip") {
         continue;
       }
       page?.apply(op);
+      for (const { params } of this._styleBends.chooseStarting(page, ops, op)) {
+        stagePrepared(params);
+      }
       const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
       if (write) {
         stagePrepared(write.params);
@@ -3085,15 +3086,16 @@ export default class UIManager extends Manager {
     plan: Map<IMessage, WriteDecision>,
   ): void {
     const settles = params.settled && params.settledPictures?.length;
-    if (!settles && !params.openingPictures?.length) {
+    if (!settles && !params.openingPictures?.length && !ops.some(closesStartingScreen)) {
       return;
     }
     const page = this.batchPage(true);
-    for (const op of ops) {
+    for (const op of [...ops]) {
       if (plan.get(op) === "skip") {
         continue;
       }
       page?.apply(op);
+      this._styleBends.chooseStarting(page, ops, op);
     }
     if (params.sweep) {
       page?.sweep();

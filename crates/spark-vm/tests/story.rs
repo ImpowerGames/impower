@@ -101,7 +101,7 @@ mod story {
             }
         ));
 
-        vm.start(&StartTarget::Beginning).unwrap();
+        vm.start(&StartTarget::Beginning, None).unwrap();
 
         assert_eq!(
             vm.standing(),
@@ -121,7 +121,7 @@ mod story {
     fn a_start_touches_a_story_that_has_not_run() {
         let mut vm = vm_of(&plain_line(), CorpusHost::new());
 
-        vm.start(&StartTarget::Beginning).unwrap();
+        vm.start(&StartTarget::Beginning, None).unwrap();
 
         assert!(!vm.standing().untouched);
     }
@@ -167,7 +167,7 @@ mod story {
         for _ in 0..256 {
             vm.run(&RunOptions::default());
             vm.run(&RunOptions::default());
-            vm.start(&StartTarget::Beginning).unwrap();
+            vm.start(&StartTarget::Beginning, None).unwrap();
         }
 
         assert_eq!(vm.host_mut().heard, [at(2, 0), at(2, 0)]);
