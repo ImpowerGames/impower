@@ -4,7 +4,7 @@ import type { ImageLayer } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../../core/classes/Game";
 import { EventMessage } from "../../../core/classes/messages/EventMessage";
 import { Module } from "../../../core/classes/Module";
-import { layoutsOpenByThemselves } from "../../../core/classes/presenters/textLayouts";
+import { keptThroughMenu, layoutsOpenByThemselves, routeLine } from "../../../core/classes/presenters/textLayouts";
 import type { HeldState } from "../../../core/saves/checkpointBody";
 import type { EventMap } from "../../../core/types/EventMap";
 import type {
@@ -259,7 +259,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.navigator.releaseClosed();
     this.scopes.reset();
     this.morphs.advance();
-    this.image.forgetCleared();
+    this.parts.unwrittenTargets.forgetCleared();
   }
 
   override async onLoad() {
@@ -267,7 +267,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.styleImages.bends.forget();
     const autos = this.stateStore.loaded();
     this.morphs.advance();
-    this.image.forgetCleared();
+    this.parts.unwrittenTargets.forgetCleared();
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -315,14 +315,18 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onPreview() {
-    this.image.forgetCleared();
+    this.parts.unwrittenTargets.forgetCleared();
   }
 
-  clearedPictureNames(
-    beat: Pick<Instructions, "image" | "extended">,
-    playing = false,
-  ): string[] {
-    return this.image.clearedNames(beat, playing);
+  clearedPictureNames(beat: Instructions, playing = false): string[] {
+    const kept = beat.choices
+      ? this.scopes.apart(() => keptThroughMenu(this._game, routeLine(this._game, beat), this.getTransientTargets()))
+      : [];
+    return this.image.clearedNames(beat, playing, kept);
+  }
+
+  restoreClearedText(targets: readonly string[]): void {
+    void this.parts.unwrittenTargets.restoreCleared(targets);
   }
 
   override onRestart() {

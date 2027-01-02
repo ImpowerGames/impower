@@ -35,6 +35,7 @@ export const wireRedraws = (host: UIHost, ui: UICollaborators): void => {
     { program: () => game().program },
   );
   ui.unwrittenTargets = new UnwrittenTargets({
+    store: ui.stateStore,
     catalog: ui.catalog,
     tree: ui.elementTree,
     clears: ui.clears,

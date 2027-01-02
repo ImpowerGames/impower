@@ -178,11 +178,11 @@ export class ImageChannel {
     this._clearedStyleShows = undefined;
   }
 
-  clearedNames(beat: Pick<Instructions, "image" | "extended">, playing = false): string[] {
+  clearedNames(beat: Pick<Instructions, "image" | "extended">, playing = false, kept: readonly string[] = []): string[] {
     const names: string[] = [];
     const cleared = this._clearedPictures;
     if (cleared) {
-      for (const target of this.keptTargets(beat, playing)) {
+      for (const target of this.keptTargets(beat, playing, kept)) {
         for (const event of ownEntry(cleared, target) ?? []) {
           if (event.control !== "hide" && event.assets?.length) {
             names.push(...event.assets);
@@ -193,7 +193,7 @@ export class ImageChannel {
     return names;
   }
 
-  protected keptTargets(beat: Pick<Instructions, "image" | "extended">, playing: boolean): string[] {
+  protected keptTargets(beat: Pick<Instructions, "image" | "extended">, playing: boolean, kept: readonly string[]): string[] {
     const cleared = this._clearedPictures;
     if (!cleared) {
       return [];
@@ -202,7 +202,7 @@ export class ImageChannel {
     const targets = new Set([...Object.keys(cleared), ...Object.keys(this._clearedStyleShows ?? {})]);
     return [...targets].filter(
       (target) =>
-        (beat.extended || ownEntry(image, target)) &&
+        (beat.extended || ownEntry(image, target) || kept.includes(target)) &&
         (playing ||
           !ownEntry(image, target)?.some(
             (event) => event.control === "show" && event.assets?.length,
@@ -369,12 +369,12 @@ export class ImageChannel {
     );
   }
 
-  async restoreCleared(beat: Pick<Instructions, "image" | "extended">, playing = false) {
+  async restoreCleared(beat: Pick<Instructions, "image" | "extended">, playing = false, kept: readonly string[] = []) {
     const cleared = this._clearedPictures;
     if (!cleared || this.simulating()) {
       return;
     }
-    const targets = this.keptTargets(beat, playing);
+    const targets = this.keptTargets(beat, playing, kept);
     const holders = this._clearedStyleShows ?? {};
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;

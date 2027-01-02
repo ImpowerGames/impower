@@ -1216,15 +1216,15 @@ describe("a beat-only display", () => {
     expect(shows(a.second.frame, "Go right")).toBe(true);
   }, 120_000);
 
-  it("shows a menu without the name and the portrait of the line before it, as a full display does", async () => {
+  it("keeps the name and the portrait of the line before a menu, as a full display does", async () => {
     const { a, full } = await twins(SOURCE, MENU, async (p) => {
       await p.edit("Go left", "Go left!");
       return after(p);
     });
     expectBeatOnly(a);
     expect(shows(a.frame, "Go left!")).toBe(true);
-    expect(shows(a.frame, '"image":"SAD"')).toBe(false);
-    expect(shows(a.frame, "HERO")).toBe(false);
+    expect(shows(a.frame, '"image":"SAD"')).toBe(true);
+    expect(shows(a.frame, "HERO")).toBe(true);
     expect(a.frame).toEqual(full.frame);
   }, 120_000);
 

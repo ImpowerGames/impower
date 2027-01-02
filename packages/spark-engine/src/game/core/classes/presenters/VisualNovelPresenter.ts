@@ -94,6 +94,7 @@ export class VisualNovelPresenter implements Presenter {
     const transientLayers = this._transientLayers.filter(
       (target) => !kept.includes(target),
     );
+    game.module.ui.restoreClearedText(kept);
     const extended = Boolean(instructions.extended);
 
     const stage = this._options.stage;
@@ -130,7 +131,7 @@ export class VisualNovelPresenter implements Presenter {
     }
     prepareBeatWrites(game.module.ui, writePlan);
     if (stage && !textOnly) {
-      clearStage(game, instructions, transientLayers, this._options);
+      clearStage(game, instructions, transientLayers, this._options, kept);
     }
 
     game.module.ui.reveal();
