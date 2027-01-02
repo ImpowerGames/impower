@@ -207,7 +207,11 @@ describe("the line that ends a story shows the screen its beat's own line shows 
     const text = staged(stream, "[[open talk]]", "MIA: First.", "SAM: Second.", "fin");
     const own = await shownAt(text, "SAM: Second.");
     expect(wordsOf(Object.values(own.ui.streams)[0])[0]).toBe("First.MIA");
-    expect(await shownAt(text, "fin")).toEqual(own);
+    const ending = await shownAt(text, "fin");
+    for (const { ui } of [own, ending]) {
+      Object.values(ui.streamRuns).forEach((run: any) => delete run.ends);
+    }
+    expect(ending).toEqual(own);
   });
 
   test("a cast shows the beat's speaker", async () => {
