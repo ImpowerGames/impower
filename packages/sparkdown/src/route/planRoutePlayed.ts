@@ -1,11 +1,10 @@
 import { runFaithfulNode, type FaithfulSearch } from "./faithfulStep";
 import {
   beatenBy,
-  isFullCandidate,
   keepNotTaken,
+  fewestCandidate,
   newLevel,
   nextLevelQueue,
-  pickCandidate,
   searchBudgetExhausted,
   spentNodes,
   spentSteps,
@@ -13,6 +12,7 @@ import {
   type NotTaken,
   type RouteCandidate,
 } from "./routeCandidates";
+import { isWithin } from "./pinProgress";
 import { playedLeftOn, type PinnedOptions } from "./routePins";
 import { flattenTrail, trailLength } from "./routeTrail";
 import type { RouteCharge, RoutePlan, SearchNode } from "./routeTypes";
@@ -43,15 +43,9 @@ const budgetLeftBy = (
   };
 };
 
-export interface UsualRoute {
-  readonly candidate: RouteCandidate;
-  readonly pinsMet: ReadonlySet<string>;
-}
-
 interface PlayedSearch {
   readonly search: FaithfulSearch;
-  readonly pinned: PinnedOptions;
-  readonly usual: UsualRoute;
+  readonly usual: RouteCandidate;
   readonly usualPlayedLeft: number;
   readonly from: string;
   readonly start: SearchNode;
@@ -59,20 +53,16 @@ interface PlayedSearch {
 
 const searchFewestLeft = ({
   search,
-  pinned,
   usual,
   usualPlayedLeft,
   from,
   start,
 }: PlayedSearch): RoutePlan | null => {
   const { budget, states, target } = search;
-  const { candidate: floor, pinsMet } = usual;
-  const keepsPins = (candidate: RouteCandidate) =>
-    candidate.left <= floor.left &&
-    (!isFullCandidate(floor, pinsMet) || isFullCandidate(candidate, pinsMet));
+  const { lost, followed } = usual.pins;
   const queue: SearchNode[] = [];
   const enqueue = (node: SearchNode) => {
-    if (node.playedLeft < usualPlayedLeft && node.left <= floor.left) {
+    if (node.playedLeft < usualPlayedLeft && isWithin(node.pins.lost, lost)) {
       enqueueInOrder(queue, node, compareNodes);
     } else {
       states.drop(node.state);
@@ -126,18 +116,15 @@ const searchFewestLeft = ({
         node,
         level,
         defer,
-        pinned,
-        () => {},
       );
-      const { steps, decisions, conditions, choices, metPins, left } = result;
+      const { steps, decisions, conditions, choices, pins } = result;
       if (result.hitTarget) {
         const candidate: RouteCandidate = {
           plan: { from, to: target!, steps, decisions, conditions, choices },
-          left,
           forced: node.forced,
-          met: metPins ?? [],
+          pins,
         };
-        if (keepsPins(candidate)) {
+        if (isWithin(pins.lost, lost) && isWithin(followed, pins.followed)) {
           found.push(candidate);
         }
         continue;
@@ -147,43 +134,37 @@ const searchFewestLeft = ({
       continue;
     }
   }
-  return pickCandidate(found, pinsMet)?.plan ?? null;
+  return fewestCandidate(found)?.plan ?? null;
 };
 
 export const followPlayed = (
-  usual: UsualRoute,
+  usual: RouteCandidate,
   played: PinnedOptions,
   setup: {
     readonly search: FaithfulSearch;
-    readonly pinned: PinnedOptions;
     readonly from: string;
     readonly charge: RouteCharge | undefined;
     readonly start: () => SearchNode;
   },
 ): RoutePlan => {
-  const { candidate, pinsMet } = usual;
-  const { plan, forced } = candidate;
+  const { plan, forced, pins } = usual;
   const usualPlayedLeft = playedLeftOn(plan.choices, played);
   if (usualPlayedLeft === 0) {
     return plan;
   }
-  const { search, pinned, from } = setup;
+  const { search, from } = setup;
   const budget = budgetLeftBy(search.budget, setup.charge);
   const { stepsRemaining, nodesRemaining } = budget;
-  const keepsPins = isFullCandidate(candidate, pinsMet);
   search.states.releaseAll();
   const start = setup.start();
   const route = searchFewestLeft({
     search: {
       ...search,
       budget,
-      played: {
-        options: played,
-        maxForced: forced,
-        isRequired: (pin) => keepsPins && pinsMet.has(pin),
-      },
+      arrive: undefined,
+      heeds: (pin) => !pins.lost.includes(pin),
+      played: { options: played, maxForced: forced },
     },
-    pinned,
     usual,
     usualPlayedLeft,
     from,

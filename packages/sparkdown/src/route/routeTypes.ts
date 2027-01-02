@@ -1,5 +1,6 @@
 import type { SnapshotId, Vm } from "../vm";
 import type { ProgramAddress } from "../compiler/types/programAddress";
+import type { PinProgress } from "./pinProgress";
 import type { PinnedOptions } from "./routePins";
 
 export interface SimulationError {
@@ -58,11 +59,8 @@ export interface SearchNode {
   choices: Trail<RouteChoice> | null;
   overrides: RouteOverride[];
   forced: number;
-  left: number;
   playedLeft: number;
-  metPins: readonly string[];
-  gatedPins: readonly string[];
-  passedPins: readonly string[];
+  pins: PinProgress;
   route: number;
   work: number;
   continued?: true;
@@ -70,9 +68,8 @@ export interface SearchNode {
 
 export interface ForkArrival {
   readonly forced: number;
-  readonly left: number;
   readonly playedLeft: number;
-  readonly metPins: readonly string[];
+  readonly pins: PinProgress;
   readonly choices: Trail<RouteChoice> | null;
   readonly decisions: Trail<RouteOverride> | null;
 }
@@ -158,7 +155,6 @@ export interface LevelZeroWork {
   readonly pins: string;
   readonly queue: readonly (SearchNode | (() => SearchNode | null))[];
   readonly snapshots: readonly SnapshotId[];
-  readonly pinsMet: readonly string[];
   readonly cut: SearchCutReason | null;
   readonly stepsRemaining: number;
   readonly nodesRemaining: number;
@@ -197,8 +193,7 @@ export interface RunResult {
   conditions: { selected: boolean }[];
   choices: RouteChoice[];
   terminal: boolean;
-  metPins?: readonly string[];
-  left: number;
+  pins: PinProgress;
 }
 
 export type SearchCutReason = "max-steps" | "max-nodes" | "timeout";
