@@ -14,7 +14,7 @@ use super::globals::{references, referred, referred_until};
 use super::link::GlobalSlot;
 use super::{Story, Vm};
 use crate::error::{TrackedCallError, TrackedError, TrackedTextError};
-use crate::heap::{CellId, StringId, TableId, Tracking};
+use crate::heap::{CellId, HoldsTables, StringId, TableId, Tracking};
 use crate::host::Host;
 use crate::native::VmAbort;
 use crate::num::number_text;

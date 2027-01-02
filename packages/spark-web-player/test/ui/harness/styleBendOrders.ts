@@ -223,7 +223,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const styles: StyleImageController<BeatWait> = new StyleImageController<BeatWait>(
     store,
     tree,
-    { drawnTree: () => [], placeKeys: () => new Map(), waits: () => false, refilledElement: (cleared) => [...cleared] },
+    { contentSlots: () => new Set<string>(), drawnTree: () => [], placeKeys: () => new Map(), waits: () => false, refilledElement: (cleared) => [...cleared] },
     {
       program: () => program,
       context: () => context,

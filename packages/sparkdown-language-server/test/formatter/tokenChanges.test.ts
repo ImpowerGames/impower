@@ -73,6 +73,24 @@ test("two characters that read as one longer token are a token change", () => {
   expect(tokenChange(fn("  local x = s . .t"), fn("  local x = s..t"))).toMatch(/joined/);
 });
 
+test("two Luau brackets that close together are no token change", () => {
+  const scene = (line: string) => `store t: any = {}\nscene main\n  ${line}\nend\n`;
+  expect(tokenChange(fn("  t[ s[1] ] = 4"), fn("  t[ s[1]] = 4"))).toBeUndefined();
+  expect(tokenChange(fn("  t[ [[x]] ] = 4"), fn("  t[ [[x]]] = 4"))).toBeUndefined();
+  expect(tokenChange(fn("  local x = { [ s[1] ] = 1 }"), fn("  local x = { [ s[1]] = 1 }"))).toBeUndefined();
+  expect(tokenChange(scene("& t[ t[1] ] = 4"), scene("& t[ t[1]] = 4"))).toBeUndefined();
+  expect(tokenChange(scene("Got {t[ t[1] ]}."), scene("Got {t[ t[1]]}."))).toBeUndefined();
+});
+
+test("two brackets that open together are a token change", () => {
+  expect(tokenChange(fn("  return t[ [s] ]"), fn("  return t[[s] ]"))).toMatch(/joined|changed/);
+  expect(tokenChange(fn("  return t[ [[x]] ]"), fn("  return t[[[x]] ]"))).toMatch(/joined|changed/);
+});
+
+test("story brackets that close together are a token change, since they end an image command", () => {
+  expect(tokenChange("scene main\n  [[show x] ]\nend\n", "scene main\n  [[show x]]\nend\n")).toMatch(/joined/);
+});
+
 test("a token written apart is a token change", () => {
   expect(tokenChange(fn("  local x = 12"), fn("  local x = 1 2"))).toMatch(/split/);
   expect(tokenChange(fn("  if ready then\n  end"), fn("  if rea dy then\n  end"))).toMatch(/split/);

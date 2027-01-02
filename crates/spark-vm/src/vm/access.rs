@@ -18,7 +18,8 @@ use super::meta::Event;
 use super::place::Mark;
 use crate::error::{Fault, KeyShown, Raised};
 use crate::heap::{
-    CellId, NextError, StringId, Table, TableId, TableMut, WriteError, found_in, joined,
+    CellId, HoldsTables, NextError, StringId, Table, TableId, TableMut, WriteError, found_in,
+    joined,
 };
 use crate::host::Host;
 use crate::native::VmAbort;
