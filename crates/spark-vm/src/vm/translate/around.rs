@@ -18,6 +18,9 @@ use crate::vm::placement::Print;
 /// What the compiler begins the name of a variable with that a `for` loop declares once, where it begins, and reads at each pass.
 pub(crate) const LOOP_VARIABLE: &[u8] = b"__for";
 
+/// The blocks that a place is inside of, and the scene and the branch it is in, the scene first.
+pub(super) type Inside<'place> = (&'place [BlockEntry], &'place [SymbolId]);
+
 /// The names of variables that loops run by.
 pub(crate) type LoopVariables = BTreeSet<Box<[u8]>>;
 
@@ -105,24 +108,26 @@ impl Surroundings {
         Some(Position::new(left.sequence, left.entry, 0))
     }
 
-    /// Makes `scopes`, those of a frame that stood here, the ones of a place inside `blocks` and in the scene and the branch `flows`. The scope of a flow stays with that flow, or with the one that has the place now where its own is not around it. The scopes that a block opened stay with the block that is the same one now, whose statement reads the same or is the edited one in its place: one that an edit wrote around the place opens scopes of its own, and those of one that is no longer around it are closed. The scopes that the statement the frame stood in had opened come after them. Nothing changes where it is not known whose the scopes are.
+    /// How many of `count` scopes, which are those of a frame that stood here past its own and those of its flows, each block opened, where that is known and leaves as many as the statement that the frame stood in had opened.
+    fn counts(&self, count: usize) -> Option<Vec<usize>> {
+        let counts = self.blocks.iter().map(|block| block.scopes);
+        let counts = counts.collect::<Option<Vec<usize>>>()?;
+        let of_blocks = counts.iter().copied().fold(0, usize::saturating_add);
+        let opened = count.checked_sub(of_blocks)?;
+        let is_all = self.opened.is_none_or(|was| was == opened);
+        is_all.then_some(counts)
+    }
+
+    /// Makes `scopes`, those of a frame that stood here, the ones of a place inside `blocks` and in the scene and the branch `flows`, which has `depth` of them. The scope of a flow stays with that flow, or with the one that has the place now where its own is not around it. The scopes that a block opened stay with the block that is the same one now, whose statement reads the same or is the edited one in its place: one that an edit wrote around the place opens scopes of its own, and those of one that is no longer around it are closed. The scopes that the statement the frame stood in had opened come after them.
+    ///
+    /// Where it is not known whose the scopes past those of the flows are, the innermost keep their place counted from the innermost, and what the others hold goes to the scope around them, so that the frame keeps every variable.
     pub(super) fn rearrange(
         &self,
         program: &Program,
         scopes: &mut Vec<Vec<LocalSlot>>,
-        blocks: &[BlockEntry],
-        flows: &[SymbolId],
+        (blocks, flows): Inside<'_>,
+        depth: usize,
     ) {
-        let counts = self.blocks.iter().map(|block| block.scopes);
-        let Some(counts) = counts.collect::<Option<Vec<usize>>>() else {
-            return;
-        };
-        let held = counts.iter().copied().fold(1, usize::saturating_add);
-        let held = held.saturating_add(self.flows.len());
-        let opened = scopes.len().checked_sub(held);
-        if opened.is_none_or(|opened| self.opened.is_some_and(|was| was != opened)) {
-            return;
-        }
         let mut held = mem::take(scopes).into_iter();
         scopes.extend(held.next());
         let mut of_flows: Vec<(Option<SymbolId>, Vec<LocalSlot>)> = self
@@ -140,6 +145,16 @@ impl Surroundings {
             *own = of_flows.pop().map(|(_, locals)| locals);
         }
         scopes.extend(own.into_iter().map(Option::unwrap_or_default));
+        let Some(counts) = self.counts(held.len()) else {
+            let room = depth.saturating_sub(scopes.len());
+            let beyond = held.len().saturating_sub(room);
+            let beyond: Vec<LocalSlot> = held.by_ref().take(beyond).flatten().collect();
+            if let Some(around) = scopes.last_mut() {
+                around.extend(beyond);
+            }
+            scopes.extend(held);
+            return;
+        };
         let of_blocks = counts
             .into_iter()
             .map(|count| held.by_ref().take(count).collect());

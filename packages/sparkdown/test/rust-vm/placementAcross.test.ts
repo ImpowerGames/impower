@@ -17,7 +17,7 @@ const SAMPLE_PART = Number(process.env["PLACEMENT_ACROSS_PART"] ?? 0);
 
 const LINES = 6;
 
-const SCOPES_MOVE: ReadonlySet<string> = new Set(["lines put under a condition", "lines put in a loop"]);
+const SCOPES_MOVE: ReadonlySet<string> = new Set(["lines put under a condition", "lines put in a loop", "lines taken out of a block"]);
 
 const PLAYED_ON = 4;
 
@@ -65,14 +65,12 @@ const savesOf = (create: CreateVm, program: PackedProgram): (Saved | null)[] => 
   });
 };
 
-const playsOnAlike = (kind: string): boolean => !SCOPES_MOVE.has(kind);
-
-const goneOn = (create: CreateVm, program: PackedProgram, { save, instruction, statement }: Saved, kind: string) => {
+const goneOn = (create: CreateVm, program: PackedProgram, { save, instruction, statement }: Saved) => {
   const vm = vmOf(create, program);
   const places = [instruction && vm.placeSavedInstruction(instruction), statement && vm.placeSavedStatement(statement)];
   const loaded = vm.loadSave(save);
   const history = vm.history().map(({ snapshot: _snapshot, ...record }) => record);
-  const runs = Array.from({ length: playsOnAlike(kind) ? PLAYED_ON : 0 }, () => {
+  const runs = Array.from({ length: PLAYED_ON }, () => {
     const { stop, diagnostics, standing } = takeStep(vm);
     return { stop, diagnostics: diagnostics.map(({ severity }) => severity), standing };
   });
@@ -121,15 +119,16 @@ describe.skipIf(!WASM_DIR)(
             if (!save || !other) {
               return;
             }
-            const expected = goneOn(createVmUnderTest, now, save, kind);
+            const expected = goneOn(createVmUnderTest, now, save);
+            const inRust = goneOn(createRustVm, now, save);
             held += 1;
-            for (const [name, create, saved] of [
-              ["by TS in Rust", createRustVm, save],
-              ["by Rust in TS", createVmUnderTest, other],
-              ["by Rust in Rust", createRustVm, other],
+            for (const [name, found, like, playsOnAlike] of [
+              ["by TS in Rust", inRust, expected, !SCOPES_MOVE.has(kind)],
+              ["by Rust in TS", goneOn(createVmUnderTest, now, other), expected, true],
+              ["by Rust in Rust", goneOn(createRustVm, now, other), inRust, true],
             ] as const) {
-              const found = goneOn(create, now, saved, kind);
-              if (!isDeepStrictEqual(found, expected)) {
+              const held = ({ runs, ...told }: typeof found) => (playsOnAlike ? { runs, ...told } : told);
+              if (!isDeepStrictEqual(held(found), held(like))) {
                 failures.push(`${caseIdOf(ref)} ${kind} ${line} ${name}`);
               }
             }

@@ -16,8 +16,8 @@ use crate::heap::NoMemory;
 use crate::snapshot::Placement;
 use crate::vm::{
     Begun, Block, BodyOf, Came, FlowWas, Form, Head, LOOP_VARIABLE, LoopVariables, PartKind,
-    PartRef, Passed, Placer, Position, Stack, Stand, Step, Surroundings, Translation, Walk, Why,
-    flow_symbol, raising, steps,
+    PartRef, Passed, Placed, Placer, Position, Stack, Stand, Step, Surroundings, Translation, Walk,
+    Why, flow_symbol, opened_at, raising, steps,
 };
 
 /// Where a beat of a save stands in the program.
@@ -176,6 +176,36 @@ fn scopes_of<'save>(frame: Option<&Json<'save>>) -> Vec<Vec<&'save [u8]>> {
     names.collect()
 }
 
+/// How many scopes a block of a save's frame opened.
+#[derive(Clone, Copy, Debug)]
+struct Opened {
+    /// How many it opened, where the save says it, or its statement reads the same now.
+    was: Option<usize>,
+    /// How many the block opens that stands at its place now.
+    now: Option<usize>,
+}
+
+/// How many scopes each of `blocks` opened, where `room` is how many they opened together, for a frame whose statement says how many of its scopes are its own. Each opened as many as it does now where that comes to as many. Otherwise those of which nothing else is known opened what the others leave, where they stand next to one another and the program has none of them any longer, or there is one of them alone. `None` where that says it of none.
+fn scopes_opened(blocks: &[Opened], room: Option<usize>) -> Option<Vec<usize>> {
+    let sum = |counts: &[usize]| counts.iter().copied().fold(0, usize::saturating_add);
+    let now: Option<Vec<usize>> = blocks.iter().map(|block| block.was.or(block.now)).collect();
+    if let Some(now) = now.filter(|now| room.is_none_or(|room| room == sum(now))) {
+        return Some(now);
+    }
+    let mut counts: Vec<usize> = blocks.iter().map(|block| block.was.unwrap_or(0)).collect();
+    let is_open = |block: &Opened| block.was.is_none();
+    let first = blocks.iter().position(is_open)?;
+    let last = blocks.iter().rposition(is_open)?;
+    let open = blocks.get(first..=last)?;
+    let is_gone = |block: &Opened| is_open(block) && block.now.is_none();
+    if first != last && !open.iter().all(is_gone) {
+        return None;
+    }
+    let left = room?.checked_sub(sum(&counts))?;
+    *counts.get_mut(first)? = left;
+    Some(counts)
+}
+
 /// The names among `scopes` of variables that a loop runs by.
 fn loop_variables(scopes: &[Vec<&[u8]>]) -> LoopVariables {
     let names = scopes.iter().flatten();
@@ -232,7 +262,7 @@ impl Stack for Saved<'_, '_, '_> {
         self.warnings.push(passed_by(self.program, passed));
     }
 
-    fn surroundings(&mut self, frame: usize) -> Surroundings {
+    fn surroundings(&mut self, frame: usize, placed: Placed) -> Surroundings {
         let scopes = scopes_of(self.frames.get(frame));
         let Some(Some(Some(form))) = self.positions.get(frame) else {
             return Surroundings::default();
@@ -247,6 +277,7 @@ impl Stack for Saved<'_, '_, '_> {
         let inside = form.levels.iter().skip(1).zip(owners);
         let mut left = scopes.get(flows.len().saturating_add(1)..);
         let mut blocks = Vec::new();
+        let mut counts = Vec::new();
         for (level, (owner, found)) in inside.skip(first.saturating_sub(1)) {
             let BodyOf::Block {
                 head,
@@ -256,22 +287,39 @@ impl Stack for Saved<'_, '_, '_> {
             else {
                 continue;
             };
-            let scopes = scopes.or_else(|| self.placer.scopes_around(found?, head));
+            let listing = source.listings.get(owner.listing);
+            let print = listing.and_then(|listing| listing.print(owner.entry));
+            let (now, reads_the_same) = found.map_or((None, false), |found| {
+                self.placer.scopes_around(found, head, print)
+            });
+            counts.push(Opened {
+                was: scopes.or_else(|| now.filter(|_| reads_the_same)),
+                now,
+            });
+            blocks.push(Block {
+                is_loop: looped.is_some(),
+                source: print.unwrap_or_default(),
+                layout: looped,
+                scopes: None,
+                variables: LoopVariables::new(),
+            });
+        }
+        let held = left.unwrap_or_default();
+        let opened = placed.there().map(|at| opened_at(self.program, at));
+        let room = opened.and_then(|opened| held.len().checked_sub(opened));
+        let counts = scopes_opened(&counts, room);
+        for (number, block) in blocks.iter_mut().enumerate() {
+            block.scopes = counts
+                .as_ref()
+                .and_then(|counts| counts.get(number))
+                .copied();
             let held = left.unwrap_or_default();
-            let (own, inner) = scopes
+            let (own, inner) = block
+                .scopes
                 .and_then(|scopes| held.split_at_checked(scopes))
                 .map_or((held, held), |(own, inner)| (own, inner));
             left = Some(inner);
-            let listing = source.listings.get(owner.listing);
-            blocks.push(Block {
-                is_loop: looped.is_some(),
-                source: listing
-                    .and_then(|listing| listing.print(owner.entry))
-                    .unwrap_or_default(),
-                layout: looped,
-                scopes,
-                variables: loop_variables(own),
-            });
+            block.variables = loop_variables(own);
         }
         Surroundings {
             flows,
@@ -359,4 +407,43 @@ pub(super) fn passed_by(program: &Program, passed: Passed) -> String {
         }
     };
     alloc::format!("In {place}, at statement {}: {why}.", statement.entry())
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{Opened, scopes_opened};
+
+    #[test]
+    fn a_block_of_which_a_save_says_nothing_opened_what_the_others_leave() {
+        let said = |count| Opened {
+            was: Some(count),
+            now: None,
+        };
+        let edited = |count| Opened {
+            was: None,
+            now: Some(count),
+        };
+        let gone = Opened {
+            was: None,
+            now: None,
+        };
+        for (blocks, room, counts) in [
+            (&[][..], Some(0), Some(&[][..])),
+            (&[said(1), edited(2)], Some(3), Some(&[1, 2])),
+            (&[said(1), edited(2)], None, Some(&[1, 2])),
+            (&[said(1), edited(2)], Some(2), Some(&[1, 1])),
+            (&[gone, said(2)], Some(3), Some(&[1, 2])),
+            (&[gone, gone, said(2)], Some(4), Some(&[2, 0, 2])),
+            (&[gone, said(2), gone], Some(4), None),
+            (&[gone, edited(2)], Some(3), None),
+            (&[gone, said(2)], Some(1), None),
+            (&[gone, said(2)], None, None),
+            (&[said(1), said(2)], Some(4), None),
+        ] {
+            let found = scopes_opened(blocks, room);
+            assert_eq!(found, counts.map(Vec::from), "{blocks:?} {room:?}");
+        }
+    }
 }

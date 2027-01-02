@@ -101,5 +101,13 @@ export const editsOf = (script: string, seed: number): ScriptEdit[] => {
     const condition = conditions[draw(conditions.length)]!;
     add("another condition", `${script.slice(0, condition.index)}${condition[1]}if (${condition[2]}) or false then${script.slice(condition.index + condition[0].length)}`);
   }
+  const blocks = rows.flatMap((row, at) => {
+    const length = /^ +(if .* then|for .* do|do)$/.test(row) ? rows.slice(at + 1).findIndex((below) => below.trim() !== "" && indentOf(below) <= indentOf(row)) : -1;
+    return length > 0 && rows[at + 1 + length]!.trim() === "end" ? [{ at, length }] : [];
+  });
+  if (blocks.length > 0) {
+    const { at, length } = blocks[draw(blocks.length)]!;
+    add("lines taken out of a block", replaced(at, length + 2, ...rows.slice(at + 1, at + 1 + length).map((row) => row.replace(/^ {2}/, ""))));
+  }
   return edits;
 };

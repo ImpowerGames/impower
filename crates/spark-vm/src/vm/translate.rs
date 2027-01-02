@@ -32,7 +32,7 @@ use stack::entry_of;
 
 pub(crate) use around::{Block, FlowWas, LOOP_VARIABLE, LoopVariables, Surroundings};
 pub(crate) use stack::{
-    Begun, Binding, Came, Open, Stack, Stand, Step, Translation, Walk, binding_of, fill_beneath,
+    Begun, Binding, Came, Stack, Stand, Step, Translation, Walk, binding_of, fill_beneath,
     parameters_of, steps,
 };
 
@@ -376,7 +376,7 @@ impl Stack for Held<'_> {
 
     fn leaves_loop(&mut self, _statement: Position) {}
 
-    fn surroundings(&mut self, frame: usize) -> Surroundings {
+    fn surroundings(&mut self, frame: usize, _placed: Placed) -> Surroundings {
         let was = self.was(frame);
         was.map_or_else(Surroundings::default, |was| self.crossing.surroundings(was))
     }
@@ -431,7 +431,15 @@ mod tests {
         alloc::format!("{:?} {frames:?} {line:?}", story.position)
     }
 
-    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place, and the answer is what a load of it tells.
+    /// The save `text` as the TypeScript VM writes it, which says of no block how many scopes it has.
+    fn without_scopes(text: &str) -> Save {
+        let said = (0..9).map(|scopes| alloc::format!(r#","scopes":{scopes}"#));
+        let text = said.fold(String::from(text), |text, said| text.replace(&said, ""));
+        assert!(!text.contains("scopes"));
+        Save::parse(&text).unwrap()
+    }
+
+    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place, also without the scopes of each block, and the answer is what a load of it tells.
     fn take_up(vm: &mut Vm<Silent>, snapshot: SnapshotId, now: &[u8]) -> Vec<String> {
         let save = vm.to_save_at(snapshot, "", SaveHistory::Beat).unwrap();
         vm.set_program(now).unwrap();
@@ -440,6 +448,8 @@ mod tests {
         vm.restore(snapshot, Placement::Translated).unwrap();
         assert_eq!(loaded, place(vm));
         assert_eq!(told.report.exact, told.report.warnings.is_empty());
+        vm.load_save(&without_scopes(&save)).unwrap();
+        assert_eq!(loaded, place(vm));
         told.report.warnings
     }
 
@@ -831,6 +841,82 @@ mod tests {
         let expected = [text("2"), text("Three."), text("Four."), text("1")].concat();
 
         assert_eq!(shown_after(&was, &now, None), expected);
+    }
+
+    #[test]
+    fn a_frame_keeps_the_variables_of_the_block_it_was_in_where_an_edit_took_the_ones_around_away()
+    {
+        let inner = scoped("a", &[local("x", 2), line("One."), show("x")]);
+        let lines = [local("p", 3), local("q", 4), inner, line("Last.")];
+        let once = [scoped("b", &lines), line("After.")];
+        let twice = [
+            scoped("c", &[local("x", 5), scoped("b", &lines)]),
+            line("After."),
+        ];
+        let now = [&lines[..], &[line("After.")]].concat();
+        let expected = [text("2"), text("Last."), text("After.")].concat();
+
+        for was in [once, twice] {
+            assert_eq!(shown_after(&was, &now, None), expected);
+        }
+    }
+
+    #[test]
+    fn a_loop_goes_on_where_a_save_leaves_open_which_of_the_scopes_has_its_variables() {
+        let [condition, one] = [("", 0), ("a", 1)];
+        let was = nested(&[condition, one, condition]);
+        let mut vm = vm(&was);
+        assert_eq!(shown(&mut vm), text("One."));
+        let save = vm.to_save("").unwrap();
+
+        vm.set_program(&nested(&[one]).pack_anew(&was)).unwrap();
+        let loaded = vm.load_save(&without_scopes(&save)).unwrap();
+
+        assert!(loaded.report.exact);
+        assert_eq!(shown(&mut vm), text("1"));
+        assert_eq!(shown(&mut vm), text("After."));
+    }
+
+    #[test]
+    fn what_a_function_captured_stays_where_the_statements_of_its_caller_and_of_one_it_called_went()
+    {
+        let story = |before: usize, value: i32, words: &str| {
+            let call = [Code::call("f", 0), Code::Pop, Code::Int(value), Code::Pop];
+            let mut story = after_others(before, &[Statement::new(&call), line("After.")]);
+            let saying = |words: &str, then: &[Code]| {
+                let end = [
+                    Code::EndString(CaptureForm::String),
+                    Code::Out,
+                    Code::Newline,
+                    Code::Void,
+                    Code::Return,
+                ];
+                let begin = [Code::BeginString, Code::text(words)];
+                Statement::new(&[&begin, then, &end].concat())
+            };
+            let of_f = saying("f:", &[Code::call("g", 0), Code::Pop]);
+            let of_g = saying(words, &[Code::text("end")]);
+            story.function(Function::named("f").statements(&[of_f]));
+            story.function(Function::named("g").statements(&[of_g]));
+            story
+        };
+        let was = story(40, 1, "g:");
+        let mut vm = vm(&was);
+        let options = RunOptions {
+            steps: Some(1),
+            ..RunOptions::default()
+        };
+        while vm.story.line.begun().captures.len() < 2 {
+            vm.run(&options);
+        }
+        vm.run(&options);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        let told = take_up(&mut vm, snapshot, &story(0, 2, "G:").pack_anew(&was));
+
+        assert_eq!(told.len(), 2, "{told:?}");
+        assert_eq!(shown(&mut vm), text("f:"));
+        assert_eq!(shown(&mut vm), text("After."));
     }
 
     /// The two programs of a story that waits inside a capture of `outer` while a thread forked there is inside a capture of `inner`, and what it shows once it went back in a later version.

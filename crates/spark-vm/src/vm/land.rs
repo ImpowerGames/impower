@@ -143,6 +143,13 @@ pub(super) fn opened_before(chunk: &Chunk, instruction: u32) -> usize {
     count(Instruction::BeginScope).saturating_sub(count(Instruction::EndScope))
 }
 
+/// How many scopes the statement at `position` has open there, of those its own code opens.
+pub(crate) fn opened_at(program: &Program, position: Position) -> usize {
+    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
+    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
+    chunk.map_or(0, |chunk| opened_before(chunk, position.instruction()))
+}
+
 /// How many scopes a frame has open that stands at `position` inside `blocks`, the blocks around that place, whose flow gives it `of_flows`: its own, those, those that the statement of each block opens around the block's body, and those that the statement it stands in opened before the position.
 pub(super) fn depth_at(
     program: &Program,
@@ -150,12 +157,9 @@ pub(super) fn depth_at(
     blocks: &[BlockEntry],
     of_flows: usize,
 ) -> usize {
-    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
-    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
-    let opened = chunk.map_or(0, |chunk| opened_before(chunk, position.instruction()));
     let around = blocks.iter().map(|entered| scopes_in(program, *entered));
     let around = around.fold(of_flows.saturating_add(1), usize::saturating_add);
-    around.saturating_add(opened)
+    around.saturating_add(opened_at(program, position))
 }
 
 /// How many scopes the statement that entered a block has open around the block's body.

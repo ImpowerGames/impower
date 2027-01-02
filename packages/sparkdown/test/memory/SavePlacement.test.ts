@@ -537,6 +537,9 @@ describe("a save at a menu that an edit changed", () => {
       chose: null,
     });
     expect(story.perform({ op: "history", as: "loaded" }).beats).toHaveLength(2);
+    story.perform({ op: "captureBeat", kind: "keyframe", as: "menu" });
+    story.perform({ op: "toSave", gameVersion: "", as: "again" });
+    expect(story.perform({ op: "loadSave", save: "again" })).toMatchObject({ ok: true, report: { beat: 1, beats: 2, exact: true } });
     const played = playOn(story);
     expect(played.beats).toEqual(["Between."]);
     expect(choicesOf(played.stop)).toEqual(["Apple"]);

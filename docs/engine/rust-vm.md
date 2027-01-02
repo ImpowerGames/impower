@@ -554,7 +554,7 @@ The Rust VM does five things with a place that the TypeScript VM does not:
 - Where a body reads as its listing says, every statement of it stands where it stood. So a story in a body of more than 512 statements that repeats itself is placed at its own statement, where lining the window up with the body could take one like it.
 - A frame keeps the variables of each block that is still around its place, as [Program updates](#program-updates) says, by the names of the variables that the save gives each scope and the number of scopes that it gives each block.
 - A frame that stands between two passes of a loop goes on after the loop where that is of another kind now, and where the frame has not got the variables the loop runs by.
-- What a statement had begun on the line goes with it where the story goes on after that statement. A save does not say what its statements had begun. What is begun on the line and by none of the statements that the story is still in was begun by one that it left.
+- What a statement had begun on the line goes with it where the story goes on after that statement. A save does not say what its statements had begun. Of what is begun on the line, each part is of a frame that was writing there, by where the save says that each function began to write, and what none of the statements had begun that the story is still in was begun by one that it left.
 - The sources of a save are held to those of the program a limited number of times, so a made-up save takes no longer than a large one. A save that would take more has no place.
 
 A warning says each statement that a frame was placed after, each frame and each choice that was dropped and each flow that begins again, in the words of the TypeScript VM.

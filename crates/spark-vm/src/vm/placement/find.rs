@@ -54,6 +54,13 @@ pub(crate) struct Placed {
     pub(in crate::vm) statement: Position,
 }
 
+impl Placed {
+    /// The place, where it is the one that the position had.
+    pub(crate) fn there(self) -> Option<Position> {
+        (self.arrival == Arrival::There).then_some(self.position)
+    }
+}
+
 /// Why a position stands after a statement that it was inside of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Why {
@@ -650,10 +657,18 @@ impl<'program> Placer<'program> {
         choices.get(choice).copied()
     }
 
-    /// How many scopes the statement at `owner` has open around the body of the block that `head` heads, or `None` where it has no such block.
-    pub(crate) fn scopes_around(&mut self, owner: Position, head: Head) -> Option<usize> {
-        let row = self.row_of(self.chunk(owner)?, head)?;
-        Some(row.scopes as usize)
+    /// How many scopes the statement at `owner` has open around the body of the block that `head` heads, or `None` where it has no such block, and whether that statement reads as `print`.
+    pub(crate) fn scopes_around(
+        &mut self,
+        owner: Position,
+        head: Head,
+        print: Option<Print>,
+    ) -> (Option<usize>, bool) {
+        let Some(chunk) = self.chunk(owner) else {
+            return (None, false);
+        };
+        let scopes = self.row_of(chunk, head).map(|row| row.scopes as usize);
+        (scopes, print == Some(chunk.fingerprint()))
     }
 }
 

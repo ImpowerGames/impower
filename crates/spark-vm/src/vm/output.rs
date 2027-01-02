@@ -27,7 +27,6 @@ use super::piece::{
     LINE_END, Piece, TEXT, TextKind, outside_directives, parts_of, split_line_ends, table_shows,
     text_of,
 };
-use super::translate::Open;
 use crate::error::{Diagnostic, Fault, Severity};
 use crate::heap::{
     Buffer, Digest, Digester, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined,
@@ -189,6 +188,14 @@ pub(crate) struct Left {
     pub(crate) captures: Vec<bool>,
     /// For each tag, directive and printed value.
     pub(crate) marks: Vec<bool>,
+}
+
+/// Where in a line each part begins that is begun and not ended, in their order.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct BegunAt {
+    pub(crate) captures: Vec<usize>,
+    /// The tags, directives and printed values.
+    pub(crate) marks: Vec<usize>,
 }
 
 /// The line a story is writing.
@@ -409,15 +416,14 @@ impl Line {
         dropped
     }
 
-    /// How much is begun on the line and not ended.
-    pub(crate) fn begun(&self) -> Open {
-        let mut begun = Open::default();
-        for (_, of) in self.open_parts() {
-            let count = match of {
-                Begun::Capture => &mut begun.captures,
-                Begun::Mark => &mut begun.marks,
-            };
-            *count = count.saturating_add(1);
+    /// Where each part begins that is begun on the line and not ended.
+    pub(crate) fn begun(&self) -> BegunAt {
+        let mut begun = BegunAt::default();
+        for (place, of) in self.open_parts() {
+            match of {
+                Begun::Capture => begun.captures.push(place),
+                Begun::Mark => begun.marks.push(place),
+            }
         }
         begun
     }

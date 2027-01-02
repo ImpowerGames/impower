@@ -78,12 +78,12 @@ pub(crate) use count::Visits;
 pub(crate) use flow::Position;
 pub(crate) use frame::{Answer, Captured as CapturedLocal, FrameKind, Frames, LocalSlot};
 pub(crate) use globals::Access;
-pub(crate) use land::flow_symbol;
+pub(crate) use land::{flow_symbol, opened_at};
 pub(crate) use output::{Carried, Joining, Line};
 pub(crate) use piece::{Piece, TextKind};
 pub(crate) use placement::{
     Anchor, BodyOf, Bound, Form, Forms, Head, Level, Listing, Offset, Owners, PartKind, PartList,
-    PartRef, Passed, Placer, Print, Role, Source, SymbolForm, Why, Window, raising,
+    PartRef, Passed, Placed, Placer, Print, Role, Source, SymbolForm, Why, Window, raising,
 };
 pub(crate) use random::Random;
 pub(crate) use saving::{
