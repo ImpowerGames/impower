@@ -22,7 +22,7 @@ import type { Instructions } from "../types/Instructions";
 import type { ScriptLocation } from "../types/ScriptLocation";
 import type { SystemConfiguration } from "../types/SystemConfiguration";
 import type { Clock } from "./Clock";
-import { Connection, type SendMessage } from "./Connection";
+import { Connection, type SendMessage, type Together } from "./Connection";
 import type { Coordinator } from "./Coordinator";
 import {
   createCollaborators,
@@ -321,9 +321,9 @@ export class Game<T extends M = {}> extends GameSurface {
     );
   }
 
-  protected beginConnection(send: SendMessage): number {
+  protected beginConnection(send: SendMessage, together?: Together): number {
     this._preview.beginChangesSince();
-    this._connection.connectOutput(send);
+    this._connection.connectOutput(send, together);
     const epoch = this._connection.beginEpoch();
     const previewing = this._context.system.previewing;
     if (typeof previewing === "number") {
@@ -336,11 +336,11 @@ export class Game<T extends M = {}> extends GameSurface {
 
   async connect(
     send: SendMessage,
-    options: { holdForFirstBeat?: boolean } = {},
+    options: { holdForFirstBeat?: boolean; together?: Together } = {},
   ) {
     this._preview.cancelPreview();
     this._runHistory.forgetShownChoices();
-    const epoch = this.beginConnection(send);
+    const epoch = this.beginConnection(send, options.together);
     const previewing = this._context.system.previewing;
     await Promise.all(
       this._moduleNames.map((name) => this._modules[name]?.onConnected()),

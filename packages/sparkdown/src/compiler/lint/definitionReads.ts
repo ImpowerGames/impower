@@ -3,6 +3,7 @@ import { globalsIn, pictureKindsIn } from "../typecheck/bridge/definitionShapes"
 import { isLuauFile, readDocumentUnits, runFileUnit, type DefinitionReads, type LuauUnit, type UnitStory } from "../typecheck/bridge/LuauDocumentChecker";
 import { LuauDocumentCache } from "../typecheck/bridge/luauDocumentCache";
 import { AstStatExpr, type AstExpr, type AstNode, type AstStatBlock } from "../typecheck/luau/Ast";
+import type { SparkProgram } from "../types/programTypes";
 import type { UnreadLinesReader } from "./unreadLines";
 import { getDocumentLintFacts } from "./luauLintFacts";
 import { Offsets } from "./luauLintSupport";
@@ -10,13 +11,19 @@ import { statementsUnit } from "./statementsUnit";
 import { isReadWithShown } from "./shownAlternators";
 import { placeStory, unitStory, type PlacedStory } from "./storyStatements";
 
-const placedStory = new WeakMap<Tree, PlacedStory>();
+const placedStory = new WeakMap<Tree, { placement: PlacedStory; asked: ReadonlyMap<string, boolean> }>();
+
+export const isSceneOf =
+  ({ sceneLocations = {} }: Pick<SparkProgram, "sceneLocations">) =>
+  (name: string): boolean =>
+    Object.hasOwn(sceneLocations, name);
 
 export function readDefinitionReads(
   tree: Tree,
   text: string,
   uri: string,
   isType: (name: string) => boolean,
+  isScene: (name: string) => boolean,
   unreadLines: UnreadLinesReader,
   cache: LuauDocumentCache = new LuauDocumentCache(),
 ): DefinitionReads {
@@ -24,9 +31,17 @@ export function readDefinitionReads(
   const read = readDocumentUnits(tree, text, isLuauFile(uri), cache);
   const facts = getDocumentLintFacts(tree, text, starts, read, cache, unreadLines);
   const offsets = new Offsets(starts, undefined);
-  let placement = placedStory.get(tree);
-  if (!placement) placedStory.set(tree, (placement = placeStory(read, facts, starts)));
-  const { placed, inCode, forgottenAlone } = placement;
+  let known = placedStory.get(tree);
+  if (!known || [...known.asked].some(([name, answer]) => isScene(name) !== answer)) {
+    const asked = new Map<string, boolean>();
+    const placement = placeStory(read, facts, starts, (name) => {
+      const answer = isScene(name);
+      asked.set(name, answer);
+      return answer;
+    });
+    placedStory.set(tree, (known = { placement, asked }));
+  }
+  const { placed, inCode, forgottenAlone } = known.placement;
   const story = new Map<AstStatBlock, UnitStory>();
   const inFlows = new Set<AstExpr>();
   for (const [{ root }, statements] of placed) {

@@ -4,6 +4,7 @@ import { getContextEntry, GIVEN_TABLE, ResolvedContextValue, setContextEntry } f
 import { isConfigDefineKind, isTreeEntry } from "../syntax/defineSyntax";
 import type { ClearedKeys, DefinitionAmendment } from "../types/definitionTypes";
 import { inheritDefaults, isStructMap, withoutCleared } from "../syntax/inheritDefaults";
+import { namesDefinition, namesLook } from "../types/mergedBlock";
 
 type Struct = Record<string, unknown>;
 type Definitions = { [type: string]: { [name: string]: any } };
@@ -57,12 +58,13 @@ export function withoutGivenTables(parent: Struct, variables: Struct = {}): Stru
   return kept;
 }
 
-export function withoutGivenLists(struct: Struct, variables: Struct = {}): Struct {
+export function withoutGivenLists(struct: Struct, variables: Struct = {}, styled = true): Struct {
   const kept = { ...struct };
   for (const [key, variable] of Object.entries(variables)) {
     if (!Object.hasOwn(struct, key)) continue;
-    if (variable === GIVEN_TABLE) delete kept[key];
-    else if (isStructMap(variable) && isStructMap(struct[key])) setStructField(kept, key, withoutGivenLists(struct[key], variable));
+    const block = isStructMap(variable) && isStructMap(struct[key]) ? struct[key] : undefined;
+    if (variable === GIVEN_TABLE || (styled && block && namesDefinition(block))) delete kept[key];
+    else if (block) setStructField(kept, key, withoutGivenLists(block, variable as Struct, styled));
   }
   return kept;
 }
@@ -102,7 +104,7 @@ function withHeldNils(merged: Struct, before: Struct, cleared: ClearedKeys): Str
   for (const [key, inner] of Object.entries(cleared)) {
     const held = Object.hasOwn(before, key) ? before[key] : undefined;
     const value = Object.hasOwn(kept, key) ? kept[key] : undefined;
-    if (inner === true || !isStructMap(held) || !isStructMap(value)) continue;
+    if (inner === true || !isStructMap(held) || namesLook(held) || !isStructMap(value)) continue;
     const name = held["$name"] === undefined ? null : hiddenFields(held);
     setStructField(kept, key, name ? { ...name, ...inheritDefaults(value, nilsIn(inner)) } : withHeldNils(value, held, inner));
   }
