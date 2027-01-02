@@ -19,7 +19,6 @@ import { VariableReference } from "../../../inkjs/compiler/Parser/ParsedHierarch
 import { luauStringText } from "../../../program/luauBytes";
 import { setStructField } from "../../../program/StructDefinition";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
-import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
 import { ContextVariable, ResolvedContextValue, UNREAD_VALUE } from "../../syntax/contextEntries";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { propertyValueCandidates } from "../../syntax/defineSyntax";
@@ -487,11 +486,11 @@ export function isReportedUnseparated(from: number, ctx: LowerContext): boolean 
   const line = ctx.lineNumber(from) + 1;
   const character = ctx.characterNumber(from) + 1;
   return !!ctx.diagnostics?.some(
-    (diagnostic) =>
-      (wordedCode(diagnostic) === diagnostics["unseparated-fields"].code || wordedText(diagnostic) === UNSEPARATED_ELEMENTS) &&
-      diagnostic.source?.startLineNumber === line &&
-      diagnostic.source.startCharacterNumber <= character &&
-      (diagnostic.source.endLineNumber > line || diagnostic.source.endCharacterNumber > character),
+    ({ report: { code, message }, source }) =>
+      (code === diagnostics["unseparated-fields"].code || message.value === UNSEPARATED_ELEMENTS) &&
+      source?.startLineNumber === line &&
+      source.startCharacterNumber <= character &&
+      (source.endLineNumber > line || source.endCharacterNumber > character),
   );
 }
 

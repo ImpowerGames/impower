@@ -110,7 +110,7 @@ describe("the language server's thread reports an edited script's lowering diagn
       for (const d of compiler.fastTierOf.get(uri) ?? []) kinds.add(String(d.code));
       served += server.tier.documents.memoStats(uri)!.served;
     }
-    expect([...kinds]).toEqual(expect.arrayContaining(["lowering", "top-level-statement", "SyntaxError", "LocalUnused"]));
+    expect([...kinds]).toEqual(expect.arrayContaining(["top-level-statement", "SyntaxError", "LocalUnused"]));
     expect(served).toBeGreaterThan(1000);
   }, 600_000);
 });

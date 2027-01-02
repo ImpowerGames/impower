@@ -1,4 +1,4 @@
-import type { PlainText, Worded } from "../compiler/types/diagnosticTypes";
+import type { Reported } from "../compiler/types/diagnosticTypes";
 
 export const MORPH_BAKE_FORMAT = 32;
 
@@ -102,11 +102,10 @@ export interface MorphDiagnosticPlace {
   path?: string;
 }
 
-export type MorphBakeDiagnostic = MorphDiagnosticPlace & { variant?: string } & Worded<{
-    code: string;
-    severity: "warning" | "error";
-    message: PlainText;
-  }>;
+export interface MorphBakeDiagnostic extends MorphDiagnosticPlace {
+  report: Reported;
+  variant?: string;
+}
 
 export interface MorphPart {
   kind: "static" | "live";
