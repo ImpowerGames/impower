@@ -129,7 +129,7 @@ An identifier an author writes matches `LUAU_IDENTIFIER`, `[a-zA-Z_][a-zA-Z0-9_]
 
 | Family | Form |
 | --- | --- |
-| A name a lowering makes from a place (`syntheticId`): a function written inside a statement, a `define`'s method, a redefinition, a method call's receiver, a property or multiple assignment's temporaries, a loop's temporaries and labels | `__anon_fn_<document tag>$<offset>`, `__while_<document tag>$<offset>_loop` and the like |
+| A name a lowering makes from a place (`syntheticId`): a function written inside a statement, a `define`'s method, a method call's receiver, a property or multiple assignment's temporaries, a loop's temporaries and labels | `__anon_fn_<document tag>$<offset>`, `__while_<document tag>$<offset>_loop` and the like |
 | The same names numbered by document order within the top-level flow each first stands in (`canonicalizeSyntheticFlowNames`, #851), with the flow's name empty for the top-level content | `__synth$<flow>$<n>` |
 | A continuation's group, numbered the same way | `__group$<flow>$<n>` |
 | A UI binding's evaluator | `__binding$<document tag><kind>_<name>_<offset>` |

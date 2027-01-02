@@ -35,9 +35,6 @@ const MOST_NESTED: usize = 64;
 /// How many times tables are made again from what they follow when one declaration ends. No story comes near it: it ends two definitions that follow one another round.
 const MOST_UPDATES: usize = 100_000;
 
-/// The kinds whose definitions a second `define` of the same name replaces whole.
-const WHOLE_KINDS: [&[u8]; 2] = [b"layout", b"component"];
-
 /// The kind whose fields are the properties of a style.
 const STYLE: &[u8] = b"style";
 
@@ -297,12 +294,10 @@ pub struct DefinitionName {
     pub kind: Value,
 }
 
-/// The table that a `define` writes to, and what it took the place of.
+/// The table that a `define` writes to.
 struct Taken {
     /// The definition's table.
     definition: TableId,
-    /// A copy of what the definition was before, where it was defined already.
-    replaced: Option<TableId>,
     /// Whether the table stood for the definition while it was only named.
     awaited: bool,
 }
@@ -591,93 +586,26 @@ impl Story {
         self.heap.role_table(role, index)
     }
 
-    /// The table that the definition `name` of `kind` is written to, holding what `table` holds: the one it is already, the one that stood for it while it was only named, or `table` itself.
-    fn take_definition(
-        &mut self,
-        kind: TableId,
-        kind_name: StringId,
-        name: StringId,
-        table: TableId,
-    ) -> Taken {
-        let key = Value::String(name);
-        let held = self.heap.held(kind, key).unwrap_or(Value::Nil);
-        let defined = held.as_table().filter(|defined| {
-            *defined != table
-                && self.heap.is_member(kind, held, key)
-                && self.heap.is_declared_under(kind, held, key)
-        });
+    /// The table that the definition `name` of `kind` is written to, holding what `table` holds: the one that stood for it while it was only named, or `table` itself.
+    fn take_definition(&mut self, kind_name: StringId, name: StringId, table: TableId) -> Taken {
         let awaited = &mut self.definitions.unsettled.awaited;
-        let taken = defined.or_else(|| {
-            let place = awaited
-                .iter()
-                .position(|(held, _)| *held == (kind_name, name))?;
-            Some(awaited.remove(place).1)
-        });
-        let Some(definition) = taken else {
+        let place = awaited
+            .iter()
+            .position(|(held, _)| *held == (kind_name, name));
+        let Some(place) = place else {
             return Taken {
                 definition: table,
-                replaced: None,
                 awaited: false,
             };
         };
-        let replaced = defined.map(|defined| self.set_aside(kind, defined));
+        let definition = awaited.remove(place).1;
         self.writes(definition);
         let fields = self.heap.own_entries(table);
         self.refill(definition, &fields);
         Taken {
             definition,
-            replaced,
-            awaited: defined.is_none(),
+            awaited: true,
         }
-    }
-
-    /// Moves what the definition `defined` of `kind` is to a new table, with everything that leads to it, so that the definition can be written anew.
-    fn set_aside(&mut self, kind: TableId, defined: TableId) -> TableId {
-        let fields = self.heap.own_entries(defined);
-        let aside = self.table_with(&fields);
-        let metatable = self.heap.table(defined).and_then(Table::metatable);
-        self.set_role(aside, metatable);
-        self.move_links(kind, defined, aside);
-        for (key, value) in fields {
-            let stated = self.stated_in(defined, key, value);
-            self.hold(aside, key, stated);
-        }
-        self.inherit_all(aside);
-        aside
-    }
-
-    /// Makes `to` stand for `from` wherever a definition of `kind` leads to it, waits for another or was given copies.
-    fn move_links(&mut self, kind: TableId, from: TableId, to: TableId) {
-        let notes = self.heap.table(from).and_then(Table::notes);
-        let children = notes.map(|notes| notes.children.clone());
-        let copies = notes.and_then(|notes| notes.copies.clone());
-        for child in children.iter().flatten() {
-            self.lead(*child, to);
-        }
-        let moved = children.unwrap_or_default();
-        self.heap.note(from, |notes| {
-            notes.children.clear();
-            notes.copies = None;
-        });
-        self.heap.note(to, |notes| {
-            notes.children = moved;
-            notes.copies = copies;
-        });
-        let rename = |child: &mut TableId| {
-            if *child == from {
-                *child = to;
-            }
-        };
-        if let Some(parent) = self.heap.index_of(to) {
-            self.heap
-                .note(parent, |notes| notes.children.iter_mut().for_each(rename));
-        }
-        self.heap.note(kind, |notes| {
-            let waiting = notes.waiting.iter_mut();
-            waiting.for_each(|(_, child)| rename(child));
-        });
-        let waiting = self.definitions.waiting.0.iter_mut();
-        waiting.for_each(|waiting| rename(&mut waiting.child));
     }
 
     /// Makes the metatable of `child` lead to `parent`.
@@ -713,26 +641,17 @@ impl Story {
         let empty = self.heap.intern(b"");
         let name = self.name_in(name.name).unwrap_or(empty);
         let key = Value::String(name);
-        let taken = self.take_definition(kind, kind_name, name, table);
+        let taken = self.take_definition(kind_name, name, table);
         let definition = taken.definition;
         self.writes(definition);
         let role = self.role_of(name, Some(kind_name), Some(kind));
         self.set_role(definition, Some(role));
-        let held = self.heap.held(kind, key);
-        let replaced = taken.replaced.map(Value::Table).or(held);
-        let replaced = replaced.filter(|replaced| *replaced != Value::Table(definition));
-        let replaced = replaced.filter(|replaced| self.heap.is_member(kind, *replaced, key));
-        if let Some(Value::Table(replaced)) = replaced {
-            self.fill(definition, replaced, None);
-        }
         if let Some(parent) = self.name_in(parent) {
             let named = Value::String(parent);
-            let above = if parent == name {
-                replaced
-            } else {
-                self.heap.held(kind, named)
-            };
-            let above = above.filter(|above| self.heap.is_member(kind, *above, named));
+            let above = self
+                .heap
+                .held(kind, named)
+                .filter(|above| self.heap.is_member(kind, *above, named));
             match above {
                 Some(Value::Table(above)) if above != definition => {
                     self.link(definition, above);
@@ -774,7 +693,7 @@ impl Story {
         let name = self.name_in(name.name).unwrap_or(empty);
         let key = Value::String(name);
         let kind = self.kind_for(kind_name);
-        let taken = self.take_definition(kind, kind_name, name, table);
+        let taken = self.take_definition(kind_name, name, table);
         let definition = taken.definition;
         self.writes(definition);
         let role = self.role_of(name, Some(kind_name), Some(kind));
@@ -790,18 +709,6 @@ impl Story {
                     child: definition,
                 });
             }
-        }
-        let held = self.heap.held(kind, key);
-        let replaced = taken.replaced.map(Value::Table).or(held);
-        let is_whole = WHOLE_KINDS
-            .iter()
-            .any(|whole| self.reads(Value::String(kind_name), whole));
-        if let Some(Value::Table(replaced)) = replaced
-            && !is_whole
-            && replaced != definition
-            && self.heap.is_member(kind, Value::Table(replaced), key)
-        {
-            self.fill(definition, replaced, None);
         }
         self.copy_stored_down(definition);
         for level in self.heap.above(kind) {
