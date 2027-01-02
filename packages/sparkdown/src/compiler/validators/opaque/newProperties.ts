@@ -1,7 +1,7 @@
 import { parseSpeculatively } from "@impower/textmate-grammar-tree/src/tree/utils/parseSpeculatively";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { BUILTINS_PRELUDE_URI } from "../../builtins/preludeTypes";
-import { readDefinitionReads } from "../../lint/definitionReads";
+import { isSceneOf, readDefinitionReads } from "../../lint/definitionReads";
 import { scriptLints } from "../../lint/scriptLints";
 import { constantNumber } from "../../lower/define/configDefineEval";
 import { defineReader } from "../../lower/define/defineReader";
@@ -250,7 +250,7 @@ export function kindSetByNew(
   };
   const { tree, text, cache } = script;
   const { line, column } = luauOffsetPosition(newFrom, text, cache);
-  const definitionReads = readDefinitionReads(tree, text, uri, isType, unreadDefineLines, cache);
+  const definitionReads = readDefinitionReads(tree, text, uri, isType, isSceneOf(program), unreadDefineLines, cache);
   return kindGivenProperties(
     { uri, version: 0, text, tree, mode: "nonstrict", cache, definitionReads },
     { view, isType },

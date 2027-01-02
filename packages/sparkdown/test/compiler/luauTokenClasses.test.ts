@@ -1,3 +1,4 @@
+import { writeOutCalls } from "@impower/textmate-grammar-tree/src/grammar/utils/selfCallingGroups";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { beforeAll, describe, expect, test, vi } from "vitest";
@@ -78,7 +79,7 @@ describe("closers close blocks and nothing else", () => {
     for (const name of tried) {
       const regex = repository[name]!.begin ?? repository[name]!.match;
       if (regex === undefined) continue;
-      const sticky = new RegExp(regex, "muy");
+      const sticky = new RegExp(writeOutCalls(regex), "muy");
       for (const closer of ["end", "end\n", "else x", "elseif x then", "until x"]) {
         sticky.lastIndex = 0;
         if (sticky.test(closer)) readers.push(`${name} reads ${JSON.stringify(closer)}`);

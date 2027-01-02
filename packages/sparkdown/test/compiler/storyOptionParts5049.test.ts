@@ -164,7 +164,7 @@ describe("an interpolation in an option written on one line shows its value (I-4
 
   test("before a divert", (context) => {
     const source = F + scene("x .. queue|go {x} -> c|b .. z") + text("scene c", "  C.", "end");
-    expect(play(source, context)).toEqual(plays(["x go 5C."]));
+    expect(play(source, context)).toEqual(plays(["x go 5 C."]));
   });
 
   test("a mistake in it is reported", () => {

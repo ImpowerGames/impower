@@ -80,7 +80,7 @@ export const wireDeclarations = ({ game, context }: UIHost, ui: UICollaborators)
   });
   ui.undeclaredTargets = new UndeclaredTargets({
     sparkle: () => game().program?.sparkle,
-    warn: (message) => game().warn(message),
+    warn: (message) => game().warn(message, ui.lineTexts.source),
   });
 };
 
