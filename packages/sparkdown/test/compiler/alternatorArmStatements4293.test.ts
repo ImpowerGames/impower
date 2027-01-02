@@ -24,7 +24,6 @@ const reported = (script: string, ...codes: string[]) =>
   diagnoseDetailed(script).filter(({ code }) => codes.length === 0 || codes.includes(String(code))).map(line);
 
 const SEMICOLON = "A new statement is on the same line; add semi-colon on previous statement to silence";
-const OWN_LINE = "A new statement is on the same line; put it on its own line to silence";
 const MULTI_LINE = "Statement spans multiple lines; use indentation to silence";
 const UNBALANCED = "Assigning 1 values to 2 variables initializes extra variables with nil; add 'nil' to value list to silence";
 const implicit = (at: string, returned: number) =>
@@ -37,7 +36,7 @@ const STATEMENTS: Statement[] = [
   ["UnbalancedAssignment", "local a, b = 1\ndisplay(a, b)", 0, "0-14", UNBALANCED, UNBALANCED],
   ["DuplicateLocal", "local a, a = 1, 2\ndisplay(a)", 0, "9-10", "Variable 'a' already defined on column $", "Variable 'a' already defined on column $"],
   ["UnreachableCode", "if x then return 1 else return 2 end\ndisplay(1)", 1, "0-10", "Unreachable code (previous statement always returns)", "Unreachable code (previous statement always returns)"],
-  ["SameLineStatement", "display(1) display(2)", 0, "11-21", SEMICOLON, OWN_LINE],
+  ["SameLineStatement", "display(1) display(2)", 0, "11-21", SEMICOLON, SEMICOLON],
   ["MultiLineStatement", "  display(\n1\n)", 1, "0-1", MULTI_LINE, MULTI_LINE],
   ["DuplicateFunction", "local function g() end\nlocal function g() end", 1, "15-16", "Duplicate function definition: 'g' also defined on line $", "Duplicate function definition: 'g' also defined on line $"],
 ];
@@ -97,7 +96,9 @@ describe("an arm is a block of its own", () => {
 
   test("the first statement of an arm is not on the line of a statement before it", () => {
     expect(reported(inFunction("queue | display(1) | display(2) end"))).toEqual([]);
-    expect(reported(inFunction("queue | display(1) display(2) | display(3) end"))).toEqual([`1:21-31 SameLineStatement: ${OWN_LINE}`]);
+    expect(reported(inFunction("queue | display(1) display(2) | display(3) end"))).toEqual([`1:21-31 SameLineStatement: ${SEMICOLON}`]);
+    expect(reported(inFunction("queue | display(1); display(2) | display(3) end"))).toEqual([]);
+    expect(reported(inFunction("queue | local a = 1; display(a); a = 2; display(a) | display(3) end"))).toEqual([]);
   });
 
   test("a value after a statement is no statement", () => {

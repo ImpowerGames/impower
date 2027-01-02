@@ -1,0 +1,7 @@
+function f(r)
+  cycle|local a = 1 r = a + 4 local b = 2|local c: number = "a|b"|const d = { 1 }|r = 0 end
+  return match r|1=>if r then 3 else 4|2=>if r then f(1) else f(2)|other=>if r then 3|0 end
+end
+scene start
+  & local y = cycle|local b = 2|if y then 3 else 4|0 end
+end

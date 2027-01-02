@@ -1,0 +1,51 @@
+import { describe, expect, test } from "vitest";
+import { DiagnosticSeverity } from "../../src/compiler/types/diagnosticTypes";
+import { compileScript } from "../program/programHarness";
+import { coded, reportText } from "../reportText";
+
+const errorsOf = (...lines: string[]): string[] => {
+  const { program } = compileScript([...lines, ""].join("\n"));
+  return Object.values(program.diagnostics ?? {})
+    .flat()
+    .filter(({ severity }) => severity === DiagnosticSeverity.Error)
+    .map((diagnostic) => `${diagnostic.range.start.line}:${diagnostic.range.start.character}-${diagnostic.range.end.character} ${reportText(diagnostic)}`)
+    .sort();
+};
+
+const inFunction = (...body: string[]) => ["function f(x)", ...body.map((line) => `  ${line}`), "end", "scene start", "  Value {f(1)}.", "end"];
+
+describe("a mistake in an option's `if` expression is reported alone (I-1465)", () => {
+  test("a missing condition", () => {
+    expect(errorsOf("scene start", "  Hello {cycle | if then 1 else 2 | 3 end}.", "end")).toEqual(["1:20-24 Expected identifier when parsing expression, got 'then'"]);
+  });
+
+  test("a missing `else`", () => {
+    expect(errorsOf(...inFunction("return cycle | if x then 1 | 2 end"))).toEqual(["1:29-30 Expected 'else' when parsing if then else expression, got '|'"]);
+  });
+});
+
+test("a `;` that separates nothing is Luau's error, in an option as outside one (I-4301)", () => {
+  const message = "Expected identifier when parsing expression, got ';'";
+  expect(errorsOf(...inFunction("return cycle | ; 5 | 2 end"))).toEqual([`1:17-18 ${message}`]);
+  expect(errorsOf(...inFunction("return cycle | 5;; | 2 end"))).toEqual([`1:19-20 ${message}`]);
+  expect(errorsOf(...inFunction("; return 5"))).toEqual([`1:2-3 ${message}`]);
+});
+
+describe("a `break` or `continue` in an option on a scene's `&` line is checked as in a function (I-4303)", () => {
+  const outside = (keyword: string) => `${keyword} statement must be inside a loop`;
+
+  test("outside any loop", () => {
+    expect(errorsOf("scene start", "  & cycle | break | continue end", "  After.", "end")).toEqual([`1:12-17 ${outside("break")}`, `1:20-28 ${outside("continue")}`]);
+    expect(errorsOf("scene start", "  & local y = cycle | continue 1 | 2 end", "  Value {y}.", "end")).toEqual([`1:22-30 ${outside("continue")}`]);
+  });
+
+  test("in an alternator that is part of a value", () => {
+    expect(errorsOf("scene start", "  for i = 1, 3 do", '    & local y = "p" .. (cycle | break end)', "  end", "end")).toEqual([
+      `2:32-37 ${coded("exit-from-valued-arm", { keyword: "break" })}`,
+    ]);
+  });
+
+  test("`continue` that is assigned or read as a member is a name", () => {
+    expect(errorsOf("store continue = 1", "scene start", "  & cycle | continue = 2 | continue.x = 3 end", "  After.", "end")).toEqual([]);
+  });
+});

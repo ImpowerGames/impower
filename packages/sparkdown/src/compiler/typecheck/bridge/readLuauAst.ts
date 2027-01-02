@@ -63,7 +63,6 @@ export {
 } from "./bodyLocals";
 export { readsNoTokens } from "./luauLexUtils";
 export {
-  AlternatorArmBlock,
   ArmBlock,
   ERROR_NAME,
   statementAt,

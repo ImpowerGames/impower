@@ -1,0 +1,5 @@
+function f(n)
+  match (n) | 0 => return 5| 1 => return n or "a|b"| 2 => return| 3 => return | other => n = 6 end
+  cycle | return 1, 2| return { 3 }| return end
+  return n
+end

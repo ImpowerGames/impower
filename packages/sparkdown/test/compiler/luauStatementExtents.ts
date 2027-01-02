@@ -1,5 +1,5 @@
 import type { SyntaxNode, Tree } from "@lezer/common";
-import { COMMENT, commaLineBreakValue, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
+import { COMMENT, commaLineBreakValue, explicitRuleNames, NEUTRAL } from "../../src/compiler/syntax/ruleNames";
 import { jsonLocation, jsonNodes } from "./officialAstTestUtils";
 import type { Json } from "./officialLuau";
 import { isFlowBlockPart, isStatement } from "../../src/compiler/syntax/cstTraversal";
@@ -35,6 +35,7 @@ const STATEMENT_KINDS: Record<string, string | undefined> = {
   AstStatExpr: undefined,
 };
 
+const ALTERNATOR_ARMS: ReadonlySet<string> = new Set(explicitRuleNames("LuauAlternatorArms"));
 const TREE_KINDS = new Set(Object.values(STATEMENT_KINDS));
 const CLOSED_BY_END = new Set(["FunctionDefinition", "IfBlock", "WhileLoop", "ForLoop", "DoBlock", "FunctionTypeDeclaration"]);
 const ACCESS = /^(AccessPart|Parenthetical|PropertyIndexer|PropertyAccessor|Chained\w+)$/;
@@ -207,6 +208,7 @@ export function statementExtentProblems(tree: Tree, text: string, unit: LuauUnit
         code.fill(0, Math.max(ref.from - unit.from, 0), Math.max(ref.to - unit.from, 0));
         return false;
       }
+      if (ALTERNATOR_ARMS.has(ref.name)) return false;
       const kind = ref.to > unit.from && ref.from < unit.to ? statementKind(ref.node) : undefined;
       if (kind) nodes.push({ kind, from: ref.from, to: ref.to });
       const assignment = splitAssignment(ref.node);
