@@ -762,8 +762,16 @@ function callThroughHandler(
 
 export const shuffleDraws: { next: (() => number) | null } = { next: null };
 
+const shuffleNumberOf = (name: string): number => {
+  let number = 0;
+  for (let i = 0; i < name.length; i += 1) {
+    number = scatter(number ^ name.charCodeAt(i));
+  }
+  return number;
+};
+
 export function sequenceShuffleIndex(
-  seedText: string,
+  name: string,
   seqCount: number,
   numElements: number,
   storySeed: number,
@@ -771,11 +779,7 @@ export function sequenceShuffleIndex(
   const loopIndex = Math.floor(seqCount / numElements);
   const iterationIndex = seqCount % numElements;
 
-  let sequenceHash = 0;
-  for (let i = 0, l = seedText.length; i < l; i++) {
-    sequenceHash += seedText.charCodeAt(i) || 0;
-  }
-  const firstRound = scatter(sequenceHash + (Math.floor(storySeed) >>> 0));
+  const firstRound = scatter(shuffleNumberOf(name) + (Math.floor(storySeed) >>> 0));
   const random = new PRNG(scatter(firstRound + loopIndex));
   const injected = shuffleDraws.next;
   const draw = injected ?? (() => random.next());

@@ -962,6 +962,90 @@ describe("flows on the program engine", () => {
     expect(seedOf(edited)).toBe(before);
   });
 
+  describe("names the equal alternators of a flow by their places among each other", () => {
+    const shuffled = (line: string) => `${line} {shuffle|a|b}.`;
+    const namesIn = (root: ProgramRoot): string[] => {
+      const reader = new BinaryProgramReader(root);
+      return rootChunks(root).flatMap((chunk) =>
+        [...reader.instructions(chunk)]
+          .filter((i) => i.op === Op.ShuffleIndex)
+          .map((i) => root.labelOf(i.arg).split(":")[0]!),
+      );
+    };
+    const script = [
+      "scene main",
+      `  ${shuffled("One")}`,
+      "  if true then",
+      `    ${shuffled("Two")}`,
+      "    Inner.",
+      "  end",
+      "  Between.",
+      "  if false then",
+      `    ${shuffled("Three")}`,
+      "  end",
+      `  ${shuffled("Four")}`,
+      "  done",
+      "end",
+      "scene other",
+      `  ${shuffled("Five")}`,
+      "  Lone {shuffle|b|a}.",
+      "  done",
+      "end",
+      "",
+    ].join("\n");
+    const namedFrom = (text: string) => namesIn(session(text).first.chunks!);
+
+    it("in the order of the flow, each flow from the first", () => {
+      expect(namedFrom(script)).toEqual(["main", "main#2", "main#3", "main#4", "other", "other"]);
+    });
+
+    it("which an edit to any other line leaves as they are, with their chunks", () => {
+      const s = session(script);
+      const before = chunksWith(s.first.chunks!, Op.ShuffleIndex);
+      for (const [from, to] of [
+        ["  Between.", "  Between {shuffle|c|d}.\n  More."],
+        ["    Inner.", "    Changed."],
+        ["scene other", "scene first\n  New {shuffle|a|b}.\n  done\nend\nscene other"],
+        ["  if true then", "  if 1 == 1 then"],
+      ] as const) {
+        const root = s.edit(from, to).chunks!;
+        expect(namesIn(root)).toEqual(namedFrom(s.text));
+        for (const chunk of before) {
+          expect(chunksWith(root, Op.ShuffleIndex).includes(chunk), `${to}: ${chunkId(chunk)}`).toBe(true);
+        }
+      }
+      expect(namesIn(s.edit("  Between {shuffle|c|d}.\n  More.", "  Between.").chunks!)).toEqual([
+        "first",
+        "main",
+        "main#2",
+        "main#3",
+        "main#4",
+        "other",
+        "other",
+      ]);
+    });
+
+    it("which an equal one written, removed or moved counts on from, as a compile of the whole script does", () => {
+      const s = session(script);
+      const two = `  if true then\n    ${shuffled("Two")}\n    Inner.\n  end\n`;
+      const three = `  if false then\n    ${shuffled("Three")}\n  end\n`;
+      for (const [from, to] of [
+        ["scene main\n", `scene main\n  ${shuffled("Zero")}\n`],
+        [`  ${shuffled("One")}\n`, ""],
+        [`${two}  Between.\n${three}`, `${three}  Between.\n${two}`],
+        [`    ${shuffled("Two")}\n`, ""],
+        ["  if true then", `  if true then\n    ${shuffled("Two")}`],
+        ["  done\nend\nscene other\n", ""],
+        [`  ${shuffled("Zero")}\n`, ""],
+      ] as const) {
+        const root = s.edit(from, to).chunks!;
+        const names = namesIn(root);
+        expect(names, s.text).toEqual(namedFrom(s.text));
+        expect(new Set(names.slice(0, -1)).size, s.text).toBe(names.length - 1);
+      }
+    });
+  });
+
   it("counts a path chosen without a reset from the flow a loaded or reset story last ran in", () => {
     const text = ["scene main", "  Visits {main}.", "  done", "end", ""].join("\n");
     silence(() => {
