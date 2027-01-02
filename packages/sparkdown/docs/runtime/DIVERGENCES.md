@@ -445,7 +445,7 @@ starts. Inside a scene or a branch, at any depth, a declaration is an error,
 `& name = value` instead.``, and the scene sets the store where it runs with
 `& name = value`. A `local` at a script's top level, or in a block the top
 level opens, is an error too: ``A `local` declaration must be inside a scene,
-branch or function; use `store` or `const` at the top level.``.
+branch or function; use `store` or `const` at the top level.``
 
 ### `const` at the top level is a published constant; inside a function it is Luau's
 
@@ -554,7 +554,7 @@ other malformed type forms.
 
 Functions are values, `local function` declares a local, and a closure captures variables by reference, as in Luau: `local function add(a) return function(b) return a + b end end` and then `add(1)(2)` gives 3. [`FUNCTIONS.md`](./FUNCTIONS.md) describes how. What differs is where a function may be declared:
 
-- `function name() ... end` in a scene's or a branch's body is an error, ``This `function` declaration must be at the top level.``. Write `local function name() ... end` there.
+- `function name() ... end` in a scene's or a branch's body is an error, ``This `function` declaration must be at the top level.`` Write `local function name() ... end` there.
 - `local function name() ... end` at a script's top level is an error, as any `local` there is (see "`store` declaration keyword" above). Write `function name() ... end` there, which declares a global.
 
 ### `print` writes to the console, and `warn` follows Roblox
@@ -797,7 +797,7 @@ including after that ticket closes; full integer support would be separate
 feature work.
 
 Integer-shaped literals such as `0i`, `123i`, `0xABi` and `0b101i` report the
-error **Luau 64-bit integer literals are not supported in Sparkdown.**. The
+error **Luau 64-bit integer literals are not supported in Sparkdown.** The
 error covers the whole literal, including its suffix and underscores. Large
 integer-shaped literals receive the same unsupported error; Sparkdown does
 not implement native integer range or overflow checks. Luau also accepts

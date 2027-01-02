@@ -59,11 +59,11 @@ export default defineDiagnostics({
   },
   "unknown-selector-state": {
     severity: "warning",
-    text: "`@{{state}}` is not a known state, so this block never applies.\nThe player's names `@hovered`, `@focused`, `@pressed`, `@first` and `@before` are states.",
+    text: "`@{{state}}` is not a known state, so this block never applies.\n`@hovered`, `@focused`, `@pressed`, `@first` and `@before` are among the player's states.",
   },
   "unknown-selector-state-in-alternative": {
     severity: "warning",
-    text: "`@{{state}}` is not a known state, so this alternative never matches.\nThe player's names `@hovered`, `@focused`, `@pressed`, `@first` and `@before` are states.",
+    text: "`@{{state}}` is not a known state, so this alternative never matches.\n`@hovered`, `@focused`, `@pressed`, `@first` and `@before` are among the player's states.",
   },
   "unclosed-selector-parameters": {
     severity: "error",
