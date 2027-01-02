@@ -22,6 +22,7 @@ import type {
   Variable,
   VmDebug,
   VmReactive,
+  VmSavedPositions,
   VmSaves,
   VmSearch,
   VmSnapshots,
@@ -115,6 +116,11 @@ interface VmHandle {
   parseSave(save: string): Uint8Array;
   checkSave(save: string): Uint8Array;
   loadSave(save: string): Uint8Array;
+  savedInstruction(address: number): string | undefined;
+  placeSavedInstruction(saved: string): number | undefined;
+  placedInstructions(addresses: Float64Array): Float64Array;
+  savedStatement(address: number): string | undefined;
+  placeSavedStatement(saved: string): number | undefined;
 }
 
 interface MadeHandle {
@@ -127,7 +133,13 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
+export interface RustVm
+  extends VmSnapshots,
+    VmReactive,
+    VmSearch,
+    VmWriteTracking,
+    VmSavedPositions,
+    Omit<VmSaves, "loadSave"> {
   loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
   setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
   start(target: StartTarget): Done | Failed<StartFailure>;
@@ -235,6 +247,11 @@ const vmOver = (handle: VmHandle): RustVm => ({
   parseSave: (save) => decodeParsedSave(handle.parseSave(save)),
   checkSave: (save) => decodeCheckedSave(handle.checkSave(save)),
   loadSave: (save) => decodeLoadedSave(handle.loadSave(save)),
+  savedInstruction: (address) => handle.savedInstruction(address) ?? null,
+  placeSavedInstruction: (saved) => handle.placeSavedInstruction(saved) ?? null,
+  placedInstructions: (addresses) => [...handle.placedInstructions(Float64Array.from(addresses))],
+  savedStatement: (address) => handle.savedStatement(address) ?? null,
+  placeSavedStatement: (saved) => handle.placeSavedStatement(saved) ?? null,
 });
 
 export const rustVmOver =

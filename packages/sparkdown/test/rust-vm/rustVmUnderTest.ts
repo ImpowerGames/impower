@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { rustVmOver, type CreateRustVm, type RustRunOptions, type RustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
-import type { CreateVm, Vm, VmReactive, VmSaves, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
+import type { CreateVm, Vm, VmReactive, VmSavedPositions, VmSaves, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
 import type { CaseRef } from "../corpus/caseFiles";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 
@@ -67,7 +67,7 @@ export const surfaceOf =
       return created;
     }
     const { toSave, toSaveAt, canSaveAt, parseSave, checkSave }: RustVm = created.vm;
-    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
+    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking & VmSavedPositions = created.vm;
     const vm: Pick<Vm, "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables"> & VmSaves = {
       ...groups,
       toSave,

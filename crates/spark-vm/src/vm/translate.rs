@@ -405,6 +405,7 @@ impl Stack for Held<'_> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::string::String;
     use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
@@ -415,9 +416,28 @@ mod tests {
     use spark_program::{CaptureForm, IntrinsicOp, LeaveTo};
 
     use crate::fixture::{Silent, run, vm};
-    use crate::snapshot::{Placement, RestoreError, SnapshotKind};
+    use crate::save::Save;
+    use crate::snapshot::{Placement, RestoreError, SaveHistory, SnapshotId, SnapshotKind};
     use crate::story_part::StoryPart;
     use crate::vm::{RunOptions, Status, Stop, Vm};
+
+    /// Where the story of `vm` stands, with everything that its frames hold.
+    fn place(vm: &Vm<Silent>) -> String {
+        let story = &vm.story;
+        let frames = (&story.frames, &story.threads, &story.choices);
+        let line = (&story.stack, &story.line, story.paused);
+        alloc::format!("{:?} {frames:?} {line:?}", story.position)
+    }
+
+    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place.
+    fn take_up(vm: &mut Vm<Silent>, snapshot: SnapshotId, now: &[u8]) {
+        let save = vm.to_save_at(snapshot, "", SaveHistory::Beat).unwrap();
+        vm.set_program(now).unwrap();
+        vm.load_save(&Save::parse(&save).unwrap()).unwrap();
+        let loaded = place(vm);
+        vm.restore(snapshot, Placement::Translated).unwrap();
+        assert_eq!(loaded, place(vm));
+    }
 
     /// The code that writes `words` as a line.
     fn line(words: &str) -> Statement {
@@ -639,8 +659,7 @@ mod tests {
             assert_eq!(vm.run(&options).stop, Stop::StepLimit);
             let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-            vm.set_program(&capturing(edited).pack()).unwrap();
-            vm.restore(snapshot, Placement::Translated).unwrap();
+            take_up(&mut vm, snapshot, &capturing(edited).pack());
 
             assert_eq!(shown(&mut vm), text(shown_next));
         }
@@ -691,8 +710,7 @@ mod tests {
         };
         vm.run(&options);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
-        vm.set_program(&now.pack_anew(&was)).unwrap();
-        vm.restore(snapshot, Placement::Translated).unwrap();
+        take_up(&mut vm, snapshot, &now.pack_anew(&was));
         let mut parts = Vec::new();
         while vm.standing().status != Status::Stopped {
             parts = [parts, shown(&mut vm)].concat();
@@ -774,8 +792,7 @@ mod tests {
         };
         assert_eq!(vm.run(&options).stop, Stop::StepLimit);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
-        vm.set_program(&version(1).pack_anew(&version(0))).unwrap();
-        vm.restore(snapshot, Placement::Translated).unwrap();
+        take_up(&mut vm, snapshot, &version(1).pack_anew(&version(0)));
         let mut parts = Vec::new();
         while vm.standing().status != Status::Stopped {
             parts = [parts, shown(&mut vm)].concat();
@@ -817,9 +834,11 @@ mod tests {
         assert_eq!(vm.run(&options).stop, Stop::StepLimit);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-        vm.set_program(&story("now", 0).pack_anew(&story("was", 40)))
-            .unwrap();
-        vm.restore(snapshot, Placement::Translated).unwrap();
+        take_up(
+            &mut vm,
+            snapshot,
+            &story("now", 0).pack_anew(&story("was", 40)),
+        );
 
         let Stop::Beat { beat } = run(&mut vm) else {
             panic!("the story shows a line")
@@ -860,8 +879,7 @@ mod tests {
         assert!(matches!(run(&mut vm), Stop::Choices { .. }));
         let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-        vm.set_program(&story(2, "Choose").pack()).unwrap();
-        vm.restore(snapshot, Placement::Translated).unwrap();
+        take_up(&mut vm, snapshot, &story(2, "Choose").pack());
 
         assert_ne!(vm.standing().status, Status::Choosing);
     }
@@ -880,8 +898,7 @@ mod tests {
         assert_eq!(shown(&mut vm), text("One."));
         let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-        vm.set_program(&now.pack_anew(&was)).unwrap();
-        vm.restore(snapshot, Placement::Translated).unwrap();
+        take_up(&mut vm, snapshot, &now.pack_anew(&was));
 
         assert_eq!(shown(&mut vm), text("2"));
     }
@@ -916,9 +933,7 @@ mod tests {
             assert_eq!(vm.run(&options).stop, Stop::StepLimit);
             let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-            vm.set_program(&story(hidden, 8, 0).pack_anew(&was))
-                .unwrap();
-            vm.restore(snapshot, Placement::Translated).unwrap();
+            take_up(&mut vm, snapshot, &story(hidden, 8, 0).pack_anew(&was));
 
             assert_eq!(shown(&mut vm), text(shown_next));
         }
@@ -959,8 +974,7 @@ mod tests {
         assert_eq!(began(&vm), Some(2));
         let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-        vm.set_program(&story("now", 0).pack_anew(&was)).unwrap();
-        vm.restore(snapshot, Placement::Translated).unwrap();
+        take_up(&mut vm, snapshot, &story("now", 0).pack_anew(&was));
 
         assert_eq!(began(&vm), Some(0));
     }

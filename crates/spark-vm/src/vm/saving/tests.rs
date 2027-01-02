@@ -500,6 +500,65 @@ fn a_save_whose_flow_the_program_does_not_have_is_refused_and_the_story_stands_a
 }
 
 #[test]
+fn a_story_in_a_long_body_of_equal_lines_is_placed_at_its_own_and_not_at_one_like_it() {
+    let shows = Statement::new(&[
+        Code::get("n"),
+        Code::Int(1),
+        Code::Intrinsic(IntrinsicOp::Add),
+        Code::global("n"),
+        Code::text("equal"),
+        Code::Newline,
+    ]);
+    let mut packed = Packed::new();
+    packed.declare(declares("n", &[Code::Int(0)]));
+    packed.scene(&vec![shows; 1_200]);
+    let mut vm = vm_with(&packed, with_namespace());
+    for _ in 0..600 {
+        run(&mut vm);
+    }
+
+    let mut other = again(&mut vm);
+
+    assert_eq!(other.standing().at, vm.standing().at);
+    while !matches!(run(&mut other), Stop::Ended { .. }) {}
+    assert_eq!(held(&other, "n"), Value::Number(1_200.0));
+}
+
+#[test]
+fn the_counts_and_the_values_of_a_renamed_scene_go_to_the_scene_of_its_new_name() {
+    let story = |name: &str| {
+        let lines = [line("one"), line("two"), line("three"), line("four")];
+        let held = Statement::new(&[Code::sym(name), Code::global("t")]);
+        let mut packed = Packed::new();
+        packed.scene(&[held, Statement::new(&[Code::jump_sym(name)])]);
+        packed.add_scene(Scene::named(name, &lines));
+        packed.declare(declares("t", &[Code::Nil]));
+        packed
+    };
+    let mut vm = vm_with(&story("before"), with_namespace());
+    run(&mut vm);
+    run(&mut vm);
+    let text = vm.to_save("").unwrap();
+
+    let mut other = vm_with(&story("after"), with_namespace());
+    loaded_into(&text, &mut other);
+
+    let program = alloc::sync::Arc::clone(other.program());
+    let mut symbols = (0..).map_while(|number| program.symbol(number));
+    let after = symbols.find(|symbol| program.symbol_name(*symbol) == Some(b"after"));
+    let after = after.unwrap();
+    let Value::Symbol(named) = held(&other, "t") else {
+        panic!("t holds the scene")
+    };
+    assert_eq!(named.symbol(), after.get());
+    let counted = |name: &str| alloc::format!(r#"[{{"n":"{name}"}},1,-1]"#);
+    assert!(text.contains(&counted("before")), "{text}");
+    let text = other.to_save("").unwrap();
+    assert!(text.contains(&counted("after")), "{text}");
+    assert_eq!(run(&mut other), run(&mut vm));
+}
+
+#[test]
 fn a_loaded_story_lists_its_globals_in_the_order_they_were_assigned() {
     let mut vm = story();
     give(&mut vm, "u", Value::Number(1.0));

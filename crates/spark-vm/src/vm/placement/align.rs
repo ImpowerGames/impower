@@ -1,6 +1,6 @@
 //! Lining up a list of sources with another version of it.
 //!
-//! Statements and the parts of a statement are told apart by their [`Print`]s, the hashes of their sources. [`matching`] lines up two versions of a body, in the runs of statements that read the same in both and stand in the same order, which takes as long as the two lists multiplied where every source is the same, so whoever asks says how much of that there may be. [`pairs`] lines up two versions of the parts of one statement, as the compiler does when it writes a statement again, so what belonged to a part goes on belonging to it. Two that read the same are told apart by their place alone.
+//! Statements and the parts of a statement are told apart by their [`Print`]s, the hashes of their sources. [`matching`] lines up two versions of a body, in the runs of statements that read the same in both and stand in the same order, and [`pairs`] lines up two versions of the parts of one statement, as the compiler does when it writes a statement again, so what belonged to a part goes on belonging to it. Two that read the same are told apart by their place alone. Either takes as long as the two lists multiplied at the worst, so whoever asks says how many times one source may be held to another.
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -112,22 +112,33 @@ fn longest(
 
 /// For each part of `now`, the place in `was` of the part it was, or `None` for a new one.
 ///
-/// Three passes pair them. Parts that read the same and stand in the same order are paired first, each with the nearest. A part that is left is then paired with one that reads the same wherever that stands. Last, those left between two that were paired are paired in their order, which is how an edited part keeps what it had.
-pub(in crate::vm) fn pairs(now: &[Print], was: &[Print]) -> Vec<Option<usize>> {
+/// Three passes pair them. Parts that read the same and stand in the same order are paired first, each with the nearest. A part that is left is then paired with one that reads the same wherever that stands. Last, those left between two that were paired are paired in their order, which is how an edited part keeps what it had. Every two sources that are held to each other take one from `spare`, and the answer is `None` once nothing is left of it.
+pub(in crate::vm) fn pairs(
+    now: &[Print],
+    was: &[Print],
+    spare: &mut usize,
+) -> Option<Vec<Option<usize>>> {
     let mut pairs = vec![None; now.len()];
     let mut taken = vec![false; was.len()];
     let mut from = 0;
     for (pair, print) in pairs.iter_mut().zip(now) {
-        let mut after = was.iter().enumerate().skip(from);
-        if let Some((place, _)) = after.find(|(_, held)| *held == print) {
+        let after = was.get(from..).unwrap_or_default();
+        let same = after.iter().position(|held| held == print);
+        let held_to = same.map_or(after.len(), |same| same.saturating_add(1));
+        *spare = spare.checked_sub(held_to)?;
+        if let Some(same) = same {
+            let place = from.saturating_add(same);
             take(pair, &mut taken, place);
             from = place.saturating_add(1);
         }
     }
-    for (pair, print) in pairs.iter_mut().zip(now) {
-        let mut left = was.iter().zip(&taken).enumerate();
-        let same = left.find(|(_, (held, taken))| *held == print && !**taken);
-        if let (None, Some((place, _))) = (&pair, same) {
+    let unpaired = pairs.iter_mut().zip(now).filter(|(pair, _)| pair.is_none());
+    for (pair, print) in unpaired {
+        let mut left = was.iter().zip(&taken);
+        let same = left.position(|(held, taken)| held == print && !taken);
+        let held_to = same.map_or(was.len(), |same| same.saturating_add(1));
+        *spare = spare.checked_sub(held_to)?;
+        if let Some(place) = same {
             take(pair, &mut taken, place);
         }
     }
@@ -140,7 +151,7 @@ pub(in crate::vm) fn pairs(now: &[Print], was: &[Print]) -> Vec<Option<usize>> {
             next = next.saturating_add(1);
         }
     }
-    pairs
+    Some(pairs)
 }
 
 /// Pairs a part with the one that stood at `place`, which no other is paired with from then on.
@@ -175,7 +186,7 @@ mod tests {
     }
 
     fn paired(now: &str, was: &str) -> Vec<Option<usize>> {
-        pairs(&prints(now), &prints(was))
+        pairs(&prints(now), &prints(was), &mut 100).unwrap()
     }
 
     #[test]
@@ -205,6 +216,11 @@ mod tests {
         let (was, now) = (prints("aaaa"), prints("aaaa"));
         assert!(matching(&was, &now, &mut 20).is_some());
         assert_eq!(matching(&was, &now, &mut 19), None);
+        assert!(pairs(&now, &was, &mut 4).is_some());
+        assert_eq!(pairs(&now, &was, &mut 3), None);
+        let others = prints("bbbb");
+        assert!(pairs(&others, &was, &mut 32).is_some());
+        assert_eq!(pairs(&others, &was, &mut 31), None);
     }
 
     #[test]

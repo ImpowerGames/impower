@@ -131,40 +131,45 @@ struct Lined {
 }
 
 impl Lined {
-    /// The place in the body of the statement at `at` of the window, where the two versions have it in common.
-    fn matched(&self, at: usize) -> Option<usize> {
-        self.matches.iter().find_map(|held| {
-            let into = at.checked_sub(held.was)?;
-            (into < held.length).then(|| held.now.saturating_add(into))
-        })
+    /// The stretch in common that begins last of those that begin at the statement at `at` of the window or before it, and the one after it.
+    fn beside(&self, at: usize) -> (Option<&Match>, Option<&Match>) {
+        let after = self.matches.partition_point(|held| held.was <= at);
+        let before = after.checked_sub(1);
+        (
+            before.and_then(|before| self.matches.get(before)),
+            self.matches.get(after),
+        )
     }
 
-    /// Step 4: the place in the body of the statement that stands where the one at `at` of `window` did, counted from the last statement before it that the two versions have in common. The start and the end of the body, which had `length` statements, count as common where the window reaches them. `None` where fewer statements stand before the next common one than did.
+    /// The place in the body of the statement at `at` of the window, where the two versions have it in common.
+    fn matched(&self, at: usize) -> Option<usize> {
+        let held = self.beside(at).0?;
+        let into = at.checked_sub(held.was)?;
+        (into < held.length).then(|| held.now.saturating_add(into))
+    }
+
+    /// Step 4: the place in the body of the statement that stands where the one at `at` of `window` did, which the two versions have not in common, counted from the last statement before it that they have. The start and the end of the body, which had `length` statements, count as common where the window reaches them. `None` where fewer statements stand before the next common one than did.
     fn paired(&self, at: usize, window: &Window, length: usize) -> Option<usize> {
         let begins = window.from == 0;
         let ends = window.from.saturating_add(window.prints.len()) == length;
-        let end = |held: &Match| {
+        let (before, after) = self.beside(at);
+        let before = before.map(|held| {
             let [was, now] = [held.was, held.now].map(|start| start.saturating_add(held.length));
             (was, now)
-        };
-        let before = self.matches.iter().map(end);
-        let before = before.take_while(|(was, _)| *was <= at).last();
+        });
         let (was, now) = before.or_else(|| begins.then_some((0, 0)))?;
-        let mut after = self.matches.iter().filter(|held| held.was > at);
-        let after = after.next().map(|held| held.now);
+        let after = after.map(|held| held.now);
         let after = after.or_else(|| ends.then_some(self.length))?;
         let place = now.saturating_add(at.saturating_sub(was));
         (place < after).then_some(place)
     }
 }
 
-/// What the program calls its bodies and its symbols.
+/// What the program calls its bodies.
 #[derive(Debug)]
 struct Names<'program> {
     flows: BTreeMap<&'program [u8], SequenceId>,
     scripts: BTreeMap<&'program [u8], SequenceId>,
-    /// Every symbol, whether or not the program defines it.
-    symbols: BTreeMap<&'program [u8], SymbolId>,
 }
 
 impl<'program> Names<'program> {
@@ -176,17 +181,21 @@ impl<'program> Names<'program> {
             Some((program.symbol_name(symbol)?, *flow))
         });
         let scripts = program.declarations();
-        let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
-        let symbols = (0..symbols).filter_map(|number| {
-            let symbol = program.symbol(number)?;
-            Some((program.symbol_name(symbol)?, symbol))
-        });
         Self {
             flows: flows.collect(),
             scripts: scripts.map(|body| (body.script(), body.id())).collect(),
-            symbols: symbols.collect(),
         }
     }
+}
+
+/// Every symbol of `program` by its name, whether or not the program defines it.
+fn symbols_of(program: &Program) -> BTreeMap<&[u8], SymbolId> {
+    let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
+    let symbols = (0..symbols).filter_map(|number| {
+        let symbol = program.symbol(number)?;
+        Some((program.symbol_name(symbol)?, symbol))
+    });
+    symbols.collect()
 }
 
 /// Finds in one program where the forms of another's positions stand.
@@ -195,6 +204,8 @@ pub(crate) struct Placer<'program> {
     program: &'program Program,
     source: &'program Source,
     names: Names<'program>,
+    /// The program's symbols by their names, once one was looked for.
+    symbols: Option<BTreeMap<&'program [u8], SymbolId>>,
     bodies: BTreeMap<BodyKey, Statements>,
     /// Where each source stands in the program, once a statement was looked for in all of it.
     places: Option<BTreeMap<Print, Vec<(SequenceId, usize)>>>,
@@ -219,6 +230,7 @@ impl<'program> Placer<'program> {
             program,
             source,
             names: Names::of(program),
+            symbols: None,
             bodies: BTreeMap::new(),
             places: None,
             unchanged: BTreeMap::new(),
@@ -273,10 +285,12 @@ impl<'program> Placer<'program> {
     }
 
     /// The symbol that is called now what was called `name`, whether or not the program defines it.
-    pub(crate) fn symbol_named(&self, name: &[u8]) -> Option<SymbolId> {
+    pub(crate) fn symbol_named(&mut self, name: &[u8]) -> Option<SymbolId> {
         let now = self.renames.name(name);
         let name = now.as_deref().unwrap_or(name);
-        self.names.symbols.get(name).copied()
+        let program = self.program;
+        let symbols = self.symbols.get_or_insert_with(|| symbols_of(program));
+        symbols.get(name).copied()
     }
 
     /// The body of the flow that is called now what was called `name`.
@@ -293,7 +307,8 @@ impl<'program> Placer<'program> {
 
     /// Finds out which flows were renamed, by where the statements that were looked for so far were found, and says whether any was. From then on a name that a form holds is read as what it is now.
     pub(crate) fn settle_renames(&mut self) -> bool {
-        let (program, symbols) = (self.program, &self.names.symbols);
+        let program = self.program;
+        let symbols = self.symbols.get_or_insert_with(|| symbols_of(program));
         self.renames.settle(|name| {
             let symbol = symbols.get(name);
             let definition = symbol.and_then(|symbol| program.definition(*symbol));
@@ -361,6 +376,7 @@ impl<'program> Placer<'program> {
         };
         let source = self.source;
         let listing = source.listings.get(level.listing)?;
+        self.spare = self.spare.checked_sub(listing.windows.len())?;
         if level.entry >= listing.length {
             let sequence = match body {
                 Some(body) => body.sequence,
@@ -594,11 +610,9 @@ impl<'program> Placer<'program> {
         }
         if !self.parts.contains_key(&key) {
             let now = prints_of(self.program, chunk.id(), part.kind);
-            let held = now.len().saturating_add(1);
-            let held = held.saturating_mul(list.prints.len());
-            self.spare = self.spare.checked_sub(held)?;
+            let paired = pairs(&now, &list.prints, &mut self.spare)?;
             let mut places = vec![None; list.prints.len()];
-            for (place, was) in pairs(&now, &list.prints).into_iter().enumerate() {
+            for (place, was) in paired.into_iter().enumerate() {
                 if let Some(held) = was.and_then(|was| places.get_mut(was)) {
                     *held = Some(place);
                 }

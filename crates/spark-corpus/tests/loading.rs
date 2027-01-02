@@ -140,9 +140,14 @@ fn displace(save: &mut String, beat: usize) {
     const LISTING: &str = r#"{"s":"#;
     let mut beats = save.match_indices(r#"{"flags":"#);
     let (at, _) = beats.nth(beat).unwrap();
-    let start = at + save[at..].find(r#""position":"#).unwrap();
-    let end = start + save[start..].find(r#""a":"#).unwrap();
-    let position = save[start..end].replace(LISTING, &format!("{LISTING}9999"));
+    let after = |from: usize, words: &str| {
+        let found = save.get(from..).unwrap().find(words);
+        from + found.unwrap()
+    };
+    let start = after(at, r#""position":"#);
+    let end = after(start, r#""a":"#);
+    let position = save.get(start..end).unwrap();
+    let position = position.replace(LISTING, &format!("{LISTING}9999"));
     save.replace_range(start..end, &position);
 }
 

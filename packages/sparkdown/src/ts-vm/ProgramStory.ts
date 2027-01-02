@@ -905,6 +905,7 @@ export class ProgramStory {
         report.chosen = "taken";
       } else {
         this.restoreInPlace(menu.snapshot);
+        this.history.truncateTo(menu.snapshot);
         report.chosen = "unplaced";
         report.exact = false;
         report.warnings.push("The choice made after the saved beat is not offered by its menu now.");

@@ -129,7 +129,7 @@ impl Saved<'_, '_, '_> {
     }
 
     /// The scene and the branch that gave a frame at `form` a scope each, which it names by what their entries bound.
-    fn flows(&self, form: &Form) -> Vec<FlowWas> {
+    fn flows(placer: &mut Placer<'_>, form: &Form) -> Vec<FlowWas> {
         let Some(bound) = &form.bound else {
             return Vec::new();
         };
@@ -143,7 +143,7 @@ impl Saved<'_, '_, '_> {
         });
         let flows = scene.chain([(Some(&**own), &bound.own)]);
         let flows = flows.map(|(name, names)| FlowWas {
-            now: name.and_then(|name| self.placer.symbol_named(name)),
+            now: name.and_then(|name| placer.symbol_named(name)),
             bound: names.clone(),
         });
         flows.collect()
@@ -213,7 +213,7 @@ impl Stack for Saved<'_, '_, '_> {
         let Some(Some(Some(form))) = self.positions.get(frame) else {
             return Surroundings::default();
         };
-        let flows = self.flows(form);
+        let flows = Self::flows(self.placer, form);
         let found = self.placer.statements(&form.levels);
         let source = self.placer.source();
         let is_function = |of: &BodyOf| {

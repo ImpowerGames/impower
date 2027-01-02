@@ -158,8 +158,8 @@ impl Save {
 /// How many times as long as a save that was read the longest list is that loading it makes. The heap lists each table with more than a table of the save takes, and a list that is full doubles.
 const GROWTH: usize = 3;
 
-/// How many sources of a save and of the program are held to one another at the most while the save's places are looked for. Only a body of thousands of equal lines comes near it.
-const MATCHES: usize = 1 << 24;
+/// How many times a source of a save is held to one of the program at the most while the save's places are looked for. Only bodies of thousands of equal lines come near it.
+const MATCHES: usize = 1 << 22;
 
 /// The items of the list that the member `name` of `holder` is.
 fn items_of<'save>(holder: Json<'save>, name: &str) -> impl Iterator<Item = Json<'save>> + 'save {
