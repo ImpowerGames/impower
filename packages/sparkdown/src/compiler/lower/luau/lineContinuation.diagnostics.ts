@@ -15,6 +15,7 @@ export default defineDiagnostics({
   },
   "extra-type-qualifier": {
     severity: "error",
-    text: "A type name takes at most one module prefix\n> e.g. `types.Button`, not `types.ui.Button`",
+    text: "A type name takes at most one module prefix.",
+    example: "types.Button",
   },
 });
