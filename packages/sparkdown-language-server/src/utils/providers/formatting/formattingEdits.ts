@@ -10,7 +10,7 @@ export interface FormattingEdit extends TextEdit {
   type: string;
 }
 
-export const isInRange = (
+const isInRange = (
   document: SparkdownDocument,
   innerRange: Range,
   outerRange: Range | Position,

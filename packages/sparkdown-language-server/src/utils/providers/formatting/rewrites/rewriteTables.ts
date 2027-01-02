@@ -1,5 +1,5 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { closingBrace, isExplicitRuleName, oneLineTableBraces } from "@impower/sparkdown/src/compiler/syntax";
+import { closingBrace, isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { COMMENT_NODE_REGEX } from "../nodeReads";
 import { type Rewrite } from "./rewrite";
@@ -29,13 +29,6 @@ export function rewriteTables({ document, tree, changes, nodes }: Rewrite): void
     const content = read(contentFrom, contentTo);
     if (!content.trim()) continue;
     if (content.includes("\n")) {
-      if (oneLineTableBraces(table, read)) {
-        const textFrom = contentFrom + content.search(/\S/);
-        const textTo = contentFrom + content.replace(/\s*,?\s*$/, "").length;
-        changes.push({ from: contentFrom, to: textFrom }, " ");
-        changes.push({ from: textTo, to: contentTo }, " ");
-        continue;
-      }
       const from = endBeforeComments(tree, document, contentFrom, contentTo);
       if (from === contentFrom || /[,;]/.test(read(from - 1, from))) continue;
       changes.push({ from, to: from }, ",");
