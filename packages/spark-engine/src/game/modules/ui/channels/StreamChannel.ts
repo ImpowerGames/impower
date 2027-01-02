@@ -16,11 +16,11 @@ import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler"
 import { isWithin, type ElementTree } from "../tree/ElementTree";
 import type { ElementState } from "../types/ElementState";
 import type { Presented } from "../types/Presented";
-import type { StreamEntry, StreamState } from "../types/StreamState";
+import type { DrawnStream, StreamEntry, StreamState } from "../types/StreamState";
 import { entryClock, type LineClock } from "../utils/lineClock";
 import type { LiveClears } from "../utils/liveClears";
 import type { LiveStreamSettings } from "../utils/liveStreamSettings";
-import type { StreamAt } from "../utils/streamTemplate";
+import { streamIn, type StreamAt } from "../utils/streamTemplate";
 import type { ScopeEnv } from "../utils/templatedScopes";
 import type { HeldRooms } from "./HeldRooms";
 import type { EntryPlace, StreamEntryViews } from "./StreamEntryViews";
@@ -38,7 +38,7 @@ export interface StreamParts {
   readonly motions: Pick<BeatMotions, "moveLayout" | "onTurn" | "resumeTime" | "stage">;
   readonly composer: Pick<BeatComposer, "composeDisplay" | "composingBeat" | "holds">;
   readonly swaps: Pick<SwapGroups, "pagesWait">;
-  readonly clears: Pick<LiveClears, "end" | "targets">;
+  readonly clears: Pick<LiveClears, "end" | "liveKey" | "targets">;
   readonly settings: Pick<LiveStreamSettings, "stackAtMount">;
   readonly text: Pick<TextChannel, "change" | "empty" | "writeElements">;
 }
@@ -59,7 +59,7 @@ interface Showing {
 
 interface StreamPass {
   readonly mount: MountedStream;
-  readonly stream: StreamState | undefined;
+  readonly stream: DrawnStream | undefined;
   readonly presented: Showing | undefined;
   readonly instant: boolean;
   readonly rewriteFrom: number | undefined;
@@ -72,9 +72,12 @@ interface StreamPass {
   joining?: boolean;
 }
 
-const signatureOf = (stream: StreamState | undefined, entry: StreamEntry): string => {
-  const { carried: _carried, from: _from, ...shown } = entry;
-  return `${stream?.cleared ?? 0}:${shown.id}:${JSON.stringify(shown)}`;
+const epochOf = (stream: DrawnStream | undefined): string =>
+  `${stream?.cleared ?? 0}.${stream?.emptiedHere ?? 0}:`;
+
+const signatureOf = (stream: DrawnStream | undefined, entry: StreamEntry): string => {
+  const { carried: _carried, from: _from, left: _left, ...shown } = entry;
+  return `${epochOf(stream)}${shown.id}:${JSON.stringify(shown)}`;
 };
 
 const idOf = (signature: string): string | undefined => signature.split(":", 2)[1];
@@ -247,8 +250,16 @@ export class StreamChannel {
     });
   }
 
+  protected drawingOf(mount: MountedStream): string {
+    return this._parts.clears.liveKey(mount.element) ?? "";
+  }
+
+  protected streamOf(mount: MountedStream, stream = this._parts.recorder.stream(mount.key)): DrawnStream | undefined {
+    return stream && streamIn(stream, this.drawingOf(mount));
+  }
+
   protected waiting(mount: MountedStream): StreamEntryView | undefined {
-    const stream = this._parts.recorder.stream(mount.key);
+    const stream = this.streamOf(mount);
     if (!stream || stream.entries.length - (stream.reserved ?? 0) <= stream.current) {
       return undefined;
     }
@@ -300,11 +311,12 @@ export class StreamChannel {
     rewriteFrom?: number,
     arriving = false,
     fresh = false,
-    stream = this._parts.recorder.stream(mount.key),
+    recorded?: StreamState,
   ): void {
     if (mount.awaitingLeave) {
       return;
     }
+    const stream = this.streamOf(mount, recorded);
     const current = stream?.current ?? 0;
     const entries = (stream?.entries ?? []).slice(0, presented ? undefined : current);
     const pass: StreamPass = {
@@ -339,7 +351,7 @@ export class StreamChannel {
 
   protected keepViews(pass: StreamPass): { kept: number; shown: number } | undefined {
     const { mount, stream, presented, fresh, entries, signatures } = pass;
-    const epoch = `${stream?.cleared ?? 0}:`;
+    const epoch = epochOf(stream);
     if (mount.rendered.some((signature) => !signature.startsWith(epoch))) {
       const beat = this._parts.composer.composingBeat();
       const carried = this.carryOver(mount, entries, signatures, beat);
@@ -444,7 +456,7 @@ export class StreamChannel {
     }
     for (let i = rewriteFrom ?? current; i < Math.min(kept, started); i += 1) {
       this.write(mount, i, entries[i]!, { complete: true });
-      this._parts.views.applySaved(mount, mount.entries[i]!, i);
+      this._parts.views.applySaved(mount, mount.entries[i]!, entries[i]!);
     }
   }
 
@@ -461,7 +473,7 @@ export class StreamChannel {
     if (index < started) {
       views.restate(view, null);
     }
-    views.applySaved(mount, view, index);
+    views.applySaved(mount, view, entry);
     if (entry.carried) {
       views.mark(view, "data-carried", "");
     }
@@ -497,7 +509,7 @@ export class StreamChannel {
   protected dropReveals(mount: MountedStream): void {
     const live = new Set(mount.rendered.map((_, i) => this.revealKey(mount, i)));
     for (const key of this._reveals.keys()) {
-      if (key.startsWith(`${mount.key}\n`) && !live.has(key)) {
+      if (key.startsWith(this.revealsOf(mount)) && !live.has(key)) {
         this._reveals.delete(key);
       }
     }
@@ -591,7 +603,7 @@ export class StreamChannel {
     presented: Showing | undefined,
     fresh: boolean,
   ): void {
-    const entry = this._parts.recorder.stream(mount.key)?.entries[index];
+    const entry = this.streamOf(mount)?.entries[index];
     const view = mount.entries[index];
     if (!entry || !view) {
       return;
@@ -606,11 +618,11 @@ export class StreamChannel {
       undefined,
       fresh,
     );
-    this._parts.views.applySaved(mount, view, index);
+    this._parts.views.applySaved(mount, view, entry);
   }
 
   protected enterOnTurn(beat: BeatWait, mount: MountedStream, words: boolean, release: () => void, resume: (settled: boolean) => void): void {
-    const { recorder, views, tree, motions } = this._parts;
+    const { views, tree, motions } = this._parts;
     mount.awaitingLeave = true;
     motions.onTurn(beat, words, (settled) => {
       mount.awaitingLeave = false;
@@ -618,7 +630,7 @@ export class StreamChannel {
         release();
         return;
       }
-      const entries = recorder.stream(mount.key)?.entries ?? [];
+      const entries = this.streamOf(mount)?.entries ?? [];
       mount.entries.forEach((view, index) => {
         if (entries[index]?.carried) {
           views.mark(view, "data-carried", "");
@@ -650,15 +662,15 @@ export class StreamChannel {
     replaced: (el: Element) => boolean,
     restored: ((el: Element) => boolean) | undefined,
   ): void {
-    const { recorder, views } = this._parts;
-    const stream = recorder.stream(mount.key);
+    const { views } = this._parts;
+    const stream = this.streamOf(mount);
     const shown = mount.awaitingLeave && mount.growing?.index === index ? mount.growing.shown : undefined;
     const entry = shown ?? stream?.entries[index];
     if (!entry || (!shown && mount.rendered[index] !== signatureOf(stream, entry))) {
       return;
     }
     if (restored) {
-      views.applySaved(mount, view, index, restored);
+      views.applySaved(mount, view, entry, restored);
     }
     const reveal = (!shown && this._reveals.get(this.revealKey(mount, index))) || { complete: true };
     if (!this.write(mount, index, entry, reveal, replaced)) {
@@ -773,7 +785,11 @@ export class StreamChannel {
   }
 
   protected revealKey(mount: MountedStream, index: number): string {
-    return `${mount.key}\n${index}\n${mount.rendered[index]}`;
+    return `${this.revealsOf(mount)}${index}\n${mount.rendered[index]}`;
+  }
+
+  protected revealsOf(mount: MountedStream): string {
+    return `${mount.key}\n${this.drawingOf(mount)}\n`;
   }
 
   protected write(

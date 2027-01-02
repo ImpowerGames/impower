@@ -9,6 +9,7 @@ vi.setConfig({ testTimeout: 300_000 });
 
 const harnesses: { dispose: () => void }[] = [];
 afterEach(() => {
+  vi.unstubAllGlobals();
   harnesses.splice(0).forEach((h) => h.dispose());
   vi.restoreAllMocks();
 });

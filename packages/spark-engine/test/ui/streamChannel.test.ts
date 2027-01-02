@@ -219,7 +219,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
       motions,
       composer: composer as never,
       swaps: { pagesWait: () => now.waits },
-      clears: { end: () => void log.push(["end clears"]), targets: () => now.clears } as never,
+      clears: { end: () => void log.push(["end clears"]), liveKey: () => undefined, targets: () => now.clears } as never,
       settings: { stackAtMount: () => (now.bottom ? "bottom" : "top") } as never,
       text: {
         change: (reason: string, targets: string[]) => void log.push([reason, ...targets]),

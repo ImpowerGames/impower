@@ -167,3 +167,17 @@ describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
     }
   });
 });
+
+describe("`override style { … }` reaches the built-in styles of the root and of the cutscene (I-5001)", () => {
+  test.each([
+    ["no `style.layouts`", ""],
+    ["an `override style.layouts`", 'override style.layouts { border = "1px", color = "red" }'],
+    ["an `override style.layouts` that reads a variable", "override style.layouts { border = tint, color = tint }"],
+    ["a `replace style.layouts`", 'replace style.layouts { border = "1px" }'],
+  ])("beneath their own values, beside %s", (_beside, root) => {
+    const text = script('store tint = "red"', 'override style { border = "7px", z_index = "5" }', root);
+    for (const [name, own] of [["layouts", "5"], ["cutscene", "2000"], ["loading", "1000"]] as const) {
+      expect(plain(styleOf(text, name)), name).toEqual({ ...plain(styleOf("", name)), border: "7px", z_index: own });
+    }
+  });
+});
