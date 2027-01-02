@@ -1,4 +1,3 @@
-import { closeQuoteMessage, quotePathMessage } from "../diagnostics/compilerDiagnostics";
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import diagnostics from "./runOperand.diagnostics.ts";
 import {
@@ -9,8 +8,6 @@ import {
   UNREAD_LUAU_EXTENSION,
   withoutLuauExtension,
 } from "../syntax/parser";
-
-export { closeQuoteMessage, quotePathMessage };
 
 const moduleExtensionIn = (text: string): string =>
   [LUAU_EXTENSION, UNREAD_LUAU_EXTENSION].find((extension) =>

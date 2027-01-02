@@ -28,17 +28,72 @@ variables:
   CHOICE_CUE_HEAD: '{{CHOICE_CUE_FIRST_WORD}}{{CHOICE_CUE_NEXT_NAME_WORD}}*{{CHOICE_CUE_VARIANT}}?'
 
   # lookaround: `Choice` refuses the spot where a header's begin took its line
-  # break and the line's input ends. The label on the next line owns the
-  # choice's remaining text, `ChoiceStartText`, and both engines try the `end:`
+  # break and the line's input ends. The option's text on the next line is
+  # `ChoiceStartText`'s, and both engines try the `end:`
   # and the patterns once more at that spot, where `(?=$)` would close the
-  # choice before the label. Reordering cannot help, since the `end:` is the
+  # choice before that text. Reordering cannot help, since the `end:` is the
   # only rule that matches there (`ChoiceStartText` refuses a line's end).
   # The enclosing
   # `LuauSparkdownChooseBlock` and `SparkdownStatement` have no terminator here
-  # to carry, and a begin that left the line break would read the label line as
+  # to carry, and a begin that left the line break would read the text's line as
   # display text. No consumed character marks the spot, so only
   # the anchor with nothing after it does.
   CHOICE_HEADER_LINE_BREAK_TAKEN: \G(?![\s\S])
+
+  CHOICE_TEXT_LINE_START:
+    - \G
+    - ^
+
+  LUAU_STORY_LINE_KEYWORDS:
+    words: [
+      scene, branch, choose, then, if, elseif, else, for, while, do, repeat, until, end, queue, cycle, chain, shuffle,
+      match, plural, label, done, fin, run, local, store, const, function, return, break, continue
+    ]
+
+  # lookaround: DisplayStatements reads such a word as a cue's name (`match: Hi.`),
+  # and only the colon after it tells the two apart.
+  CHOICE_LINE_KEYWORD: '{{LUAU_STORY_LINE_KEYWORDS}}(?![:])'
+
+  CHOICE_LINE_ENDS:
+    - '{{WS}}*$'
+    - '{{WS}}*{{LINE_COMMENT_MARK}}'
+
+  CHOICE_BLOCK_WORDS:
+    words: [end, then, else]
+
+  CHOICE_BLOCK_LINE:
+    - '{{CHOICE_BLOCK_WORDS}}'
+    - else{{WS}}*if{{LUAU_NAME_END}}[^\r\n]*{{LUAU_NAME_START}}then
+
+  CHOICE_MENU_LINE_START:
+    - '[*+]{{EOK}}'
+    - '[|]'
+    - '{{CHOICE_BLOCK_LINE}}{{CHOICE_LINE_ENDS}}'
+
+  CHOICE_OTHER_LINE_START:
+    - '[&]{{EOK}}'
+    - '[;]'
+    - '[<][-]'
+    - '{{CHOICE_LINE_KEYWORD}}'
+
+  # lookaround: `ChoiceStartText` begins at any character, so an option with no
+  # text on its mark's line would read the line below as its text, whatever that
+  # line is. `Choice` ends before a line that the rules around it read and takes
+  # none of it: another option, an arm, or a line that closes or continues the
+  # block (`end`, `then`, `else`, an `elseif` header). No order inside `Choice` can
+  # leave the line to those rules, since they are its parent's. Under a label
+  # every keyword and every line of code is such a line too. `\G` holds under a
+  # mark that stands alone, whose begin took the line break, and there text may
+  # start with a keyword (`if you dare`, `end of the road`).
+  CHOICE_OTHER_LINE:
+    - ^(?={{WS}}*{{CHOICE_MENU_LINE_START}})
+    - (?!\G)^(?={{WS}}*{{CHOICE_OTHER_LINE_START}})
+
+  # lookaround: `ChoiceLabelLine` reads the empty lines and the comment lines
+  # under an option's label, and leaves the first line that holds anything else
+  # to `Choice` from its first character. An end is tried before the patterns, so
+  # this one refuses a comment's line itself.
+  CHOICE_LINE_UNDER_LABEL: ^(?!{{WS}}*{{LINE_COMMENT_MARK}})(?={{WS}}*\S)
 
   CHOICE_ONLY_TEXT_END:
     - \]
@@ -470,18 +525,31 @@ repository:
   Choice:
     tag: meta
     name: entity.choice.sd
-    begin: '{{#OptionalWhitespace}}{{#ChoiceMark}}(?<#Label>[(][^()\r\n]*[)]{{WS}}*)?{{#Newline}}?'
+    begin: '{{#OptionalWhitespace}}{{#ChoiceMark}}{{#Newline}}?'
     patterns: [
-      Annotation, Newline, ChoiceDivertWhitespace, Divert, ChoiceSpokenText, ChoiceStartText, ChoiceSuppression,
-      ExtraWhitespace
+      ChoiceLabelLine, Annotation, Newline, ChoiceDivertWhitespace, Divert, ChoiceSpokenText, ChoiceStartText,
+      ChoiceSuppression, ExtraWhitespace
     ]
-    # lookaround: `ChoiceStartText` owns the label line after a
+    # lookaround: `ChoiceStartText` owns the text on the line after a
     # header whose begin took its line break; `CHOICE_HEADER_LINE_BREAK_TAKEN`
     # says why only the anchor at the input's end shows that spot.
     end: (?!{{CHOICE_HEADER_LINE_BREAK_TAKEN}})(?=$)
+    stopBefore: '{{CHOICE_OTHER_LINE}}'
+
+  # lookaround: `ChoiceStartText` reads the line below a mark that stands alone,
+  # and `label` is a word of that text. `\G` holds at that line's start as it does
+  # after a mark, and only `^` tells the two apart.
+  ChoiceLabelLine:
+    begin: \G(?!^){{#ChoiceLabelAnchor}}
+    patterns: [SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown]
+    stopBefore: '{{CHOICE_LINE_UNDER_LABEL}}'
+
+  ChoiceLabelAnchor:
+    node: LabelAnchor
+    match: '{{#LuauLabelKeyword}}{{#RequiredWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
 
   ChoiceSpokenText:
-    begin: \G{{#ChoiceCue}}
+    begin: '{{CHOICE_TEXT_LINE_START}}{{#ChoiceCue}}'
     patterns: [Annotation, ChoiceDivertWhitespace, Divert, ChoiceStartText, ChoiceSpokenSuppression, ExtraWhitespace]
     stopBefore: $
 

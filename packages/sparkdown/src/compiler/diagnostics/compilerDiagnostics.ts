@@ -2,19 +2,12 @@ import type { SourceMetadata } from "../types/Error";
 import type { AssetCollision, DiagnosticOrigin, DiagnosticSeverity, Range, RelatedPlace, Reported, SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME, type DiagnosticDocument } from "../types/documentTypes";
 import type { SparkProgram } from "../types/programTypes";
-import runDiagnostics from "../lower/lowerers/lowerRun.diagnostics.ts";
 import assetDiagnostics from "./assetCollisions.diagnostics.ts";
 import { diagnosticMarkup, report } from "./defineDiagnostics.ts";
 import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDiagnostics";
 
 export { diagnosticMarkup } from "./defineDiagnostics.ts";
 export { withMessageLines } from "./upstreamLines.ts";
-
-export const quotePathMessage = (operand: string): string =>
-  report(runDiagnostics["unquoted-run-path"], { path: operand }).message.value;
-
-export const closeQuoteMessage = (operand: string): string =>
-  report(runDiagnostics["unclosed-run-quote"], { path: operand, quote: operand.charAt(0) }).message.value;
 
 export function stampOrigin(
   program: SparkProgram,

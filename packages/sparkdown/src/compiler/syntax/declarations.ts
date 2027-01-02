@@ -5,9 +5,6 @@ import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/get
 import { endsItsLine, propertyAssignment, propertyKeyNode } from "./defineSyntax";
 import { ATTRIBUTES, isExplicitRuleName, nodeNameSet, REASSIGNMENT_NAMES } from "./ruleNames";
 import { endsLine, soleVariableName } from "./luauTreeHelpers";
-import diagnostics from "./declarations.diagnostics.ts";
-
-export const TOP_LEVEL_STATEMENT_MESSAGE = diagnostics["top-level-statement"].text;
 
 const DECLARATIONS = nodeNameSet([
   "Run",

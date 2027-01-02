@@ -21,22 +21,23 @@ const BLOCKS: [string, (options: string[]) => string[]][] = [
   ["an arm of a `match`", (options) => ["match one", "  | 1 =>", "    * [Other.]", "  | 2 =>", ...indented(options, "    "), "end"]],
 ];
 
-const options = (labelled: boolean) => [
-  "* [Horse.]",
-  ...(labelled ? ["  label horse"] : []),
-  "  Rode.",
-  "* [Mule.]",
-  ...(labelled ? ["  label mule"] : []),
-  "  Trotted.",
-];
+const FORMS = {
+  plain: (_name: string, text: string) => [`* ${text}`],
+  underTheOption: (name: string, text: string) => [`* ${text}`, `  label ${name}`],
+  afterTheMark: (name: string, text: string) => [`* label ${name}`, `  ${text}`],
+};
 
-const compiledScenes = (labelled: boolean) => {
+type Form = keyof typeof FORMS;
+
+const options = (form: Form) => [...FORMS[form]("horse", "[Horse.]"), "  Rode.", ...FORMS[form]("mule", "[Mule.]"), "  Trotted."];
+
+const compiledScenes = (form: Form) => {
   const scenes = BLOCKS.map(([, block], index) => [
     index === 0 ? "scene start" : `scene menu_${index}`,
     "  choose",
     "    * [Stay.]",
     "      Stayed.",
-    ...indented(block(options(labelled)), "    "),
+    ...indented(block(options(form)), "    "),
     "    * [Leave.]",
     "  end",
     "  After.",
@@ -62,9 +63,9 @@ const compiledScenes = (labelled: boolean) => {
     const first = head.length + scenes.slice(0, scene).flat().length;
     return first + scenes[scene]!.findIndex((line) => line.trim() === text);
   };
-  return (scene: number, option: string, target: string) => {
+  return (scene: number, option: string, name: string, target: string) => {
     const game: any = gameUnderTest({ program, now: () => 0 } as any);
-    game.setRoutePins([{ uri: URI, line: lineIn(scene, `* [${option}]`), offer: 1 }]);
+    game.setRoutePins([{ uri: URI, line: lineIn(scene, FORMS[form](name, `[${option}]`)[0]!), offer: 1 }]);
     game.setStartFrom({ file: URI, line: lineIn(scene, target) });
     game.simulate();
     expect(game.simulation).toBe("success");
@@ -75,17 +76,18 @@ const compiledScenes = (labelled: boolean) => {
 };
 
 describe("a pin on an option that a `label` names inside a block of a `choose`", () => {
-  let routes: { labelled: ReturnType<typeof compiledScenes>; plain: ReturnType<typeof compiledScenes> } | undefined;
+  let routes: Record<Form, ReturnType<typeof compiledScenes>> | undefined;
 
   test.each(BLOCKS.map(([name], scene) => [name, scene] as const))(
     "is followed as it is without the label, in %s",
     (_, scene) => {
-      routes ??= { labelled: compiledScenes(true), plain: compiledScenes(false) };
-      for (const [option, told] of [["Horse.", "Rode."], ["Mule.", "Trotted."]] as const) {
+      routes ??= { plain: compiledScenes("plain"), underTheOption: compiledScenes("underTheOption"), afterTheMark: compiledScenes("afterTheMark") };
+      for (const [option, name, told] of [["Horse.", "horse", "Rode."], ["Mule.", "mule", "Trotted."]] as const) {
         for (const target of ["After.", told]) {
-          const route = routes.labelled(scene, option, target);
-          expect(route).toEqual(routes.plain(scene, option, target));
+          const route = routes.plain(scene, option, name, target);
           expect(route.at(-1)).toEqual(["pinned", option, false]);
+          expect(routes.underTheOption(scene, option, name, target)).toEqual(route);
+          expect(routes.afterTheMark(scene, option, name, target)).toEqual(route);
         }
       }
     },

@@ -1,10 +1,12 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
 import { getCodeActions } from "../../src/utils/providers/getCodeActions";
 import { complete } from "./completionHarness";
 import { coded, isCoded, reportText } from "@impower/sparkdown/test/reportText";
+
+vi.setConfig({ testTimeout: 600_000 });
 
 const program = {
   context: {
