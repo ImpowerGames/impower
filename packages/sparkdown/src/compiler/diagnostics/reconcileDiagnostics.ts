@@ -18,7 +18,7 @@ import {
   type FastTierDiagnostics,
   type FastTierRelation,
 } from "./fastTierDiagnostics";
-import { publishedDataField, publishedPlaces, wordingOf } from "./wordedDiagnostics";
+import { publishedDataField, publishedPlaces, wordingOfReport } from "./wordedDiagnostics";
 
 export interface LuauSyntaxTier {
   fastTier: ReadonlyMap<string, FastTierDiagnostics>;
@@ -36,6 +36,7 @@ interface ReconcileEntry {
   code: number | string | undefined;
   severity: DiagnosticSeverity | undefined;
   message: SparkDiagnostic["message"];
+  data: unknown;
   range: Range;
   fast: boolean;
   held: boolean;
@@ -52,18 +53,18 @@ const isError = ({ severity }: SparkDiagnostic): boolean => (severity ?? Diagnos
 
 const reportedAmong = (placed: DiagnosticOutcome, earlier: readonly SparkDiagnostic[]): DiagnosticOutcome => {
   const { outcome } = placed;
-  return outcome.report && outcome.reportOverError && earlier.some((d) => isError(d) && isSupersededBy(placed, d))
+  return outcome.reportOverError && earlier.some((d) => isError(d) && isSupersededBy(placed, d))
     ? { ...placed, outcome: { ...outcome, report: outcome.reportOverError } }
     : placed;
 };
 
 const diagnosticOf = ({ uri, range, validator, outcome }: DiagnosticOutcome): SparkDiagnostic => {
-  const { code, severity, message } = wordingOf(outcome);
+  const { code, severity, message } = wordingOfReport(outcome.report);
   return {
     range,
     severity,
     ...(code ? { code } : {}),
-    message: typeof message === "string" ? message : { ...message },
+    message,
     ...publishedDataField(outcome.data, outcome.report),
     ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
     relatedInformation: publishedPlaces(outcome.relatedInformation, { uri, range }, outcome.report),
@@ -98,6 +99,7 @@ function buildReconcileEntries(
         code: d.code,
         severity: d.severity,
         message: d.message,
+        data: d.data,
         range: d.range,
         fast: d.origin === FAST_TIER_ORIGIN,
         held: false,
@@ -108,7 +110,8 @@ function buildReconcileEntries(
       };
     }),
     ...left.map((p): ReconcileEntry => ({
-      ...wordingOf(p.outcome),
+      ...wordingOfReport(p.outcome.report),
+      data: { values: p.outcome.report.values },
       range: p.range,
       fast: false,
       held: false,
@@ -121,6 +124,7 @@ function buildReconcileEntries(
       code: d.code,
       severity: d.severity,
       message: d.message,
+      data: d.data,
       range: d.range,
       fast: true,
       held: true,
@@ -193,7 +197,7 @@ function reconcileUri(
     typeof code === "string" && suppress.some((p) => (p.outcome as { code: string }).code === code && rangesMeet(range, p.range));
   const earlier = (diagnostics[uri] ?? []).filter((d) => d.origin === FAST_TIER_ORIGIN || !withdrawn(d.code, d.range));
   const applies = (q: DiagnosticOutcome) => !q.outcome.onlySuperseding || earlier.some((d) => isSupersededBy(q, d));
-  const left = raised.filter((q) => !withdrawn(wordingOf(q.outcome).code, q.range) && applies(q));
+  const left = raised.filter((q) => !withdrawn(q.outcome.report.code, q.range) && applies(q));
   const entries = buildReconcileEntries(earlier, left, fast, relations);
   const reported = resolveReportedEntries(entries, relations);
   const kept = earlier.filter((_, i) => reported[i] !== false);

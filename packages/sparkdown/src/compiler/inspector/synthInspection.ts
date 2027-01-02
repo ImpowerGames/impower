@@ -132,9 +132,9 @@ export function defineError(host: SynthHost, declaration: DefinitionDeclaration,
   const end = document.offsetAt(declaration.range.end);
   const syntax = host.documents.validationsWithin(document.uri, start, end).iter(start);
   while (syntax.value && syntax.from < end) {
-    const { report, severity, message } = syntax.value.type;
-    if (syntax.to >= start && (report?.severity ?? severity) === "error") {
-      return { message: report ? report.message.value : message, line: document.positionAt(syntax.from).line };
+    const { report } = syntax.value.type;
+    if (syntax.to >= start && report.severity === "error") {
+      return { message: report.message.value, line: document.positionAt(syntax.from).line };
     }
     syntax.next();
   }

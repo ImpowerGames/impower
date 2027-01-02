@@ -254,7 +254,7 @@ describe("what a keyword after an arm's mark does (I-4296)", () => {
 
   test.each([
     ["9007199254740993", "IntegerParsing"],
-    ['"a\\x"', "validation"],
+    ['"a\\x"', "SyntaxError"],
   ])("a report about the arm's name `%s` stays beside the error", (name, code) => {
     const text = oneScript("a scene", ["match n", `  | ${name} => done with that.`, "end"]);
     expect(problemsIn(text).map((problem) => JSON.parse(problem)[0]).sort()).toEqual([code, "text-starts-with-done"].sort());

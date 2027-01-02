@@ -5,7 +5,6 @@ import { buildAttributeVocabulary } from "./index";
 import type { AttributeDiagnostic, AttributeLayerInput, AttributeVocabulary } from "./types";
 import { ATTRIBUTE_ROOT } from "./vocabulary";
 import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
-import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
 import entries from "./rasterSource.diagnostics.ts";
 import vocabularyEntries from "./vocabulary.diagnostics.ts";
 
@@ -218,7 +217,7 @@ export const createRasterImageDefinitions = (files: readonly File[]) => {
     });
     const vocabulary = buildAttributeVocabulary(inputs);
     vocabulary.diagnostics = vocabulary.diagnostics.flatMap((diagnostic) =>
-      wordedCode(diagnostic) === vocabularyEntries["conflicting-folder-defaults"].code
+      diagnostic.report.code === vocabularyEntries["conflicting-folder-defaults"].code
         ? conflictingDefaults(portrait, vocabulary, diagnostic, labels)
         : [diagnostic],
     );

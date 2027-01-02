@@ -2,7 +2,7 @@ import type { Tree } from "@lezer/common";
 import type { Range } from "vscode-languageserver-textdocument";
 import { isLuauFile } from "../syntax/parser";
 import { FAST_TIER_ORIGIN } from "../types/diagnosticTypes";
-import { DiagnosticTag, type SparkDiagnostic } from "../types/diagnosticTypes";
+import { DiagnosticTag, type NamedScriptData, type SparkDiagnostic } from "../types/diagnosticTypes";
 import { LANGUAGE_NAME } from "../types/documentTypes";
 import { reportUpstream } from "../diagnostics/defineDiagnostics.ts";
 import { wordingOfReport } from "../diagnostics/wordedDiagnostics";
@@ -50,6 +50,7 @@ export function lintDiagnostics(document: LintDocument, lints: readonly LuauLint
       ...wordingOfReport(reportUpstream(lint.code, deprecated ? "information" : "warning", lint.message)),
       ...(deprecated ? { tags: [DiagnosticTag.Deprecated] } : {}),
       message: { kind: lint.code === "TableLiteral" ? "plaintext" : "markdown", value: lint.message },
+      ...(lint.namedScript === undefined ? {} : { data: { namedScript: lint.namedScript } satisfies NamedScriptData }),
       source: LANGUAGE_NAME,
     };
   });

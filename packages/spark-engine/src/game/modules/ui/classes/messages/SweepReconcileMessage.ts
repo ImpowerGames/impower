@@ -2,7 +2,10 @@ import { MessageProtocolNotificationType } from "@impower/jsonrpc/src/common/cla
 
 export type SweepReconcileMethod = typeof SweepReconcileMessage.method;
 
-export interface SweepReconcileParams {}
+export interface SweepReconcileParams {
+  settled?: boolean;
+  beforeBeat?: boolean;
+}
 
 export class SweepReconcileMessage {
   static readonly method = "ui/reconcile-sweep";
