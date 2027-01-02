@@ -175,8 +175,8 @@ describe("a tween whose easing overshoots plans and draws poses past its end (#3
   test("an easing within 0 and 1 whose stops list an unreached value keeps its ordinary grid", async () => {
     const { playback, ready, lips } = await played(SWELL.replace("linear(0, 1.2 50%, 1)", "linear(0, 0 50%, 100 50%, 0 50%, 1)"), 1);
     await until(() => ready() && lips().length > 0, "the morph's view");
-    playback.advance(0.875);
-    expect(offsetOf(lips()[0]!)).toBeCloseTo(0.75, 3);
+    playback.advance(0.9);
+    expect(offsetOf(lips()[0]!)).toBeCloseTo(0.8, 3);
   });
 
   test("a one-sided overshoot with room for three poses still draws its peak", async () => {

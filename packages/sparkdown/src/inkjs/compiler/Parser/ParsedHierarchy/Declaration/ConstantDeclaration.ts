@@ -89,8 +89,13 @@ export class ConstantDeclaration extends ParsedObject {
   // globals (see `VariableAssignment.EmitProgram`).
   public override EmitProgram(_emitter: ProgramEmitter): void {}
 
-  /** Nothing: the constant's initializer is written with the globals. */
+  /** A registered constant's initializer is prepared with the globals. One
+   *  the story leaves out of them prepares its own here, as `ResolveWith`
+   *  still resolves it for the mistakes inside it. */
   protected override Prepare(): boolean {
+    if (!this.story.IsRegisteredConstant(this)) {
+      this._expression?.prepare();
+    }
     return false;
   }
 
