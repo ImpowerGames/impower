@@ -43,9 +43,9 @@ import {
 import { Location, Position } from "../../typecheck/luau/Location";
 import { literalType } from "./definitionAnnotationTypes";
 
-const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
+export const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
-const MOST_PARTS = 500;
+export const MOST_PARTS = 500;
 
 const COMPUTED = "\u0001computed";
 const ITEM = "\u0001item";
@@ -82,7 +82,7 @@ interface Link {
   path: FieldPath | undefined;
 }
 
-interface Followed {
+export interface Followed {
   uri: string;
   links: readonly Link[];
   from: AstExpr | AstType;
@@ -90,11 +90,11 @@ interface Followed {
 
 const typeNamed = (name: string): AstTypeReference => new AstTypeReference(HIDDEN, undefined, name, undefined, HIDDEN);
 
-const ANY = typeNamed("any");
+export const ANY = typeNamed("any");
 
-const valueOf = (type: AstType): AstExpr => new AstExprTypeAssertion(HIDDEN, new AstExprTypeAssertion(HIDDEN, new AstExprConstantNil(HIDDEN), ANY), type);
+export const valueOf = (type: AstType, at = HIDDEN): AstExpr => new AstExprTypeAssertion(at, new AstExprTypeAssertion(at, new AstExprConstantNil(at), ANY), type);
 
-const textKey = (key: string): AstExpr => new AstExprConstantString(HIDDEN, key, QuoteStyle.QuotedSimple);
+export const textKey = (key: string): AstExpr => new AstExprConstantString(HIDDEN, key, QuoteStyle.QuotedSimple);
 
 function functionType(): AstType {
   const several = new AstTypePackVariadic(HIDDEN, ANY);
@@ -103,11 +103,11 @@ function functionType(): AstType {
 
 const isNamedKey = ({ key }: AstExprTableItem): boolean => key instanceof AstExprConstantString;
 
-const isNumbered = ({ kind, key }: AstExprTableItem): boolean => kind === TableItemKind.List || (key !== undefined && constantNumber(key) !== null);
+export const isNumbered = ({ kind, key }: AstExprTableItem): boolean => kind === TableItemKind.List || (key !== undefined && constantNumber(key) !== null);
 
-const itemNamed = ({ items }: AstExprTable, name: string): AstExprTableItem | undefined => items.findLast(({ key }) => key instanceof AstExprConstantString && key.value === name);
+export const itemNamed = ({ items }: AstExprTable, name: string): AstExprTableItem | undefined => items.findLast(({ key }) => key instanceof AstExprConstantString && key.value === name);
 
-const startsUnknown = ({ from, links }: Followed): boolean => links.at(-1)?.path?.length === 0 && (from instanceof AstExprConstantNil || (from instanceof AstExprTable && from.items.length === 0));
+export const startsUnknown = ({ from, links }: Followed): boolean => links.at(-1)?.path?.length === 0 && (from instanceof AstExprConstantNil || (from instanceof AstExprTable && from.items.length === 0));
 
 const holdsUnion = (type: AstType): boolean =>
   type instanceof AstTypeUnion || (type instanceof AstTypeTable && [...type.props.map((prop) => prop.type), ...(type.indexer ? [type.indexer.resultType] : [])].some(holdsUnion));
@@ -146,8 +146,8 @@ export function writtenFieldsIn(root: AstStatBlock): ReadonlyMap<string, readonl
   return found;
 }
 
-class StartingTables {
-  private parts = 0;
+export class StartingTables {
+  protected parts = 0;
 
   constructor(
     private readonly sources: StartSources,
@@ -164,7 +164,7 @@ class StartingTables {
     return this.parts <= MOST_PARTS && (!isWritten || holdsTable(type)) ? type : undefined;
   }
 
-  private follow(start: Followed): Followed | undefined {
+  protected follow(start: Followed): Followed | undefined {
     const { from, uri, links } = start;
     if (from instanceof AstExprGroup) return this.follow({ ...start, from: from.expr });
     if (from instanceof AstExprTypeAssertion) return this.typed({ uri, links, from: from.annotation }, from.annotation, from.expr);
@@ -212,17 +212,17 @@ class StartingTables {
     return item && this.follow(this.inside(holder, item, start.links.length));
   }
 
-  private inside({ uri, links }: Followed, { key, value }: AstExprTableItem, outside = 0): Followed {
+  protected inside({ uri, links }: Followed, { key, value }: AstExprTableItem, outside = 0): Followed {
     return { uri, from: value, links: links.map((link, at) => (at < outside ? link : { ...link, path: link.path && key instanceof AstExprConstantString ? [...link.path, key.value] : undefined })) };
   }
 
-  private definitionAt(expr: AstExpr | AstType): AstExpr | undefined {
+  protected definitionAt(expr: AstExpr | AstType): AstExpr | undefined {
     if (!(expr instanceof AstExprIndexName) || !(expr.expr instanceof AstExprGlobal)) return undefined;
     const { name } = expr.expr;
     return this.sources.isDefinition(name, expr.index) ? new AstExprIndexName(HIDDEN, new AstExprGlobal(HIDDEN, name), expr.index, HIDDEN, HIDDEN.begin, ".") : undefined;
   }
 
-  private valueFrom(followed: Followed): AstExpr {
+  protected valueFrom(followed: Followed): AstExpr {
     const { from, uri } = followed;
     if (startsUnknown(followed)) return valueOf(ANY);
     if (from instanceof AstType) return valueOf(this.written(from, this.sources.aliasesIn(uri)));
@@ -230,7 +230,7 @@ class StartingTables {
     return this.definitionAt(from instanceof AstExprSparkdownNew && from.definition ? from.definition : from) ?? valueOf(this.plainType(followed, from));
   }
 
-  private plainType(followed: Followed, from: AstExpr): AstType {
+  protected plainType(followed: Followed, from: AstExpr): AstType {
     if (this.reading.keepsWords && from instanceof AstExprConstantString) return new AstTypeSingletonString(HIDDEN, from.value);
     if (this.reading.keepsWords && from instanceof AstExprConstantBool) return new AstTypeSingletonBool(HIDDEN, from.value);
     const scalar = SCALAR_TYPES[literalType(from) ?? ""];

@@ -261,9 +261,14 @@ impl Counts {
         mem::replace(&mut self.is_refused, false)
     }
 
+    /// The visits of the symbol with the count id `id`.
+    pub(super) fn visits_of(&self, id: u32) -> Visits {
+        self.visits.get(id as usize).copied().unwrap_or_default()
+    }
+
     /// How many visits there were of the symbol with the count id `id`.
     fn count(&self, id: u32) -> u32 {
-        self.visits.get(id as usize).map_or(0, |held| held.count)
+        self.visits_of(id).count
     }
 
     /// How many turns began since the last visit of the symbol with the count id `id`, or `None` when there was no visit.

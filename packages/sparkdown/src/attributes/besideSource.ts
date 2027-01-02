@@ -22,7 +22,7 @@ const conflictingDefaults = (
     group: diagnostic.group,
     folder: diagnostic.folder,
     path: layer.key,
-    report: report(entries["conflicting-picture-defaults"], { picture: picture.name, group: diagnostic.group!, files: files.join(", ") }),
+    report: report(entries["conflicting-picture-defaults"], { picture: picture.name, group: diagnostic.group!, files }),
   }));
 };
 
@@ -61,7 +61,7 @@ export const createBesideImageDefinitions = (
           unnamed.push({
             path: key,
             layer: "",
-            report: report(entries["unnamed-layer-file"], { file: leaf, file_plain: `${picture.name} blush.png`, file_option: `${picture.name} face.happy.png` }),
+            report: report(entries["unnamed-layer-file"], { file: leaf, file_plain: `${picture.name} blush.png` }),
           });
         }
       }
@@ -90,7 +90,7 @@ export const createBesideImageDefinitions = (
         const mixed =
           unnumbered.length === 1
             ? report(entries["unnumbered-layer"], { ...written, file: unnumbered[0]! })
-            : report(entries["unnumbered-layers"], { ...written, files: unnumbered.join(", ") });
+            : report(entries["unnumbered-layers"], { ...written, files: unnumbered });
         for (const uri of picture.unnumbered) diagnostics.push({ uri, report: mixed });
       }
     }

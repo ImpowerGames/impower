@@ -114,7 +114,7 @@ describe("assets scoped to the project of the compiled script", () => {
     expect(collisionsOn(program, a)).toHaveLength(1);
     expect(collisionsOn(program, b)).toHaveLength(0);
     expect(msg(collisionsOn(program, a)[0])).toBe(
-      coded("asset-collision-in-file", { name: "forest", type: "image", paths: "`backgrounds/forest.png`", path_last: "scripts/chapters/forest.png" }),
+      coded("asset-collision-in-file", { name: "forest", type: "image", paths: ["backgrounds/forest.png", "scripts/chapters/forest.png"] }),
     );
   });
 

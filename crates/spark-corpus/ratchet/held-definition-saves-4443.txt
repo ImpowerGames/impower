@@ -1,5 +1,8 @@
 a-table-that-a-script-writes-with-a-definition-s-type-and-name-58faeb63
 and-the-definition-itself-where-the-script-changed-it-only-afte-c040cda9
+give-a-changed-definition-by-its-name-and-its-changed-and-store-43bb9c48
+give-a-store-that-starts-with-a-held-definition
+give-the-held-definition-by-its-name-and-a-change-to-another-na-89c240f1
 into-the-script-where-the-properties-hold-the-definition-itself
 into-the-script-with-a-block-that-changes-another-field
 into-the-script-with-a-block-that-changes-another-field-2
@@ -12,6 +15,7 @@ into-the-script-with-another-definition-in-the-property-and-no-block-2
 into-the-script-without-its-definition-by-the-name-it-had
 into-the-script-without-the-block
 into-the-script-without-the-block-2
+leave-out-a-field-that-a-scene-took-from-a-changed-definition
 loads-into-the-script-with-a-definition-that-holds-the-same-one-9f602e12
 loads-into-the-script-with-another-definition-written-in-the-property
 loads-to-the-changed-values-and-leaves-the-definition-alone

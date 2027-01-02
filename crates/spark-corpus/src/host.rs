@@ -41,6 +41,11 @@ impl CorpusHost {
         }
     }
 
+    /// A host for another VM beside the one that has this one, which answers as this one does and has kept no line.
+    pub(crate) fn beside(&self) -> Self {
+        Self::at_offset(self.local_offset)
+    }
+
     /// Takes the lines the script printed since the last take, in order.
     pub fn take_logged(&mut self) -> Vec<LoggedLine> {
         mem::take(&mut self.logged)
