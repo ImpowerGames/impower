@@ -2,6 +2,8 @@ import type { StoryEdge, StoryNode } from "./storyGraph";
 
 export type EdgesOf = (node: StoryNode) => readonly StoryEdge[];
 
+export type StraysOn = (node: StoryNode, edge: StoryEdge) => number;
+
 interface Arrival {
   readonly node: StoryNode;
   readonly strays: number;
@@ -38,14 +40,15 @@ class CostQueue<T> {
   }
 }
 
-const straysOn = ({ strays }: StoryEdge): number => (strays ? 1 : 0);
-
 export class StrayCosts {
   protected readonly _known = new Map<StoryNode, number>();
 
   protected readonly _ends = new Map<StoryEdge, StoryNode>();
 
-  constructor(protected readonly _edgesOf: EdgesOf) {}
+  constructor(
+    protected readonly _edgesOf: EdgesOf,
+    protected readonly _straysOn: StraysOn = (_, { strays }) => strays,
+  ) {}
 
   reaches(node: StoryNode): boolean {
     return this.costFrom(node) < Infinity;
@@ -55,7 +58,7 @@ export class StrayCosts {
     const end = this._ends.get(edge);
     const cost = end && this._known.get(end);
     return (
-      cost !== undefined && cost + straysOn(edge) === this._known.get(node)
+      cost !== undefined && cost + this._straysOn(node, edge) === this._known.get(node)
     );
   }
 
@@ -86,10 +89,10 @@ export class StrayCosts {
     let cheapest = Infinity;
     const arrive = (node: StoryNode, cost: number, from: Arrival[]): void => {
       reached.set(node, { cost, from });
-      const left = node.arrival ? 0 : this._known.get(node);
+      const left = node.arrival ? node.owed : this._known.get(node);
       if (left === undefined) {
         for (const edge of this._edgesOf(node)) {
-          ahead.add({ node, edge }, cost + straysOn(edge));
+          ahead.add({ node, edge }, cost + this._straysOn(node, edge));
         }
       } else if (left < Infinity) {
         cheapest = Math.min(cheapest, cost + left);
@@ -103,7 +106,7 @@ export class StrayCosts {
         continue;
       }
       this._ends.set(edge, end);
-      const from = { node, strays: straysOn(edge) };
+      const from = { node, strays: this._straysOn(node, edge) };
       const earlier = reached.get(end);
       if (earlier) {
         earlier.from.push(from);

@@ -22,7 +22,7 @@ import type {
   SearchNode,
   Trail,
 } from "./routeTypes";
-import { lastSearchStats } from "./searchRunner";
+import { faithfulBudget, lastSearchStats } from "./searchRunner";
 
 export interface RouteTrails {
   readonly steps: Trail<RouteStep> | null;
@@ -37,9 +37,9 @@ export interface StoryLanding {
 
 export interface StoryEdge {
   readonly departs: boolean;
-  readonly strays: boolean;
+  readonly strays: number;
   readonly rank: number;
-  readonly verdict?: boolean;
+  readonly opens: PinKeys;
   readonly choice?: RouteChoice;
   readonly pin?: string;
   readonly pinsLeft: number;
@@ -51,12 +51,15 @@ export interface StoryEdge {
 export interface StoryNode {
   readonly edges: readonly StoryEdge[];
   readonly gates: readonly DueGate[];
+  readonly owed: number;
   readonly arrival: RouteTrails | null;
 }
 
+type PinKeys = readonly string[];
+
 interface StoryRun {
   readonly forks: RunFork[];
-  readonly exits: Map<ProgramAddress, RunExit>;
+  readonly exits: Map<ProgramAddress, RunExit[]>;
   readonly met: MetOptions;
   first: StoryLanding | null;
 }
@@ -80,13 +83,32 @@ interface RunPlace {
 interface MetOptions {
   readonly offered: ReadonlyMap<string, number>;
   readonly picked: ReadonlySet<string>;
+  readonly owed: readonly PinKeys[];
 }
 
 const NO_TRAILS: RouteTrails = { steps: null, decisions: null, conditions: null };
 
-const DEAD_END: StoryNode = { edges: [], gates: [], arrival: null };
+const DEAD_END: StoryNode = { edges: [], gates: [], owed: 0, arrival: null };
 
-const NOTHING_MET: MetOptions = { offered: new Map(), picked: new Set() };
+const NOTHING_MET: MetOptions = {
+  offered: new Map(),
+  picked: new Set(),
+  owed: [],
+};
+
+const PASSES_KEPT = 8;
+
+const opensFor = (
+  gates: readonly DueGate[],
+  verdict: boolean | undefined,
+): PinKeys =>
+  gates.flatMap((gate) => (gate.verdict === verdict ? [gate.key] : []));
+
+const strayedAt = (
+  owed: readonly PinKeys[],
+  pin: string | undefined,
+): number =>
+  owed.filter((opened) => pin === undefined || !opened.includes(pin)).length;
 
 export class StoryGraph {
   protected readonly _places = new Map<string, RunPlace>();
@@ -127,12 +149,13 @@ export class StoryGraph {
     sources: readonly string[],
     selected: number,
   ): MetOptions {
+    const owed: readonly PinKeys[] = [];
     const isTracked = (source: string) =>
       this._pins.pinned.offers.has(source) ||
       this._played.pinned.offers.has(source);
     const tracked = sources.filter(isTracked);
     if (tracked.length === 0) {
-      return { offered, picked };
+      return { offered, picked, owed };
     }
     const source = sources[selected]!;
     return {
@@ -145,23 +168,38 @@ export class StoryGraph {
       picked: this._pins.pinned.once.has(source)
         ? new Set([...picked, source])
         : picked,
+      owed,
     };
   }
 
-  protected metKey({ offered, picked }: MetOptions): string {
+  protected metKey({ offered, picked, owed }: MetOptions): string {
     const counts = [this._pins, this._played].map(({ recurring }) =>
       [...recurring.offers].map(([source, offers]) =>
         Math.min(offered.get(source) ?? 0, Math.max(...offers)),
       ),
     );
     const spent = [...picked].filter((source) => this._pins.metAgain.has(source));
-    return [...counts, spent.sort()].join("|");
+    return [...counts, spent.sort(), owed.join(";")].join("|");
   }
 
   protected follow(start: SearchNode, met: MetOptions): StoryLanding | null {
     const run: StoryRun = { forks: [], exits: new Map(), met, first: null };
-    this.link(run, this.runToEnd(run, start) ?? DEAD_END);
+    const { budget } = this._search;
+    const { stepsRemaining } = budget;
+    const end = this.runToEnd(run, start) ?? DEAD_END;
+    if (stepsRemaining - budget.stepsRemaining >= faithfulBudget.steps) {
+      this.keepLastPasses(run);
+    }
+    this.link(run, end);
     return run.first;
+  }
+
+  protected keepLastPasses({ exits }: StoryRun): void {
+    for (const passes of exits.values()) {
+      for (const { drop } of passes.splice(0, passes.length - 1)) {
+        drop();
+      }
+    }
   }
 
   protected runToEnd(run: StoryRun, start: SearchNode): StoryNode | null {
@@ -195,6 +233,7 @@ export class StoryGraph {
         return {
           edges: [],
           gates: [],
+          owed: met.owed.length,
           arrival: {
             steps: extendTrail(null, steps),
             decisions: extendTrail(null, decisions),
@@ -205,7 +244,7 @@ export class StoryGraph {
       if (joined) {
         return this.joinNode(run.forks.at(-1)!, joined);
       }
-      return result && this.branchNode(result.branches, met);
+      return result && this.branchNode(run, result.branches);
     }
   }
 
@@ -222,13 +261,16 @@ export class StoryGraph {
         node,
         newLevel(0),
         (_, { site, node: leave, state }) => {
-          exits.get(site)?.drop();
-          exits.delete(site);
-          exits.set(site, {
+          const passes = exits.get(site) ?? [];
+          if (passes.length === PASSES_KEPT) {
+            passes.pop()!.drop();
+          }
+          passes.push({
             fork: forks.length - 1,
             node: leave,
             drop: () => search.states.drop(state),
           });
+          exits.set(site, passes);
         },
       );
     } catch {
@@ -255,7 +297,8 @@ export class StoryGraph {
     const isDead = (at: StoryNode) => at.edges.length === 0 && !at.arrival;
     const landAt = (at: StoryNode, fork: number): StoryLanding | null =>
       isDead(at) ? null : { node: at, entry: run.forks[fork] ?? NO_TRAILS };
-    for (const exit of [...run.exits.values()].reverse()) {
+    const exits = [...run.exits.values()].flat();
+    for (const exit of exits.sort((a, b) => b.fork - a.fork)) {
       for (let fork = last - 1; fork > exit.fork; fork -= 1) {
         landings.set(fork, landAt(node, fork));
       }
@@ -277,18 +320,22 @@ export class StoryGraph {
     const { gates } = forks[fork]!;
     const departure = node();
     const { value } = lastOfTrail(departure.decisions)!;
-    const isOpening = gates.some(({ verdict }) => verdict === value);
+    const opened = opensFor(gates, Boolean(value));
+    const opens = opened.some((pin) => strayedAt(met.owed, pin) === 0)
+      ? opened
+      : [];
     const shutBy = (chosen: boolean) =>
       gates.filter(({ verdict }) => verdict !== chosen).length;
     return {
       gates,
+      owed: met.owed.length,
       arrival: null,
       edges: [
         {
           departs: false,
-          strays: false,
+          strays: 0,
           rank: 0,
-          verdict: !value,
+          opens: opensFor(gates, !value),
           pinsLeft: shutBy(!value),
           playedLeft: 0,
           exit: null,
@@ -299,13 +346,16 @@ export class StoryGraph {
         },
         {
           departs: true,
-          strays: !isOpening,
+          strays: opens.length > 0 ? 0 : 1,
           rank: 1,
-          verdict: Boolean(value),
+          opens,
           pinsLeft: shutBy(Boolean(value)),
           playedLeft: 0,
           exit: forks[fork]!,
-          land: this.landing(departure, met),
+          land: this.landing(
+            departure,
+            opens.length > 0 ? { ...met, owed: [...met.owed, opens] } : met,
+          ),
         },
       ],
     };
@@ -317,12 +367,14 @@ export class StoryGraph {
   ): StoryNode {
     return {
       gates: [],
+      owed: run.met.owed.length,
       arrival: null,
       edges: [
         {
           departs: false,
-          strays: false,
+          strays: 0,
           rank: 0,
+          opens: [],
           pinsLeft: 0,
           playedLeft: 0,
           exit,
@@ -333,29 +385,36 @@ export class StoryGraph {
   }
 
   protected branchNode(
+    { forks, met }: StoryRun,
     branches: readonly SearchNode[],
-    met: MetOptions,
   ): StoryNode {
     const menu = lastOfTrail(branches[0]?.choices ?? null);
+    const gates = menu ? [] : (forks.at(-1)?.gates ?? []);
     const sources = menu?.sources ?? [];
     const pinned = pinnedAtMenu(this._pins.pinned, sources, met.offered);
     const played = pinnedAtMenu(this._played.pinned, sources, met.offered);
     return {
-      gates: [],
+      gates,
+      owed: met.owed.length,
       arrival: null,
       edges: branches.map((branch, option) => {
         const { steps, decisions, conditions } = branch;
         const source = sources[option];
+        const pin =
+          source !== undefined && pinned.includes(option)
+            ? pinnedOfferKey(source, (met.offered.get(source) ?? 0) + 1)
+            : undefined;
+        const opens = opensFor(gates, lastOfTrail(conditions)?.selected);
+        const shut = menu ? pinned.length : gates.length - opens.length;
         return {
           departs: false,
-          strays: false,
+          strays: menu ? strayedAt(met.owed, pin) : 0,
           rank: option,
-          pinsLeft: pinned.includes(option) ? 0 : pinned.length,
+          opens,
+          pinsLeft: pin === undefined ? shut : 0,
           playedLeft: menu ? playedLeftAt(played, option) : 0,
           ...(menu ? { choice: lastOfTrail(branch.choices)! } : {}),
-          ...(source !== undefined && pinned.includes(option)
-            ? { pin: pinnedOfferKey(source, (met.offered.get(source) ?? 0) + 1) }
-            : {}),
+          ...(pin === undefined ? {} : { pin }),
           exit: {
             steps,
             decisions: decisions!.prev,

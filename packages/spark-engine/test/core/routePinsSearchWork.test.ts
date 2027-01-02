@@ -110,4 +110,25 @@ describe.each(planners)("%s", (_, budget) => {
     },
     240_000,
   );
+
+  test("searches in proportion to the pinned options of one menu, each in an `if`", () => {
+    const [four, eight] = [4, 8].map((options) => {
+      const lines = scene(
+        "  choose",
+        "    + [Plain.]",
+        ...everyMenu(options).flatMap((index) => [
+          "    if no then",
+          `      + [B${index}.]`,
+          "    end",
+        ]),
+        "  end",
+        "  Target.",
+      );
+      const pins = everyMenu(options).map((index) => `[B${index}.]`);
+      const pinned = planned(lines, "Target.", pins, budget);
+      expect(pinned.route).toEqual(["forced no", "pinned B0."]);
+      return pinned.steps - planned(lines, "Target.", [], budget).steps;
+    });
+    expect(eight!).toBeLessThan(four! * 5);
+  }, 240_000);
 });

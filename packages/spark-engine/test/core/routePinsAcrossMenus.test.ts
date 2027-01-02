@@ -449,6 +449,212 @@ describe.each(planners)("%s", (_, budget) => {
     ]);
   }, 120_000);
 
+  test("forces nothing where the pinned option's first way needs a condition and another needs none", () => {
+    const lines = scene(
+      "  choose",
+      "    + [First.]",
+      "      & flag = true",
+      "    + [Second.]",
+      "  end",
+      "  choose",
+      "    + [Horse.]",
+      "      if not flag then",
+      "        -> goal",
+      "      end",
+      "      done",
+      "    + [Stay.]",
+      "      done",
+      "  end",
+      "  label goal",
+      "  Target.",
+    );
+    expect(routeOf(lines, "Target.", ["[Horse.]"])).toEqual([
+      "auto Second.",
+      "pinned Horse.",
+    ]);
+  }, 120_000);
+
+  test.each(["[Near.]", "[Horse.]"])(
+    "does not force the `if` around a pinned menu that shortens the way: %s",
+    (pin) => {
+      const lines = scene(
+        "  if away then",
+        "    choose",
+        "      + [Near.]",
+        "        -> goal",
+        "      + [Horse.]",
+        "        -> goal",
+        "    end",
+        "  end",
+        "  choose",
+        "    + [Step one.]",
+        "  end",
+        "  choose",
+        "    + [Step two.]",
+        "  end",
+        "  label goal",
+        "  Target.",
+      );
+      expect(routeOf(lines, "Target.", [pin])).toEqual([
+        "auto Step one.",
+        "auto Step two.",
+      ]);
+    },
+    120_000,
+  );
+
+  test.each([
+    [
+      "beside it in the same `if`",
+      [
+        "  choose",
+        "    if no then",
+        "      * [Horse.]",
+        "        done",
+        "      + [Other.]",
+        "        choose",
+        "          + [Stay.]",
+        "          + [Goat.]",
+        "        end",
+        "    end",
+        "    + [Leave.]",
+        "  end",
+      ],
+      ["[Horse.]", "[Goat.]"],
+      ["auto Leave."],
+    ],
+    [
+      "that the same `if` opens later",
+      [
+        "  choose",
+        "    if no then",
+        "      & flag = true",
+        "      * [Horse.]",
+        "        done",
+        "    end",
+        "    + [Leave.]",
+        "  end",
+        "  if flag then",
+        "    choose",
+        "      + [Stay.]",
+        "      + [Goat.]",
+        "    end",
+        "  end",
+      ],
+      ["[Horse.]", "[Goat.]"],
+      ["auto Leave."],
+    ],
+    [
+      "that the same `if` opens later, another pinned option listed first",
+      [
+        "  choose",
+        "    + [Cow.]",
+        "    if no then",
+        "      & flag = true",
+        "      + [Horse.]",
+        "    end",
+        "  end",
+        "  if flag then",
+        "    choose",
+        "      + [Stay.]",
+        "      + [Goat.]",
+        "    end",
+        "  end",
+      ],
+      ["[Cow.]", "[Horse.]", "[Goat.]"],
+      ["pinned Cow."],
+    ],
+  ] as const)(
+    "does not force the `if` of a pinned option it does not take to reach a pinned menu %s",
+    (_, body, pins, route) => {
+      const lines = scene(...body, "  Target.");
+      expect(routeOf(lines, "Target.", pins)).toEqual(route);
+    },
+    120_000,
+  );
+
+  test.each([
+    [
+      "past a pinned option",
+      [
+        "  choose",
+        "    if no then",
+        "      + [Horse.]",
+        "        if x == 2 then",
+        "          done",
+        "        end",
+        "    end",
+        "  end",
+      ],
+      ["  Target."],
+      ["forced no", "pinned Horse."],
+    ],
+    [
+      "to the line",
+      [
+        "  if no then",
+        "    if x == 1 then",
+        "      choose",
+        "        + [Stay.]",
+        "        + [Horse.]",
+        "      end",
+        "      Target.",
+        "    end",
+        "  end",
+      ],
+      ["  done"],
+      ["forced no", "pinned Horse."],
+    ],
+  ] as const)(
+    "forces the `if` of a branch on the visit that needs no other condition, %s",
+    (_, body, after, route) => {
+      const lines = [
+        "store x = 0",
+        ...scene(
+          "  & x = 1",
+          "  -> stable ->",
+          "  & x = 2",
+          "  -> stable ->",
+          ...after,
+        ),
+        "branch stable",
+        ...body,
+        "  ->->",
+        "end",
+        "",
+      ];
+      expect(routeOf(lines, "Target.", ["[Horse.]"])).toEqual(route);
+    },
+    120_000,
+  );
+
+  test("takes the first-listed of two pins in an `if` on a function that returns nothing and its `else`", () => {
+    const lines = [
+      "function nothing()",
+      "end",
+      ...scene(
+        "  choose",
+        "    if nothing() then",
+        "      + [Horse.]",
+        "        if no then",
+        "          -> goal",
+        "        end",
+        "        done",
+        "    else",
+        "      + [Goat.]",
+        "    end",
+        "  end",
+        "  label goal",
+        "  Target.",
+      ),
+    ];
+    expect(routeOf(lines, "Target.", ["[Horse.]", "[Goat.]"])).toEqual([
+      "forced nothing()",
+      "pinned Horse.",
+      "forced no",
+    ]);
+  }, 120_000);
+
   test("takes the first-listed pin where the second leads to a third", () => {
     const lines = scene(
       "  choose",

@@ -23,7 +23,7 @@ const arrivedAt = (node: StoryNode): RouteAhead => ({
   node,
   followed: 0,
   forced: 0,
-  strays: 0,
+  strays: node.owed,
   playedLeft: 0,
   menus: 0,
   pinsLeft: 0,
@@ -41,7 +41,7 @@ const extend = (
   node,
   followed: next.followed + (edge.pin === undefined ? 0 : 1),
   forced: next.forced + (edge.departs ? 1 : 0),
-  strays: next.strays + (edge.strays ? 1 : 0),
+  strays: next.strays + edge.strays,
   playedLeft: next.playedLeft + edge.playedLeft,
   menus: next.menus + (edge.choice ? 1 : 0),
   pinsLeft: next.pinsLeft + edge.pinsLeft,
@@ -70,6 +70,15 @@ const passes = (
   return false;
 };
 
+const takesOpened = ({ edge, next }: RouteAhead): boolean => {
+  let at = next;
+  while (at?.edge && !at.edge.choice) {
+    at = at.next;
+  }
+  const pin = at?.edge?.pin;
+  return pin !== undefined && (edge?.opens.includes(pin) ?? false);
+};
+
 const bestAhead = (
   { gates }: StoryNode,
   routes: readonly RouteAhead[],
@@ -91,6 +100,17 @@ export const pinnedEdgeOnly: EdgesOf = ({ edges }) => {
   return pinned ? [pinned] : edges;
 };
 
+const reachesAfter = (edge: StoryEdge, costs: StrayCosts): boolean => {
+  const landing = edge.land();
+  return landing !== null && costs.reaches(landing.node);
+};
+
+const firstReachedPin = (
+  edges: readonly StoryEdge[],
+  costs: StrayCosts,
+): StoryEdge | undefined =>
+  edges.find((edge) => edge.pin !== undefined && reachesAfter(edge, costs));
+
 export class PinnedRoutes {
   protected readonly _costs: StrayCosts;
 
@@ -99,7 +119,14 @@ export class PinnedRoutes {
   protected readonly _best = new Map<StoryNode, RouteAhead>();
 
   constructor(protected readonly _edgesOf: EdgesOf) {
-    this._costs = new StrayCosts(_edgesOf);
+    const anyWay = new StrayCosts(_edgesOf);
+    this._costs = new StrayCosts(_edgesOf, (node, edge) =>
+      edge.pin !== undefined &&
+      edge.strays < node.owed &&
+      firstReachedPin(_edgesOf(node), anyWay) !== edge
+        ? node.owed
+        : edge.strays,
+    );
   }
 
   from(start: StoryNode): RouteAhead | undefined {
@@ -141,19 +168,13 @@ export class PinnedRoutes {
   protected openEdges(node: StoryNode): readonly StoryEdge[] {
     let edges = this._open.get(node);
     if (!edges) {
-      const reaches = (edge: StoryEdge) => {
-        const landing = edge.land();
-        return landing !== null && this._costs.reaches(landing.node);
-      };
       const all = this._edgesOf(node);
-      const pinned = all.find(
-        (edge) => edge.pin !== undefined && reaches(edge),
-      );
+      const pinned = firstReachedPin(all, this._costs);
       edges = pinned
         ? [pinned]
         : all.filter((edge) =>
-            node.gates.some(({ verdict }) => verdict === edge.verdict)
-              ? reaches(edge)
+            edge.opens.length > 0
+              ? reachesAfter(edge, this._costs)
               : this._costs.isCheapest(node, edge),
           );
       this._open.set(node, edges);
@@ -170,8 +191,14 @@ export class PinnedRoutes {
     const routes = this.openEdges(node).flatMap((edge) => {
       const landing = edge.land()!;
       const next = this._best.get(landing.node);
-      return next && !passes(next, (at) => at.node === node)
-        ? [extend(node, edge, landing, next)]
+      if (!next || passes(next, (at) => at.node === node)) {
+        return [];
+      }
+      const route = extend(node, edge, landing, next);
+      return edge.opens.length === 0 ||
+        takesOpened(route) ||
+        this._costs.isCheapest(node, edge)
+        ? [route]
         : [];
     });
     const best = bestAhead(node, known ? [...routes, known] : routes);
