@@ -3,15 +3,18 @@ import { defineDiagnostics } from "../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "nested-pose-state": {
     severity: "error",
-    text: "`{{state}}` is not a state: a state is one name, written alone or after its group once, such as `state = \"closed\"` or `state = \"{{group}}.closed\"`.",
+    text: "`{{state}}` is not a state: a state is one name, written alone or after its group once.",
+    example: 'state = "{{group}}.closed"',
   },
   "nested-pose-state-in-inherited-rest": {
     severity: "error",
-    text: "`rest.{{group}}.state`, inherited from `{{parent}}`: `{{state}}` is not a state: a state is one name, written alone or after its group once, such as `state = \"closed\"` or `state = \"{{group}}.closed\"`.",
+    text: "`rest.{{group}}.state`, inherited from `{{parent}}`: `{{state}}` is not a state: a state is one name, written alone or after its group once.",
+    example: 'state = "{{group}}.closed"',
   },
   "nested-pose-state-in-inherited-keyframe": {
     severity: "error",
-    text: "`keyframes` (keyframe {{keyframe}}), inherited from `{{parent}}`: `{{state}}` is not a state: a state is one name, written alone or after its group once, such as `state = \"closed\"` or `state = \"{{group}}.closed\"`.",
+    text: "`keyframes` (keyframe {{keyframe}}), inherited from `{{parent}}`: `{{state}}` is not a state: a state is one name, written alone or after its group once.",
+    example: 'state = "{{group}}.closed"',
   },
   "pose-state-of-other-group": {
     severity: "error",

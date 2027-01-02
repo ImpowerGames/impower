@@ -10,8 +10,10 @@ export const SCENE_DECLARED: DerivedTable<string, boolean> = {
   compute: (name, read) => read.get(SCENE_LOCATIONS, name) !== undefined,
 };
 
+const PLAY_REFUSAL = diagnostics["no-start-scene"].text.replaceAll("`", "");
+
 export const playRefusalIn = (read: ProjectReadView): string | undefined =>
-  read.get(SCENE_DECLARED, START_FLOW_NAME) ? undefined : diagnostics["no-start-scene"].text;
+  read.get(SCENE_DECLARED, START_FLOW_NAME) ? undefined : PLAY_REFUSAL;
 
 export const START_SCENE: StatementValidator<ProjectItem> = {
   name: "start-scene",

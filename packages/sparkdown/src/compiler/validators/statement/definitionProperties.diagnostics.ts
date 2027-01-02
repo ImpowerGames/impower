@@ -11,11 +11,11 @@ export default defineDiagnostics({
   },
   "unknown-property-with-match": {
     severity: "warning",
-    text: "Cannot add property `{{property}}` to {{owner}}. Did you mean `{{match}}`? To add it on purpose, write `declare {{declaration}}`.",
+    text: "Cannot add property `{{property}}` to {{owner}}. You may have meant `{{match}}`. To add it on purpose, write `declare {{declaration}}`.",
   },
   "unknown-property-with-matches": {
     severity: "warning",
-    text: "Cannot add property `{{property}}` to {{owner}}. Did you mean one of {{matches}}? To add it on purpose, write `declare {{declaration}}`.",
+    text: "Cannot add property `{{property}}` to {{owner}}. You may have meant one of {{matches}}. To add it on purpose, write `declare {{declaration}}`.",
   },
   "unknown-property-in-table": {
     severity: "warning",
@@ -23,11 +23,11 @@ export default defineDiagnostics({
   },
   "unknown-property-in-table-with-match": {
     severity: "warning",
-    text: "Cannot add property `{{property}}` to {{owner}}. Did you mean `{{match}}`? To add it on purpose, write it in a block instead of a table: `{{block}}`.",
+    text: "Cannot add property `{{property}}` to {{owner}}. You may have meant `{{match}}`. To add it on purpose, write it in a block instead of a table: `{{block}}`.",
   },
   "unknown-property-in-table-with-matches": {
     severity: "warning",
-    text: "Cannot add property `{{property}}` to {{owner}}. Did you mean one of {{matches}}? To add it on purpose, write it in a block instead of a table: `{{block}}`.",
+    text: "Cannot add property `{{property}}` to {{owner}}. You may have meant one of {{matches}}. To add it on purpose, write it in a block instead of a table: `{{block}}`.",
   },
   "nil-changes-nothing": {
     severity: "warning",

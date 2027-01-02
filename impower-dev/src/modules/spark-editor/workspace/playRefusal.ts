@@ -11,11 +11,13 @@ export interface PlayRefusalTarget {
 
 export const playRefusalText = (refusal: string) => `Can't play: ${refusal}`;
 
+export const isPlayRefusalProblem = ({ title }: Pick<Problem, "title">, refusal: string | undefined) => title.replaceAll("`", "") === refusal;
+
 export const playRefusalTarget = (
   problems: readonly Problem[],
   refusal: string,
 ): PlayRefusalTarget => {
-  const problem = problems.find(({ title }) => title === refusal);
+  const problem = problems.find((entry) => isPlayRefusalProblem(entry, refusal));
   return problem
     ? {
         uri: problem.uri,

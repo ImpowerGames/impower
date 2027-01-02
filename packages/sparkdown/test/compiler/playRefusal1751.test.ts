@@ -26,9 +26,9 @@ describe("PLAY for a story with no start scene", () => {
     const program = compiled({
       [MAIN]: lines("store gold = 1", "scene other", "  Other.", "end"),
     });
-    expect(playRefusalOf(program)).toBe(startScene["no-start-scene"].text);
-    expect(programSummary(program, true).playRefusal).toBe(startScene["no-start-scene"].text);
-    expect(playRefusalOf(programSummary(program, true))).toBe(startScene["no-start-scene"].text);
+    expect(playRefusalOf(program)).toBe(startScene["no-start-scene"].text.replaceAll("`", ""));
+    expect(programSummary(program, true).playRefusal).toBe(startScene["no-start-scene"].text.replaceAll("`", ""));
+    expect(playRefusalOf(programSummary(program, true))).toBe(startScene["no-start-scene"].text.replaceAll("`", ""));
   });
 
   it("runs once any script declares a start scene", () => {

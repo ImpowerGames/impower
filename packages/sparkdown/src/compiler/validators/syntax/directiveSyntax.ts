@@ -1,7 +1,6 @@
 import GRAMMAR_DEFINITION from "../../../../language/sparkdown.language-grammar.json";
 import { LAYOUT_VERBS, LayoutVerb } from "../../../../language/sparkdown.layout-verbs";
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { formatList } from "../../diagnostics/messageFormatting";
 import { ancestorMatching, hasAncestorNamed } from "../../syntax/cstTraversal";
 import {
   DIRECTIVE_CLAUSE_WORDS,
@@ -82,11 +81,9 @@ function controlIssues(outcomes: Outcome[], directive: SourceDirective): void {
   const { bracket, kind, control } = directive;
   if (!control) return;
   if (bracket === "image" && !BRACKET_CONTROL_KEYWORDS.includes(control.text)) {
-    const commands = formatList(BRACKET_CONTROL_KEYWORDS)!;
-    outcomes.push(validationDiagnostic(report(diagnostics["unknown-command"], { commands }), control.from, control.to));
+    outcomes.push(validationDiagnostic(report(diagnostics["unknown-command"], { commands: BRACKET_CONTROL_KEYWORDS }), control.from, control.to));
   } else if (bracket === "audio" && !AUDIO_CONTROL_KEYWORDS.includes(control.text)) {
-    const controls = formatList(AUDIO_CONTROL_KEYWORDS)!;
-    outcomes.push(validationDiagnostic(report(diagnostics["unknown-audio-control"], { controls }), control.from, control.to));
+    outcomes.push(validationDiagnostic(report(diagnostics["unknown-audio-control"], { controls: AUDIO_CONTROL_KEYWORDS }), control.from, control.to));
   } else if (kind === "cutscene") {
     cutsceneIssues(outcomes, directive);
   }

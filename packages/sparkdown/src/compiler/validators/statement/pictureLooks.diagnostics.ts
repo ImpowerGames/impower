@@ -7,6 +7,6 @@ export default defineDiagnostics({
   },
   "circular-filteredimage-chain": {
     severity: "error",
-    text: "Circular filteredimage chain: {{chain}}. A chain must end at an image or a layeredimage.",
+    text: "Circular `filteredimage` chain: {{chain}}. A chain must end at an `image` or a `layeredimage`.",
   },
 });

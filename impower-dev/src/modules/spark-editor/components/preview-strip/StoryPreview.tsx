@@ -10,6 +10,7 @@ import {
 import { routeIcon } from "@impower/spark-web-player/src/route/routeView";
 import problems from "../../workspace/problems/ProblemsStore";
 import {
+  isPlayRefusalProblem,
   playRefusalLink,
   playRefusalTarget,
   playRefusalText,
@@ -77,11 +78,11 @@ export default function StoryPreview({
       tone: "error",
       icon: SEVERITY_ICONS.error,
       text,
-      label: `${text}. ${playRefusalLink(playRefusalTarget(problems.problems.value, refusal))}`,
+      label: `${text} ${playRefusalLink(playRefusalTarget(problems.problems.value, refusal))}`,
       onPress: () => void withWorkspace((win) => win.revealPlayRefusal()),
     });
   }
-  if (problem && problem.title !== refusal) {
+  if (problem && !isPlayRefusalProblem(problem, refusal)) {
     const tone = problem.severity === "error" ? "error" : problem.severity === "warning" ? "warning" : "info";
     statuses.push({
       key: "problem",

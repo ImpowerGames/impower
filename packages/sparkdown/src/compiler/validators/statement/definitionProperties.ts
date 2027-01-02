@@ -51,8 +51,6 @@ const checkedTarget = (node: NodeView): Required<PropertyOwner> | undefined => {
   return amendsWholeKind(node) ? { type: name, name: KIND_DEFAULTS } : undefined;
 };
 
-export const listedMatches = (names: readonly string[]): string => names.map((name) => `\`${name}\``).join(", ");
-
 export const DEFINITION_PROPERTIES: StatementValidator<NodeView> = {
   name: "definition-properties",
   items: { nodes: ["LuauDefine"] },
@@ -225,17 +223,16 @@ function unknownReport(
   remedy: { block: string } | { declaration: string },
 ): Reported {
   const [match] = suggested;
-  const matches = listedMatches(suggested);
   if ("block" in remedy) {
     const values = { ...unknown, ...remedy };
     if (match === undefined) return report(diagnostics["unknown-property-in-table"], values);
     return suggested.length === 1
       ? report(diagnostics["unknown-property-in-table-with-match"], { ...values, match })
-      : report(diagnostics["unknown-property-in-table-with-matches"], { ...values, matches });
+      : report(diagnostics["unknown-property-in-table-with-matches"], { ...values, matches: suggested });
   }
   const values = { ...unknown, ...remedy };
   if (match === undefined) return report(diagnostics["unknown-property"], values);
   return suggested.length === 1
     ? report(diagnostics["unknown-property-with-match"], { ...values, match })
-    : report(diagnostics["unknown-property-with-matches"], { ...values, matches });
+    : report(diagnostics["unknown-property-with-matches"], { ...values, matches: suggested });
 }

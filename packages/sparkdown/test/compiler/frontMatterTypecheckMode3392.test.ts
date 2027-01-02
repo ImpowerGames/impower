@@ -53,7 +53,7 @@ function afterEdit(before: string, find: string, replacement: string) {
 const frontMatter = (first: string) =>
   ["---", first, "a: 1", "b: 2", "c: 3", "d: 4", "e: 5", "typecheck: bogus", "---", "", "scene start", "  Hi.", "end", ""].join("\n");
 
-const BOGUS = `7:11-7:16 unknown-typecheck-mode ${coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" })}`;
+const BOGUS = `7:11-7:16 unknown-typecheck-mode ${coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: ["nonstrict", "strict", "nocheck"] })}`;
 
 describe("an unknown typecheck mode in the front matter is reported after an edit as a cold compile reports it (I-3392)", () => {
   test("a valid typecheck field typed above an unknown one, far from it, withdraws the report", () => {

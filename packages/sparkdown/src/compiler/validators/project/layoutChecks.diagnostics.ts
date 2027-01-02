@@ -11,7 +11,8 @@ export default defineDiagnostics({
   },
   "kind-named-element": {
     severity: "error",
-    text: "`{{kind}}` is a kind of line, so an element cannot be named `{{kind}}`. The place where the text of a line goes is a `content` that names the kind, as in `content #kind={{kind}} { text }`.",
+    text: "`{{kind}}` is a kind of line, so an element cannot be named `{{kind}}`. The place where the text of a line goes is a `content` that names the kind.",
+    example: "content #kind={{kind}} { text }",
   },
   "kind-named-template": {
     severity: "error",

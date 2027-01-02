@@ -87,7 +87,7 @@ const realWindow = {
   },
 };
 
-const NO_START_SCENE = startSceneDiagnostics["no-start-scene"].text;
+const NO_START_SCENE = startSceneDiagnostics["no-start-scene"].text.replaceAll("`", "");
 const MESSAGE = `Can't play: ${NO_START_SCENE}`;
 
 let host: HTMLDivElement | undefined;
@@ -105,13 +105,13 @@ const setGame = (game: Record<string, unknown>) =>
     };
   });
 
-const reportProblemOnFirstLine = () =>
+const reportProblemOn = (line: number) =>
   act(() => {
     problems.diagnostics.value = {
       [MAIN]: [
         {
-          range: { start: { line: 0, character: 0 }, end: { line: 0, character: 5 } },
-          message: NO_START_SCENE,
+          range: { start: { line, character: 0 }, end: { line, character: 5 } },
+          message: { kind: "markdown", value: startSceneDiagnostics["no-start-scene"].text } as never,
           severity: 1,
         },
       ],
@@ -164,10 +164,10 @@ describe("Play refused because the story has no scene named start", () => {
   it("writes the reason in the preview, not only in a tooltip, and its press opens the entry script at the problem's line", async () => {
     await mount(Preview);
     await setGame({ playRefusal: NO_START_SCENE });
-    await reportProblemOnFirstLine();
+    await reportProblemOn(0);
     const message = paneMessage();
     expect(message).not.toBeNull();
-    expect(message!.textContent).toBe(`${MESSAGE}. Go to Main, line 1`);
+    expect(message!.textContent).toBe(`${MESSAGE} Go to Main, line 1`);
     expect(message!.hasAttribute("title")).toBe(false);
     await act(async () => message!.click());
     await vi.waitFor(() => expect(revealedAt()).toEqual([[MAIN, 0]]));
@@ -177,20 +177,30 @@ describe("Play refused because the story has no scene named start", () => {
     phone = true;
     await mount(StoryPreview);
     await setGame({ playRefusal: NO_START_SCENE });
-    await reportProblemOnFirstLine();
+    await reportProblemOn(0);
     const status = stripMessage();
     expect(status).not.toBeNull();
     expect(status!.textContent).toBe(MESSAGE);
-    expect(status!.getAttribute("aria-label")).toBe(`${MESSAGE}. Go to Main, line 1`);
+    expect(status!.getAttribute("aria-label")).toBe(`${MESSAGE} Go to Main, line 1`);
     await act(async () => status!.click());
     await vi.waitFor(() => expect(revealedAt()).toEqual([[MAIN, 0]]));
+  });
+
+  it("links to the line that carries the error, whose text marks its script as code", async () => {
+    await mount(Preview);
+    await setGame({ playRefusal: NO_START_SCENE });
+    await reportProblemOn(2);
+    const message = paneMessage();
+    expect(message!.textContent).toBe(`${MESSAGE} Go to Main, line 3`);
+    await act(async () => message!.click());
+    await vi.waitFor(() => expect(revealedAt()).toEqual([[MAIN, 2]]));
   });
 
   it("opens the entry script's first line when the problem has not reached the Problems list yet", async () => {
     await mount(Preview);
     await setGame({ playRefusal: NO_START_SCENE });
     const message = paneMessage();
-    expect(message!.textContent).toBe(`${MESSAGE}. Go to Main, line 1`);
+    expect(message!.textContent).toBe(`${MESSAGE} Go to Main, line 1`);
     await act(async () => message!.click());
     await vi.waitFor(() => expect(revealedAt()).toEqual([[MAIN, 0]]));
   });

@@ -7,15 +7,17 @@ export default defineDiagnostics({
   },
   "unknown-write-target": {
     severity: "warning",
-    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Name a layout element after it, such as `{{target}} { text }`.",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Name a layout element after it.",
+    example: "{{target}} { text }",
   },
   "kind-as-write-target": {
     severity: "warning",
-    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Give it a layout element, such as `content #kind={{target}} { text }`.",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Give it a layout element.",
+    example: "content #kind={{target}} { text }",
   },
   "unknown-write-target-with-match": {
     severity: "warning",
-    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. Did you mean `{{match}}`?",
+    text: "No layout element is named `{{target}}`, so this is read as a bare parenthetical. You may have meant `{{match}}`.",
   },
   "class-as-write-target": {
     severity: "warning",
@@ -31,7 +33,7 @@ export default defineDiagnostics({
   },
   "unknown-line-target-with-match": {
     severity: "warning",
-    text: "No layout element is named `{{target}}`, so this line draws nothing. Did you mean `{{match}}`?",
+    text: "No layout element is named `{{target}}`, so this line draws nothing. You may have meant `{{match}}`.",
   },
   "class-as-line-target": {
     severity: "warning",

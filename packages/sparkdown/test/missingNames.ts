@@ -1,12 +1,10 @@
 import { coded } from "./reportText";
 
-const listed = (matches: readonly string[]) => matches.map((match) => `\`${match}\``).join(", ");
-
 const withMatches = (code: string, values: Record<string, string>, matches: readonly string[]): string => {
   if (matches.length === 0) return coded(code, values);
   return matches.length === 1
     ? coded(`${code}-with-match`, { ...values, match: matches[0]! })
-    : coded(`${code}-with-matches`, { ...values, matches: listed(matches) });
+    : coded(`${code}-with-matches`, { ...values, matches });
 };
 
 const written = (matches: readonly (string | undefined)[]): string[] => matches.filter((match): match is string => !!match);

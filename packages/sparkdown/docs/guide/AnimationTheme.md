@@ -43,11 +43,11 @@ Built-in transitions, which follow `using`:
   change.
 
 Each word takes only its own kind. A transition written after `with` is
-reported on its name: "`fade` is a transition: write `using fade`". The
+reported on its name: "`fade` is a transition: write `using fade`." The
 editor's quick fix rewrites the word to `using`. An `animate` that names no
 picture takes no `using`, so there the error asks for an animation instead:
 "`fade` is a transition, and this line takes none: name an animation after
-`with`". `clear` plays no animation at all, so a `with` there is reported
+`with`." `clear` plays no animation at all, so a `with` there is reported
 whether it names a transition or an animation, and the error says to remove
 the clause. A line that already has a `using` takes no second one, so there the
 error asks you to keep one transition, after `using`, and offers no rewrite.
@@ -189,8 +189,8 @@ of `fadeout` or `pulse`, the hide holds until that `with` ends: the `with`
 plays from the look the picture has, and the picture is hidden when it ends.
 `[[hide portrait with spin over 1s once]]` hides the portrait at once, so the
 spin is not seen, and the editor warns on the `with`: "This `with` is not
-seen: the picture is hidden at once. Give the hide a length (`over 1s`), a
-delay (`after 1s`) or a transition (`using fade`)." The warning is given on a
+seen: the picture is hidden at once. Give the hide a length with `over`, a
+delay with `after` or a transition with `using`." The warning is given on a
 `hide` line that has a `with`, no `using`, and no `over` or `after` of its
 own, while the project's `hide` animation declares a duration and a delay of 0
 and the line's typewriter has no `fade_duration`: on a spoken line, the
@@ -400,7 +400,7 @@ define animation.fade {
 }
 ```
 
-> Cannot add property `durtion` to animation `fade`. Did you mean `duration`?
+> Cannot add property `durtion` to animation `fade`. You may have meant `duration`.
 > To add it on purpose, write `declare durtion`.
 
 A property that belongs in another block is suggested with its place, as in

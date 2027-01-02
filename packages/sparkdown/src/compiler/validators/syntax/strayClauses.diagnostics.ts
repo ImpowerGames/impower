@@ -7,11 +7,12 @@ export default defineDiagnostics({
   },
   "in-between-layouts": {
     severity: "error",
-    text: "`in` is not a clause. To open a layout inside another, write the outer one first and then `to`, as `[[open menu to settings]]`",
+    text: "`in` is not a clause. To open a layout inside another, write the outer one first and then `to`.",
+    example: "[[open menu to settings]]",
   },
   "missing-to-between-layouts": {
     severity: "error",
-    text: "`{{word}}` is not a clause. To open a layout inside `{{layout}}`, write `to` before its name: `[[open {{layout}} to {{word}}]]`",
+    text: "`{{word}}` is not a clause. To open a layout inside `{{layout}}`, write `to` before its name: `[[open {{layout}} to {{word}}]]`.",
   },
   "unknown-clause": {
     severity: "error",
@@ -23,7 +24,8 @@ export default defineDiagnostics({
   },
   "second-morph-name": {
     severity: "error",
-    text: "`{{word}}` is not a clause: `morph` takes one morph name, such as `morph talk_gritted`.",
+    text: "`{{word}}` is not a clause: `morph` takes one morph name.",
+    example: "morph talk_gritted",
   },
   "second-clause-value": {
     severity: "error",

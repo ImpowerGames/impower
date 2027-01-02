@@ -11,7 +11,8 @@ export default defineDiagnostics({
   },
   "dot-before-picture-options": {
     severity: "error",
-    text: "A picture's options start with `:`, not `.`, such as `image.mia:face.sad`.",
+    text: "A picture's options start with `:`, not `.`.",
+    example: "image.mia:face.sad",
   },
   "unread-picture-text": {
     severity: "error",

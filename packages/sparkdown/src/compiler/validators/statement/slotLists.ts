@@ -60,8 +60,7 @@ export const SLOT_KINDS: GroupValidator<SlotEntry> = {
     const places = paths.map((path) => path.slice(0, -1).join(" to "));
     const listed = report(diagnostics[layout === MENU_LAYOUT ? "slot-kind-of-menu" : "slot-kind"], {
       layout,
-      paths: places.slice(0, -1).map((path) => `\`${path}\``).join(", "),
-      path_last: places.at(-1)!,
+      paths: places,
       directive: openDirective(first),
     });
     return entries.map(({ from, to }, fact): GroupOutcome => ({ ...validationDiagnostic(listed, from, to), fact }));

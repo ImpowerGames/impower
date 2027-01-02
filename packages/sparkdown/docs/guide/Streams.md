@@ -428,7 +428,7 @@ The preview on a line, a step back and a loaded save show an `#add=after` entry 
 
 `#add` takes a live value written with `{ }`, as in `#add={reply_timing}`. It is read when the entry's line starts: the entry is added when that line ends if the value is `after`, and when the line starts if it is nil or empty text. The lines of a run are read when the run's first line shows, as a stream's own settings are (see [Live values](#live-values)). A value that is not `after` is reported while the game runs, as a warning in the Problems panel, and that entry is added when its line starts.
 
-`#add` takes one value, `after`; without it the entry is added when its line starts. `#add` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies, and any other value gets "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts".
+`#add` takes one value, `after`; without it the entry is added when its line starts. `#add` on an element that is not a stream's template, or on a cast's template, gets a warning that says where it applies, and any other value gets "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts."
 
 #### A visible backlog
 
