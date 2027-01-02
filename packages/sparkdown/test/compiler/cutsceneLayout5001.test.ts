@@ -125,6 +125,25 @@ describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
     expect(plain(styleOf(text, "layouts"))).toEqual(plain(styleOf("", "layouts")));
   });
 
+  test.each([
+    ["layout", "define"],
+    ["layout", "override"],
+    ["component", "define"],
+  ])("a `%s layouts` in the script does not give `%s style.layouts` anything to style", (kind, header) => {
+    const text = `${kind} layouts {\n  text "Hello"\n}\n${header} style.layouts ${LOOK}`;
+    expect(reports(text)).toEqual([`4 warning layouts: ${coded("part-style-of-root", { name: "layouts" })}`]);
+  });
+
+  test("without the built-in definitions, it is a name like any other, and a second `define` is an error", () => {
+    const codes = (name: string) => {
+      const compiler = programCompiler({ [MAIN_URI]: `define style.${name} ${LOOK}`.repeat(2) + START }, { useBuiltinsPrelude: false });
+      const reported = Object.values<any[]>((compiler.compile().program as any).diagnostics ?? {}).flat();
+      return reported.map(({ code }) => String(code));
+    };
+    expect(codes("layouts")).toContain("redefinition");
+    expect(codes("layouts")).toEqual(codes("hud"));
+  });
+
   test("a value read from a variable changes nothing either", () => {
     const text = 'store tint = "red"\noverride style.layouts {\n  color = tint\n}\n';
     const program = compile(text);

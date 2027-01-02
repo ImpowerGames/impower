@@ -129,10 +129,10 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
   facts: DEFINITION_HEADERS,
   check(_key, facts, read, place) {
     const [first, ...repeats] = facts.flatMap(({ amends }, fact) => (amends ? [] : [fact]));
-    if (first === undefined || namesRootStyle(facts[first]!.kind, facts[first]!.name)) return [];
-    const outcomes: GroupOutcome[] = isBuiltIn(read, facts[first]!)
-      ? [redefinition(first, facts, builtinReport(facts[first]!))]
-      : [];
+    if (first === undefined) return [];
+    const builtIn = isBuiltIn(read, facts[first]!);
+    if (builtIn && namesRootStyle(facts[first]!.kind, facts[first]!.name)) return [];
+    const outcomes: GroupOutcome[] = builtIn ? [redefinition(first, facts, builtinReport(facts[first]!))] : [];
     if (repeats.length === 0) return outcomes;
     const at = place(first, facts[first]!.from);
     return [

@@ -17,7 +17,7 @@ export default defineDiagnostics({
   },
   "part-style-of-root": {
     severity: "warning",
-    text: "`{{name}}` is the element that holds every layout, not a layout or a component, so `style.{{name}}` styles nothing. Write the look inside the style of each layout that should have it.",
+    text: "`{{name}}` is the element that holds every layout, so `style.{{name}}` styles nothing. Write the look inside the style of each layout that should have it.",
     example: "override style.dialogue { (>> bold) { … } }",
   },
   "part-style-without-owner": {
