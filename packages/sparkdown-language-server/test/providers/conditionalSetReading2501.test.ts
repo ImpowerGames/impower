@@ -16,17 +16,12 @@ const hoverAt = async (text: string, index: number) => {
 
 describe("a story match or plural read after its value", () => {
   it.each([
-    ["a bare name", "match mood | happy => cycle | A. | B. end | other => C. end"],
-    ["a string", 'match "very happy" | happy => cycle | A. | B. end | other => C. end'],
-  ])("explains option-start nesting in an arm of a one-line set whose value is %s", async (_, text) => {
+    ["a bare name", "match mood\n| happy => cycle\n    | A.\n    | B.\n  end\n| other => C.\nend"],
+    ["a string", 'match "very happy"\n| happy => cycle\n    | A.\n    | B.\n  end\n| other => C.\nend'],
+  ])("explains option-start nesting in an arm of a set whose value is %s", async (_, text) => {
     const inner = await hoverAt(text, text.indexOf("cycle") + 1);
     expect(inner).toContain("starts an option of the `match` around it");
     expect(await hoverAt(text, 1)).not.toContain("starts an option of");
-  });
-
-  it("explains option-start nesting in an arm of a multi-line set", async () => {
-    const text = 'match "very happy"\n| happy => cycle\n    | A.\n    | B.\n  end\n| other => C.\nend';
-    expect(await hoverAt(text, text.indexOf("cycle") + 1)).toContain("starts an option of the `match` around it");
   });
 
   it.each([

@@ -198,14 +198,10 @@ variables:
   # lookaround: a block of dialogue also ends at an option, an arrow, a statement or a declaration, whatever its indent, so that `BlockLineContinue` does not read the line as dialogue.
   BLOCK_DIALOGUE_STATEMENT_END: ^{{WS}}*{{BLOCK_DIALOGUE_STATEMENT_START}}
 
-  MID_LINE_BLOCK_KEYWORD:
-    words: [then, else, do, repeat, choose, end]
-
   MID_LINE_BLOCK_OPENER:
     - '[|]'
     - =>
     - '[*][/]'
-    - '{{LUAU_NAME_START_BEHIND}}{{MID_LINE_BLOCK_KEYWORD}}'
 
   MID_LINE_BLOCK_NEAR_OPENER_TEXT:
     - '{{MID_LINE_BLOCK_OPENER}}{{WS}}?'
@@ -217,11 +213,8 @@ variables:
   # lookaround: as for `MID_LINE_BLOCK_START`. It reads back over the blanks that the opener's rule took with it, to a longest length, because Oniguruma tries a lookbehind without one at every length back to the line's start (GRAMMAR.md §16.5).
   MID_LINE_BLOCK_AFTER_OPENER: (?<={{MID_LINE_BLOCK_OPENER}}{{WS}}{0,40})
 
-  # lookaround: `LabelAnchor` reads `label` and its name before the cue, and that name may be spelled as one of the keywords (`label choose GUIDE:`).
-  MID_LINE_BLOCK_NOT_AFTER_LABEL: (?<!{{LUAU_NAME_START_BEHIND}}label{{WS}}{1,40}{{MID_LINE_BLOCK_KEYWORD}}{{WS}}{0,40})
-
-  # lookaround: a block's mark or cue after other text on its line follows text that other rules read: `LuauAlternatorSeparator` (an arm's `|`, with its name and `=>`), the control keywords, `SparkdownBlockComment`. `^` cannot match there and a begin that took the text would take it from those rules, so the begin asks for the end of it before the position. At a line's start the `Block…` rule of the same mark reads it.
-  MID_LINE_BLOCK_START: '{{MID_LINE_BLOCK_NEAR_OPENER}}{{MID_LINE_BLOCK_AFTER_OPENER}}{{MID_LINE_BLOCK_NOT_AFTER_LABEL}}{{#OptionalWhitespace}}'
+  # lookaround: a block's mark or cue after other text on its line follows text that other rules read: `LuauAlternatorSeparator` (an arm's `|`, with its name and `=>`) and `SparkdownBlockComment`. `^` cannot match there and a begin that took the text would take it from those rules, so the begin asks for the end of it before the position. At a line's start the `Block…` rule of the same mark reads it.
+  MID_LINE_BLOCK_START: '{{MID_LINE_BLOCK_NEAR_OPENER}}{{MID_LINE_BLOCK_AFTER_OPENER}}{{#OptionalWhitespace}}'
 
   MID_LINE_BLOCK_NO_CODE:
     - $

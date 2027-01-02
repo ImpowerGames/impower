@@ -323,6 +323,8 @@ sparkdown [0..185]
  │   │   │   └─ InlineDialogue_end 180
  │   │   └─ Newline [180..181]: "\n"
  │   └─ SceneBlock_end [181..184]
- │       └─ SceneBlock_end_c1 [181..184]
- │           └─ LuauEndKeyword [181..184]: "end"
+ │       ├─ SceneBlock_end_c1 [181..184]
+ │       │   └─ LuauEndKeyword [181..184]: "end"
+ │       ├─ SceneBlock_end_c2 184
+ │       └─ SceneBlock_end_c3 184
  └─ Newline [184..185]: "\n"

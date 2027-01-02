@@ -846,6 +846,8 @@ sparkdown [0..420]
  │   │   │   └─ ImplicitAction_end 415
  │   │   └─ Newline [415..416]: "\n"
  │   └─ SceneBlock_end [416..419]
- │       └─ SceneBlock_end_c1 [416..419]
- │           └─ LuauEndKeyword [416..419]: "end"
+ │       ├─ SceneBlock_end_c1 [416..419]
+ │       │   └─ LuauEndKeyword [416..419]: "end"
+ │       ├─ SceneBlock_end_c2 419
+ │       └─ SceneBlock_end_c3 419
  └─ Newline [419..420]: "\n"

@@ -734,8 +734,10 @@ sparkdown [0..320]
  │   │   │   └─ ImplicitAction_end 268
  │   │   └─ Newline [268..269]: "\n"
  │   └─ SceneBlock_end [269..272]
- │       └─ SceneBlock_end_c1 [269..272]
- │           └─ LuauEndKeyword [269..272]: "end"
+ │       ├─ SceneBlock_end_c1 [269..272]
+ │       │   └─ LuauEndKeyword [269..272]: "end"
+ │       ├─ SceneBlock_end_c2 272
+ │       └─ SceneBlock_end_c3 272
  ├─ Newline [272..273]: "\n"
  ├─ LuauFunctionDefinition [273..319]
  │   ├─ LuauFunctionDefinition_begin [273..282]

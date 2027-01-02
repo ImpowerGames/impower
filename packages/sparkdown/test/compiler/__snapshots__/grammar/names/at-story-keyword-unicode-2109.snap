@@ -239,6 +239,8 @@ sparkdown [0..132]
  │   │   │   └─ AudioLine_c3 127
  │   │   └─ Newline [127..128]: "\n"
  │   └─ SceneBlock_end [128..131]
- │       └─ SceneBlock_end_c1 [128..131]
- │           └─ LuauEndKeyword [128..131]: "end"
+ │       ├─ SceneBlock_end_c1 [128..131]
+ │       │   └─ LuauEndKeyword [128..131]: "end"
+ │       ├─ SceneBlock_end_c2 131
+ │       └─ SceneBlock_end_c3 131
  └─ Newline [131..132]: "\n"

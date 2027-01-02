@@ -219,6 +219,8 @@ sparkdown [0..173]
  │   │   │   └─ ImageLine_c3 168
  │   │   └─ Newline [168..169]: "\n"
  │   └─ SceneBlock_end [169..172]
- │       └─ SceneBlock_end_c1 [169..172]
- │           └─ LuauEndKeyword [169..172]: "end"
+ │       ├─ SceneBlock_end_c1 [169..172]
+ │       │   └─ LuauEndKeyword [169..172]: "end"
+ │       ├─ SceneBlock_end_c2 172
+ │       └─ SceneBlock_end_c3 172
  └─ Newline [172..173]: "\n"

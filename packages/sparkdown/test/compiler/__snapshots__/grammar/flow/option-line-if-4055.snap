@@ -232,7 +232,12 @@ sparkdown [0..413]
  │   │   │   │   │       │   └─ OptionalWhitespace [188..194]: "      "
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [194..197]
  │   │   │   │   │       │   └─ LuauEndKeyword [194..197]: "end"
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c3 197
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c3 197
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c4 197
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 197
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 197
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 197
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 197
  │   │   │   │   ├─ Newline [197..198]: "\n"
  │   │   │   │   ├─ Choice [198..239]
  │   │   │   │   │   ├─ Choice_begin [198..204]
@@ -502,7 +507,12 @@ sparkdown [0..413]
  │   │   │   │   │       │   └─ OptionalWhitespace [383..387]: "    "
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [387..390]
  │   │   │   │   │       │   └─ LuauEndKeyword [387..390]: "end"
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c3 390
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c3 390
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c4 390
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 390
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 390
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 390
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 390
  │   │   │   │   ├─ Newline [390..391]: "\n"
  │   │   │   │   ├─ Choice [391..402]
  │   │   │   │   │   ├─ Choice_begin [391..397]
@@ -526,9 +536,16 @@ sparkdown [0..413]
  │   │   │       │   └─ OptionalWhitespace [403..405]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [405..408]
  │   │   │       │   └─ LuauEndKeyword [405..408]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 408
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c3 408
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c4 408
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 408
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 408
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 408
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 408
  │   │   └─ Newline [408..409]: "\n"
  │   └─ SceneBlock_end [409..412]
- │       └─ SceneBlock_end_c1 [409..412]
- │           └─ LuauEndKeyword [409..412]: "end"
+ │       ├─ SceneBlock_end_c1 [409..412]
+ │       │   └─ LuauEndKeyword [409..412]: "end"
+ │       ├─ SceneBlock_end_c2 412
+ │       └─ SceneBlock_end_c3 412
  └─ Newline [412..413]: "\n"

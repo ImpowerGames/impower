@@ -15,8 +15,6 @@ export const GLUED_ALTERNATOR_BLOCKS: ReadonlySet<string> = new Set([
 export const ALTERNATOR_BLOCKS: ReadonlySet<string> = new Set([
   "LuauSparkdownSequentialAlternatorBlock",
   "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
 ]);
 
 export const IF_BLOCK = "LuauSparkdownIfBlock";
@@ -25,14 +23,11 @@ export const IF_BRANCHES: ReadonlySet<string> = new Set(["LuauSparkdownElseifBlo
 
 export const ALTERNATOR_SEPARATOR = "LuauAlternatorSeparator";
 
-const ALTERNATOR_ARMS: ReadonlySet<string> = new Set([
-  "LuauSparkdownSingleLineAlternatorArms",
-  "LuauSparkdownAlternatorArmLines",
-]);
+const ALTERNATOR_ARMS = "LuauSparkdownAlternatorArmLines";
 
 export const separatorBlock = (separator: SyntaxNode): SyntaxNode | null => {
   const holder = separator.parent?.parent ?? null;
-  return holder && ALTERNATOR_ARMS.has(holder.name) ? (holder.parent?.parent ?? null) : holder;
+  return holder?.name === ALTERNATOR_ARMS ? (holder.parent?.parent ?? null) : holder;
 };
 
 type AlternativeMark = "open" | "bar" | "close";

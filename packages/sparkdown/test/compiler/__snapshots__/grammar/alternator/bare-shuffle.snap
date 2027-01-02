@@ -170,9 +170,20 @@ sparkdown [0..187]
  │   │   │       │   └─ OptionalWhitespace [177..179]: "  "
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [179..182]
  │   │   │       │   └─ LuauEndKeyword [179..182]: "end"
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c3 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c4 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c5 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c6 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c7 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c8 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 182
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 182
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 182
  │   │   └─ Newline [182..183]: "\n"
  │   └─ SceneBlock_end [183..186]
- │       └─ SceneBlock_end_c1 [183..186]
- │           └─ LuauEndKeyword [183..186]: "end"
+ │       ├─ SceneBlock_end_c1 [183..186]
+ │       │   └─ LuauEndKeyword [183..186]: "end"
+ │       ├─ SceneBlock_end_c2 186
+ │       └─ SceneBlock_end_c3 186
  └─ Newline [186..187]: "\n"

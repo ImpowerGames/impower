@@ -85,11 +85,6 @@ const LINES_OF_THEIR_OWN: Script[] = [
     formatted: inScene("  queue\n    | GUIDE:\n        A.\n        ~\n        B.\n    | C.\n  end"),
   },
   {
-    name: "as the only line of a block after other text",
-    written: inScene("  if true then GUIDE:\n      ~\n    B.\n  end"),
-    formatted: inScene("  if true then GUIDE:\n      ~\n      B.\n  end"),
-  },
-  {
     name: "under an `else` that Format Document joins to its `if`",
     written: inScene("  if false then\n    X.\n  else\n    if true then\n      GUIDE:\n        A.\n        ~\n    end\n  end"),
     formatted: inScene("  if false then\n    X.\n  elseif true then\n    GUIDE:\n      A.\n      ~\n  end"),

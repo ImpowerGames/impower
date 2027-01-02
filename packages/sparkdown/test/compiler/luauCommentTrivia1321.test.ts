@@ -114,10 +114,6 @@ describe("a level-nine comment holding another level-nine close", () => {
     expect([top.from, top.to]).toEqual([0, source.indexOf("\n")]);
   });
   test.each([
-    ["if true then\nend", "LuauSparkdownIfBlock"],
-    ["do\nend", "LuauSparkdownDoBlock"],
-    ["while false do\nend", "LuauSparkdownDoBlock"],
-    ["choose\n  + [One]\n    Picked.\nend", "LuauSparkdownChooseBlock"],
     ["& if true then local x = 1 end", "LuauSparkdownExplicitIfBlock"],
     ["& do local x = 1 end", "LuauSparkdownExplicitDoBlock"],
     ["define D {\n}", "LuauDefine"],

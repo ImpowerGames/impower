@@ -61,11 +61,8 @@ export const LUAU_STATEMENTS = new Set([
 export const FLOW_HEADERS = new Set(["Scene", "Branch"]);
 
 export const STORY_ALTERNATORS = new Set([
-  "LuauSparkdownAlternatorBlocks",
   "LuauSparkdownConditionalAlternatorBlock",
   "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
   "LuauSparkdownInlineGluedConditionalAlternatorBlock",
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
 ].flatMap(explicitRuleNames));
@@ -305,7 +302,7 @@ const STORY_TEXT = new Set([
   "ChoiceOnlyTextContent",
   "ChoiceInnerText",
 ]);
-const ARM_STORY = new Set(["LuauSparkdownAlternatorArm", "LuauSparkdownInlineGluedAlternatorArm"]);
+const ARM_STORY = new Set(["LuauSparkdownInlineGluedAlternatorArm"]);
 const ALTERNATOR_HEADS = new Set(["LuauAlternatorHead", "LuauAlternatorLineStartHead"].flatMap(explicitRuleNames));
 const STORY_CONDITIONAL_ALTERNATORS = new Set(
   ["LuauSparkdownConditionalAlternatorBlock", "LuauSparkdownInlineGluedConditionalAlternatorBlock"].flatMap(explicitRuleNames),

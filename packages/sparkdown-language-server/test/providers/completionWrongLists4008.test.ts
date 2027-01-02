@@ -47,11 +47,10 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     'You {cycle | "a" -> @1 | "b" end}.',
     'You {match 1 | 1 => -> @1 | "b" end}.',
     'HERO: Hi {cycle | -> @1 | "b" end}',
-    'cycle | -> @1 | "b" end',
     'cycle\n    | -> @1\n    | "b"\n  end',
     'You {cycle | cycle | -> @1 | "b" end | "c" end}.',
     'choose\n    * Pick\n      You {cycle | -> @1 | "b" end}.\n  end',
-    'choose\n    * Pick\n      cycle | -> @1 | "b" end\n  end',
+    'choose\n    * Pick\n      cycle\n        | -> @1\n        | "b"\n      end\n  end',
   ])("a story alternator's arm offers the terminators too: %s", (line) => {
     expect(sorted(storyTargets(line)), "empty").toEqual(sorted(STORY_LINE));
     expect(sorted(storyTargets(withLetter(line))), "a letter typed").toEqual(sorted(STORY_LINE));
@@ -78,7 +77,7 @@ describe("an empty `->` in Luau code offers a story line's targets, and a termin
     ["in a thread's arguments", "<- go(-> @1)"],
     ["in the arguments of a choice's divert after a glued set", "choose\n    * Pick .. cycle | a | b .. -> go(-> @1)\n  end"],
     ["in the arguments of a choice's divert", "choose\n    * Pick -> go(-> @1)\n  end"],
-    ["in the arguments of an arm's divert", 'cycle | -> go(-> @1) | "b" end'],
+    ["in the arguments of an arm's divert", 'cycle\n    | -> go(-> @1)\n    | "b"\n  end'],
     ["in a loop's condition", "while count.visited(-> @1) do\n  end"],
     ["in the arm of an alternator that is an argument", "& save(cycle | -> @1 | 2 end)"],
     ["in the arm of an alternator that is an argument in a line", "You {save(cycle | -> @1 | 2 end)}."],

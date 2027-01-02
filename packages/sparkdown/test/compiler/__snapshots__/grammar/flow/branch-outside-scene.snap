@@ -64,7 +64,9 @@ sparkdown [0..96]
  │   │   │   └─ ImplicitAction_end 48
  │   │   └─ Newline [48..49]: "\n"
  │   └─ BranchBlock_end 49
- │       └─ BranchBlock_end_c1 49
+ │       ├─ BranchBlock_end_c1 49
+ │       ├─ BranchBlock_end_c2 49
+ │       └─ BranchBlock_end_c3 49
  ├─ BranchBlock [49..88]
  │   ├─ BranchBlock_begin 49
  │   ├─ BranchBlock_content [49..85]
@@ -107,8 +109,10 @@ sparkdown [0..96]
  │   │   │   └─ ImplicitAction_end 84
  │   │   └─ Newline [84..85]: "\n"
  │   └─ BranchBlock_end [85..88]
- │       └─ BranchBlock_end_c1 [85..88]
- │           └─ LuauEndKeyword [85..88]: "end"
+ │       ├─ BranchBlock_end_c1 [85..88]
+ │       │   └─ LuauEndKeyword [85..88]: "end"
+ │       ├─ BranchBlock_end_c2 88
+ │       └─ BranchBlock_end_c3 88
  ├─ Newline [88..89]: "\n"
  ├─ ImplicitAction [89..95]
  │   ├─ ImplicitAction_begin 89

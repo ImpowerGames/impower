@@ -77,10 +77,12 @@ sparkdown [0..96]
  │   │   │   │       │   │   ├─ LabelAnchor_c2 [50..55]
  │   │   │   │       │   │   │   └─ LuauLabelKeyword [50..55]: "label"
  │   │   │   │       │   │   ├─ LabelAnchor_c3 [55..56]
- │   │   │   │       │   │   │   └─ OptionalWhitespace [55..56]: " "
+ │   │   │   │       │   │   │   └─ RequiredWhitespace [55..56]: " "
  │   │   │   │       │   │   ├─ LabelAnchor_c4 [56..64]
  │   │   │   │       │   │   │   └─ LabelDeclarationName [56..64]: "greeting"
- │   │   │   │       │   │   └─ LabelAnchor_c5 64
+ │   │   │   │       │   │   ├─ LabelAnchor_c5 64
+ │   │   │   │       │   │   ├─ LabelAnchor_c6 64
+ │   │   │   │       │   │   └─ LabelAnchor_c7 64
  │   │   │   │       │   ├─ Newline [64..65]: "\n"
  │   │   │   │       │   ├─ ImplicitAction [65..78]
  │   │   │   │       │   │   ├─ ImplicitAction_begin [65..69]
@@ -109,17 +111,22 @@ sparkdown [0..96]
  │   │   │       │   └─ OptionalWhitespace [79..81]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [81..84]
  │   │   │       │   └─ LuauEndKeyword [81..84]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c3 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c4 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 84
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 84
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 84
  │   │   ├─ Newline [84..85]: "\n"
  │   │   ├─ DoneStatement [85..91]
  │   │   │   ├─ DoneStatement_c1 [85..87]
  │   │   │   │   └─ OptionalWhitespace [85..87]: "  "
- │   │   │   ├─ DoneStatement_c2 [87..91]
- │   │   │   │   └─ DoneKeyword [87..91]: "done"
- │   │   │   └─ DoneStatement_c3 91
- │   │   │       └─ OptionalWhitespace 91
+ │   │   │   └─ DoneStatement_c2 [87..91]
+ │   │   │       └─ DoneKeyword [87..91]: "done"
  │   │   └─ Newline [91..92]: "\n"
  │   └─ SceneBlock_end [92..95]
- │       └─ SceneBlock_end_c1 [92..95]
- │           └─ LuauEndKeyword [92..95]: "end"
+ │       ├─ SceneBlock_end_c1 [92..95]
+ │       │   └─ LuauEndKeyword [92..95]: "end"
+ │       ├─ SceneBlock_end_c2 95
+ │       └─ SceneBlock_end_c3 95
  └─ Newline [95..96]: "\n"

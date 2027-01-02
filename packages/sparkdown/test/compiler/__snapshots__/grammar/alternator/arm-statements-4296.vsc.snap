@@ -15,8 +15,8 @@ text.source.sparkdown [0..471]
  ├─ keyword.operator.alternator.luau [35..36]: "|"
  ├─ punctuation.whitespace.optional.sd [36..37]: " "
  ├─ keyword.control.divert.done.sd [37..41]: "done"
- ├─ punctuation.whitespace.optional.sd [41..42]: " "
- ├─ comment.line.double-slash.sd [42..49]
+ ├─ comment.line.double-slash.sd [41..49]
+ │   ├─ punctuation.whitespace.optional.sd [41..42]: " "
  │   ├─ punctuation.definition.comment.sd [42..44]: "//"
  │   └─ comment.line.double-slash.content.sd [44..49]: " note"
  ├─ Newline [49..50]: "\n"
@@ -29,7 +29,7 @@ text.source.sparkdown [0..471]
  ├─ keyword.operator.alternator.luau [64..65]: "|"
  ├─ punctuation.whitespace.optional.sd [65..66]: " "
  ├─ keyword.control.label.luau [66..71]: "label"
- ├─ punctuation.whitespace.optional.sd [71..72]: " "
+ ├─ punctuation.whitespace.required.sd [71..72]: " "
  ├─ keyword.control.section.sd [72..76]: "spot"
  ├─ Newline [76..77]: "\n"
  ├─ punctuation.whitespace.optional.sd [77..85]: "        "
@@ -138,8 +138,8 @@ text.source.sparkdown [0..471]
  ├─ keyword.operator.equal.luau [268..270]: "=>"
  ├─ punctuation.whitespace.optional.sd [270..271]: " "
  ├─ keyword.control.divert.fin.sd [271..274]: "fin"
- ├─ punctuation.whitespace.optional.sd [274..275]: " "
- ├─ comment.line.double-slash.sd [275..282]
+ ├─ comment.line.double-slash.sd [274..282]
+ │   ├─ punctuation.whitespace.optional.sd [274..275]: " "
  │   ├─ punctuation.definition.comment.sd [275..277]: "//"
  │   └─ comment.line.double-slash.content.sd [277..282]: " note"
  ├─ Newline [282..283]: "\n"
@@ -151,7 +151,7 @@ text.source.sparkdown [0..471]
  ├─ keyword.operator.equal.luau [291..293]: "=>"
  ├─ punctuation.whitespace.optional.sd [293..294]: " "
  ├─ keyword.control.label.luau [294..299]: "label"
- ├─ punctuation.whitespace.optional.sd [299..300]: " "
+ ├─ punctuation.whitespace.required.sd [299..300]: " "
  ├─ keyword.control.section.sd [300..305]: "place"
  ├─ Newline [305..306]: "\n"
  ├─ punctuation.whitespace.extra.sd [306..310]: "    "
@@ -229,7 +229,7 @@ text.source.sparkdown [0..471]
  ├─ keyword.operator.equal.luau [423..425]: "=>"
  ├─ punctuation.whitespace.optional.sd [425..426]: " "
  ├─ keyword.control.label.luau [426..431]: "label"
- ├─ punctuation.whitespace.optional.sd [431..432]: " "
+ ├─ punctuation.whitespace.required.sd [431..432]: " "
  ├─ keyword.control.section.sd [432..436]: "done"
  ├─ Newline [436..437]: "\n"
  ├─ punctuation.whitespace.extra.sd [437..441]: "    "

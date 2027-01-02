@@ -62,8 +62,6 @@ sparkdown [0..33]
          ├─ DoneStatement [26..32]
          │   ├─ DoneStatement_c1 [26..28]
          │   │   └─ OptionalWhitespace [26..28]: "  "
-         │   ├─ DoneStatement_c2 [28..32]
-         │   │   └─ DoneKeyword [28..32]: "done"
-         │   └─ DoneStatement_c3 32
-         │       └─ OptionalWhitespace 32
+         │   └─ DoneStatement_c2 [28..32]
+         │       └─ DoneKeyword [28..32]: "done"
          └─ Newline [32..33]: "\n"

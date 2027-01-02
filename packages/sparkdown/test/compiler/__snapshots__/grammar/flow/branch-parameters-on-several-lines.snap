@@ -80,8 +80,10 @@ sparkdown [0..162]
          │   │   ├─ Newline [64..65]: "\n"
          │   │   └─ Whitespace [65..67]: "  "
          │   └─ BranchBlock_end [67..70]
-         │       └─ BranchBlock_end_c1 [67..70]
-         │           └─ LuauEndKeyword [67..70]: "end"
+         │       ├─ BranchBlock_end_c1 [67..70]
+         │       │   └─ LuauEndKeyword [67..70]: "end"
+         │       ├─ BranchBlock_end_c2 70
+         │       └─ BranchBlock_end_c3 70
          ├─ Newline [70..71]: "\n"
          ├─ BranchBlock [71..126]
          │   ├─ BranchBlock_begin 71
@@ -141,7 +143,9 @@ sparkdown [0..162]
          │   │   │   └─ ImplicitAction_end 125
          │   │   └─ Newline [125..126]: "\n"
          │   └─ BranchBlock_end 126
-         │       └─ BranchBlock_end_c1 126
+         │       ├─ BranchBlock_end_c1 126
+         │       ├─ BranchBlock_end_c2 126
+         │       └─ BranchBlock_end_c3 126
          ├─ BranchBlock [126..161]
          │   ├─ BranchBlock_begin 126
          │   ├─ BranchBlock_content [126..158]
@@ -182,6 +186,8 @@ sparkdown [0..162]
          │   │   │   └─ ImplicitAction_end 157
          │   │   └─ Newline [157..158]: "\n"
          │   └─ BranchBlock_end [158..161]
-         │       └─ BranchBlock_end_c1 [158..161]
-         │           └─ LuauEndKeyword [158..161]: "end"
+         │       ├─ BranchBlock_end_c1 [158..161]
+         │       │   └─ LuauEndKeyword [158..161]: "end"
+         │       ├─ BranchBlock_end_c2 161
+         │       └─ BranchBlock_end_c3 161
          └─ Newline [161..162]: "\n"

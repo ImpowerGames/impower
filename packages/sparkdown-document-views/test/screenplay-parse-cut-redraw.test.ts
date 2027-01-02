@@ -6,13 +6,29 @@ import { replaceWithParseCut, settleParse } from "./helpers/parseSettle";
 
 const STORY = [
   "  Before.",
-  "  queue | Alpha. | Beta. end GUIDE: After them.",
+  "  queue",
+  "    | Alpha.",
+  "    | Beta.",
+  "  end",
+  "  GUIDE: After them.",
   "  :",
   "    The door creaks.",
-  "  queue | Alpha. | Beta. end : After them.",
-  "  queue | Alpha. | Beta. end GUIDE: After them.",
+  "  queue",
+  "    | Alpha.",
+  "    | Beta.",
+  "  end",
+  "  : After them.",
+  "  queue",
+  "    | Alpha.",
+  "    | Beta.",
+  "  end",
+  "  GUIDE: After them.",
   "  They see .. queue | a cat | a dog .. outside.",
-  "  queue | Alpha. | Beta. end GUIDE: After them.",
+  "  queue",
+  "    | Alpha.",
+  "    | Beta.",
+  "  end",
+  "  GUIDE: After them.",
   "  After.",
 ];
 
@@ -60,7 +76,6 @@ describe("a screenplay page whose parse is cut short at an edit and finished lat
     const source = SOURCES[place];
     const expected = rows(open(source, config));
     expect(expected.join("|")).toContain("GUIDEAfter them.");
-    const cutsInsideBlockLines = new Set<number>();
     const cutLines = new Set<number>();
     const differences: string[] = [];
     for (let clockReads = 0; clockReads <= 30; clockReads++) {
@@ -69,14 +84,12 @@ describe("a screenplay page whose parse is cut short at an edit and finished lat
       settleParse(view);
       const line = view.state.doc.lineAt(cut);
       if (cut < source.length) cutLines.add(line.number);
-      if (cut > line.from && cut < line.to && / end \S/.test(line.text)) cutsInsideBlockLines.add(line.number);
       const drawn = rows(view);
       if (drawn.join("\n") !== expected.join("\n")) {
         differences.push(`parse cut at ${cut} (line ${line.number}): ${JSON.stringify(drawn)}`);
       }
     }
     expect(cutLines.size).toBeGreaterThan(0);
-    if (place === "outside a scene") expect(cutsInsideBlockLines.size).toBeGreaterThan(0);
     expect(differences).toEqual([]);
   });
 });

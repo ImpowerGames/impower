@@ -137,7 +137,7 @@ describe("a definition where a story cannot hold one reports only its place (I-4
   });
 });
 
-describe("an interpolation in an option written on one line shows its value (I-4371)", () => {
+describe("an interpolation in an option shows its value (I-4371)", () => {
   const F = text("store x = 5", "function f()", '  return "F"', "end");
   const ARMS: [arm: string, shown: string[]][] = [
     ["{1 + 1}", ["2"]],
@@ -156,10 +156,8 @@ describe("an interpolation in an option written on one line shows its value (I-4
     expect(play(source, context)).toEqual(plays([`x ${shown} z`, ...tags], ["Z."]));
   });
 
-  test.for(ARMS)("after the keyword, `%s`, as on a line of its own", ([arm, shown], context) => {
-    const played = play(F + scene(`queue | ${arm} | b end`, "Z."), context);
-    expect(played).toEqual(plays(shown, ["Z."]));
-    expect(played).toEqual(play(F + scene("queue", `| ${arm}`, "| b", "end", "Z."), context));
+  test.for(ARMS)("on a line of its own, `%s`", ([arm, shown], context) => {
+    expect(play(F + scene("queue", `| ${arm}`, "| b", "end", "Z."), context)).toEqual(plays(shown, ["Z."]));
   });
 
   test("before a divert", (context) => {
@@ -173,13 +171,13 @@ describe("an interpolation in an option written on one line shows its value (I-4
   });
 
   test.for(["((play chime))", "[[show cave]]", "*bold*"])("story text `%s` in it is written once, as on a story line", (written) => {
-    const runs = (body: string) =>
-      programListing(compileScript(scene(body)).program.chunks!).flatMap((line) => JSON.stringify(line).match(/Run (?:directive|tag)/g) ?? []);
+    const runs = (...body: string[]) =>
+      programListing(compileScript(scene(...body)).program.chunks!).flatMap((line) => JSON.stringify(line).match(/Run (?:directive|tag)/g) ?? []);
     const value = "{@`" + written + "`}";
     const onALine = runs(`x ${value} z`);
     expect(onALine.length).toBeGreaterThan(0);
     expect(runs(`x .. queue|${value}|b .. z`)).toEqual(onALine);
-    expect(runs(`queue | ${value} | b end`)).toEqual(onALine);
+    expect(runs("queue", `| ${value}`, "| b", "end")).toEqual(onALine);
   });
 
   test("a value's marks stay text, as on a story line", () => {
@@ -201,7 +199,6 @@ describe("a tag after the divert of an option on its own lines is kept (I-4706)"
     ["a tunnel and a divert", block("| -> t -> c # tag"), [["T.", "tag"], ["C."]]],
     ["an option of a `match`", withC("match 1", "| 1 => -> c # tag", "| other => b", "end"), [["C.", "tag"]]],
     ["no tag", block("| -> c"), [["C."]]],
-    ["the form on one line", withC("queue | -> c # tag | b end"), [["C.", "tag"]]],
   ];
 
   test.for(KEPT)("%s", ([, source, beats], context) => {

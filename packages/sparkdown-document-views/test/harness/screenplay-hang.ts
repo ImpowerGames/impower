@@ -19,14 +19,6 @@ const FIXTURES: Record<string, string> = {
   "depth 2": nested(2),
   "depth 7": nested(7),
   "depth 8": nested(8),
-  "shared with text": ["scene s", "  queue", `    | queue | ${LONG} | Short. end : Afterwards.`, "  end", "end", ""].join("\n"),
-  "unmarked text wrapping after a block": ["scene s", "  queue", `    | queue | One. | Two. end : ${LONG}`, "  end", "end", ""].join("\n"),
-  "mixed depths on one line": ["scene s", "  if flag then", "    queue", `      | queue | ${LONG} | Short. end : Outer tail.`, "    end", "  end", "end", ""].join("\n"),
-  "a block after a nested block": ["scene s", "  queue", `    | queue | queue | In A. | In B. end | Out. end queue | ${LONG} | Four. end`, "  end", "end", ""].join("\n"),
-  "shared with a block": ["scene s", "  queue", `    | queue | One. | Two. end queue | ${LONG} | Short. end`, "  end", "end", ""].join("\n"),
-  "two blocks with a blank between": ["scene s", "  Before.", "  queue | One A. | One B. end queue | Two A. | Two B. end", "  After.", "end", ""].join("\n"),
-  "a function then a block": ["scene s", "  Before.", "  queue", "    | function f() end queue | One. | Two. end", "  end", "  After.", "end", ""].join("\n"),
-  "a block then a function": ["scene s", "  Before.", "  queue", "    | queue | One. | Two. end function f() end", "  end", "  After.", "end", ""].join("\n"),
 };
 
 for (const [name, text] of Object.entries(FIXTURES)) {

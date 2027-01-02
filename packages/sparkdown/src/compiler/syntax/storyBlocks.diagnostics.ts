@@ -13,17 +13,9 @@ export default defineDiagnostics({
     severity: "error",
     text: "This `{{keyword}}` loop is missing its closing `end` keyword. Without it, the lines below it are read as part of this `{{keyword}}` loop, up to the next `scene`, `branch` or the end of the file.",
   },
-  "unclosed-one-line-alternator": {
-    severity: "error",
-    text: "This one-line alternator is missing its closing `end` keyword. Without it, the lines below it are read as part of this one-line alternator, up to the next `scene`, `branch` or the end of the file.",
-  },
   "unclosed-repeat-loop": {
     severity: "error",
     text: "This `repeat` loop is missing its closing `until`. Without it, the lines below it are read as part of this loop, up to the next `scene`, `branch` or the end of the file.",
-  },
-  "unclosed-one-line-conditional": {
-    severity: "error",
-    text: "This one-line `{{keyword}}` is missing its closing `end` keyword at the end of its line.",
   },
   "unclosed-block-on-line": {
     severity: "error",

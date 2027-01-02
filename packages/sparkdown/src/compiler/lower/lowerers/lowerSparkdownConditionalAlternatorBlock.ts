@@ -17,7 +17,6 @@ import {
   lowerAlternatorPartValue,
   lowerReadArms,
   lowerStoryArms,
-  oneLineValueNeedsBrackets,
   readDisplayAlternator,
   reportAlternatorHead,
   tokenAfter,
@@ -26,7 +25,7 @@ import {
 } from "../display/alternators";
 import { AstExprSparkdownConditionalAlternator } from "../../typecheck/luau/Ast";
 import type { AlternatorValue } from "../../typecheck/bridge/readLuauAst";
-import { isOneLineStorySet, STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
+import { STORY_CONDITIONAL_HEAD, STORY_SETS, storyArmsContent } from "../../syntax/alternators";
 import { findChildByName } from "../../syntax/cstTraversal";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
 import { recordAlternatorSource } from "../memo/statementShape";
@@ -75,16 +74,19 @@ function firstLineEnd(node: SyntaxNode, arm: AlternatorArm, ctx: LowerContext): 
   return arm.from + ctx.read(arm.from, end).trimEnd().length;
 }
 
+function holdsArmOnItsLine(node: SyntaxNode): boolean {
+  const head = getDescendent(STORY_CONDITIONAL_HEAD, node);
+  return !!head && !!getDescendent("ArmsKeywordValueRest", head);
+}
+
 function collectAlternatorDiagnostics(
   node: SyntaxNode,
   content: SyntaxNode | null,
   keywordNode: SyntaxNode | null,
-  condNode: SyntaxNode | null,
-  condNodes: readonly SyntaxNode[],
   arms: readonly AlternatorArm[],
-  opts: { name: string; hasValue: boolean; valued: boolean; ctx: LowerContext },
+  opts: { name: string; hasValue: boolean; ctx: LowerContext },
 ): InkDiagnostic[] {
-  const { name, hasValue, valued, ctx } = opts;
+  const { name, hasValue, ctx } = opts;
   const diagnostics: InkDiagnostic[] = [];
   if (!hasValue && arms.length > 0) {
     diagnostics.push({
@@ -92,7 +94,8 @@ function collectAlternatorDiagnostics(
       source: statementSource(keywordNode ?? node, ctx),
     });
   }
-  if (node.name === "LuauSparkdownConditionalAlternatorBlock") {
+  const hasArmOnItsLine = holdsArmOnItsLine(node);
+  if (node.name === "LuauSparkdownConditionalAlternatorBlock" && !hasArmOnItsLine) {
     for (
       let child = content?.firstChild ?? null;
       child && child.name !== "LuauAlternatorSeparator";
@@ -105,7 +108,7 @@ function collectAlternatorDiagnostics(
       });
     }
   }
-  if (name === "match") {
+  if (name === "match" && !hasArmOnItsLine) {
     for (const arm of arms) {
       if (arm.key !== null) continue;
       diagnostics.push({
@@ -118,12 +121,6 @@ function collectAlternatorDiagnostics(
     diagnostics.push({
       report: report(messages["alternator-without-options"], { alternator: name }),
       source: statementSource(keywordNode ?? node, ctx),
-    });
-  }
-  if (!valued && condNode && isOneLineStorySet(node) && oneLineValueNeedsBrackets(condNodes)) {
-    diagnostics.push({
-      report: report(messages["unbracketed-alternator-value"], { alternator: name }),
-      source: statementSource(condNode, ctx),
     });
   }
   return diagnostics;
@@ -223,10 +220,8 @@ export function lowerSparkdownConditionalAlternatorBlock(
     nodeRef.node,
     content,
     keywordNode ?? null,
-    condNode ?? null,
-    condNodes,
     arms,
-    { name: keyword || "match", hasValue: read ? !!condition : condNodes.length > 0, valued, ctx },
+    { name: keyword || "match", hasValue: read ? !!condition : condNodes.length > 0, ctx },
   );
   const branches = buildAlternatorBranches(arms, keyword, valued);
   const conditional = new Conditional(condExpr ?? new NullExpression(), branches);

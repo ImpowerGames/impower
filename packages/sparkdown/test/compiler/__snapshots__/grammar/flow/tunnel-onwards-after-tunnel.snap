@@ -54,6 +54,8 @@ sparkdown [0..34]
  │   │   │   └─ Divert_end 29
  │   │   └─ Newline [29..30]: "\n"
  │   └─ SceneBlock_end [30..33]
- │       └─ SceneBlock_end_c1 [30..33]
- │           └─ LuauEndKeyword [30..33]: "end"
+ │       ├─ SceneBlock_end_c1 [30..33]
+ │       │   └─ LuauEndKeyword [30..33]: "end"
+ │       ├─ SceneBlock_end_c2 33
+ │       └─ SceneBlock_end_c3 33
  └─ Newline [33..34]: "\n"

@@ -216,8 +216,6 @@ sparkdown [0..271]
          ├─ DoneStatement [264..270]
          │   ├─ DoneStatement_c1 [264..266]
          │   │   └─ OptionalWhitespace [264..266]: "  "
-         │   ├─ DoneStatement_c2 [266..270]
-         │   │   └─ DoneKeyword [266..270]: "done"
-         │   └─ DoneStatement_c3 270
-         │       └─ OptionalWhitespace 270
+         │   └─ DoneStatement_c2 [266..270]
+         │       └─ DoneKeyword [266..270]: "done"
          └─ Newline [270..271]: "\n"

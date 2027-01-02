@@ -4,13 +4,11 @@ Scene 12-23
 Newline 23-24
 LuauSparkdownReassignment 24-31
 LuauSparkdownStatementSeparator 31-32
-LuauSparkdownIfBlock 32-57
-LuauSparkdownExplicitStatement 57-66
+LuauSparkdownExplicitStatement 32-66
 Newline 66-67
 LuauSparkdownVariableDefinition 67-80
 LuauSparkdownStatementSeparator 80-81
-LuauSparkdownDoBlock 81-94
-LuauSparkdownExplicitStatement 94-106
+LuauSparkdownExplicitStatement 81-106
 Newline 106-107
 LuauSparkdownReassignment 107-115
 Divert 115-123

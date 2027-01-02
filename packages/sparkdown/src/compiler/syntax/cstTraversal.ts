@@ -66,7 +66,7 @@ export function findChildByName<N extends SyntaxNodeLike>(parent: N, name: strin
 const closerOf = <N extends SyntaxNodeLike>(node: N, name: string): NodeOf<N> | null => {
   const endNode = findChildByName(node as unknown as LinkedNode, `${node.name}_end`);
   if (!endNode || endNode.from === endNode.to) return null;
-  return (getDescendent(name, endNode) as NodeOf<N> | undefined) ?? null;
+  return (getDescendent([name, "TextAfterKeyword"], endNode) as NodeOf<N> | undefined) ?? null;
 };
 
 export const untilKeywordOf = <N extends SyntaxNodeLike>(repeat: N): NodeOf<N> | null => closerOf(repeat, "LuauUntilKeyword");
@@ -138,7 +138,7 @@ export function eachNodeTouching(
 const FLOW_BLOCKS: ReadonlySet<string> = new Set(["SceneBlock", "BranchBlock"]);
 
 const FLOW_BLOCK_PARTS: ReadonlySet<string> = new Set(
-  [...FLOW_BLOCKS].flatMap((block) => ["", "_begin", "_content", "_end", "_end_c1"].map((part) => `${block}${part}`)),
+  [...FLOW_BLOCKS].flatMap((block) => ["", "_begin", "_content", "_end", ...[1, 2, 3].map((group) => `_end_c${group}`)].map((part) => `${block}${part}`)),
 );
 
 export const isFlowBlockPart = (node: Pick<SyntaxNodeLike, "name">): boolean => FLOW_BLOCK_PARTS.has(node.name);

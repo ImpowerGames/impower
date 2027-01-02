@@ -126,7 +126,6 @@ const AFTER_ENDS: [string, string, string][] = [
   ["text after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He left."), "Shown.\nHe left.\n"],
   ["a call-like word after the `end` on the last option's line", inScene("cycle", "| Shown.", "| m = 1 end He (quietly) left."), "Shown.\nHe (quietly) left.\n"],
   ["text after a nested alternator's `end` on its last option's line", inScene("cycle", "| m = 2", "  cycle", "  | Shown.", "  | m = 1 end He (quietly) left.", "| Other.", "end"), "Shown.\nHe (quietly) left.\n"],
-  ["text after an option's block", inScene("cycle", "| m = 1; do n = 2 end He (quietly) left {m} {n}.", "| Other.", "end"), "He (quietly) left 1 2.\n"],
 ];
 
 describe("text after an alternator's `end` or a loop is shown (I-1641)", () => {

@@ -471,13 +471,13 @@ sparkdown [0..338]
  │   │   ├─ DoneStatement [313..319]
  │   │   │   ├─ DoneStatement_c1 [313..315]
  │   │   │   │   └─ OptionalWhitespace [313..315]: "  "
- │   │   │   ├─ DoneStatement_c2 [315..319]
- │   │   │   │   └─ DoneKeyword [315..319]: "done"
- │   │   │   └─ DoneStatement_c3 319
- │   │   │       └─ OptionalWhitespace 319
+ │   │   │   └─ DoneStatement_c2 [315..319]
+ │   │   │       └─ DoneKeyword [315..319]: "done"
  │   │   └─ Newline [319..320]: "\n"
  │   └─ SceneBlock_end 320
- │       └─ SceneBlock_end_c1 320
+ │       ├─ SceneBlock_end_c1 320
+ │       ├─ SceneBlock_end_c2 320
+ │       └─ SceneBlock_end_c3 320
  └─ SceneBlock [320..338]
      ├─ SceneBlock_begin 320
      └─ SceneBlock_content [320..338]
@@ -499,8 +499,6 @@ sparkdown [0..338]
          ├─ DoneStatement [331..337]
          │   ├─ DoneStatement_c1 [331..333]
          │   │   └─ OptionalWhitespace [331..333]: "  "
-         │   ├─ DoneStatement_c2 [333..337]
-         │   │   └─ DoneKeyword [333..337]: "done"
-         │   └─ DoneStatement_c3 337
-         │       └─ OptionalWhitespace 337
+         │   └─ DoneStatement_c2 [333..337]
+         │       └─ DoneKeyword [333..337]: "done"
          └─ Newline [337..338]: "\n"

@@ -90,9 +90,16 @@ sparkdown [0..86]
  │   │   │       │   └─ OptionalWhitespace [76..78]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [78..81]
  │   │   │       │   └─ LuauEndKeyword [78..81]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 81
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c3 81
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c4 81
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 81
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 81
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 81
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 81
  │   │   └─ Newline [81..82]: "\n"
  │   └─ SceneBlock_end [82..85]
- │       └─ SceneBlock_end_c1 [82..85]
- │           └─ LuauEndKeyword [82..85]: "end"
+ │       ├─ SceneBlock_end_c1 [82..85]
+ │       │   └─ LuauEndKeyword [82..85]: "end"
+ │       ├─ SceneBlock_end_c2 85
+ │       └─ SceneBlock_end_c3 85
  └─ Newline [85..86]: "\n"

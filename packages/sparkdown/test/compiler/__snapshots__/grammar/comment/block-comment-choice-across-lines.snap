@@ -64,10 +64,8 @@ sparkdown [0..215]
  │   │   │   │   ├─ DoneStatement [60..70]
  │   │   │   │   │   ├─ DoneStatement_c1 [60..66]
  │   │   │   │   │   │   └─ OptionalWhitespace [60..66]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [66..70]
- │   │   │   │   │   │   └─ DoneKeyword [66..70]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 70
- │   │   │   │   │       └─ OptionalWhitespace 70
+ │   │   │   │   │   └─ DoneStatement_c2 [66..70]
+ │   │   │   │   │       └─ DoneKeyword [66..70]: "done"
  │   │   │   │   ├─ Newline [70..71]: "\n"
  │   │   │   │   ├─ Choice [71..129]
  │   │   │   │   │   ├─ Choice_begin [71..77]
@@ -133,10 +131,8 @@ sparkdown [0..215]
  │   │   │   │   ├─ DoneStatement [130..140]
  │   │   │   │   │   ├─ DoneStatement_c1 [130..136]
  │   │   │   │   │   │   └─ OptionalWhitespace [130..136]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [136..140]
- │   │   │   │   │   │   └─ DoneKeyword [136..140]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 140
- │   │   │   │   │       └─ OptionalWhitespace 140
+ │   │   │   │   │   └─ DoneStatement_c2 [136..140]
+ │   │   │   │   │       └─ DoneKeyword [136..140]: "done"
  │   │   │   │   ├─ Newline [140..141]: "\n"
  │   │   │   │   ├─ Choice [141..182]
  │   │   │   │   │   ├─ Choice_begin [141..147]
@@ -196,11 +192,18 @@ sparkdown [0..215]
  │   │   │       │   └─ OptionalWhitespace [183..185]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [185..188]
  │   │   │       │   └─ LuauEndKeyword [185..188]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 188
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c3 188
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c4 188
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 188
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 188
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 188
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 188
  │   │   └─ Newline [188..189]: "\n"
  │   └─ SceneBlock_end [189..192]
- │       └─ SceneBlock_end_c1 [189..192]
- │           └─ LuauEndKeyword [189..192]: "end"
+ │       ├─ SceneBlock_end_c1 [189..192]
+ │       │   └─ LuauEndKeyword [189..192]: "end"
+ │       ├─ SceneBlock_end_c2 192
+ │       └─ SceneBlock_end_c3 192
  ├─ Newline [192..193]: "\n"
  ├─ SceneBlock [193..214]
  │   ├─ SceneBlock_begin 193
@@ -223,12 +226,12 @@ sparkdown [0..215]
  │   │   ├─ DoneStatement [204..210]
  │   │   │   ├─ DoneStatement_c1 [204..206]
  │   │   │   │   └─ OptionalWhitespace [204..206]: "  "
- │   │   │   ├─ DoneStatement_c2 [206..210]
- │   │   │   │   └─ DoneKeyword [206..210]: "done"
- │   │   │   └─ DoneStatement_c3 210
- │   │   │       └─ OptionalWhitespace 210
+ │   │   │   └─ DoneStatement_c2 [206..210]
+ │   │   │       └─ DoneKeyword [206..210]: "done"
  │   │   └─ Newline [210..211]: "\n"
  │   └─ SceneBlock_end [211..214]
- │       └─ SceneBlock_end_c1 [211..214]
- │           └─ LuauEndKeyword [211..214]: "end"
+ │       ├─ SceneBlock_end_c1 [211..214]
+ │       │   └─ LuauEndKeyword [211..214]: "end"
+ │       ├─ SceneBlock_end_c2 214
+ │       └─ SceneBlock_end_c3 214
  └─ Newline [214..215]: "\n"

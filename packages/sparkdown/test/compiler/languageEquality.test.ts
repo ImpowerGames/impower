@@ -20,7 +20,6 @@ const AMPERSAND_AFTER_VALUE = [
   "local x = a&b\nHello\n",
   "x = a&b\nHello\n",
   "scene s\n  local done = true\n  & repeat n = 1 until done & done = false\n  Value {done}.\nend\n",
-  "repeat\n  Hi.\nuntil a&b\nHello\n",
 ];
 
 const AT_DOCUMENT_END: Record<string, string> = {

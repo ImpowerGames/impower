@@ -2129,7 +2129,12 @@ sparkdown [0..922]
  │   │   │       │   └─ OptionalWhitespace [776..778]: "  "
  │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [778..781]
  │   │   │       │   └─ LuauEndKeyword [778..781]: "end"
- │   │   │       └─ LuauSparkdownIfBlock_end_c3 781
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c3 781
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c4 781
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c5 781
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c6 781
+ │   │   │       ├─ LuauSparkdownIfBlock_end_c7 781
+ │   │   │       └─ LuauSparkdownIfBlock_end_c8 781
  │   │   ├─ Newline [781..782]: "\n"
  │   │   ├─ LuauSparkdownForLoop [782..827]
  │   │   │   ├─ LuauSparkdownForLoop_begin [782..788]
@@ -2257,7 +2262,12 @@ sparkdown [0..922]
  │   │   │   │           │   └─ OptionalWhitespace [822..824]: "  "
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [824..827]
  │   │   │   │           │   └─ LuauEndKeyword [824..827]: "end"
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 827
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c3 827
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c4 827
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 827
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 827
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 827
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 827
  │   │   │   └─ LuauSparkdownForLoop_end 827
  │   │   ├─ Newline [827..828]: "\n"
  │   │   ├─ LuauSparkdownExplicitStatement [828..859]
@@ -2502,9 +2512,20 @@ sparkdown [0..922]
  │   │   │       │   └─ OptionalWhitespace [912..914]: "  "
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [914..917]
  │   │   │       │   └─ LuauEndKeyword [914..917]: "end"
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c3 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c4 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c5 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c6 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c7 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c8 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 917
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 917
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 917
  │   │   └─ Newline [917..918]: "\n"
  │   └─ SceneBlock_end [918..921]
- │       └─ SceneBlock_end_c1 [918..921]
- │           └─ LuauEndKeyword [918..921]: "end"
+ │       ├─ SceneBlock_end_c1 [918..921]
+ │       │   └─ LuauEndKeyword [918..921]: "end"
+ │       ├─ SceneBlock_end_c2 921
+ │       └─ SceneBlock_end_c3 921
  └─ Newline [921..922]: "\n"

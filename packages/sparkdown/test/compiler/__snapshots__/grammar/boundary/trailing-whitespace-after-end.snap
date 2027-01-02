@@ -74,7 +74,12 @@ sparkdown [0..117]
  │   │   │   │           │   └─ OptionalWhitespace [35..37]: "  "
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c2 [37..40]
  │   │   │   │           │   └─ LuauEndKeyword [37..40]: "end"
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c3 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c3 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c4 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 40
+ │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 40
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 40
  │   │   │   └─ LuauSparkdownWhileLoop_end 40
  │   │   ├─ TrailingWhitespace [40..42]: "  "
  │   │   ├─ Newline [42..43]: "\n"
@@ -120,6 +125,8 @@ sparkdown [0..117]
  │   │   │   └─ ImplicitAction_end 112
  │   │   └─ Newline [112..113]: "\n"
  │   └─ SceneBlock_end [113..116]
- │       └─ SceneBlock_end_c1 [113..116]
- │           └─ LuauEndKeyword [113..116]: "end"
+ │       ├─ SceneBlock_end_c1 [113..116]
+ │       │   └─ LuauEndKeyword [113..116]: "end"
+ │       ├─ SceneBlock_end_c2 116
+ │       └─ SceneBlock_end_c3 116
  └─ Newline [116..117]: "\n"

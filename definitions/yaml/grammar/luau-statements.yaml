@@ -149,15 +149,29 @@ variables:
 
   LUAU_STORY_FOLLOWING_WORDS: '{{LUAU_STORY_FOLLOWING_KEYWORD}}{{LUAU_NAME_END}}'
 
+  # lookaround: the rules of a scene's own blocks (`LuauSparkdownControlBlock`) read one that its line doesn't close, and the lines below it are its body. Only the rest of the line tells the two apart.
+  LUAU_STORY_BLOCK_OVER_LINES:
+    - choose{{LUAU_NAME_END}}
+    - repeat{{LUAU_NAME_END}}(?!.*{{LUAU_NAME_START}}until{{LUAU_NAME_END}})
+    - (?!repeat){{LUAU_FLOW_BLOCK_KEYWORDS}}{{LUAU_NO_END_ON_LINE}}
+    - '{{LUAU_LINE_ALTERNATOR_KEYWORDS}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}{{LUAU_NO_END_ON_LINE}}'
+
+  LUAU_LINE_ALTERNATOR_KEYWORDS:
+    words: [queue, cycle, chain, shuffle, match, plural]
+
+  # lookaround: `LuauSparkdownReassignment` reads a call's target that is assigned (`f().x = 1`). It can't come before `LuauSparkdownFollowingStatement`, since it would also read `queue = 5`, whose first word opens `LuauSparkdownSequentialAlternatorBlock`. A block that goes over lines is `LuauSparkdownControlBlock`'s, and only the rest of its line tells it from one that ends there.
   LUAU_STORY_FOLLOWING_START:
-    - '{{LUAU_CALL_START}}'
+    - '(?={{LUAU_CALL_START}})(?![^\s()=]*((\([^()\n=]*\){{WS}}*)+[.:\[][^()\n=;{]*)+=(?!=))(?!{{LUAU_STORY_BLOCK_OVER_LINES}})'
+    - (?={{LUAU_FLOW_BLOCK_KEYWORDS}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
+    - (?={{LUAU_LINE_ALTERNATOR_KEYWORDS}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
     - '{{LUAU_STORY_FOLLOWING_WORDS}}'
     - '[)\]}]'
 
-  LUAU_STORY_BODY_KEYWORDS:
-    words: [then, do, else, repeat]
-
-  LUAU_STORY_BODY_OPENER_BEHIND: '{{LUAU_NAME_START_BEHIND}}{{LUAU_STORY_BODY_KEYWORDS}}'
+  LUAU_STORY_BODY_START_BEHIND:
+    - '{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}'
+    - '{{LUAU_NAME_START_BEHIND}}else'
+    - '{{LUAU_NAME_START_BEHIND}}repeat'
+    - '{{LUAU_STORY_OPTION_START_BEHIND}}'
 
   LUAU_STORY_TEXT_START_BEHIND:
     - ^
@@ -168,30 +182,15 @@ variables:
   # block's text, or that follows a block comment there, as story text. Only
   # what stands before the `;` tells it from one that ends a statement, and
   # that statement's rule has closed by then, so neither its end nor the
-  # order of the body's rules can carry the choice. After the `end` of an
-  # alternator that begins its line it is text as well, as its options are;
-  # an assignment to a variable named as an alternator is no alternator. The
-  # heads are spelled out, since Oniguruma refuses the lists here.
-  LUAU_STORY_STATEMENT_BEHIND: (?<!{{LUAU_STORY_TEXT_START_BEHIND}}{{WS}}*)(?<!^{{WS}}*({{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)?{{LUAU_LINE_ALTERNATOR_END_BEHIND}})
+  # order of the body's rules can carry the choice.
+  LUAU_STORY_STATEMENT_BEHIND: (?<!{{LUAU_STORY_TEXT_START_BEHIND}}{{WS}}*)
 
-  LUAU_LINE_ALTERNATOR_END_BEHIND: '{{LUAU_ALTERNATOR_WORDS_BEHIND}}{{LUAU_NOT_ASSIGNED_BEHIND}}[^\n]*{{LUAU_NAME_START_BEHIND}}end{{WS}}*'
-
-  LUAU_NOT_ASSIGNED_BEHIND:
-    - '{{WS}}+[^\s.,:=\[+*/\\%^]'
-    - '[^a-zA-Z0-9_\s.,:=\[+*/\\%^]'
-
-  LUAU_STORY_ASSIGNMENT_PLACE_BEHIND:
-    - '{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}'
-    - '{{LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND}}'
-    - '{{LUAU_STORY_ASSIGNMENT_AFTER_UNTIL_BEHIND}}'
-
-  # lookaround: `Action` reads a name and a `(` after a block's opener, or
-  # after the `end` of a block that begins its line, as story text. After a
+  # lookaround: `Action` reads a name and a `(` after a block's opener as story text. After a
   # declaration or an assignment on the same line they are a call, Luau's
   # next statement. The heads are spelled without `LUAU_IDENTIFIER`, whose
   # lookaheads Oniguruma refuses inside a lookbehind. The first check keeps a
   # long line of prose cheap: with no such sign the others are not tried.
-  LUAU_STORY_ASSIGNMENT_BEHIND: (?<={{LUAU_ASSIGNMENT_SIGN_BEHIND}}[^\n]*)(?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*){{LUAU_STORY_ASSIGNMENT_PLACE_BEHIND}}
+  LUAU_STORY_ASSIGNMENT_BEHIND: (?<={{LUAU_ASSIGNMENT_SIGN_BEHIND}}[^\n]*)(?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*){{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}
 
   LUAU_ASSIGNMENT_SIGN_BEHIND:
     - =
@@ -204,54 +203,6 @@ variables:
   # of its own.
   LUAU_STORY_ASSIGNMENT_OPTION_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
 
-  LUAU_AFTER_UNTIL_TEXT_BEHIND:
-    - '[^a-zA-Z0-9_"''`\\\[\]\n]{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*'
-    - '{{LUAU_AFTER_UNTIL_CLOSED_BEHIND}}{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*'
-
-  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`.
-  LUAU_STORY_ASSIGNMENT_IN_BLOCK_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<!{{LUAU_NAME_START_BEHIND}}until{{LUAU_AFTER_UNTIL_TEXT_BEHIND}})(?<={{LUAU_STORY_BODY_OPENER_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
-
-  LUAU_CONDITION_PIECE_OR_SEMICOLON_BEHIND:
-    - ;
-    - '{{LUAU_CONDITION_PIECE_BEHIND}}'
-
-  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`. After a one-line
-  # `repeat` the line is story text again, until a declaration or an
-  # assignment that stands outside the condition's brackets and strings.
-  LUAU_STORY_ASSIGNMENT_AFTER_UNTIL_BEHIND: (?<!{{LUAU_NAME_START_BEHIND}}end{{WS}}*)(?<={{LUAU_NAME_START_BEHIND}}until{{LUAU_UNTIL_FIRST_BEHIND}}{{LUAU_CONDITION_PIECE_OR_SEMICOLON_BEHIND}}*{{LUAU_CLOSED_ASSIGNMENT_HEAD_BEHIND}})
-
-  LUAU_UNTIL_FIRST_BEHIND:
-    - '[^a-zA-Z0-9_=()\[\]{}"''`\n]'
-    - '{{LUAU_CLOSED_PIECE_BEHIND}}'
-
-  LUAU_CLOSED_ASSIGNMENT_HEAD_BEHIND:
-    - '{{LUAU_CLOSED_DECLARATION_BEHIND}}'
-    - '{{LUAU_STORY_TARGETS_BEHIND}}{{WS}}*[-+*/\\%^.]*{{LUAU_CLOSED_VALUE_BEHIND}}'
-
-  LUAU_CLOSED_DECLARATION_REST_BEHIND:
-    - '[,:]{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*'
-    - '{{LUAU_CLOSED_VALUE_BEHIND}}'
-
-  LUAU_CLOSED_DECLARATION_BEHIND: '{{LUAU_SHARED_SCOPE_MODIFIER_WORD}}{{WS}}+{{LUAU_NAME_BEHIND}}{{WS}}*{{LUAU_CLOSED_DECLARATION_REST_BEHIND}}?'
-
-  LUAU_CLOSED_VALUE_FIRST_BEHIND:
-    - '[^=>"''`\\\[\]\n]'
-    - '{{LUAU_AFTER_UNTIL_CLOSED_BEHIND}}'
-
-  LUAU_CLOSED_VALUE_BEHIND: ={{LUAU_CLOSED_VALUE_FIRST_BEHIND}}{{LUAU_AFTER_UNTIL_PIECE_BEHIND}}*
-
-  # lookaround: read from an `until` to a call. An `until` inside a string
-  # leaves a quote or a `]` that nothing opened, and an escaped quote is no
-  # quote, so the word in a string is not taken for a loop's.
-  LUAU_AFTER_UNTIL_PIECE_BEHIND:
-    - '[^"''`\\\[\]\n]'
-    - \\.
-    - '{{LUAU_AFTER_UNTIL_CLOSED_BEHIND}}'
-
-  LUAU_AFTER_UNTIL_CLOSED_BEHIND:
-    - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_SQUARE_BEHIND}}'
-
   LUAU_SQUARE_TEXT_BEHIND:
     - '[^\[\]\n"''`]'
     - '{{LUAU_REASSIGNMENT_STRING}}'
@@ -261,43 +212,6 @@ variables:
     - \[{{LUAU_SQUARE_TEXT_BEHIND}}*\]
 
   LUAU_INDEX_BEHIND: \[{{LUAU_INDEX_PART_BEHIND}}*\]
-
-  LUAU_SQUARE_PART_BEHIND:
-    - '{{LUAU_SQUARE_TEXT_BEHIND}}'
-    - '{{LUAU_INDEX_BEHIND}}'
-
-  LUAU_SQUARE_BEHIND: \[{{LUAU_SQUARE_PART_BEHIND}}*\]
-
-  LUAU_CONDITION_PIECE_BEHIND:
-    - '[^;=()\[\]{}"''`\n]'
-    - '[=~<>]='
-    - '{{LUAU_CLOSED_PIECE_BEHIND}}'
-
-  LUAU_CLOSED_PIECE_BEHIND:
-    - '{{LUAU_REASSIGNMENT_STRING}}'
-    - '{{LUAU_BRACKETS_BEHIND}}'
-
-  LUAU_BRACKETS_PART_BEHIND:
-    - '{{LUAU_BRACKETED_BEHIND}}'
-    - '{{LUAU_INNER_BRACKETS_BEHIND}}'
-
-  LUAU_BRACKETS_BEHIND: '[(\[{]{{LUAU_BRACKETS_PART_BEHIND}}*[)\]}]'
-
-  LUAU_INNER_BRACKETS_PART_BEHIND:
-    - '{{LUAU_BRACKETED_BEHIND}}'
-    - '{{LUAU_INNERMOST_BRACKETS_BEHIND}}'
-
-  LUAU_INNER_BRACKETS_BEHIND: '[(\[{]{{LUAU_INNER_BRACKETS_PART_BEHIND}}*[)\]}]'
-
-  LUAU_INNERMOST_BRACKETS_BEHIND: '[(\[{]{{LUAU_BRACKETED_BEHIND}}*[)\]}]'
-
-  LUAU_BRACKETED_BEHIND:
-    - '[^()\[\]{}"''`\n]'
-    - '{{LUAU_REASSIGNMENT_STRING}}'
-
-  LUAU_STORY_BODY_START_BEHIND:
-    - '{{LUAU_STORY_BODY_OPENER_BEHIND}}'
-    - '{{LUAU_STORY_OPTION_START_BEHIND}}'
 
   LUAU_STORY_ASSIGNMENT_HEAD_BEHIND:
     - '{{LUAU_STORY_DECLARED_NAME_BEHIND}}'
@@ -580,7 +494,7 @@ variables:
 
   LUAU_STORY_NEXT_STATEMENT:
     - '{{WS}}*[;]'
-    - '{{WS}}*{{LUAU_STORY_STATEMENT_KEYWORDS}}'
+    - (?!\G){{WS}}*{{LUAU_STORY_STATEMENT_KEYWORDS}}
     - '{{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}}'
     - '{{WS}}*{{LUAU_NAMED_DECLARATION_WORD}}'
 
@@ -643,7 +557,7 @@ variables:
   # statement, but for an arrow, which `Divert` reads, an `&`, which
   # `LuauSparkdownExplicitStatement` reads, and a closer of the block around it.
   LUAU_STORY_FOLLOWING_STATEMENT_START:
-    - (?<=[;])(?={{WS}}*[^\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})
+    - (?<=[;])(?={{WS}}*[^\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})(?!{{WS}}*{{LUAU_STORY_REASSIGNMENT_START}})(?!{{WS}}*{{LUAU_STORY_BLOCK_OVER_LINES}})
     - '{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_ASSIGNMENT_BEHIND}}'
     - '{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_CODE_LINE_BEHIND}}'
     - '{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_AFTER_EARLIER_COMMENT_BEHIND}}'
@@ -654,6 +568,7 @@ variables:
   LUAU_UNTIL_CONDITION_START:
     - '{{LUAU_EXPRESSION_START}}'
     - (?=[)\]}])
+    - (?={{LUAU_NON_EXPRESSION_KEYWORDS}})
 
   LUAU_RETURN_END_KEYWORDS:
     words: [end, else, elseif, until, local, return, break, do, while, repeat, for]
@@ -991,9 +906,11 @@ repository:
 
   LuauSparkdownControlBlock:
     patterns: [
+      LuauSparkdownFollowingOptionStatement, LuauSparkdownFollowingStatement,
       LuauSparkdownUntilCondition, LuauStrayUntilStatement, LuauSparkdownForLoop, LuauSparkdownWhileLoop,
       LuauSparkdownRepeatLoop, LuauSparkdownDoBlock, LuauSparkdownChooseBlock, LuauSparkdownIfBlock,
-      LuauSparkdownElseifBlock, LuauSparkdownElseBlock, LuauSparkdownAlternatorBlocks, LuauSparkdownReassignment
+      LuauSparkdownElseifBlock, LuauSparkdownElseBlock, LuauSparkdownConditionalAlternatorBlock,
+      LuauSparkdownSequentialAlternatorBlock, LuauSparkdownReassignment
     ]
 
   LuauControlBlock:
@@ -1004,20 +921,19 @@ repository:
 
   LuauSparkdownBlockBody:
     patterns: [
-      LuauSparkdownBodyStatements, LuauSparkdownFollowingStatement, SparkdownStatement, LuauExpression, ExtraWhitespace,
-      Newline
+      LuauSparkdownBodyStatements, SparkdownStatement, LuauExpression, ExtraWhitespace, Newline
     ]
 
   LuauSparkdownBodyStatements:
     patterns: [
-      Run, LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition,
-      LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownControlBlock, LuauSparkdownStatementSeparator
+      LuauSparkdownBlockAfterKeyword, KeywordLineRest, CommentAfterKeyword, Run, LuauSparkdownExplicitStatement,
+      LuauFunctionAttributes, LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations,
+      LuauSparkdownControlBlock, LuauSparkdownStatementSeparator
     ]
 
   LuauSparkdownOptionBody:
     patterns: [
-      LuauSparkdownBodyStatements, LuauSparkdownFollowingOptionStatement, LuauSparkdownFollowingStatement,
-      SparkdownStatement, LuauExpression, ExtraWhitespace, Newline
+      LuauSparkdownBodyStatements, SparkdownStatement, LuauExpression, ExtraWhitespace, Newline
     ]
 
   LuauBlockBody:
@@ -1113,7 +1029,7 @@ repository:
 
   LuauSparkdownForLoop:
     begin: '{{#OptionalWhitespace}}{{#LuauForKeyword}}{{#OptionalWhitespace}}'
-    patterns: [LuauSparkdownLoopCondition, LuauSparkdownBlockBody]
+    patterns: [LuauSparkdownLoopCondition, LuauSparkdownDoBlock, LuauSparkdownBlockBody]
     # lookaround: `LuauSparkdownDoBlock` in the loop's body reads the `end`, and the loop ends right
     # after it. An end before that `end` would leave the block without its closer, and no order can
     # make a rule read what its child has read.
@@ -1169,7 +1085,7 @@ repository:
 
   LuauSparkdownWhileLoop:
     begin: '{{#OptionalWhitespace}}{{#LuauWhileKeyword}}{{#OptionalWhitespace}}'
-    patterns: [LuauSparkdownLoopCondition, LuauSparkdownBlockBody]
+    patterns: [LuauSparkdownLoopCondition, LuauSparkdownDoBlock, LuauSparkdownBlockBody]
     # lookaround: `LuauSparkdownDoBlock` in the loop's body reads the `end`, and the loop ends right
     # after it. An end before that `end` would leave the block without its closer, and no order can
     # make a rule read what its child has read.
@@ -1211,10 +1127,12 @@ repository:
   LuauSparkdownRepeatLoop:
     begin: '{{#OptionalWhitespace}}{{#LuauRepeatKeyword}}{{#OptionalWhitespace}}'
     patterns: [LuauSparkdownBlockBody]
-    end: '{{#OptionalWhitespace}}{{#LuauUntilKeyword}}'
+    end:
+      - '{{AFTER_STORY_KEYWORD}}{{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>({{STORY_CODE_START}}{{KEYWORD_LINE_PIECE}}*?{{LUAU_NAME_START}})?until{{LUAU_NAME_END}}{{KEYWORD_LINE_TO_TAIL}})'
+      - '{{#OptionalWhitespace}}{{#LuauUntilKeyword}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_END_OR_BRANCH}}'
+      - '(?!{{AFTER_STORY_KEYWORD}}){{WS}}*{{LUAU_END_OR_BRANCH}}'
 
   LuauRepeatLoop:
     begin: '{{#OptionalWhitespace}}{{#LuauRepeatKeyword}}{{#OptionalWhitespace}}'
@@ -1244,10 +1162,10 @@ repository:
   LuauSparkdownDoBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace}}'
     patterns: [LuauSparkdownBlockBody]
-    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
+    end: '{{STORY_BLOCK_END}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{LINE_UNTIL}}'
 
   LuauSparkdownExplicitIfCondition:
     contentName: meta.embedded.line.luau
@@ -1306,13 +1224,11 @@ repository:
 
   LuauStrayUntilStatement:
     begin: '{{#OptionalWhitespace}}{{#LuauUntilKeyword}}{{#OptionalWhitespace}}'
-    patterns: [LuauExpression, ExtraWhitespace]
+    patterns: [KeywordValueRest, LuauExpression, ExtraWhitespace]
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}+{{LUAU_STATEMENT_AFTER_VALUE}}'
-      - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
+      - (?<=^{{WS}}*){{LUAU_CLOSER}}
       - $
-      - '{{LUAU_GLUED_KEYWORD}}'
 
   LuauDoBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauDoKeyword}}{{#OptionalWhitespace}}'
@@ -1325,10 +1241,10 @@ repository:
   LuauSparkdownIfBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauIfKeyword}}{{#OptionalWhitespace}}'
     patterns: [LuauSparkdownIfCondition, LuauSparkdownBlockBody]
-    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
+    end: '{{STORY_BLOCK_END}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{LINE_UNTIL}}'
 
   LuauIfBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauIfKeyword}}{{#OptionalWhitespace}}'
@@ -1358,8 +1274,9 @@ repository:
     patterns: [LuauSparkdownIfCondition, LuauSparkdownBlockBody]
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_IF_BRANCH_END_KEYWORDS}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
+      - '(?!{{AFTER_STORY_KEYWORD}}){{WS}}*{{LUAU_END_OR_BRANCH}}'
+      - '{{LINE_UNTIL}}'
 
   LuauElseifBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauElseifKeyword}}{{#OptionalWhitespace}}'
@@ -1394,8 +1311,9 @@ repository:
     patterns: [LuauSparkdownBlockBody]
     stopBefore:
       - '{{BEAT}}'
-      - '{{END}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
+      - '{{LINE_END}}'
+      - '{{LINE_UNTIL}}'
 
   LuauElseBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauElseKeyword}}{{#OptionalWhitespace}}'
@@ -1408,27 +1326,30 @@ repository:
   LuauSparkdownChooseBlock:
     begin: '{{#OptionalWhitespace}}{{#LuauChooseKeyword}}{{#OptionalWhitespace}}'
     patterns: [
-      Run, Choice, LuauSparkdownChooseThenClause, LuauSparkdownControlBlock, LuauSparkdownExplicitStatement,
+      LuauSparkdownBlockAfterKeyword, KeywordLineRest, CommentAfterKeyword, Run, Choice, LuauSparkdownChooseThenClause,
+      LuauSparkdownControlBlock, LuauSparkdownExplicitStatement,
       LuauFunctionAttributes, LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations,
-      LuauSparkdownStatementSeparator, LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements,
+      LuauSparkdownStatementSeparator, FlowStatements, Annotation, DisplayStatements,
       LuauExpression, ExtraWhitespace, Newline
     ]
-    end: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
+    end: '{{STORY_BLOCK_END}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{LINE_UNTIL}}'
 
   LuauSparkdownChooseThenClause:
     begin: '{{#OptionalWhitespace}}{{#LuauThenKeyword}}{{#OptionalWhitespace}}'
     patterns: [
-      Run, LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition,
+      LuauSparkdownBlockAfterKeyword, KeywordLineRest, CommentAfterKeyword, Run, LuauSparkdownExplicitStatement,
+      LuauFunctionAttributes, LuauFunctionDefinition,
       LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownControlBlock, LuauSparkdownStatementSeparator,
-      LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements, LuauExpression, ExtraWhitespace,
+      FlowStatements, Annotation, DisplayStatements, LuauExpression, ExtraWhitespace,
       Newline
     ]
     stopBefore:
       - '{{BEAT}}'
-      - '{{END}}'
+      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
+      - '{{LINE_END}}'
 
   LuauChooseKeyword:
     tag: controlKeyword
@@ -2265,32 +2186,39 @@ variants:
     node: $original
     of: [LuauSparkdownExplicitIfCondition, LuauSparkdownExplicitLoopCondition, LuauSparkdownExplicitUntilCondition]
     replace:
-      LuauUnreadableCharacter: LuauUnreadStoryConditionCharacter
       LuauSparkdownExplicitIfCondition:
+        patterns: [
+          IfKeywordValueRest, LuauParenthetical, LuauSparkdownExplicitExpression, LuauCommaSeparator,
+          ExtraWhitespace, LuauSemicolonSeparator, LuauUnreadStoryConditionCharacter, LuauUnreadStatementMark
+        ]
         stopBefore:
           - '{{BEAT}}'
-          - '{{END}}'
+          - ^{{END}}
           - $
       LuauSparkdownExplicitLoopCondition:
+        patterns: [
+          LoopKeywordValueRest, LuauInKeyword, LuauParenthetical, LuauSparkdownExplicitExpression,
+          LuauCommaSeparator, RequiredWhitespace, LuauSemicolonSeparator, LuauUnreadStoryConditionCharacter,
+          LuauUnreadStatementMark
+        ]
         stopBefore:
           - '{{BEAT}}'
-          - '{{END}}'
+          - ^{{END}}
           - '{{LUAU_LOOP_DO_AHEAD}}'
           - $
       LuauSparkdownExplicitUntilCondition:
         begin: (?<={{LUAU_NAME_START_BEHIND}}until){{#OptionalWhitespace}}{{LUAU_UNTIL_CONDITION_START}}
+        patterns: [
+          KeywordValueRest, LuauSparkdownExplicitExpression, ExtraWhitespace, LuauCommaSeparator,
+          LuauUnreadStoryConditionCharacter
+        ]
         stopBefore:
           - '{{BEAT}}'
-          - '{{WS}}+{{LUAU_STATEMENT_AFTER_VALUE}}'
-          - '{{LUAU_STATEMENT_GLUED_TO_VALUE}}'
           - $
-          - '{{LUAU_GLUED_KEYWORD}}'
-          - '{{WS}}*[;&]'
 
   # lookaround: `Action` reads a line that begins with a call or a name as
-  # story text, and every rule that reads a statement on a story line comes
-  # before this one. What is left after a `;`, or a call after a declaration
-  # or an assignment, is the rest of a line of Luau. `Divert` keeps an arrow
+  # story text. What is left after a `;`, or a call or a block after a
+  # declaration or an assignment, is the rest of a line of Luau. `Divert` keeps an arrow
   # and `LuauSparkdownExplicitStatement` an `&`.
   LuauSparkdownFollowing:
     from: LuauSparkdownExplicit

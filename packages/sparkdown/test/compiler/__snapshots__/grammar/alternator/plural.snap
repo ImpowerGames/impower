@@ -206,8 +206,19 @@ sparkdown [0..195]
      │   │       │   └─ OptionalWhitespace [186..188]: "  "
      │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c2 [188..191]
      │   │       │   └─ LuauEndKeyword [188..191]: "end"
-     │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c3 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c3 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c4 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c5 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c6 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c7 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c8 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 191
+     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 191
+     │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c12 191
      │   └─ Newline [191..192]: "\n"
      └─ SceneBlock_end [192..195]
-         └─ SceneBlock_end_c1 [192..195]
-             └─ LuauEndKeyword [192..195]: "end"
+         ├─ SceneBlock_end_c1 [192..195]
+         │   └─ LuauEndKeyword [192..195]: "end"
+         ├─ SceneBlock_end_c2 195
+         └─ SceneBlock_end_c3 195

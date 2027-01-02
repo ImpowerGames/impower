@@ -751,6 +751,8 @@ sparkdown [0..360]
  │   │   │   └─ LuauSparkdownExplicitStatement_end 355
  │   │   └─ Newline [355..356]: "\n"
  │   └─ SceneBlock_end [356..359]
- │       └─ SceneBlock_end_c1 [356..359]
- │           └─ LuauEndKeyword [356..359]: "end"
+ │       ├─ SceneBlock_end_c1 [356..359]
+ │       │   └─ LuauEndKeyword [356..359]: "end"
+ │       ├─ SceneBlock_end_c2 359
+ │       └─ SceneBlock_end_c3 359
  └─ Newline [359..360]: "\n"

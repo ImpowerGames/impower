@@ -141,13 +141,6 @@ interface ArmCopies {
 
 const ARM_COPIES: ArmCopies[] = [
   {
-    prefix: "Arm",
-    variable: "ARM_",
-    end: "ARM_SPAN_END",
-    arm: "LuauSparkdownAlternatorArm",
-    endsAt: ["{{SPAN_END}}", "{{WS}}*[|]", "{{ARM_END_WORD}}"],
-  },
-  {
     prefix: "GluedArm",
     variable: "GLUED_ARM_",
     end: "GLUED_ARM_SPAN_END",

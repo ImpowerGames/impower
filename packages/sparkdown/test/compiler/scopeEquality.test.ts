@@ -289,7 +289,7 @@ describe("engine scope-stack equality", () => {
     }
   });
 
-  test("a same-line `&` after a declaration's, reassignment's or `until` condition's value is the statement mark", async () => {
+  test("a same-line `&` after a declaration's or reassignment's value is the statement mark", async () => {
     const statements = [
       "local a = 0 & a = 2",
       "store b = 0 & b = 2",
@@ -299,7 +299,6 @@ describe("engine scope-stack equality", () => {
       'local f = "a" .. "b" & f = 1',
       "local e = not a & e = 1",
       "local d = if a then 1 else 2 & d = #t",
-      "repeat\n    Hi.\n  until a == b & a = 1",
     ];
     const source = `scene s\n${statements.map((statement) => `  ${statement}\n`).join("")}end\n`;
     await assertEqual(source);

@@ -588,10 +588,12 @@ sparkdown [0..262]
  │   │   │   ├─ LabelAnchor_c2 [239..244]
  │   │   │   │   └─ LuauLabelKeyword [239..244]: "label"
  │   │   │   ├─ LabelAnchor_c3 [244..245]
- │   │   │   │   └─ OptionalWhitespace [244..245]: " "
+ │   │   │   │   └─ RequiredWhitespace [244..245]: " "
  │   │   │   ├─ LabelAnchor_c4 [245..249]
  │   │   │   │   └─ LabelDeclarationName [245..249]: "done"
- │   │   │   └─ LabelAnchor_c5 249
+ │   │   │   ├─ LabelAnchor_c5 249
+ │   │   │   ├─ LabelAnchor_c6 249
+ │   │   │   └─ LabelAnchor_c7 249
  │   │   ├─ Newline [249..250]: "\n"
  │   │   ├─ ImplicitAction [250..257]
  │   │   │   ├─ ImplicitAction_begin [250..252]
@@ -613,6 +615,8 @@ sparkdown [0..262]
  │   │   │   └─ ImplicitAction_end 257
  │   │   └─ Newline [257..258]: "\n"
  │   └─ SceneBlock_end [258..261]
- │       └─ SceneBlock_end_c1 [258..261]
- │           └─ LuauEndKeyword [258..261]: "end"
+ │       ├─ SceneBlock_end_c1 [258..261]
+ │       │   └─ LuauEndKeyword [258..261]: "end"
+ │       ├─ SceneBlock_end_c2 261
+ │       └─ SceneBlock_end_c3 261
  └─ Newline [261..262]: "\n"

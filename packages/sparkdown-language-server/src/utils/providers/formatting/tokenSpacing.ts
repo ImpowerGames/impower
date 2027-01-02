@@ -90,6 +90,13 @@ function shouldInsertSpaceBetween(
   return true;
 }
 
+function startsTextAfterKeyword(tree: Tree, at: number): boolean {
+  for (let node: SyntaxNode | null = tree.resolveInner(at, 1); node && node.from >= at; node = node.parent) {
+    if (node.name === "TextAfterKeyword") return true;
+  }
+  return false;
+}
+
 const ACTION_OPENINGS = nodeNameSet(["BlockAction_begin", "InlineAction_begin"] as SparkdownNodeName[]);
 
 function followsDisplayText(tree: Tree, pos: number): boolean {
@@ -214,7 +221,12 @@ export class TokenSpacing {
     if (from === to || this.insertsSpaceAt.has(from) || this.insertsSpaceAt.has(to)) return false;
     const nextChar = this.charAfter(to);
     const prevChar = this.charBefore(from);
-    if (this.tree && (keepsSpaceAfterEnd(this.tree, from, nextChar) || commentStartsBetween(this.tree, from, to))) {
+    if (
+      this.tree &&
+      (keepsSpaceAfterEnd(this.tree, from, nextChar) ||
+        commentStartsBetween(this.tree, from, to) ||
+        startsTextAfterKeyword(this.tree, to))
+    ) {
       return true;
     }
     return mustKeepSpaceBetween(

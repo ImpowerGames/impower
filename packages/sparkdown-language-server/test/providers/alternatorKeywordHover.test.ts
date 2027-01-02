@@ -101,7 +101,7 @@ describe("alternator keyword hover", () => {
   });
 
   it("explains option-start nesting on the inner keyword of a nested set", async () => {
-    const text = "queue | queue | In A. | In B. end | Out. end";
+    const text = "queue\n| queue\n    | In A.\n    | In B.\n  end\n| Out.\nend";
     const inner = await hoverAt(text, at(text, "queue", 1));
     expect(inner?.marked).toBe("queue");
     expect(inner?.value).toContain("starts an option of the `queue` around it");
@@ -114,8 +114,8 @@ describe("alternator keyword hover", () => {
   });
 
   it("explains option-start nesting on a conditional set whose value is a bare name", async () => {
-    for (const text of ["cycle | match mood | happy => A. | other => B. end | C. end", "cycle | plural coins | one => A. | other => B. end | C. end"]) {
-      const keyword = text.split(" ")[2]!;
+    for (const text of ["cycle\n| match mood\n    | happy => A.\n    | other => B.\n  end\n| C.\nend", "cycle\n| plural coins\n    | one => A.\n    | other => B.\n  end\n| C.\nend"]) {
+      const keyword = /\| (\w+)/.exec(text)![1]!;
       const inner = await hoverAt(text, at(text, keyword) + 1);
       expect(inner?.marked, text).toBe(keyword);
       expect(inner?.value, text).toContain("starts an option of the `cycle` around it");
@@ -142,7 +142,6 @@ describe("alternator keyword hover", () => {
       "scene start\n  cycle\n  |\n\n    \\queue\n  | Out.\n  end\nend",
       "scene start\r\n  cycle\r\n  |\r\n    \\queue\r\n  | Out.\r\n  end\r\nend",
       "scene start\r\n  cycle\r\n  |\r\n\r\n    \\queue\r\n  | Out.\r\n  end\r\nend",
-      "cycle |\t\\queue\t| Out. end",
       "scene start\n\tcycle\n\t|\n\t\t\\queue\n\t| Out.\n\tend\nend",
     ];
     for (const text of layouts) {
@@ -174,7 +173,7 @@ describe("alternator keyword hover", () => {
   });
 
   it("explains the backslash on an escaped keyword at an option's start", async () => {
-    const text = "cycle | \\queue | shuffle end";
+    const text = "cycle\n| \\queue\n| shuffle\nend";
     for (const index of [at(text, "\\"), at(text, "queue"), at(text, "queue") + 4]) {
       const hover = await hoverAt(text, index);
       expect(hover?.marked, String(index)).toBe("\\queue");
@@ -201,14 +200,14 @@ describe("alternator keyword hover", () => {
 
 describe("alternator keyword completion at an option's start", () => {
   it("offers the keywords matching what is typed at an option's start", () => {
-    for (const source of ["queue | q@1 | In B. end", "queue | q@1", "cycle\n| q@1\nend", "plural(n) | one => q@1 | other => b end"]) {
+    for (const source of ["queue\n| q@1\n| In B.\nend", "queue\n| q@1", "cycle\n| q@1\nend", "plural(n)\n| one => q@1\n| other => b\nend"]) {
       const { labels, items } = complete(source);
       expect(labels, source).toContain("queue");
       expect(labels, source).not.toContain("cycle");
       const documentation = items.find((item) => item.label === "queue")?.documentation as { value: string };
       expect(documentation.value).toContain("At the start of an option");
     }
-    expect(complete("cycle | @1 | b end").labels).toEqual(
+    expect(complete("cycle\n| @1\n| b\nend").labels).toEqual(
       expect.arrayContaining(["queue", "cycle", "chain", "shuffle", "match", "plural"]),
     );
   });
@@ -225,6 +224,6 @@ describe("alternator keyword completion at an option's start", () => {
   });
 
   it("offers no keyword after an option's first word", () => {
-    expect(complete("queue | In q@1 | b end").labels).not.toContain("queue");
+    expect(complete("queue\n| In q@1\n| b\nend").labels).not.toContain("queue");
   });
 });

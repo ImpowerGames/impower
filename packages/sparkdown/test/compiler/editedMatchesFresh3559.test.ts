@@ -60,6 +60,16 @@ const edited = (before: string, after: string) => {
 const fresh = (text: string) => diagnostics(open(text));
 
 describe("an edited script reports the same problems as a fresh compile of its text", () => {
+  test("a keyword line of a function that an edit above it moves into a scene or out of one (I-5198)", () => {
+    const alone = "scene start\n  for i in t do\n    x = i\n  end\nend\nfunction f(t)\n  x = 1\nend}\n";
+    const held = alone.replace("  end\nend", "  `d\nend");
+    const report = "Nothing can follow `end` on its line. Remove `}`.";
+    expect(fresh(held).filter((problem) => problem.includes(report))).toHaveLength(1);
+    expect(fresh(alone).filter((problem) => problem.includes(report))).toHaveLength(0);
+    expect(edited(alone, held)).toEqual(fresh(held));
+    expect(edited(held, alone)).toEqual(fresh(alone));
+  });
+
   const closed = (between: string) =>
     `  store h = setmetatable({}, { __index = function(t, k)\n    local d = if a then 1\n${between}   print("a{b}")\n    x = 1\n    local a = )\n    local c = end(q)\n    local b = 3 +\n  local z = )\n    local c = function(q)\n    return (\n  end`;
   const cut = (between: string) =>

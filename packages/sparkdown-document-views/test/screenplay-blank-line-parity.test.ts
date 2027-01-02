@@ -320,16 +320,6 @@ describe("a block of alternatives", () => {
     },
   );
 
-  it("prints a one-line block nested in a one-line arm, and the block after it on its line, on the page as in the export", () => {
-    const source = sourceOf(["NestedSingleLineAlternators"]).replace("Out. end", "Out. end queue | Three. | Four. end");
-    const printed = exportLines("default", source);
-    expect(besideBody(printed)).toEqual([
-      "{", "| {", "  | In A.", "  | In B.", "  }", "| Out.", "}", "{", "| Three.", "| Four.", "}",
-    ]);
-    expect(pageLines("default", source)).toEqual(printed);
-    expect(unplacedText("default", source)).toEqual([]);
-  });
-
   it.each(Object.entries(ONE_BRANCH_LAYOUTS))(
     "prints %s, a block with one branch or none that prints text, as request I-2401 answered, on the page as in the export",
     (kind, rows) => {
@@ -360,41 +350,6 @@ describe("a block of alternatives", () => {
   });
 });
 
-describe("two blocks of alternatives on one source line", () => {
-  it("keep each block's braces around its own alternatives, on the page as in the export", () => {
-    const source = ["scene s", "  Before.", "  queue | One A. | One B. end queue | Two A. | Two B. end", "  After.", "end", ""].join("\n");
-    const rows = ["{", "| One A.", "| One B.", "}", "{", "| Two A.", "| Two B.", "}"];
-    expect(besideBody(exportLines("default", source))).toEqual(rows);
-    expect(besideBody(pageLines("default", source))).toEqual(rows);
-    expect(unplacedText("default", source)).toEqual([]);
-  });
-
-  it("put the export's blank line between the two blocks, on the page as in the export", () => {
-    const source = ["scene s", "  Before.", "  queue | One A. | One B. end queue | Two A. | Two B. end", "  After.", "end", ""].join("\n");
-    const printed = exportLines("default", source);
-    expect(printed.slice(printed.indexOf("}"), printed.indexOf("}") + 3)).toEqual(["}", "", "{"]);
-    expect(pageLines("default", source)).toEqual(printed);
-  });
-});
-
-describe("a blank line the export prints inside one source line", () => {
-  it.each([
-    ["between a block and following text", ["  queue | One. | Two. end They go."]],
-    ["between a block and following dialogue", ["  queue | One. | Two. end GUIDE: Hi."]],
-    ["between two one-line blocks of different kinds", ["  queue | One. | Two. end cycle | Three. | Four. end"]],
-    ["between three one-line blocks", ["  queue | A. | B. end queue | C. | D. end queue | E. | F. end"]],
-    ["after a one-line block inside a branch", ["  if a then", "    queue | One. | Two. end queue | Three. | Four. end", "  end"]],
-    ["before a centred span", ["  queue | One. | Two. end ^Up^ they go."]],
-    ["after a centred span", ["  They ^go^ queue | One. | Two. end"]],
-  ])("is drawn where the export prints it, %s", (_where, lines) => {
-    const source = ["scene s", "  Before.", ...lines, "  After.", "end", ""].join("\n");
-    for (const configName of Object.keys(CONFIGS)) {
-      expect(pageLines(configName, source), configName).toEqual(exportLines(configName, source));
-      expect(unplacedText(configName, source), configName).toEqual([]);
-    }
-  });
-});
-
 const UNPRINTED_ON_ONE_LINE: Record<string, string> = {
   "a function definition": "function f() end",
   "a variable definition": "local z = 3",
@@ -405,9 +360,6 @@ const UNPRINTED_ON_ONE_LINE: Record<string, string> = {
 };
 
 const PRINTED_ON_ONE_LINE: Record<string, string> = {
-  "a one-line alternator": "queue | One. | Two. end",
-  "a one-line cycle": "cycle | One. | Two. end",
-  "a one-line match": "match(x) | small => Small. | other => Big. end",
   "dialogue": "GUIDE: Hi.",
   "action": ": They go.",
   "a choice": "* [Go.]",
@@ -419,22 +371,9 @@ const SHARED_LINE_ORDERS = Object.entries(UNPRINTED_ON_ONE_LINE).flatMap(([unpri
     [`${printedName} before ${unprintedName}`, `${printed} ${unprinted}`],
   ]),
 )
-  .concat(Object.entries(PRINTED_ON_ONE_LINE).map(([printedName, printed]) => [`${printedName} before a line comment`, `${printed} // note`]))
-  .concat(
-    Object.entries(UNPRINTED_ON_ONE_LINE).flatMap(([unprintedName, unprinted]) => [
-      [`${unprintedName} between two one-line blocks`, `queue | One. | Two. end ${unprinted} cycle | Three. | Four. end`],
-      [`a one-line block between two of ${unprintedName}`, `${unprinted} queue | One. | Two. end ${unprinted}`],
-    ]),
-  );
+  .concat(Object.entries(PRINTED_ON_ONE_LINE).map(([printedName, printed]) => [`${printedName} before a line comment`, `${printed} // note`]));
 
 describe("a line shared by a construct that prints nothing and one that prints", () => {
-  it("draws the arms of a one-line alternator after a one-line function definition, on the page as in the export", () => {
-    const source = ["scene s", "  Before.", "  function f() end queue | One. | Two. end", "  After.", "end", ""].join("\n");
-    const printed = exportLines("default", source);
-    expect(printed).toEqual(["Before.", "", "{", "| One.", "| Two.", "}", "After."]);
-    expect(pageLines("default", source)).toEqual(printed);
-  });
-
   it.each(SHARED_LINE_ORDERS)(
     "draws what the export prints for %s",
     (_name, line) => {
@@ -449,7 +388,7 @@ describe("a line shared by a construct that prints nothing and one that prints",
 
 describe("the translation strings of a block of alternatives", () => {
   it("are the author's own text, with no braces, bars or indentation", () => {
-    const source = sourceOf(["IfElseDialogueBodies", "AlternatorChoiceBodies", "LuauSparkdownIfElseBlock", "SingleLineAlternatorThenAction"]);
+    const source = sourceOf(["IfElseDialogueBodies", "AlternatorChoiceBodies", "LuauSparkdownIfElseBlock", "LuauSparkdownSequentialAlternatorBlock"]);
     const rows = generateScreenplayCsvData(new ScreenplayParser().parse(source)).slice(1);
     expect(rows.map(([, context, text]) => `${context} ${text!.trimEnd()}`)).toEqual([
       "A Before.",
@@ -457,9 +396,8 @@ describe("the translation strings of a block of alternatives", () => {
       "D No.",
       "A No.",
       "A Yes.",
-      "A Alpha.",
-      "A Beta.",
-      "A After them.",
+      "A First time.",
+      "A Second time.",
       "A After.",
     ]);
   });
@@ -530,24 +468,6 @@ describe("the title page", () => {
     const view = show("title page cases", source);
     const titlePage = view.contentDOM.querySelector(".sp-title-page");
     expect(compact(titlePage ? visibleText(titlePage) : "")).toBe(compact(printed.join("")));
-  });
-});
-
-describe("a single-line alternator", () => {
-  it.each([
-    ["at the top of a scene", ["  queue | Tea, please. | Coffee, please. end"]],
-    ["inside an if", ["  if true then", "    queue | Tea, please. | Coffee, please. end", "  end"]],
-    ["inside a choice", ["  choose", "    * [Go.]", "      queue | Tea, please. | Coffee, please. end", "  end"]],
-  ] as const)("prints each branch on its own line, on the page as in the export, %s", (_where, lines) => {
-    const source = ["scene s", "  Before.", ...lines, "  After.", "end", ""].join("\n");
-    const printed = exportRows("default", source);
-    expect(printed.filter((row) => row.endsWith("please."))).toEqual(["| Tea, please.", "| Coffee, please."]);
-    const screen = screenRows("default", source);
-    expect(layout(screen)).toBe(layout(printed));
-    const view = views.get("default")!;
-    const row = Array.from(view.contentDOM.children).find((element) => element.textContent?.includes("Tea, please."))!;
-    expect(row.querySelectorAll(".sp-break")).toHaveLength(1);
-    expect(visibleText(row)).not.toMatch(/queue|end/);
   });
 });
 

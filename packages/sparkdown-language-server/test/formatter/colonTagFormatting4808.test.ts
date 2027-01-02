@@ -32,9 +32,7 @@ describe("a block head keeps one space before what follows its colon", () => {
     expectSettlesTo(source, source);
   });
 
-  test("after a keyword and in an arm", () => {
-    const afterThen = inScene("if x then GUIDE: # tag", "      Welcome back.\n  end");
-    expectSettlesTo(afterThen, afterThen);
+  test("in an arm", () => {
     const inArms = inScene("cycle", "    | GUIDE: # tag\n        Hi.\n    | : # tag\n        Yo.\n  end");
     expectSettlesTo(inArms, inArms);
   });
