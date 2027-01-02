@@ -145,6 +145,7 @@ import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
+import { whenExitStarts } from "../utils/whenExitStarts";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 
 type ContentTarget = { els: HTMLElement[]; property: string };
@@ -6454,10 +6455,10 @@ export default class UIManager extends Manager {
       this.freezeWhenExitStarts(el, exiting.get(el) ?? []);
     }
     for (const { pictureEl, exits } of hiding) {
-      this.whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
+      whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
     }
     for (const { pictureEl, animation, start } of starting) {
-      this.whenExitStarts(pictureEl, [animation], () => {
+      whenExitStarts(pictureEl, [animation], () => {
         start();
         this.morphs?.requestRelayout();
       });
@@ -6523,48 +6524,10 @@ export default class UIManager extends Manager {
     el: HTMLElement,
     exits: ReturnType<AnimationPlayer["add"]>,
   ) {
-    this.whenExitStarts(el, exits, () => {
+    whenExitStarts(el, exits, () => {
       this.morphs?.freezeWithin(el);
       haltPicture(el);
     });
-  }
-
-  protected whenExitStarts(
-    el: HTMLElement,
-    exits: ReturnType<AnimationPlayer["add"]>,
-    run: () => void,
-  ) {
-    const doc = el.ownerDocument;
-    const view = doc.defaultView;
-    const startOf = (exit: globalThis.Animation, now: number) =>
-      exit.startTime != null
-        ? Number(exit.startTime)
-        : exit.currentTime != null
-          ? now - Number(exit.currentTime) / exit.playbackRate
-          : NaN;
-    const check = () => {
-      if (!el.isConnected) {
-        return;
-      }
-      const now = Number(doc.timeline?.currentTime);
-      const starts = exits
-        .map(
-          (exit) =>
-            startOf(exit, now) + Number(exit.effect?.getTiming?.().delay ?? 0),
-        )
-        .filter((at) => Number.isFinite(at));
-      const at = starts.length > 0 ? Math.min(...starts) : -Infinity;
-      if (!(now < at)) {
-        run();
-        return;
-      }
-      if (view?.requestAnimationFrame) {
-        view.requestAnimationFrame(check);
-      } else {
-        setTimeout(check, Math.max(1, at - now));
-      }
-    };
-    check();
   }
 
   private _tracksPreviewReplays = false;
