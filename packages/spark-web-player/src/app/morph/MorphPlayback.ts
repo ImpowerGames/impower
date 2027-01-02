@@ -2207,6 +2207,7 @@ export class MorphLayer {
       return still && this.awaitingAt(still, index) ? still.departs?.get(index)?.frame : undefined;
     }
     if (view.painted === undefined) return undefined;
+    if (view.owed) this.paintOwed(true);
     const { width, height } = view.canvas;
     const canvas = this.span.ownerDocument.createElement("canvas");
     const context = this.playback.pictureCanvas(canvas);
