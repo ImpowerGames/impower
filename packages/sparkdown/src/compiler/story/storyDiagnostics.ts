@@ -14,11 +14,9 @@ import type { SourceLocation } from "../types/programAddress";
 import { buildDiagnostic } from "../diagnostics/compilerDiagnostics";
 import { report, reportUpstream, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import { publishedData, publishedDataField, severityOfLevel } from "../diagnostics/wordedDiagnostics";
-import type { CompiledBlock } from "../documents/annotators/CompilationAnnotator";
 import type { SparkdownDocument } from "../documents/SparkdownDocument";
 import unreachableDiagnostics from "../lower/lowerers/lowerDoneOrFin.diagnostics.ts";
 import { isLuauDocument } from "../syntax/parser";
-import type { SparkdownCompilerState } from "../types/configTypes";
 import {
   DiagnosticTag,
   type DeferredStoryDiagnostic,
@@ -101,24 +99,6 @@ const buildReport = (reported: Reported, uri: string, range: Range): SparkDiagno
   const diagnostic = buildDiagnostic(reported.message.value, severityOfLevel(reported.severity), uri, range);
   return diagnostic && { ...diagnostic, code: reported.code, ...publishedDataField(undefined, reported) };
 };
-
-export function recordSparkleDeclarations(
-  sparkle: NonNullable<CompiledBlock["sparkle"]>,
-  uri: string,
-  state: SparkdownCompilerState,
-): boolean {
-  const declaredIn = (state.sparkleDeclaredIn ??= new Map());
-  let collides = false;
-  for (const kind of ["layouts", "components"] as const) {
-    for (const name of Object.keys(sparkle[kind] ?? {})) {
-      const key = `${kind}:${name}`;
-      const first = declaredIn.get(key);
-      if (first === undefined) declaredIn.set(key, uri);
-      else if (first !== uri) collides = true;
-    }
-  }
-  return collides;
-}
 
 export function reportUnreachableBranches(
   unreached: readonly FlowBase[],

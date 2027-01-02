@@ -2,15 +2,15 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 
 export default defineDiagnostics({
   "redefined-builtin": {
-    severity: "warning",
+    severity: "error",
     text: "Redefinition of {{definition}}, previously defined in the built-in definitions. Use `{{form}}` to change it.",
   },
   "redefined-builtin-with-parent": {
-    severity: "warning",
+    severity: "error",
     text: "Redefinition of {{definition}}, previously defined in the built-in definitions. Use `{{form}}` to change it. `override` keeps the parent it was defined with, so `as {{parent}}` is left out.",
   },
   "redefined-builtin-element": {
-    severity: "warning",
+    severity: "error",
     text: "Redefinition of {{definition}}, previously defined in the built-in definitions. Use `{{form}}` to replace it.",
   },
   redefinition: {
@@ -29,24 +29,8 @@ export default defineDiagnostics({
     severity: "error",
     text: "Redefinition of {{definition}}, previously defined at line {{line}} of `{{path}}`. Use `{{form}}` to change it. `override` keeps the parent it was defined with, so `as {{parent}}` is left out.",
   },
-  "merged-redefinition": {
-    severity: "warning",
-    text: "Redefinition of {{definition}}, previously defined at line {{line}}. Use `{{form}}` to change it.",
-  },
-  "merged-redefinition-with-parent": {
-    severity: "warning",
-    text: "Redefinition of {{definition}}, previously defined at line {{line}}. Use `{{form}}` to change it. `override` keeps the parent it was defined with, so `as {{parent}}` is left out.",
-  },
-  "merged-redefinition-of-other-file": {
-    severity: "warning",
-    text: "Redefinition of {{definition}}, previously defined at line {{line}} of `{{path}}`. Use `{{form}}` to change it.",
-  },
-  "merged-redefinition-of-other-file-with-parent": {
-    severity: "warning",
-    text: "Redefinition of {{definition}}, previously defined at line {{line}} of `{{path}}`. Use `{{form}}` to change it. `override` keeps the parent it was defined with, so `as {{parent}}` is left out.",
-  },
   "redefined-element": {
-    severity: "warning",
+    severity: "error",
     text: "Redefinition of {{definition}}, previously defined at line {{line}}. Use `{{form}}` to replace it.",
   },
   "redefined-element-of-other-file": {

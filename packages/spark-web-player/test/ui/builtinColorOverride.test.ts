@@ -64,7 +64,7 @@ function themeColor(h: { overlay: HTMLElement }, name: string): string | null {
 }
 
 describe("overriding a builtin config value", () => {
-  test("a project define replaces the builtin's value without mutating root fontSize", async () => {
+  test("a project override replaces the builtin's value without mutating root fontSize", async () => {
     const h = await render(
       source(`override config.ui {\n  reference_resolution = { width = 1707, height = 960 }\n}\n`),
     );
@@ -96,7 +96,7 @@ describe("overriding a builtin config value", () => {
 });
 
 describe("overriding a builtin colour token", () => {
-  test("a project define replaces the builtin's value", async () => {
+  test("a project override replaces the builtin's value", async () => {
     const h = await render(
       source(`override color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
     );
@@ -115,14 +115,15 @@ describe("overriding a builtin colour token", () => {
     );
   });
 
-  test("overriding a builtin with `define` warns and reports no duplicate-identifier error", () => {
-    const messages = diagnose(
-      source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`),
-    );
-    expect(messages).toContain(
+  test("a builtin written again with `define` is one error and the builtin's value stays", async () => {
+    const redefined = source(`define color.slate80 {\n  value = "${OVERRIDE}"\n}\n`);
+    expect(diagnose(redefined).filter((message) => /^redefin|duplicate/i.test(message))).toEqual([
       coded("redefined-builtin", { definition: "color `slate80`", form: "override color.slate80 { … }" }),
-    );
-    expect(messages.filter((m) => /Duplicate identifier/i.test(m))).toEqual([]);
+    ]);
+    const untouched = themeColor(await render(source("")), "slate80");
+    expect(untouched).not.toBeNull();
+    expect(untouched).not.toBe(OVERRIDE);
+    expect(themeColor(await render(redefined), "slate80")).toBe(untouched);
   });
 
   test("a brand-new colour name is emitted as a theme variable", async () => {

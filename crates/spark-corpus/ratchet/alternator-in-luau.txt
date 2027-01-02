@@ -8,11 +8,15 @@ a-match-s-condition-reads-the-captured-parameter
 a-match-whose-condition-is-another-alternator
 a-return-in-a-function-written-in-the-arm-returns-from-that-function
 a-scene-s-statement-runs-one-arm-each-time-the-line-runs
+a-statement-alternator-continues-with-its-second-arm-after-a-sa-c8b26dcd
+a-statement-alternator-continues-with-its-second-arm-after-a-sa-c8b26dcd-2
 a-statement-alternator-s-arms-leave-their-loop-and-function-as-before
 a-statement-arm-s-call-reaches-the-locals-the-closure-captured
 a-story-match-keeps-its-line-where-an-empty-option-is-chosen
 a-story-match-on-false-that-no-option-takes-keeps-its-line
 a-story-match-on-nil-that-no-option-takes-keeps-its-line
+a-value-alternator-continues-with-its-second-arm-after-a-save-t-ccca8729
+a-value-alternator-continues-with-its-second-arm-after-a-save-t-ccca8729-2
 a-value-arm-reads-the-parameter-the-closure-captured-not-a-glob-e4c686e9
 an-arm-reads-a-local-the-closure-declares-before-it-not-one-outside
 an-arm-reads-the-captured-parameter-not-a-block-s-local-that-en-07aacc20

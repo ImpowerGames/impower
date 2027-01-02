@@ -20,7 +20,9 @@ use spark_program::Address;
 pub use spark_program::CountForm;
 
 use crate::error::Raised;
-use crate::heap::{Buffer, NativeIterator, NoMemory, Table, TableId, Userdata, readable};
+use crate::heap::{
+    Buffer, HoldsTables, NativeIterator, NoMemory, Table, TableId, Userdata, readable,
+};
 use crate::host::{Console, Host, LogLevel};
 use crate::num::number_text;
 use crate::story_part::{append_part, append_value};
@@ -40,6 +42,29 @@ pub type NativeFunction = fn(&mut NativeContext<'_>) -> Result<usize, NativeFaul
 /// The place of a function in the library that a VM was linked against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct BuiltinId(u16);
+
+/// The name of the library function that takes a step of a `for` loop through a table. The state of its iterator is a table that holds under 1 the place of the next key among the values after it, counted from 1, and then each key.
+///
+/// The functions that take an iterator's steps have names here because a save tells them apart: the TypeScript VM writes each kind of iterator in a form of its own.
+pub const LOOP_STEP: &str = "__loop_step";
+
+/// The name of the library function that `pairs` gives as its iterator.
+pub const PAIRS_STEP: &str = "__pairs_step";
+
+/// The name of the library function that `ipairs` gives as its iterator.
+pub const IPAIRS_STEP: &str = "__ipairs_step";
+
+/// The name of the library function that takes a step of what `string.gmatch` gives. The state of its iterator is the string, the pattern and a table that holds under 1 how many bytes of the string were passed.
+pub const GMATCH_STEP: &str = "__gmatch_step";
+
+/// The name of the library function that `utf8.codes` gives as its iterator.
+pub const CODES_STEP: &str = "__codes_step";
+
+/// The name of the library function that takes a step of what `instances` gives. The state of its iterator is a table that holds under 1 the place of the name it came to, counted from 1, then the kind or the definition, and then each name.
+pub const INSTANCES_STEP: &str = "__instances_step";
+
+/// The name of the library function that takes a step of what `iinstances` gives, whose state is that of [`INSTANCES_STEP`].
+pub const IINSTANCES_STEP: &str = "__iinstances_step";
 
 impl BuiltinId {
     /// The place, counted from 0.
@@ -1106,7 +1131,7 @@ impl<'vm> NativeContext<'vm> {
     /// Each definition of the kind `kind`, or each that inherits from it where it is a definition, with its name, in the order they were defined.
     pub fn instances(&mut self, kind: TableId) -> Vec<(Value, Value)> {
         self.story.note_inheritance(kind);
-        self.story.instances_of(kind)
+        self.story.heap.instances_of(kind)
     }
 
     /// The definition that stands now under `name`, a name that [`NativeContext::instances`] gave for `kind`, or `None` where the script took it away or put another value there.

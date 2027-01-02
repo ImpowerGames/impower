@@ -579,14 +579,12 @@ layout phone {
   letter_pause = 0.02
 }
 
-define style.phone {
-  (>> panel) {
+layout phone {
+  panel { note { text } }`)
+      .replace("  (>> thread) {", `  (>> panel) {
     transition = "layout 300ms"
   }
-}
-
-layout phone {
-  panel { note { text } }`);
+  (>> thread) {`);
     const story = await ready(source, undefined, true, true);
     const { h, clock } = story;
     h.game.start();

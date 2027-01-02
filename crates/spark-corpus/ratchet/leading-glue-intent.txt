@@ -29,6 +29,8 @@ joins-nothing-and-the-run-does-not-warn
 joins-nothing-and-the-run-does-not-warn-2
 joins-nothing-and-the-run-does-not-warn-3
 outlives-a-host-s-function-call-that-shows-something
+survives-a-save-and-a-load-between-the-click-s-two-steps
+survives-a-save-and-a-load-between-the-click-s-two-steps-2
 the-first-line-of-a-scene
 the-first-line-of-the-story
 touching

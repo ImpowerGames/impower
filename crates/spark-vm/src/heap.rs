@@ -41,7 +41,12 @@ mod versions;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-pub(crate) use form::{BlockPlace, Compared, Defined, MOST_LEVELS, Notes, Role, found_in, put_in};
+#[cfg(test)]
+pub(crate) use form::Notes;
+pub(crate) use form::{
+    Beside, BlockPlace, Compared, Defined, HoldsTables, KIND_FIELD, MOST_ABOVE, MOST_LEVELS,
+    NAME_FIELD, Role, found_in, put_in,
+};
 
 use changes::{Changes, Noted};
 use strings::Strings;
@@ -58,7 +63,7 @@ pub use changes::{Dirty, Tracking, Written};
 pub use collect::{Marker, Trace};
 pub(crate) use digest::{Asked, Digest, Digester, Digests, Roots, is_same};
 pub(crate) use index::mix;
-pub(crate) use kept::Kept;
+pub(crate) use kept::{Held, Kept};
 pub use objects::{Closure, NativeIterator, Userdata};
 pub use table::{GrowError, NextError, SetError, Table};
 pub use versions::{HostFieldError, TableMut, WriteError};
