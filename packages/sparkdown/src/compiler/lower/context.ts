@@ -63,6 +63,7 @@ export interface LowerContext {
   chooseDepth?: number;
   inChoosePreamble?: boolean;
   inInlineOption?: boolean;
+  refusedTargets?: ReadonlySet<number>;
 }
 
 export interface SiblingSubFlowInfo {

@@ -149,9 +149,9 @@ export default class AnimationHold {
     animation.startTime = startTime;
     this._restarts.delete(animation);
     this._waits.delete(animation);
+    this._gated?.delete(animation);
     const reached = this._animations.get(animation);
     if (this._held && reached) {
-      this._gated?.delete(animation);
       this.hold(animation, reached, this.position(animation));
     }
   }

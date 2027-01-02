@@ -41,6 +41,8 @@ interface PlannedRoom {
 export class HeldRooms {
   protected readonly _rooms = new Map<Element, HeldRoom>();
 
+  protected _putOff?: { due: boolean };
+
   constructor(
     protected readonly _parts: HeldRoomParts,
     protected readonly _port: HeldRoomPort,
@@ -70,8 +72,24 @@ export class HeldRooms {
     return this.planned(element).has(element);
   }
 
+  holdOnce(): void {
+    this._putOff ??= { due: false };
+  }
+
+  holdEachLine(): void {
+    const due = this._putOff?.due;
+    this._putOff = undefined;
+    if (due) {
+      this.hold();
+    }
+  }
+
   hold(settled?: Element): void {
     if (this._port.simulating()) {
+      return;
+    }
+    if (this._putOff) {
+      this._putOff.due = true;
       return;
     }
     const plan = this.planned(settled);

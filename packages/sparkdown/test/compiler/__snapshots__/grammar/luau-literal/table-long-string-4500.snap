@@ -600,55 +600,61 @@ sparkdown [0..285]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [238..239]
  │   │   │   │       └─ RequiredWhitespace [238..239]: " "
  │   │   │   ├─ LuauSparkdownExplicitStatement_content [239..254]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [239..241]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 239
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [239..240]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [239..240]
- │   │   │   │   │   │       └─ LuauVariable [239..240]
- │   │   │   │   │   │           └─ LuauVariable_c1 [239..240]
- │   │   │   │   │   │               └─ LuauVariableName [239..240]: "t"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [240..241]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [240..241]
- │   │   │   │   │           └─ OptionalWhitespace [240..241]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [241..254]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 241
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 241
- │   │   │   │       │       └─ OptionalWhitespace 241
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [241..254]
- │   │   │   │       │   ├─ LuauAssignmentOperator [241..243]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [241..243]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [241..242]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [242..243]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [242..243]: " "
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 243
- │   │   │   │       │   └─ LuauTable [243..254]
- │   │   │   │       │       ├─ LuauTable_begin [243..244]
- │   │   │   │       │       │   └─ LuauTable_begin_c1 [243..244]
- │   │   │   │       │       │       └─ PunctuationBraceOpen [243..244]: "{"
- │   │   │   │       │       ├─ LuauTable_content [244..253]
- │   │   │   │       │       │   ├─ ExtraWhitespace [244..245]: " "
- │   │   │   │       │       │   ├─ LuauMultilineString [245..252]
- │   │   │   │       │       │   │   ├─ LuauMultilineString_begin [245..247]
- │   │   │   │       │       │   │   │   ├─ LuauMultilineString_begin_c1 [245..246]
- │   │   │   │       │       │   │   │   │   └─ PunctuationStringBracketQuoteOpen [245..246]: "["
- │   │   │   │       │       │   │   │   ├─ LuauMultilineString_begin_c2 246
- │   │   │   │       │       │   │   │   └─ LuauMultilineString_begin_c3 [246..247]
- │   │   │   │       │       │   │   │       └─ PunctuationStringBracketQuoteOpen [246..247]: "["
- │   │   │   │       │       │   │   ├─ LuauMultilineString_content [247..250]
- │   │   │   │       │       │   │   │   └─ Word [247..250]: "one"
- │   │   │   │       │       │   │   └─ LuauMultilineString_end [250..252]
- │   │   │   │       │       │   │       ├─ LuauMultilineString_end_c1 [250..251]
- │   │   │   │       │       │   │       │   └─ PunctuationStringBracketQuoteClose [250..251]: "]"
- │   │   │   │       │       │   │       ├─ LuauMultilineString_end_c2 251
- │   │   │   │       │       │   │       ├─ LuauMultilineString_end_c3 [251..252]
- │   │   │   │       │       │   │       │   └─ PunctuationStringBracketQuoteClose [251..252]: "]"
- │   │   │   │       │       │   │       └─ LuauMultilineString_end_c4 252
- │   │   │   │       │       │   └─ ExtraWhitespace [252..253]: " "
- │   │   │   │       │       └─ LuauTable_end [253..254]
- │   │   │   │       │           ├─ LuauTable_end_c1 [253..254]
- │   │   │   │       │           │   └─ PunctuationBraceClose [253..254]: "}"
- │   │   │   │       │           └─ LuauTable_end_c2 254
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 254
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [239..254]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [239..240]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 239
+ │   │   │   │       │   │   └─ OptionalWhitespace 239
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [239..240]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [239..240]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 239
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [239..240]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [239..240]
+ │   │   │   │       │           │       └─ LuauVariable [239..240]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [239..240]
+ │   │   │   │       │           │               └─ LuauVariableName [239..240]: "t"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 240
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 240
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [240..254]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [240..254]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [240..241]
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [240..241]
+ │   │   │   │       │       │       └─ OptionalWhitespace [240..241]: " "
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [241..254]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [241..243]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [241..243]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [241..242]: "="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [242..243]
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [242..243]: " "
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 243
+ │   │   │   │       │       │   └─ LuauTable [243..254]
+ │   │   │   │       │       │       ├─ LuauTable_begin [243..244]
+ │   │   │   │       │       │       │   └─ LuauTable_begin_c1 [243..244]
+ │   │   │   │       │       │       │       └─ PunctuationBraceOpen [243..244]: "{"
+ │   │   │   │       │       │       ├─ LuauTable_content [244..253]
+ │   │   │   │       │       │       │   ├─ ExtraWhitespace [244..245]: " "
+ │   │   │   │       │       │       │   ├─ LuauMultilineString [245..252]
+ │   │   │   │       │       │       │   │   ├─ LuauMultilineString_begin [245..247]
+ │   │   │   │       │       │       │   │   │   ├─ LuauMultilineString_begin_c1 [245..246]
+ │   │   │   │       │       │       │   │   │   │   └─ PunctuationStringBracketQuoteOpen [245..246]: "["
+ │   │   │   │       │       │       │   │   │   ├─ LuauMultilineString_begin_c2 246
+ │   │   │   │       │       │       │   │   │   └─ LuauMultilineString_begin_c3 [246..247]
+ │   │   │   │       │       │       │   │   │       └─ PunctuationStringBracketQuoteOpen [246..247]: "["
+ │   │   │   │       │       │       │   │   ├─ LuauMultilineString_content [247..250]
+ │   │   │   │       │       │       │   │   │   └─ Word [247..250]: "one"
+ │   │   │   │       │       │       │   │   └─ LuauMultilineString_end [250..252]
+ │   │   │   │       │       │       │   │       ├─ LuauMultilineString_end_c1 [250..251]
+ │   │   │   │       │       │       │   │       │   └─ PunctuationStringBracketQuoteClose [250..251]: "]"
+ │   │   │   │       │       │       │   │       ├─ LuauMultilineString_end_c2 251
+ │   │   │   │       │       │       │   │       ├─ LuauMultilineString_end_c3 [251..252]
+ │   │   │   │       │       │       │   │       │   └─ PunctuationStringBracketQuoteClose [251..252]: "]"
+ │   │   │   │       │       │       │   │       └─ LuauMultilineString_end_c4 252
+ │   │   │   │       │       │       │   └─ ExtraWhitespace [252..253]: " "
+ │   │   │   │       │       │       └─ LuauTable_end [253..254]
+ │   │   │   │       │       │           ├─ LuauTable_end_c1 [253..254]
+ │   │   │   │       │       │           │   └─ PunctuationBraceClose [253..254]: "}"
+ │   │   │   │       │       │           └─ LuauTable_end_c2 254
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 254
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 254
  │   │   │   └─ LuauSparkdownExplicitStatement_end 254
  │   │   ├─ Newline [254..255]: "\n"
  │   │   ├─ ImplicitAction [255..280]

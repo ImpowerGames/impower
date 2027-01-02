@@ -168,9 +168,8 @@ function valueAt(field: ConfigField, offset: number, read: Read): ConfigDefineVa
   }
   const key = entryKey(field);
   const keyTo = field.kind === "item" ? field.numberKey!.span.to : field.keySpan.to;
-  const typeTo = field.kind === "item" ? undefined : field.typeTo;
   // value-level: the text between a read key and the cursor
-  if (offset <= keyTo || !read(typeTo ?? keyTo, offset).includes("=")) return null;
+  if (offset <= keyTo || !read(field.typeTo ?? keyTo, offset).includes("=")) return null;
   const value = writtenValue(field, read);
   const isEmpty = !value || offset < value.span.from || lacksValueAt(value, offset, read);
   const at = isEmpty ? emptyValueAt(key, offset) : scalarAt(key, value, offset, read);

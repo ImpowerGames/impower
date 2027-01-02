@@ -109,7 +109,7 @@ import { lowerDivertPath } from "../weave/diverts";
 import { ArmOptions } from "./armOptions";
 import { buildDisplayCall, displayText, separateTags } from "./displayCall";
 import { DISPLAY_LINE_TYPES } from "./displayCalls";
-import { appendExprSegment, isInterpolation } from "./displaySegments";
+import { appendExprSegment, isBlankPieces, isInterpolation } from "./displaySegments";
 import { appendPiece, collectStoryParts, writePartRange, type PartCursor, type PartPiece } from "./displaySpans";
 import { pieceObjects } from "./partObjects";
 
@@ -278,6 +278,7 @@ function soleDivertTarget(child: SyntaxNode): SyntaxNode | null {
 function lowerArmDivert(child: SyntaxNode, body: ParsedObject[], ctx: LowerContext): boolean {
   const divertLiteral = soleDivertTarget(child);
   if (divertLiteral) {
+    if (ctx.refusedTargets?.has(divertLiteral.from)) return true;
     const divert = buildDivertFromTargetLiteral(divertLiteral, ctx);
     if (divert) {
       body.push(divert);
@@ -833,7 +834,7 @@ function armLineAsDisplayCall({ line, divert }: ArmLine, ctx: LowerContext): Par
   return out;
 }
 
-function interpolationsIn(node: SyntaxNode): SyntaxNode[] {
+export function interpolationsIn(node: SyntaxNode): SyntaxNode[] {
   if (isInterpolation(node)) return [node];
   const found: SyntaxNode[] = [];
   for (let child = node.firstChild; child; child = child.nextSibling) found.push(...interpolationsIn(child));
@@ -871,7 +872,9 @@ function lowerArmContent(
       flushText(true);
       pushTag(child);
     } else if (child.name === "ArmDivert") {
-      flushText(true);
+      const mark = getDescendent(["DivertMark", "TunnelMark"], child);
+      if (mark) appendPiece(textBuf, ctx.read(child.from, mark.from));
+      flushText(line.length === 0 && isBlankPieces(textBuf));
       getDescendents("ArmTag", child).forEach(pushTag);
       const block = lower(child as unknown as SparkdownSyntaxNodeRef, ctx);
       forwardBlockDiagnostics(block, ctx);
