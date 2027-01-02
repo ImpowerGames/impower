@@ -93,22 +93,33 @@ describe("sweeping what a redraw did not draw again", () => {
 
   test("a sweep made before the play is not made again after it, unless another redraw begins", () => {
     const { sweep, now, taken } = sweepOf();
-    sweep.sweepBeforePlay();
+    sweep.holdForPlay();
     taken();
     sweep.sweepReconcile();
     expect(taken()).toEqual(["flush", ["stand", "screen 2"]]);
     sweep.sweepReconcile();
     expect(taken()).toEqual(["flush", ["ui/reconcile-sweep", {}], ["stand", "screen 3"]]);
-    sweep.sweepBeforePlay();
+    sweep.holdForPlay();
     taken();
     now.composing = true;
     sweep.sweepReconcile();
     expect(taken()).toEqual([["note", "screen 5"]]);
-    sweep.sweepBeforePlay();
+    sweep.holdForPlay();
     sweep.begin(false);
     taken();
     sweep.sweepReconcile();
     expect(taken()).toEqual([["note", "screen 7"], ["end", { sweep: true }]]);
+  });
+});
+
+describe("the screen redrawn for a beat to play", () => {
+  test("is held for the beat, and the sweep after the play leaves it held", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.composing = true;
+    sweep.holdForPlay();
+    expect(taken()).toEqual([["hold", "screen 1"]]);
+    sweep.sweepReconcile();
+    expect(taken()).toEqual([["note", "screen 2"]]);
   });
 });
 
