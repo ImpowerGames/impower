@@ -1,5 +1,7 @@
 import { takesStyle } from "../syntax/uniqueNames";
-import type { SparkProgram, StyleOrigins } from "../types/programTypes";
+import { setStructField } from "../../program/StructDefinition";
+import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
+import { parentNameOf } from "./styleOrigins";
 
 type Declarations = Pick<SparkProgram, "components" | "context" | "layouts" | "sparkle">;
 
@@ -22,6 +24,17 @@ export function shownStyles<Styles extends object>(styles: Styles, { sparkle, co
   return shown;
 }
 
+function hiddenParentsOf(shown: StyleTable, all: StyleTable): StyleTable | undefined {
+  const parents: StyleTable = {};
+  for (const style of Object.values(shown)) {
+    for (let name = parentNameOf(style); name !== undefined && Object.hasOwn(all, name) && !Object.hasOwn(parents, name); name = parentNameOf(all[name])) {
+      if (!Object.hasOwn(shown, name)) setStructField(parents, name, all[name]);
+      else break;
+    }
+  }
+  return Object.keys(parents).length > 0 ? parents : undefined;
+}
+
 const keptOrigins = new WeakMap<StyleOrigins, StyleOrigins>();
 
 export function shownOrigins(origins: StyleOrigins, program: Declarations): StyleOrigins {
@@ -30,7 +43,8 @@ export function shownOrigins(origins: StyleOrigins, program: Declarations): Styl
   if (builtin === origins.builtin && authored === origins.authored) return origins;
   const known = keptOrigins.get(origins);
   if (known?.builtin === builtin && known.authored === authored) return known;
-  const shown = { ...origins, builtin, authored };
+  const hiddenParents = hiddenParentsOf(authored, origins.authored);
+  const shown = { ...origins, builtin, authored, ...(hiddenParents ? { hiddenParents } : {}) };
   keptOrigins.set(origins, shown);
   return shown;
 }

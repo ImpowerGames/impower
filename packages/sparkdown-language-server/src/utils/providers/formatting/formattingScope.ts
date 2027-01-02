@@ -1,4 +1,4 @@
-import { SparkdownAnnotations, SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { type FormatType, SparkdownAnnotations, SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { Tree } from "@lezer/common";
 import { type Position, type Range } from "vscode-languageserver";
 import { outermostFlowAt } from "./flowBodies";
@@ -12,45 +12,89 @@ export interface FormattingScope {
   reachesEnd: boolean;
 }
 
-function sectionStarts(
-  document: SparkdownDocument,
-  tree: Tree | undefined,
-  annotations: SparkdownAnnotations,
-): number[] {
-  const starts: number[] = [];
-  const mark = annotations.formatting.iter();
-  while (mark.value) {
-    if (
-      mark.value.type === "scene_begin" ||
-      (mark.value.type === "top_level_begin" &&
-        !outermostFlowAt(tree, mark.from) &&
-        document.positionAt(mark.from).character === 0 &&
-        !/\s/.test(document.read(mark.from, mark.from + 1)))
-    ) {
-      starts.push(mark.from);
-    }
-    mark.next();
+const FIRST_SEARCH_REACH = 4096;
+
+class Sections {
+  constructor(
+    protected readonly document: SparkdownDocument,
+    protected readonly tree: Tree | undefined,
+    protected readonly annotations: SparkdownAnnotations,
+  ) {}
+
+  around({ from, to }: Span): Span {
+    return { from: this.startAtOrAbove(from), to: this.startBelow(to) };
   }
-  return starts;
+
+  protected isStart(type: FormatType, at: number): boolean {
+    if (type === "scene_begin") return true;
+    return (
+      type === "top_level_begin" &&
+      !outermostFlowAt(this.tree, at) &&
+      this.document.positionAt(at).character === 0 &&
+      !/\s/.test(this.document.read(at, at + 1))
+    );
+  }
+
+  protected lineStart(pos: number): number {
+    return this.document.offsetAt({ line: this.document.lineAt(pos), character: 0 });
+  }
+
+  protected lineEnd(pos: number): number {
+    const line = this.document.lineAt(pos);
+    return this.document.offsetAt({ line, character: 0 }) + this.document.getLineText(line).replace(/[\r\n]+$/, "").length;
+  }
+
+  protected startAtOrAbove(pos: number): number {
+    let to = this.lineEnd(pos);
+    for (let reach = FIRST_SEARCH_REACH; to > 0; reach *= 2) {
+      const from = Math.max(0, to - reach);
+      let start = -1;
+      this.annotations.formatting.between(from, to, (at, _to, { type }) => {
+        if (at > start && this.isStart(type, at)) start = at;
+      });
+      if (start >= 0) return this.lineStart(start);
+      to = from;
+    }
+    return 0;
+  }
+
+  protected startBelow(pos: number): number {
+    const end = this.lineEnd(pos);
+    const mark = this.annotations.formatting.iter(end);
+    while (mark.value) {
+      if (mark.from > end && this.isStart(mark.value.type, mark.from)) return this.lineStart(mark.from);
+      mark.next();
+    }
+    return this.document.length;
+  }
 }
 
-const offsetOfEnd = (document: SparkdownDocument, range: Range | Position): number =>
-  "end" in range ? document.offsetAt(range.end) : document.length;
+export function requestedSpan(
+  document: SparkdownDocument,
+  range: Range | Position | undefined,
+  typedAt: Position | undefined,
+  dirty: Span | undefined,
+): Span | undefined {
+  if (typedAt) return { from: document.offsetAt(typedAt), to: document.offsetAt(typedAt) };
+  if (!range) return dirty;
+  if ("start" in range) return { from: document.offsetAt(range.start), to: document.offsetAt(range.end) };
+  return { from: document.offsetAt(range), to: document.length };
+}
 
 export function formattingScope(
   document: SparkdownDocument,
   tree: Tree | undefined,
   annotations: SparkdownAnnotations,
-  range: Range | Position | undefined,
-  typedAt: Position | undefined,
-  dirty: Span | undefined,
+  requested: Span | undefined,
+  selection: Range | Position | undefined,
 ): FormattingScope {
-  if (!dirty || document.length === 0 || range || typedAt) {
-    return { from: 0, to: range && offsetOfEnd(document, range), range, walk: {}, reachesEnd: true };
-  }
-  const starts = sectionStarts(document, tree, annotations);
-  const after = starts.findIndex((start) => start > dirty.from);
-  const from = (after < 0 ? starts.at(-1) : starts[after - 1]) ?? 0;
-  const to = starts.find((start) => start > dirty.to) ?? document.length;
-  return { from, to, range: document.range(from, to), walk: { from, to }, reachesEnd: to >= document.length };
+  if (!requested || document.length === 0) return { from: 0, range: selection, walk: {}, reachesEnd: true };
+  const section = new Sections(document, tree, annotations).around(requested);
+  return {
+    from: section.from,
+    to: selection ? requested.to : section.to,
+    range: selection ?? document.range(section.from, section.to),
+    walk: section,
+    reachesEnd: section.to >= document.length,
+  };
 }

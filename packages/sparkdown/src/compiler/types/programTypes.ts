@@ -204,6 +204,8 @@ export interface StyleOrigins {
   builtin: StyleTable;
   authored: StyleTable;
   places?: StyleTable;
+  kinds?: StyleTable;
+  hiddenParents?: StyleTable;
 }
 
 export interface SparkProgram {

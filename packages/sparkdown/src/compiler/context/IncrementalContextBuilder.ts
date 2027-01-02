@@ -8,7 +8,7 @@ import { fileNameOfUri } from "../../attributes/filePath";
 import { imageFileNameOf, imageMemberOf } from "../../attributes/imageFileName";
 import { createRasterImageDefinitions, isRasterLayerFile, rasterLayerOfFile } from "../../attributes/rasterSource";
 import type { File } from "../types/programTypes";
-import type { DefineBinding, StyleOrigins } from "../types/programTypes";
+import type { DefineBinding, StyleOrigins, StyleTable } from "../types/programTypes";
 import type { AssetCollision, Reported, SparkDiagnostic } from "../types/diagnosticTypes";
 import { sameContextEntry } from "../syntax/contextEntries";
 import { getContextEntry } from "../syntax/contextEntries";
@@ -23,7 +23,7 @@ import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inhe
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
 import { inPlacesOf, inSlots } from "./styleFields";
-import { originsInPlacesOf, parentNameOf, styleOriginsOf } from "./styleOrigins";
+import { kindValuesFor, originsInPlacesOf, parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { WrittenPlaces, type WrittenKeys } from "./writtenPlaces";
 import { publishedReport } from "../diagnostics/wordedDiagnostics";
 
@@ -334,7 +334,7 @@ export class IncrementalContextBuilder {
     this.implicitImages(run, draft);
     this.amend(run, draft, fromFiles, amendedFile);
     this.ancestors(run, draft, sources.bindings, unread);
-    this.defaults(run, draft);
+    this.defaults(run, draft, styleOrigins?.kinds);
     const stylePlaces = this.place(run, draft, sources.bindings, places);
     const base = this.keep(draft, memory?.base);
     const { diagnostics, collisions } = run;
@@ -726,14 +726,16 @@ export class IncrementalContextBuilder {
     }
   }
 
-  protected defaults(run: Build, draft: Context): void {
+  protected defaults(run: Build, draft: Context, styleKinds: StyleTable | undefined): void {
     for (const [type, structs] of Object.entries(draft)) {
       const defaultStruct = structs?.["$default"];
       if (!defaultStruct || typeof defaultStruct !== "object") continue;
       for (const [name, struct] of Object.entries(structs)) {
         if (name.startsWith("$") || !isStructMap(struct)) continue;
-        structs[name] = run.value(`default:${type}/${name}`, `${type}/${name}`, [defaultStruct, struct], () =>
-          inheritDefaults(defaultStruct, struct, false, type === "style"),
+        const styled = type === "style";
+        const values = styled ? kindValuesFor(styleKinds, name) : defaultStruct;
+        structs[name] = run.value(`default:${type}/${name}`, `${type}/${name}`, [defaultStruct, struct, JSON.stringify(styled ? values : null)], () =>
+          styled ? inPlacesOf(inheritDefaults(defaultStruct, struct, true), inheritDefaults(values, struct, true)) : inheritDefaults(values, struct),
         );
       }
     }

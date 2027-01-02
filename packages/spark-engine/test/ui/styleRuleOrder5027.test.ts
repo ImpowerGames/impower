@@ -38,13 +38,16 @@ define style.box {
 
 const keysOf = (style: Struct): string[] => Object.keys(style).filter((key) => !key.startsWith("$"));
 
-async function drawnStyle(declarations: string, name: string): Promise<Struct> {
+async function shownStyle(declarations: string, name: string): Promise<{ drawn: Struct; looked: Struct }> {
   const harness = createHarness(`${declarations}scene start\n  One.\nend\n`);
   await harness.ready;
   expect(harness.errors).toEqual([]);
   const sheets = harness.snapshotFiltered("ui/create") as Struct[];
-  return sheets.findLast(({ params }) => params?.name === "style-styles")!["params"].content.styles[name];
+  const drawn = sheets.findLast(({ params }) => params?.name === "style-styles")!["params"].content.styles[name];
+  return { drawn, looked: (harness.game.context as Struct)["style"][name] };
 }
+
+const drawnStyle = async (declarations: string, name: string): Promise<Struct> => (await shownStyle(declarations, name)).drawn;
 
 describe("the rules of a style are drawn in the order that its definition has them", () => {
   test.each<[string, string, string, string[]]>([
@@ -83,5 +86,26 @@ describe("the rules of a style are drawn in the order that its definition has th
   test("a property from the story keeps its place before the style's own that follows it", async () => {
     const style = await drawnStyle("store wide = '2px'\nlayout kid {\n  text \"KID\"\n}\ndefine style.base { border = wide, color = 'red' }\ndefine style.kid as base { color = 'white', border_top = '0' }\n", "kid");
     expect(keysOf(style)).toEqual(["border", "color", "border_top"]);
+  });
+
+  describe.each<[string, string]>([
+    ["fixed", "'2px'"],
+    ["from the story", "wide"],
+  ])("a value that `override style` gives to every style is written first, %s", (_kind, ofKind) => {
+    test.each<[string, string, string, string[]]>([
+      ["and the style's own value takes its place", "border = VALUE, gap = '1px'", "color = 'red', border = OWN", ["border", "gap", "color"]],
+      ["in the other spelling too", "border_top = VALUE, gap = '1px'", "color = 'red', ['border-top'] = OWN", ["border-top", "gap", "color"]],
+      ["and its rules keep their order", "(@hovered) { gap = VALUE }, (@pressed) { gap = '1px' }, border = '1px'", "color = 'red', (@pressed) { color = OWN }, (@hovered) { color = 'red' }", ["border", "color", "@hovered", "@pressed"]],
+      ["and a value that replaces a block of it takes the place of the block", "animation { duration = VALUE }, gap = '1px'", "color = 'red', animation = OWN", ["animation", "gap", "color"]],
+    ])("%s", async (_name, kind, own, expected) => {
+      for (const value of ["'3px'", "thin"]) {
+        const { drawn, looked } = await shownStyle(
+          `store wide = '2px'\nstore thin = '3px'\nlayout kid {\n  text "KID"\n}\noverride style { ${kind.replace("VALUE", ofKind)} }\ndefine style.kid { ${own.replace("OWN", value)} }\n`,
+          "kid",
+        );
+        expect(keysOf(drawn), value).toEqual(expected);
+        expect(keysOf(looked), value).toEqual(expected);
+      }
+    });
   });
 });

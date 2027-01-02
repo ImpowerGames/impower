@@ -9,6 +9,8 @@ export const blockIn = (fields: Struct, key: string): Struct | undefined => {
   return isStructMap(block) ? block : undefined;
 };
 
+export const plainFields = (fields: Struct): Struct => Object.fromEntries(Object.entries(fields).filter(([key]) => !key.startsWith("$")));
+
 export const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
 
 type Arrange = (keys: readonly string[], placed: readonly string[], isFieldRule: (key: string) => boolean) => string[];
