@@ -728,6 +728,7 @@ export class Coordinator<G extends Game> {
             game.module.ui.untrackStyleReports();
           }
         }
+        game.module.ui.noteSearchedConditions();
       },
       finish: () => {
         game.module.ui.streams.typed();
