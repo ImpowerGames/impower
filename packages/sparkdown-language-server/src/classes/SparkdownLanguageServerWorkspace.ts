@@ -526,6 +526,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     return this._documents.annotations(uri);
   }
 
+  formattingAnnotator(uri: string) {
+    return this._documents.annotator(uri, "formatting");
+  }
+
   protected _lastFormattedText = new Map<string, string>();
 
   formatDirtyRange(

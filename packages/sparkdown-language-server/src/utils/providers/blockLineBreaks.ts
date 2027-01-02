@@ -7,16 +7,16 @@ import {
   nodeBefore,
   nodeNameSet,
   opensAlternator,
-  sharedSparkdownParser,
   STORY_ALTERNATORS,
   untilKeywordOf,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_LINES, readKeywordLine } from "@impower/sparkdown/src/compiler/typecheck";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { ChangeSet } from "@codemirror/state";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { elseIfInside } from "./formatting/elseIfInside";
-import { type Span } from "./formatting/formattingEdits";
+import { isWithin, type Span } from "./formatting/formattingEdits";
+import { type FormattingScope } from "./formatting/formattingScope";
+import { type TextChange } from "./formatting/textChanges";
 
 interface LineBreak extends Span {
   indent: string;
@@ -284,7 +284,9 @@ class BlockLines {
     let header = nodeBefore(body);
     while (header && !FUNCTION_HEADER_PARTS.has(header.name)) header = nodeBefore(header);
     if (!header) return;
-    this.breakAfterHeader(header.to, end.from);
+    const bodyStart = findChildByName(body, "LuauFunctionBody_content")?.firstChild;
+    const commentEnd = bodyStart?.name === "LuauTypeTrailingBlockCommentClose" ? bodyStart : undefined;
+    this.breakAfterHeader(commentEnd?.to ?? header.to, end.from);
     this.breakBeforeCloser(header.to, end.from, header.to);
   }
 
@@ -364,58 +366,33 @@ const LAID_OUT: ReadonlySet<string> = new Set([
   "LuauSparkdownSequentialAlternatorBlock",
 ]);
 
-interface LaidOut {
-  text: string;
-  tree: Tree;
-  changes: ChangeSet;
-}
-
-function breaksIn(document: SparkdownDocument, tree: Tree, within?: Span): LineBreak[] {
+export function linesToMove(document: SparkdownDocument, tree: Tree, { walk, range }: FormattingScope): TextChange[] {
   const lines = new BlockLines(document, tree);
   tree.iterate({
-    ...within,
+    ...walk,
     enter: ({ name, from, to, node }) => {
       if (LAID_OUT.has(name) && document.read(from, to).includes("\n")) lines.layOut(node);
     },
   });
   const byPlace = new Map(lines.breaks.map((line) => [line.to, line]));
-  return [...byPlace.values()].sort((a, b) => a.from - b.from);
+  return [...byPlace.values()]
+    .filter((line) => isWithin(document, line, range))
+    .sort((a, b) => a.from - b.from)
+    .map(({ from, to, indent }) => ({ from, to, insert: `\n${indent}` }));
 }
 
-export const hasLinesToMove = (
-  document: SparkdownDocument,
+export function withoutKeywordLines(
+  moved: SparkdownDocument,
   tree: Tree,
-  within: Span | undefined,
-  isWanted: (line: Span) => boolean,
-): boolean => breaksIn(document, tree, within).some(isWanted);
-
-export function withBlockLines(
-  document: SparkdownDocument,
-  tree: Tree,
-  isWanted: (line: Span) => boolean,
-): LaidOut | null {
-  let breaks = breaksIn(document, tree).filter(isWanted);
-  while (breaks.length > 0) {
-    const changes = ChangeSet.of(
-      breaks.map(({ from, to, indent }) => ({ from, to, insert: `\n${indent}` })),
-      document.length,
-    );
-    let text = "";
-    let at = 0;
-    for (const { from, to, indent } of breaks) {
-      text += `${document.read(at, from)}\n${indent}`;
-      at = to;
-    }
-    text += document.read(at, document.length);
-    const next = sharedSparkdownParser(document.uri).parse(text);
-    const read = (from: number, to: number) => text.slice(Math.max(0, from), to);
-    const kept = breaks.filter(({ to }) => {
-      const start = changes.mapPos(to, 1);
-      const lineEnd = text.indexOf("\n", start);
-      return !keywordLineAt(next, { from: start, to: lineEnd < 0 ? text.length : lineEnd }, read);
-    });
-    if (kept.length === breaks.length) return { text, tree: next, changes };
-    breaks = kept;
-  }
-  return null;
+  moves: readonly TextChange[],
+): TextChange[] {
+  const read = (from: number, to: number) => moved.read(Math.max(0, from), to);
+  let shift = 0;
+  return moves.filter(({ from, to, insert }) => {
+    shift += insert.length - (to - from);
+    const start = to + shift;
+    const line = moved.lineAt(start);
+    const lineEnd = moved.offsetAt({ line, character: moved.getLineText(line).replace(/[\r\n]+$/, "").length });
+    return !keywordLineAt(tree, { from: start, to: lineEnd }, read);
+  });
 }

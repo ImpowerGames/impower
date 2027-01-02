@@ -391,6 +391,13 @@ export class SparkdownDocumentRegistry {
     return annotations;
   }
 
+  annotator(uri: string, key: keyof SparkdownAnnotators): SparkdownCombinedAnnotator {
+    this.ensureParsed(uri);
+    const state = this.getDocumentState(uri);
+    this.annotateSkipped(uri, state, [key]);
+    return state.annotators;
+  }
+
   validationsWithin(uri: string, from: number, to: number) {
     this.ensureParsed(uri);
     const { annotators, skipped, tree, text } = this.getDocumentState(uri);

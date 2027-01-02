@@ -66,7 +66,7 @@ test.each([
     ],
   });
   const document = registry.get(URI)!;
-  const edits = getDocumentFormattingEdits(document, registry.tree(URI), registry.annotations(URI), {
+  const edits = getDocumentFormattingEdits(document, registry.tree(URI), registry.annotator(URI, "formatting"), {
     tabSize: 2,
     insertSpaces: true,
   });

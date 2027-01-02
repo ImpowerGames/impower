@@ -54,7 +54,7 @@ function firstInside(node: SyntaxNode, name: string): Span | undefined {
   return found;
 }
 
-export function foldElseIf({ document, edits, nodes }: Rewrite): void {
+export function foldElseIf({ document, changes, nodes }: Rewrite): void {
   const droppedEnds: Span[] = [];
   for (const node of nodes) {
     const ifBlock = elseIfInside(node.name, childEnding(node, "_content"));
@@ -66,9 +66,9 @@ export function foldElseIf({ document, edits, nodes }: Rewrite): void {
     const endKeyword = firstInside(ifEnd, "LuauEndKeyword");
     if (!elseKeyword || !ifKeyword || !endKeyword) continue;
     const join: Span = { from: elseKeyword.to, to: ifKeyword.from };
-    if (!edits.accepts({ from: join.from, to: reachOfDeletedEnd(document, endKeyword) })) continue;
-    edits.push(join, "", "elseif_join");
+    if (!changes.accepts({ from: join.from, to: reachOfDeletedEnd(document, endKeyword) })) continue;
+    changes.push(join, "");
     droppedEnds.push(endKeyword);
   }
-  for (const span of deletionsOfEnds(document, droppedEnds)) edits.push(span, "", "elseif_drop_end");
+  for (const span of deletionsOfEnds(document, droppedEnds)) changes.push(span, "");
 }

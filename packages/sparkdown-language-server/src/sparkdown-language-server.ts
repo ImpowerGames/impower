@@ -315,7 +315,7 @@ try {
     const uri = params.textDocument.uri;
     const document = workspace.document(uri);
     const tree = workspace.tree(uri);
-    const annotations = workspace.annotations(uri);
+    const annotator = workspace.formattingAnnotator(uri);
     const result = profiled("lsp: onDocumentFormatting", uri, () => {
       const dirtyRange = document
         ? workspace.formatDirtyRange(uri, document.getText())
@@ -323,7 +323,7 @@ try {
       const edits = getDocumentFormattingEdits(
         document,
         tree,
-        annotations,
+        annotator,
         params.options,
         undefined,
         undefined,
@@ -347,12 +347,12 @@ try {
     const uri = params.textDocument.uri;
     const document = workspace.document(uri);
     const tree = workspace.tree(uri);
-    const annotations = workspace.annotations(uri);
+    const annotator = workspace.formattingAnnotator(uri);
     const result = profiled("lsp: onDocumentRangeFormatting", uri, () =>
       getDocumentFormattingEdits(
         document,
         tree,
-        annotations,
+        annotator,
         params.options,
         params.range,
         undefined,
@@ -369,12 +369,12 @@ try {
     const uri = params.textDocument.uri;
     const document = workspace.document(uri);
     const tree = workspace.tree(uri);
-    const annotations = workspace.annotations(uri);
+    const annotator = workspace.formattingAnnotator(uri);
     const result = profiled("lsp: onDocumentOnTypeFormatting", uri, () =>
       getDocumentFormattingEdits(
         document,
         tree,
-        annotations,
+        annotator,
         params.options,
         undefined,
         params.position,

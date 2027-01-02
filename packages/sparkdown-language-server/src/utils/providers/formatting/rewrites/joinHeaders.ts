@@ -1,70 +1,24 @@
-import {
-  SparkdownAnnotations,
-  SparkdownCombinedAnnotator,
-  SparkdownDocument,
-} from "@impower/sparkdown/src/compiler/documents";
+import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { blockCommentOpener, isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
-import { Text } from "@codemirror/state";
 import { type SyntaxNode, Tree } from "@lezer/common";
-import { type FormattingOptions, type TextEdit } from "vscode-languageserver";
-import { TextDocument } from "vscode-languageserver-textdocument";
 import { type Span } from "../formattingEdits";
 import { COMMENT_NODE_REGEX, insideNode } from "../nodeReads";
-import { parseFragment } from "../parseFragment";
 import { type Rewrite } from "./rewrite";
 
 const LITERAL_NODE_REGEX = /(?:String|Comment)$/;
 
 const HEADER_LINE_BUDGET = 100;
 
-const HEADER_CLOSERS = { while: "do", for: "do", if: "then" };
-
-const LOOPS = {
-  LuauWhileLoop: { keyword: "while", condition: "LuauWhileCondition" },
-  LuauForLoop: { keyword: "for", condition: "LuauForCondition" },
+const LOOP_CONDITIONS = {
+  LuauWhileLoop: "LuauWhileCondition",
+  LuauForLoop: "LuauForCondition",
 } as const;
 
-export interface JoinedHeader extends Span {
-  oneLine: boolean;
+interface BrokenHeader extends Span {
+  breaks: readonly Span[];
 }
 
-export type FragmentFormatter = (
-  document: SparkdownDocument,
-  tree: Tree,
-  annotations: SparkdownAnnotations,
-  options: FormattingOptions,
-) => readonly TextEdit[];
-
-interface Header {
-  keyword: keyof typeof HEADER_CLOSERS;
-  from: number;
-}
-
-function formatHeaderOnOneLine(
-  { keyword }: Header,
-  header: string,
-  options: FormattingOptions,
-  format: FragmentFormatter,
-): string | undefined {
-  const before = `function f()\n  ${keyword}`;
-  const after = ` ${HEADER_CLOSERS[keyword]}\n  end\nend\n`;
-  const text = `${before} ${header}${after}`;
-  const tree = parseFragment(text);
-  const document = new SparkdownDocument("fragment://header.sd", "sparkdown", 1, text);
-  const annotator = new SparkdownCombinedAnnotator();
-  annotator.create(tree, Text.of(text.split("\n")));
-  const edits = format(document, tree, annotator.get(), {
-    ...options,
-    tabSize: 2,
-    insertSpaces: true,
-    insertFinalNewline: false,
-  });
-  const formatted = TextDocument.applyEdits(document, [...edits]);
-  if (!formatted.startsWith(before) || !formatted.endsWith(after)) return undefined;
-  return formatted.slice(before.length, -after.length);
-}
-
-function ifHeader(thenKeyword: SyntaxNode): Header | undefined {
+function ifHeaderStart(thenKeyword: SyntaxNode): number | undefined {
   for (let node = thenKeyword.parent; node; node = node.parent) {
     if (
       isExplicitRuleName(node.name, "LuauTernaryExpression") ||
@@ -75,14 +29,13 @@ function ifHeader(thenKeyword: SyntaxNode): Header | undefined {
       return undefined;
     }
     if (node.name === "LuauIfBlock" || node.name === "LuauElseifBlock") {
-      const begin = node.getChild(`${node.name}_begin`);
-      return begin ? { keyword: "if", from: begin.to } : undefined;
+      return node.getChild(`${node.name}_begin`)?.to;
     }
   }
   return undefined;
 }
 
-function loopHeader(doKeyword: SyntaxNode): Header | undefined {
+function loopHeaderStart(doKeyword: SyntaxNode): number | undefined {
   let block = doKeyword.parent;
   while (block && block.name !== "LuauDoBlock") {
     if (!block.name.startsWith("LuauDoBlock_")) return undefined;
@@ -90,17 +43,16 @@ function loopHeader(doKeyword: SyntaxNode): Header | undefined {
   }
   const content = block?.parent;
   const loop = content?.parent;
-  if (!block || !content || !loop || !(loop.name in LOOPS)) return undefined;
-  const { keyword, condition } = LOOPS[loop.name as keyof typeof LOOPS];
+  if (!block || !content || !loop || !(loop.name in LOOP_CONDITIONS)) return undefined;
+  const condition = LOOP_CONDITIONS[loop.name as keyof typeof LOOP_CONDITIONS];
   if (content.name !== `${loop.name}_content` || block.prevSibling?.name !== condition) return undefined;
-  const begin = loop.getChild(`${loop.name}_begin`);
-  return begin ? { keyword, from: begin.to } : undefined;
+  return loop.getChild(`${loop.name}_begin`)?.to;
 }
 
 export const isHeaderOpener = (name: string): boolean => name === "LuauThenKeyword" || name === "LuauDoKeyword";
 
-function headerBefore(opener: SyntaxNode): Header | undefined {
-  return opener.name === "LuauThenKeyword" ? ifHeader(opener) : loopHeader(opener);
+function headerStart(opener: SyntaxNode): number | undefined {
+  return opener.name === "LuauThenKeyword" ? ifHeaderStart(opener) : loopHeaderStart(opener);
 }
 
 function followsLineComment(document: SparkdownDocument, tree: Tree, pos: number): boolean {
@@ -110,42 +62,36 @@ function followsLineComment(document: SparkdownDocument, tree: Tree, pos: number
   return false;
 }
 
-function readOnOneLine(document: SparkdownDocument, tree: Tree, span: Span): string | undefined {
-  let header = "";
-  let readTo = span.from;
-  for (const run of document.read(span.from, span.to).matchAll(/\s+/g)) {
+function lineBreaksIn(document: SparkdownDocument, tree: Tree, { from, to }: Span): Span[] | undefined {
+  const breaks: Span[] = [];
+  for (const run of document.read(from, to).matchAll(/\s+/g)) {
     if (!run[0].includes("\n")) continue;
-    const from = span.from + run.index;
-    if (insideNode(tree, from, LITERAL_NODE_REGEX)) continue;
-    if (followsLineComment(document, tree, from)) return undefined;
-    header += document.read(readTo, from) + " ";
-    readTo = from + run[0].length;
+    const at = from + run.index;
+    if (insideNode(tree, at, LITERAL_NODE_REGEX)) continue;
+    if (followsLineComment(document, tree, at)) return undefined;
+    breaks.push({ from: at, to: at + run[0].length });
   }
-  return readTo === span.from ? undefined : header + document.read(readTo, span.to);
+  return breaks;
 }
 
-export function joinHeaders(
-  { document, tree, edits, nodes }: Rewrite,
-  options: FormattingOptions,
-  format: FragmentFormatter,
-): JoinedHeader[] {
-  const joined: JoinedHeader[] = [];
+const isInside = (inner: Span, outer: Span): boolean =>
+  outer !== inner && outer.from <= inner.from && inner.to <= outer.to;
+
+export function joinHeaders({ document, tree, changes, nodes }: Rewrite): Span[] {
+  const headers: BrokenHeader[] = [];
   for (const opener of nodes) {
-    const header = headerBefore(opener);
-    if (!header || header.from >= opener.from) continue;
-    const text = readOnOneLine(document, tree, { from: header.from, to: opener.from });
-    if (text === undefined) continue;
-    const lineStart = document.offsetAt({ line: document.positionAt(header.from).line, character: 0 });
+    const start = headerStart(opener);
+    if (start === undefined || start >= opener.from) continue;
+    const breaks = lineBreaksIn(document, tree, { from: start, to: opener.from });
+    if (!breaks?.length) continue;
+    const lineStart = document.offsetAt({ line: document.lineAt(start), character: 0 });
     if (document.read(lineStart, opener.to).replace(/\s+/g, " ").length > HEADER_LINE_BUDGET) continue;
-    const span: Span = {
-      from: lineStart + document.read(lineStart, header.from).trimEnd().length,
-      to: opener.from,
-    };
-    if (!edits.accepts(span)) continue;
-    const formatted = formatHeaderOnOneLine(header, text.trim(), options, format);
-    if (formatted == null) continue;
-    joined.push({ ...span, oneLine: !formatted.includes("\n") });
-    edits.push(span, formatted + " ", "opener_join");
+    const from = lineStart + document.read(lineStart, start).trimEnd().length;
+    if (changes.accepts({ from, to: opener.from })) headers.push({ from, to: opener.from, breaks });
   }
-  return joined;
+  const outermost = headers.filter((header) => !headers.some((other) => isInside(header, other)));
+  for (const { breaks } of outermost) {
+    for (const lineBreak of breaks) changes.push(lineBreak, " ");
+  }
+  return outermost;
 }

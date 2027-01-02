@@ -1,19 +1,10 @@
 import { Text } from "@codemirror/state";
-import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { describe, expect, test } from "vitest";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
 import { applyTextEdits, diffDirtyRange } from "../../src/utils/providers/getFormatDirtyRange";
-
-let cachedParser: TextmateGrammarParser | undefined;
-function getParser(): TextmateGrammarParser {
-  if (!cachedParser) {
-    cachedParser = new TextmateGrammarParser(GRAMMAR_DEFINITION as any);
-  }
-  return cachedParser;
-}
 
 const OPTIONS = {
   tabSize: 2,
@@ -28,15 +19,14 @@ function format(
   dirtyRange?: { from: number; to: number },
 ): string {
   const normalized = source.replace(/\r\n|\r/g, "\n");
-  const tree = getParser().parse(normalized);
+  const tree = sharedSparkdownParser().parse(normalized);
   const doc = new SparkdownDocument("test://f.sd", "sparkdown", 1, normalized);
-  const annotators = new SparkdownCombinedAnnotator();
-  annotators.create(tree, Text.of(normalized.split("\n")));
-  const annotations = annotators.get();
+  const annotator = new SparkdownCombinedAnnotator();
+  annotator.create(tree, Text.of(normalized.split("\n")));
   const edits = getDocumentFormattingEdits(
     doc,
     tree,
-    annotations,
+    annotator,
     OPTIONS,
     undefined,
     undefined,

@@ -4,19 +4,17 @@ import {
   SparkdownCombinedAnnotator,
   SparkdownDocument,
 } from "@impower/sparkdown/src/compiler/documents";
-import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
-import { ChangeSet, Text } from "@codemirror/state";
 import { Tree } from "@lezer/common";
 import { type FormattingOptions, type Position, type TextEdit } from "vscode-languageserver";
-import { type Range, TextDocument } from "vscode-languageserver-textdocument";
-import { hasLinesToMove, withBlockLines } from "./blockLineBreaks";
+import { type Range } from "vscode-languageserver-textdocument";
 import { BlankLines } from "./formatting/blankLines";
-import { type FormattingEdit, FormattingEdits, isInRange, type Span } from "./formatting/formattingEdits";
+import { FormattingEdits, type Span } from "./formatting/formattingEdits";
 import { formattingScope, type FormattingScope, requestedSpan } from "./formatting/formattingScope";
+import { HeldScript } from "./formatting/heldScript";
 import { LineIndentation } from "./formatting/lineIndentation";
-import { applyRewrites } from "./formatting/rewrites/applyRewrites";
-import { type FragmentFormatter } from "./formatting/rewrites/joinHeaders";
-import { dropEditsInHeaders, failOnOverlap, type OverlapReporter, resolveFormattingConflicts } from "./formatting/settleEdits";
+import { type FormatRequest, readRewritten } from "./formatting/rewrittenScript";
+import { failOnOverlap, type OverlapReporter, resolveFormattingConflicts } from "./formatting/settleEdits";
+import { changesOfEdits, editsOfChanges } from "./formatting/textChanges";
 import { isSpacingMark, TokenSpacing } from "./formatting/tokenSpacing";
 
 interface MarkHandlers {
@@ -49,152 +47,51 @@ function applyMarks(annotations: SparkdownAnnotations, scope: FormattingScope, h
   handlers.indentation.indentTagLines();
 }
 
-export const getFormatting = (
+function whitespaceEdits(
   document: SparkdownDocument,
   tree: Tree | undefined,
   annotations: SparkdownAnnotations,
   options: FormattingOptions,
-  formatFragment: FragmentFormatter,
-  formattingRange?: Range | Position,
-  formattingOnType?: Position,
-  incrementalDirtyRange?: Span,
-): FormattingEdit[] => {
-  const requested = requestedSpan(document, formattingRange, formattingOnType, incrementalDirtyRange);
-  const scope = formattingScope(document, tree, annotations, requested, formattingRange);
+  { scope, typedAt }: FormatRequest,
+  reportOverlap: OverlapReporter,
+): TextEdit[] {
   const edits = new FormattingEdits(document, scope.range);
   const spacing = new TokenSpacing(document, tree, edits, annotations, scope);
-  const blankLines = new BlankLines(document, tree, edits, options, formattingOnType);
+  const blankLines = new BlankLines(document, tree, edits, options, typedAt);
   const indentation = new LineIndentation(document, tree, edits, options, blankLines);
   applyMarks(annotations, scope, { spacing, indentation, blankLines });
   if (scope.reachesEnd) blankLines.endFile();
-  if (!tree) return edits.inOrder();
-
-  const joinedHeaders = applyRewrites(document, tree, scope.walk, edits, options, formatFragment);
-  return dropEditsInHeaders(edits.inOrder(), document, joinedHeaders);
-};
-
-const mappedRange = (
-  document: SparkdownDocument,
-  laidOut: SparkdownDocument,
-  changes: ChangeSet,
-  range: Range | Position,
-): Range | Position => {
-  const mapped = (position: Position, side: -1 | 1) => laidOut.positionAt(changes.mapPos(document.offsetAt(position), side));
-  return "start" in range ? { start: mapped(range.start, -1), end: mapped(range.end, 1) } : mapped(range, -1);
-};
-
-const changesOf = (document: SparkdownDocument, edits: readonly TextEdit[]): ChangeSet =>
-  ChangeSet.of(
-    edits.map(({ range, newText }) => ({ from: document.offsetAt(range.start), to: document.offsetAt(range.end), insert: newText })),
-    document.length,
-  );
-
-const withText = (document: SparkdownDocument, text: string): SparkdownDocument =>
-  new SparkdownDocument(document.uri, document.languageId, document.version, text);
-
-const isWanted =
-  (document: SparkdownDocument, range: Range | Position | undefined) =>
-  ({ from, to }: Span): boolean =>
-    !range || isInRange(document, document.range(from, to), range);
-
-const editsWithBlockLines = (
-  document: SparkdownDocument,
-  spaced: readonly TextEdit[],
-  options: FormattingOptions,
-  reportOverlap: OverlapReporter,
-  formattingRange?: Range | Position,
-): TextEdit[] | undefined => {
-  const spacing = changesOf(document, spaced);
-  const spacedDocument = withText(document, TextDocument.applyEdits(document, [...spaced]));
-  const spacedRange = formattingRange && mappedRange(document, spacedDocument, spacing, formattingRange);
-  const tree = sharedSparkdownParser(document.uri).parse(spacedDocument.getText());
-  const laidOut = withBlockLines(spacedDocument, tree, isWanted(spacedDocument, spacedRange));
-  if (!laidOut) return undefined;
-  const final = withText(document, laidOut.text);
-  const annotator = new SparkdownCombinedAnnotator();
-  annotator.create(laidOut.tree, Text.of(laidOut.text.split("\n")), new Set(["formatting"]), document.uri);
-  const range = spacedRange && mappedRange(spacedDocument, final, laidOut.changes, spacedRange);
-  const edits = formattingEdits(final, laidOut.tree, annotator.get(), options, reportOverlap, range);
-  const composed: TextEdit[] = [];
-  spacing
-    .compose(laidOut.changes)
-    .compose(changesOf(final, edits))
-    .iterChanges((from, to, _from, _to, inserted) => {
-      composed.push({ range: document.range(from, to), newText: inserted.toString() });
-    });
-  return composed;
-};
-
-const formattingEdits = (
-  document: SparkdownDocument,
-  tree: Tree | undefined,
-  annotations: SparkdownAnnotations,
-  options: FormattingOptions,
-  reportOverlap: OverlapReporter,
-  formattingRange?: Range | Position,
-  formattingOnType?: Position,
-  incrementalDirtyRange?: Span,
-): TextEdit[] => {
-  const formatFragment: FragmentFormatter = (fragment, fragmentTree, fragmentAnnotations, fragmentOptions) =>
-    formatDocument(fragment, fragmentTree, fragmentAnnotations, fragmentOptions, reportOverlap);
-  const edits = getFormatting(
-    document,
-    tree,
-    annotations,
-    options,
-    formatFragment,
-    formattingRange,
-    formattingOnType,
-    incrementalDirtyRange,
-  );
-  return resolveFormattingConflicts(edits, document, formattingOnType, reportOverlap);
-};
-
-const formatDocument = (
-  document: SparkdownDocument,
-  tree: Tree | undefined,
-  annotations: SparkdownAnnotations,
-  options: FormattingOptions,
-  reportOverlap: OverlapReporter,
-  formattingRange?: Range | Position,
-  formattingOnType?: Position,
-  incrementalDirtyRange?: Span,
-): TextEdit[] => {
-  const edits = formattingEdits(
-    document,
-    tree,
-    annotations,
-    options,
-    reportOverlap,
-    formattingRange,
-    formattingOnType,
-    incrementalDirtyRange,
-  );
-  if (!tree || formattingOnType) return edits;
-  const requested = requestedSpan(document, formattingRange, undefined, incrementalDirtyRange);
-  if (!hasLinesToMove(document, tree, requested, isWanted(document, formattingRange))) return edits;
-  return editsWithBlockLines(document, edits, options, reportOverlap, formattingRange) ?? edits;
-};
+  return resolveFormattingConflicts(edits.inOrder(), document, typedAt, reportOverlap);
+}
 
 export const getDocumentFormattingEdits = (
   document: SparkdownDocument | undefined,
   tree: Tree | undefined,
-  annotations: SparkdownAnnotations | undefined,
+  annotator: SparkdownCombinedAnnotator | undefined,
   options: FormattingOptions,
   formattingRange?: Range | Position,
   formattingOnType?: Position,
   incrementalDirtyRange?: Span,
   reportOverlap: OverlapReporter = failOnOverlap,
 ): TextEdit[] | undefined => {
-  if (!document || !annotations) return undefined;
-  return formatDocument(
-    document,
-    tree,
-    annotations,
-    options,
+  if (!document || !annotator) return undefined;
+  const annotations = annotator.get();
+  const requested = requestedSpan(document, formattingRange, formattingOnType, incrementalDirtyRange);
+  const scope = formattingScope(document, tree, annotations, requested, formattingRange);
+  const typesInLastLine = formattingOnType?.line === document.lineAt(document.length);
+  const request: FormatRequest = {
+    scope: { ...scope, reachesEnd: scope.reachesEnd && !typesInLastLine },
+    typedAt: formattingOnType,
+  };
+  if (!tree) return whitespaceEdits(document, tree, annotations, options, request, reportOverlap);
+  const { changes, result } = readRewritten(
+    new HeldScript(document, tree, annotator),
+    request,
     reportOverlap,
-    formattingRange,
-    formattingOnType,
-    incrementalDirtyRange,
+    (script, here) => {
+      const edits = whitespaceEdits(script.document, script.tree, script.annotations(), options, here, reportOverlap);
+      return { edits, spacing: changesOfEdits(script.document, edits) };
+    },
   );
+  return changes.empty ? result.edits : editsOfChanges(document, changes.compose(result.spacing));
 };

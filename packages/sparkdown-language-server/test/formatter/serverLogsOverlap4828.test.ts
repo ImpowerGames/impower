@@ -33,7 +33,7 @@ vi.mock("../../src/classes/SparkdownLanguageServerWorkspace", () => ({
     loadConfiguration = () => {};
     document = () => overlapDocument;
     tree = () => undefined;
-    annotations = () => overlappingMarks();
+    formattingAnnotator = () => overlappingMarks();
     formatDirtyRange = () => undefined;
     markFormatted = () => {};
   },

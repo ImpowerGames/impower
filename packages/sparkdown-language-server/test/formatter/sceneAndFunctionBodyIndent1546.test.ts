@@ -1,8 +1,7 @@
 import { Text } from "@codemirror/state";
-import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { TextEdit } from "vscode-languageserver";
 import { describe, expect, test } from "vitest";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
@@ -14,18 +13,16 @@ function expectFormatsTo(source: string, expected: string) {
   expect(formatSource(expected)).toBe(expected);
 }
 
-const parser = new TextmateGrammarParser(GRAMMAR_DEFINITION as any);
-
 function formatAfter(baseline: string, source: string): string {
-  const tree = parser.parse(source);
+  const tree = sharedSparkdownParser().parse(source);
   const doc = new SparkdownDocument("test://f.sd", "sparkdown", 1, source);
-  const annotators = new SparkdownCombinedAnnotator();
-  annotators.create(tree, Text.of(source.split("\n")));
+  const annotator = new SparkdownCombinedAnnotator();
+  annotator.create(tree, Text.of(source.split("\n")));
   const edits: TextEdit[] =
     getDocumentFormattingEdits(
       doc,
       tree,
-      annotators.get(),
+      annotator,
       {
         tabSize: 2,
         insertSpaces: true,

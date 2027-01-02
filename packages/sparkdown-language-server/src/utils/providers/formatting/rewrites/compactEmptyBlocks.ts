@@ -46,7 +46,7 @@ function emptyBodyStart(
   return signatureEnd ?? content.from;
 }
 
-export function compactEmptyBlocks({ document, edits, nodes }: Rewrite): void {
+export function compactEmptyBlocks({ document, changes, nodes }: Rewrite): void {
   for (const node of nodes) {
     const { name } = node;
     if (isDefineMethodCall(node, (pos) => document.positionAt(pos).line)) continue;
@@ -65,6 +65,6 @@ export function compactEmptyBlocks({ document, edits, nodes }: Rewrite): void {
     if (from >= to) continue;
     const between = document.read(from, to);
     if (between === " " || between.trim() !== "") continue;
-    edits.push({ from, to }, " ", "empty_block_compact");
+    changes.push({ from, to }, " ");
   }
 }

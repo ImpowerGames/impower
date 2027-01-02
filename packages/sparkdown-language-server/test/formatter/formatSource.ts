@@ -1,20 +1,10 @@
 import { Text } from "@codemirror/state";
-import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { type Position, type Range, type TextEdit } from "vscode-languageserver";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
 import { applyTextEdits } from "../../src/utils/providers/getFormatDirtyRange";
-
-let cachedParser: TextmateGrammarParser | undefined;
-
-function getParser(): TextmateGrammarParser {
-  if (!cachedParser) {
-    cachedParser = new TextmateGrammarParser(GRAMMAR_DEFINITION as any);
-  }
-  return cachedParser;
-}
 
 export interface FormatOptions {
   tabSize?: number;
@@ -30,23 +20,23 @@ export const formatTyped = (source: string, position: Position): string => forma
 
 export function readSource(source: string) {
   const normalized = source.replace(/\r\n|\r/g, "\n");
-  const tree = getParser().parse(normalized);
+  const tree = sharedSparkdownParser().parse(normalized);
   const document = new SparkdownDocument(
     "test://format.sd",
     "sparkdown",
     1,
     normalized,
   );
-  const annotators = new SparkdownCombinedAnnotator();
-  annotators.create(tree, Text.of(normalized.split("\n")));
-  return { document, tree, annotations: annotators.get() };
+  const annotator = new SparkdownCombinedAnnotator();
+  annotator.create(tree, Text.of(normalized.split("\n")));
+  return { document, tree, annotator };
 }
 
 export function editsOf(
-  { document, tree, annotations }: ReturnType<typeof readSource>,
+  { document, tree, annotator }: ReturnType<typeof readSource>,
   options: FormatOptions = {},
 ): TextEdit[] {
-  return getDocumentFormattingEdits(document, tree, annotations, {
+  return getDocumentFormattingEdits(document, tree, annotator, {
     tabSize: options.tabSize ?? 2,
     insertSpaces: options.insertSpaces ?? true,
     trimTrailingWhitespace: options.trimTrailingWhitespace ?? true,

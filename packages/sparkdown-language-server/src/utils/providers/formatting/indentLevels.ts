@@ -17,7 +17,6 @@ import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { type SyntaxNode } from "@lezer/common";
 import { isContinuationLine, type ListSource } from "./continuedLists";
-import { elseIfInside } from "./elseIfInside";
 import { DISPLAY_BLOCKS, PLAYED_BLANK_REGEX } from "./playedText";
 
 export const INDENT_REGEX: RegExp = /^[ \t]*/;
@@ -256,8 +255,6 @@ export function computeBlockIndent(
       const directChild = stack[i - 2];
       if (directChild && siblings.includes(directChild.name)) continue;
     }
-
-    if (elseIfInside(node.name, innerChild.node)) continue;
 
     if (ALTERNATOR_CANDIDATES.has(node.name) && !opensAlternator(node)) continue;
 
