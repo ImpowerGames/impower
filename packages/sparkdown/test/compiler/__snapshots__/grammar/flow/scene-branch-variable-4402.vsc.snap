@@ -1,4 +1,4 @@
-text.source.sparkdown [0..315]
+text.source.sparkdown [0..340]
  ├─ meta.function.luau [0..43]
  │   ├─ keyword.control.luau [0..8]: "function"
  │   ├─ punctuation.whitespace.optional.sd [8..9]: " "
@@ -162,37 +162,50 @@ text.source.sparkdown [0..315]
  ├─ keyword.control.section.sd [253..258]: "inner"
  ├─ Newline [258..259]: "\n"
  ├─ punctuation.whitespace.optional.sd [259..263]: "    "
- ├─ variable.other.readwrite.luau [263..268]: "scene"
- ├─ meta.embedded.line.luau [268..273]
- │   ├─ punctuation.whitespace.optional.sd [268..269]: " "
- │   ├─ keyword.operator.assignment.luau [269..271]: "*="
- │   ├─ punctuation.whitespace.optional.sd [271..272]: " "
- │   └─ constant.numeric.decimal.luau [272..273]: "2"
- ├─ Newline [273..274]: "\n"
- ├─ punctuation.whitespace.sd [274..276]: "  "
- ├─ keyword.control.end.luau [276..279]: "end"
- ├─ Newline [279..280]: "\n"
- ├─ keyword.control.end.luau [280..283]: "end"
+ ├─ storage.modifier.scope.luau [263..268]: "local"
+ ├─ punctuation.whitespace.optional.sd [268..269]: " "
+ ├─ meta.embedded.line.luau [269..283]
+ │   ├─ variable.other.readwrite.luau [269..274]: "scene"
+ │   ├─ keyword.operator.type.luau [274..275]: ":"
+ │   ├─ punctuation.whitespace.optional.sd [275..276]: " "
+ │   ├─ support.type.primitive.luau [276..279]: "any"
+ │   ├─ punctuation.whitespace.optional.sd [279..280]: " "
+ │   ├─ keyword.operator.assignment.luau [280..281]: "="
+ │   ├─ punctuation.whitespace.optional.sd [281..282]: " "
+ │   └─ constant.numeric.decimal.luau [282..283]: "1"
  ├─ Newline [283..284]: "\n"
- ├─ Newline [284..285]: "\n"
- ├─ keyword.control.scene.sd [285..290]: "scene"
- ├─ punctuation.whitespace.required.sd [290..291]: " "
- ├─ keyword.control.section.sd [291..295]: "next"
- ├─ punctuation.whitespace.extra.sd [295..296]: " "
- ├─ comment.line.sd [296..301]
- │   └─ entity.tag.sd [296..301]
- │       └─ comment.line.sd [296..301]
- │           └─ entity.tag.sd [296..301]
- │               ├─ punctuation.definition.comment.sd [296..297]
- │               │   └─ comment.line.sd [296..297]
- │               │       └─ entity.tag.begin.sd [296..297]: "#"
- │               └─ punctuation.definition.comment.content.sd [297..301]
- │                   └─ punctuation.definition.comment.content.sd [297..301]: " tag"
- ├─ Newline [301..302]: "\n"
- ├─ punctuation.whitespace.optional.sd [302..304]: "  "
- ├─ string.display.text.chunk.sd [304..310]
- │   ├─ markup.raw.text.sd [304..309]: "After"
- │   └─ markup.raw.punctuation.sd [309..310]: "."
- ├─ Newline [310..311]: "\n"
- ├─ keyword.control.end.luau [311..314]: "end"
- └─ Newline [314..315]: "\n"
+ ├─ punctuation.whitespace.optional.sd [284..288]: "    "
+ ├─ variable.other.readwrite.luau [288..293]: "scene"
+ ├─ meta.embedded.line.luau [293..298]
+ │   ├─ punctuation.whitespace.optional.sd [293..294]: " "
+ │   ├─ keyword.operator.assignment.luau [294..296]: "*="
+ │   ├─ punctuation.whitespace.optional.sd [296..297]: " "
+ │   └─ constant.numeric.decimal.luau [297..298]: "2"
+ ├─ Newline [298..299]: "\n"
+ ├─ punctuation.whitespace.sd [299..301]: "  "
+ ├─ keyword.control.end.luau [301..304]: "end"
+ ├─ Newline [304..305]: "\n"
+ ├─ keyword.control.end.luau [305..308]: "end"
+ ├─ Newline [308..309]: "\n"
+ ├─ Newline [309..310]: "\n"
+ ├─ keyword.control.scene.sd [310..315]: "scene"
+ ├─ punctuation.whitespace.required.sd [315..316]: " "
+ ├─ keyword.control.section.sd [316..320]: "next"
+ ├─ punctuation.whitespace.extra.sd [320..321]: " "
+ ├─ comment.line.sd [321..326]
+ │   └─ entity.tag.sd [321..326]
+ │       └─ comment.line.sd [321..326]
+ │           └─ entity.tag.sd [321..326]
+ │               ├─ punctuation.definition.comment.sd [321..322]
+ │               │   └─ comment.line.sd [321..322]
+ │               │       └─ entity.tag.begin.sd [321..322]: "#"
+ │               └─ punctuation.definition.comment.content.sd [322..326]
+ │                   └─ punctuation.definition.comment.content.sd [322..326]: " tag"
+ ├─ Newline [326..327]: "\n"
+ ├─ punctuation.whitespace.optional.sd [327..329]: "  "
+ ├─ string.display.text.chunk.sd [329..335]
+ │   ├─ markup.raw.text.sd [329..334]: "After"
+ │   └─ markup.raw.punctuation.sd [334..335]: "."
+ ├─ Newline [335..336]: "\n"
+ ├─ keyword.control.end.luau [336..339]: "end"
+ └─ Newline [339..340]: "\n"

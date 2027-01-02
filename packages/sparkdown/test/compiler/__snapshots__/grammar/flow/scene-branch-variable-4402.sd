@@ -15,6 +15,7 @@ branch += 1
     branch -= 1
   end
   branch inner
+    local scene: any = 1
     scene *= 2
   end
 end
