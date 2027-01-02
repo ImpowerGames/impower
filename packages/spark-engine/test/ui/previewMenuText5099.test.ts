@@ -155,6 +155,45 @@ MIA: hello`);
     expect(screen(h)).toEqual(play);
   }, 60_000);
 
+  describe("with no route to the menu, nothing of an earlier preview comes back", () => {
+    const OTHER = `
+scene other
+  choose
+    * Up
+      Went up.
+  end
+end
+`;
+    const SOURCE = `${story("MIA: [[show portrait happy]] hello")}${OTHER}`;
+    const ROW = SOURCE.split("\n").findLastIndex((text) => text.trim() === "choose");
+    const ALONE = { speakername: [], dialogue: [], portrait: [], choice: ["Up"] };
+
+    async function unrouted() {
+      const h = await previewed(SOURCE, "[[show portrait happy]] hello");
+      expect(screen(h)).toMatchObject({ dialogue: ["hello"], portrait: ["happy"] });
+      h.game.setStartFrom({ file: MAIN_URI, line: ROW });
+      h.game.simulation = "fail";
+      await h.reconnect();
+      return h;
+    }
+
+    test("in a preview", async () => {
+      const h = await unrouted();
+      await h.preview(ROW);
+      await flushMicrotasks(30);
+      expect(screen(h)).toMatchObject(ALONE);
+    }, 60_000);
+
+    test("in a run started there", async () => {
+      const h = await unrouted();
+      h.game.context.system.previewing = undefined;
+      h.game.start();
+      await settle(h);
+      expect(atMenu(h)).toBe(true);
+      expect(screen(h)).toMatchObject(ALONE);
+    }, 60_000);
+  });
+
   test("a run started at the menu keeps it, and a later menu keeps its own line", async () => {
     const source = story("MIA: hello").replace(
       "      Went left.\n",

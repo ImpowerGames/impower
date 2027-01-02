@@ -259,7 +259,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.navigator.releaseClosed();
     this.scopes.reset();
     this.morphs.advance();
-    this.parts.unwrittenTargets.forgetCleared();
+    this.forgetCleared();
   }
 
   override async onLoad() {
@@ -267,7 +267,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.styleImages.bends.forget();
     const autos = this.stateStore.loaded();
     this.morphs.advance();
-    this.parts.unwrittenTargets.forgetCleared();
+    this.forgetCleared();
     this.page.loaded();
     this.streams.loaded();
     this.casts.loaded();
@@ -315,6 +315,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onPreview() {
+    this.forgetCleared();
+  }
+
+  forgetCleared(): void {
     this.parts.unwrittenTargets.forgetCleared();
   }
 

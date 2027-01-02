@@ -29,6 +29,7 @@ const previewOf = (options: { shows?: Instructions | null; loads?: boolean; host
   const module = {
     ui: {
       reveal: call("reveal"),
+      forgetCleared: () => {},
       setBeatPlaying: call("beat playing"),
       sweepBeforePlay: () => {},
       afterCompose: (run: () => void) => run(),
