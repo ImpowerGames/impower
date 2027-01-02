@@ -234,23 +234,21 @@ export class StreamEntryViews {
   applySaved(
     mount: MountedStream,
     view: StreamEntryView,
-    index: number,
+    entry: StreamEntry,
     within?: (element: Element) => boolean,
   ): void {
-    this.applyField("styles", mount, view, index, within);
-    this.applyField("attributes", mount, view, index, within);
+    this.applyField("styles", mount, view, entry, within);
+    this.applyField("attributes", mount, view, entry, within);
   }
 
   protected applyField(
     field: SavedEntryField,
     mount: MountedStream,
     view: StreamEntryView,
-    index: number,
+    { id }: StreamEntry,
     within?: (element: Element) => boolean,
   ): void {
-    const stream = this._parts.recorder.stream(mount.key);
-    const id = stream?.entries[index]?.id;
-    const savedMap = id === undefined ? undefined : stream?.[field]?.[id];
+    const savedMap = id === undefined ? undefined : this._parts.recorder.stream(mount.key)?.[field]?.[id];
     if (!savedMap) {
       return;
     }
