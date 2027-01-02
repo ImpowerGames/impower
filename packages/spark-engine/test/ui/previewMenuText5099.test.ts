@@ -51,6 +51,12 @@ const CUSTOM_MENU = `override layout choices {
 }
 `;
 
+const NUMBERED = `layout hud {
+  left { box #clear { image } }
+  right { box #clear { image } }
+}
+`;
+
 const HELD_BY_LAYOUT = `[[open scene_ui]]
 MIA: hello`;
 
@@ -64,9 +70,11 @@ const CASES = [
   { name: "a title, with a menu layout that takes titles", lines: "^: Chapter", head: CUSTOM_MENU, kept: { title: ["Chapter"] } },
   { name: "a line before a write with the menu", lines: "MIA: hello\n(write note Look.)", head: CUSTOM, kept: { dialogue: ["hello"] } },
   { name: "a line and a picture shown with the menu", lines: "MIA: [[show portrait happy]] hello\n[[show backdrop sky]]", kept: { dialogue: ["hello"], backdrop: ["sky"] } },
+  { name: "a line with a picture shown by number", lines: "[[open hud]]\nMIA: [[show box#1 happy]] hello", head: NUMBERED, kept: { dialogue: ["hello"], box: ["happy"] } },
+  { name: "a picture shown by number, and another of its name shown with the menu", lines: "[[open hud]]\nMIA: [[show box#1 happy]] hello\n[[show box#0 sky]]", head: NUMBERED, kept: { dialogue: ["hello"], box: ["sky", "happy"] } },
 ];
 
-const TARGETS = ["speakername", "speakerparen", "dialogue", "action", "title", "choice", "portrait", "backdrop"];
+const TARGETS = ["speakername", "speakerparen", "dialogue", "action", "title", "choice", "portrait", "backdrop", "box"];
 
 const screen = (h: Harness) => {
   const drawn = drawnElements(h);
