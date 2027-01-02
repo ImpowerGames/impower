@@ -298,7 +298,7 @@ export class ProgramView {
   }
 
   styleOrigins(): StyleOrigins {
-    return shownStyleOrigins(compiledStylesOf(this._program), this.shownDeclaredStyles());
+    return shownStyleOrigins(compiledStylesOf(this._program), this.shownDeclaredStyles(), this._declaredStyles);
   }
 
   protected assignRuntimeDefines(
