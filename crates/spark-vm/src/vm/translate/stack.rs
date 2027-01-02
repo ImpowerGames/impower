@@ -193,6 +193,8 @@ pub(crate) trait Stack {
     fn is_dropped(&mut self, frame: usize) -> bool;
     /// Where the position of `frame` stands now. Asked of each frame once, from the bottom, and of none above one that is dropped.
     fn place(&mut self, frame: usize) -> Stand;
+    /// Hears that a frame goes on after the loop at `statement`, which [`Stack::place`] had it go on in, because the frame has not got the variables that the loop runs by.
+    fn leaves_loop(&mut self, statement: Position);
     /// What `frame` was inside of.
     fn surroundings(&mut self, frame: usize) -> Surroundings;
     /// Whether the scope `scope` of `frame` holds the variable that a program declares by the name `written`.
@@ -294,7 +296,17 @@ pub(crate) fn steps(
             Stand::At(placed) => placed,
         };
         let was = stack.surroundings(frame);
-        let placed = past_lost_loops(program, placed, &was);
+        let placed = match lost_loop(program, placed, &was) {
+            Some(statement) => {
+                stack.leaves_loop(statement);
+                Placed {
+                    position: next_after(statement),
+                    arrival: Arrival::After,
+                    ..placed
+                }
+            }
+            None => placed,
+        };
         let restart = restart(program, placed.position, &was, |scope, name| {
             stack.holds(frame, scope, name)
         });
@@ -321,26 +333,18 @@ pub(crate) fn steps(
     Some(Walk { steps, begun })
 }
 
-/// `placed`, or right after the loop that cannot go on with what a frame holds that was inside of `was`: one around the place, or the statement that the position is inside of.
-fn past_lost_loops(program: &Program, placed: Placed, was: &Surroundings) -> Placed {
-    let after = |statement| Placed {
-        position: next_after(statement),
-        arrival: Arrival::After,
-        ..placed
-    };
+/// The start of the loop that cannot go on with what a frame holds that was inside of `was` and stands at `placed`: one around the place, or the statement that the position is inside of.
+fn lost_loop(program: &Program, placed: Placed, was: &Surroundings) -> Option<Position> {
     let position = placed.position;
     if let Some(left) = was.loop_left(program, position) {
-        return after(left);
+        return Some(left);
     }
     let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
     let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
     let reads = chunk.filter(|chunk| (position.instruction() as usize) < chunk.code().len());
     let reads = reads.map(|chunk| loop_variables(program, chunk, position.instruction()));
-    if reads.is_none_or(|reads| reads.is_subset(&was.variables)) {
-        placed
-    } else {
-        after(placed.statement)
-    }
+    let is_lost = reads.is_some_and(|reads| !reads.is_subset(&was.variables));
+    is_lost.then_some(placed.statement)
 }
 
 /// How a frame begins its scene or its branch again that was inside of `was` and stands at `now`, where the parameters of that flow are other ones now and the frame holds them as it was entered, which `holds` says of a scope and a name. The scene of a branch comes first, since its body goes to the branch again.

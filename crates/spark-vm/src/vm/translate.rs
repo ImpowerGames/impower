@@ -374,6 +374,8 @@ impl Stack for Held<'_> {
         now.map_or(Stand::Lost, Stand::At)
     }
 
+    fn leaves_loop(&mut self, _statement: Position) {}
+
     fn surroundings(&mut self, frame: usize) -> Surroundings {
         let was = self.was(frame);
         was.map_or_else(Surroundings::default, |was| self.crossing.surroundings(was))
@@ -429,14 +431,16 @@ mod tests {
         alloc::format!("{:?} {frames:?} {line:?}", story.position)
     }
 
-    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place.
-    fn take_up(vm: &mut Vm<Silent>, snapshot: SnapshotId, now: &[u8]) {
+    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place, and the answer is what a load of it tells.
+    fn take_up(vm: &mut Vm<Silent>, snapshot: SnapshotId, now: &[u8]) -> Vec<String> {
         let save = vm.to_save_at(snapshot, "", SaveHistory::Beat).unwrap();
         vm.set_program(now).unwrap();
-        vm.load_save(&Save::parse(&save).unwrap()).unwrap();
+        let told = vm.load_save(&Save::parse(&save).unwrap()).unwrap();
         let loaded = place(vm);
         vm.restore(snapshot, Placement::Translated).unwrap();
         assert_eq!(loaded, place(vm));
+        assert_eq!(told.report.exact, told.report.warnings.is_empty());
+        told.report.warnings
     }
 
     /// The code that writes `words` as a line.
@@ -933,9 +937,12 @@ mod tests {
             assert_eq!(vm.run(&options).stop, Stop::StepLimit);
             let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-            take_up(&mut vm, snapshot, &story(hidden, 8, 0).pack_anew(&was));
+            let told = take_up(&mut vm, snapshot, &story(hidden, 8, 0).pack_anew(&was));
 
             assert_eq!(shown(&mut vm), text(shown_next));
+            let is_left = "In 'start', at statement 0: a frame inside the loop resumes after it, since the loop's code differs.";
+            let expected = (shown_next == "After.").then_some(is_left);
+            assert_eq!(told, Vec::from_iter(expected));
         }
     }
 

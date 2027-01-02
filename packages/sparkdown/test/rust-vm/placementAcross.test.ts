@@ -40,30 +40,46 @@ const takeStep = (vm: Vm): RunResult => {
   return ran;
 };
 
-const savesOf = (create: CreateVm, program: PackedProgram): (string | null)[] => {
+interface Saved {
+  readonly save: string;
+  readonly instruction: string | null;
+  readonly statement: string | null;
+}
+
+const saveOf = (vm: Vm): string | null => {
+  try {
+    const saved = vm.toSave("");
+    return saved.ok ? saved.save : null;
+  } catch {
+    return null;
+  }
+};
+
+const savesOf = (create: CreateVm, program: PackedProgram): (Saved | null)[] => {
   const vm = vmOf(create, program);
   return Array.from({ length: LINES }, () => {
     takeStep(vm);
-    try {
-      const saved = vm.toSave("");
-      return saved.ok ? saved.save : null;
-    } catch {
-      return null;
-    }
+    const save = saveOf(vm);
+    const at = vm.standing().at;
+    const placed = at !== null && at >= 0;
+    return save === null
+      ? null
+      : { save, instruction: placed ? vm.savedInstruction(at) : null, statement: placed ? vm.savedStatement(at) : null };
   });
 };
 
 const playsOnAlike = (kind: string): boolean => !SCOPES_MOVE.has(kind);
 
-const goneOn = (create: CreateVm, program: PackedProgram, save: string, kind: string) => {
+const goneOn = (create: CreateVm, program: PackedProgram, { save, instruction, statement }: Saved, kind: string) => {
   const vm = vmOf(create, program);
+  const places = [instruction && vm.placeSavedInstruction(instruction), statement && vm.placeSavedStatement(statement)];
   const loaded = vm.loadSave(save);
   const history = vm.history().map(({ snapshot: _snapshot, ...record }) => record);
   const runs = Array.from({ length: playsOnAlike(kind) ? PLAYED_ON : 0 }, () => {
     const { stop, diagnostics, standing } = takeStep(vm);
     return { stop, diagnostics: diagnostics.map(({ severity }) => severity), standing };
   });
-  return { loaded, history, runs };
+  return { loaded, history, runs, places };
 };
 
 const edited = (text: string): PackedProgram | null => {

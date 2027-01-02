@@ -208,6 +208,13 @@ impl Stack for Saved<'_, '_, '_> {
         }
     }
 
+    fn leaves_loop(&mut self, statement: Position) {
+        self.tell_of_passed();
+        let why = Why::LoopDiffers;
+        let passed = Passed { statement, why };
+        self.warnings.push(passed_by(self.program, passed));
+    }
+
     fn surroundings(&mut self, frame: usize) -> Surroundings {
         let scopes = scopes_of(self.frames.get(frame));
         let Some(Some(Some(form))) = self.positions.get(frame) else {

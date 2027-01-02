@@ -549,10 +549,11 @@ A load puts the story somewhere else and assigns nothing, so what a caller is to
 
 The program that loads a save can be a later version of the one that wrote it. Section 8 of `docs/engine/binary-program.md` gives the seven steps by which each beat finds its place, and the code of each names its step: the first four and the half of the fifth that finds a position are `Placer` in `crates/spark-vm/src/vm/placement/find.rs`, the half that says what becomes of a frame is `steps` in `crates/spark-vm/src/vm/translate/stack.rs`, and the sixth and the seventh are `newest_placed` and `refusal` in `crates/spark-vm/src/save/read.rs`. A snapshot that is gone back to in another version of the program is taken there by the same code, so a story stands where a load would put it, except that a position whose statement the program still holds stays in it. `crates/spark-vm/src/vm/placement/rename.rs` finds the flows that were renamed. Every beat is placed once with the names of the save and, where a flow was renamed, once more with those of now, since a frame that names a function of the renamed flow has no place by its old name.
 
-The Rust VM does four things with a place that the TypeScript VM does not:
+The Rust VM does five things with a place that the TypeScript VM does not:
 
 - Where a body reads as its listing says, every statement of it stands where it stood. So a story in a body of more than 512 statements that repeats itself is placed at its own statement, where lining the window up with the body could take one like it.
 - A frame keeps the variables of each block that is still around its place, as [Program updates](#program-updates) says, by the names of the variables that the save gives each scope and the number of scopes that it gives each block.
+- A frame that stands between two passes of a loop goes on after the loop where that is of another kind now, and where the frame has not got the variables the loop runs by.
 - What a statement had begun on the line goes with it where the story goes on after that statement. A save does not say what its statements had begun. What is begun on the line and by none of the statements that the story is still in was begun by one that it left.
 - The sources of a save are held to those of the program a limited number of times, so a made-up save takes no longer than a large one. A save that would take more has no place.
 
