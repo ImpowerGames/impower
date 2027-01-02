@@ -755,7 +755,7 @@ export class TemplatedScopes {
             : [slotPlace(node)];
         }
         case "element":
-          return isTemplated(node) ? [] : this.drawnElement(node, from);
+          return isTemplated(node) ? [{ node, certain: true, children: [] }] : this.drawnElement(node, from);
         default:
           return [];
       }
