@@ -359,7 +359,7 @@ export class SparkdownCombinedAnnotator {
     this.reannotateBody(after.tree, to, Math.max(ends.path, continuationsTo), READS_HEADER_PATH, annotate);
     this.reannotateBody(after.tree, to, continuationsTo, READS_CONTINUED_ELEMENT, annotate);
     this.reannotateBody(after.tree, to, ends.kind, READS_HEADER_KIND, annotate);
-    return ends.kind;
+    return Math.max(ends.kind, continuationsTo);
   }
 
   protected reannotateBody(

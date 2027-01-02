@@ -79,9 +79,14 @@ describe("an `image` element's `#src` takes a picture reference (I-4768)", () =>
     expect(found).toEqual(reportsOf(inLayout("panel #background_image=image.mia:")));
   });
 
-  test("the warning comes and goes as the element above a wrapped prop is renamed", () => {
+  test.each([
+    ["the next line", ["  #src=image.mia:face.sad"]],
+    ["the second wrapped line", ["  #opacity=1", "  #src=image.mia:face.sad"]],
+    ["a wrapped line after a comment", ["  #opacity=1", "  -- the face", "  #width=10", "  #src=image.mia:face.sad"]],
+    ["an unfinished option on the third", ["  #opacity=1", "  #width=10", "  #src=image.mia:"]],
+  ])("the warning comes and goes as the element above a wrapped prop is renamed: %s", (_, wrapped) => {
     const script = { uri, type: "script", name: "main", ext: "sd", languageId: "sparkdown" };
-    const textOf = (element: string) => inLayout(element, "  #src=image.mia:face.sad", "text");
+    const textOf = (element: string) => inLayout(element, ...wrapped, "text");
     const compiler = new SparkdownCompiler();
     compiler.configure({ files: [{ ...script, version: 1, text: textOf("picture") }, ...FILES] });
     compiler.compile({ textDocument: { uri } });
