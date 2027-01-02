@@ -29,6 +29,7 @@ import { isExplicitRuleName, isLuauName, nodeNameSet } from "../syntax/ruleNames
 import type { UnreadLines } from "../syntax/unreadLines";
 import { readShownParts, shownRange, type ShownRange } from "./shownAlternators";
 import { readStoryArms } from "./storyArms";
+import { JUMP_NODES, readStoryJumps, type StoryJumps } from "./storyJumps";
 import { type UnreadLinesReader, noUnreadLines, readsAfterFieldKey } from "./unreadLines";
 import { collectNameFacts, type LuauNameFacts, type NameRange, type NameRoot } from "./luauNames";
 import { Offsets, readToEnd, type TopLevelMemberDefinition } from "./luauLintSupport";
@@ -92,6 +93,7 @@ export interface DocumentLintFacts {
   defineValues: AstExpr[];
   narrativeIfs: Set<number>;
   choices: NameRange[];
+  jumps: StoryJumps;
   names: LuauNameFacts;
   roots: NameRoot[];
   uncertainGlobalUses: Set<number>;
@@ -109,7 +111,7 @@ const documentFactsCache = new WeakMap<Tree, DocumentLintFacts>();
 function lintSyntaxNodes(tree: Tree, text: string): SyntaxNode[] {
   const found: { name: string; from: number; to: number }[] = [];
   const flags = (name: string) =>
-    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT || name === DISPLAYED || OPTION_HOLDERS.has(name) ? 1 : 0) |
+    (LINTED_NODES.has(name) || name === "LuauIfKeyword" || name === "LuauDefine" || name === CHOOSE_CONTENT || name === DISPLAYED || OPTION_HOLDERS.has(name) || JUMP_NODES.has(name) ? 1 : 0) |
     (name.startsWith("Luau") && name.endsWith("Keyword") ? 2 : 0);
   const eligible = (bits: number, from: number, to: number) => {
     if (bits & 1) return true;
@@ -646,6 +648,7 @@ export function getDocumentLintFacts(
     defineValues: definePropertyValues(nodes, text, cache),
     narrativeIfs: narrativeIfStarts(nodes),
     choices: choiceRanges(nodes),
+    jumps: readStoryJumps(nodes, text),
     names,
     roots,
     uncertainGlobalUses: new Set([...ofOuterLocals, ...globalUsesOnLines(names, errorLines)]),
