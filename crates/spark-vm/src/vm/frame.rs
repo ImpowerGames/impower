@@ -263,14 +263,9 @@ impl Frames {
 
     /// The locals that the scope `scope` of the frame at `place` among them holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
     pub(crate) fn locals_in(&self, place: usize, scope: usize) -> &[LocalSlot] {
-        let range = self.range_in(place, scope);
-        self.locals.get(range).unwrap_or_default()
-    }
-
-    /// The places, among the call stack's locals, of those that [`Frames::locals_in`] gives.
-    pub(crate) fn range_in(&self, place: usize, scope: usize) -> Range<usize> {
         let at = self.scopes_of(place).nth(scope);
-        at.map_or(0..0, |at| self.places_at(at))
+        let places = at.map_or(0..0, |at| self.places_at(at));
+        self.locals.get(places).unwrap_or_default()
     }
 
     /// How many scopes the frame at `place` among them has open.

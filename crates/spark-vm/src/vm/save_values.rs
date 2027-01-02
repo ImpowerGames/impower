@@ -219,8 +219,8 @@ impl<H: Host> Vm<H> {
             }
         }
         if skipped.len() < changes.len() {
-            story.untouched = false;
-            story.edited();
+            story.move_on();
+            story.note_changed_by_caller();
         }
         story.collect_when_wanted();
         skipped

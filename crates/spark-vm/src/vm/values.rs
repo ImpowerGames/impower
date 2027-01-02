@@ -139,7 +139,7 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
-    /// Notes that a caller wrote to the story as the script could have: it is no longer untouched, and no longer as the choice it took last left it.
+    /// Notes that a caller wrote to the story as the script could have: it is no longer untouched, and no longer as the choice it took last left it. It is at the beat it was at.
     pub(super) fn note_changed_by_caller(&mut self) {
         self.untouched = false;
         self.history.forget_choice(&mut self.snapshots);

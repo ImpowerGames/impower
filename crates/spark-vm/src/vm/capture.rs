@@ -733,13 +733,6 @@ impl Story {
         self.let_go_of_freed();
     }
 
-    /// Notes that what the story holds was changed by its caller, so that it is at no snapshot and not as the choice it took last left it. It is at the beat it was at.
-    pub(super) fn edited(&mut self) {
-        self.history.forget_choice(&mut self.snapshots);
-        self.move_on();
-        self.let_go_of_freed();
-    }
-
     /// Notes that an error in a call from outside stopped the story, so that it is in no beat.
     pub(super) fn leave_beat_by_error(&mut self) {
         self.history.leave(&mut self.snapshots);
