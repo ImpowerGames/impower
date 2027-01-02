@@ -98,14 +98,14 @@ fn string(vm: &mut Vm<Silent>, bytes: &[u8]) -> Value {
 fn loaded_into(text: &str, vm: &mut Vm<Silent>) {
     let save = Save::parse(text).unwrap();
     vm.check_save(&save).unwrap();
-    let loaded = vm.load_save(&save).unwrap();
+    let loaded = vm.load_save(&save, &[]).unwrap();
     assert!(loaded.report.exact, "{loaded:?}");
     assert_eq!(loaded.report.warnings, Vec::<String>::new());
 }
 
 /// Another VM of the program of `vm`, with a save of `vm` loaded.
 fn again(vm: &mut Vm<Silent>) -> Vm<Silent> {
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
     loaded_into(&text, &mut other);
     other
@@ -254,7 +254,7 @@ fn a_field_that_the_host_wrote_is_in_no_save() {
     field.unwrap();
     give(&mut vm, "t", Value::Table(id));
 
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let other = again(&mut vm);
 
     assert!(!text.contains("loading") && text.contains("score"));
@@ -418,9 +418,9 @@ fn a_global_that_is_assigned_no_longer_is_gone_from_the_beat_that_lost_it() {
     let mut vm = story();
     let beginning = vm.capture(SnapshotKind::Keyframe);
     run(&mut vm);
-    let after = vm.to_save("").unwrap();
+    let after = vm.to_save("").unwrap().text;
     vm.restore(beginning, Placement::Translated).unwrap();
-    let before = vm.to_save("").unwrap();
+    let before = vm.to_save("").unwrap().text;
 
     let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
     loaded_into(&after, &mut other);
@@ -435,8 +435,8 @@ fn writing_a_save_leaves_the_story_and_its_history_as_they_were() {
     let caught = vm.capture(SnapshotKind::Keyframe);
     let (standing, history) = (vm.standing(), vm.history());
 
-    let first = vm.to_save("1").unwrap();
-    let second = vm.to_save("1").unwrap();
+    let first = vm.to_save("1").unwrap().text;
+    let second = vm.to_save("1").unwrap().text;
     let at = vm.to_save_at(caught, "1", SaveHistory::History).unwrap();
 
     assert_eq!((&first, &first), (&second, &at));
@@ -456,10 +456,10 @@ fn a_story_inside_a_beat_that_kept_no_start_is_not_saved_and_one_that_kept_it_is
         ..RunOptions::default()
     };
     let mut vm = begun();
-    let saved = vm.to_save("").unwrap();
+    let saved = vm.to_save("").unwrap().text;
     vm.run(&steps(History::Record));
     assert_eq!(vm.standing().status, Status::Paused);
-    assert_eq!(vm.to_save("").as_ref(), Ok(&saved));
+    assert_eq!(vm.to_save("").unwrap().text, saved);
 
     let mut vm = begun();
     vm.run(&steps(History::Skip));
@@ -478,7 +478,7 @@ fn a_save_of_another_program_is_refused_and_the_story_stands_as_it_stood() {
     packed.scene(&[Statement::new(&[Code::text("other"), Code::Newline])]);
     let mut other = vm_with(&packed, with_namespace());
     run(&mut other);
-    let save = Save::parse(&other.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&other.to_save("").unwrap().text).unwrap();
     let mut vm = begun();
     let (standing, history) = (vm.standing(), vm.history());
 
@@ -486,7 +486,7 @@ fn a_save_of_another_program_is_refused_and_the_story_stands_as_it_stood() {
         flow: "start".into(),
     };
     assert_eq!(vm.check_save(&save), Err(refused.clone()));
-    assert_eq!(vm.load_save(&save), Err(refused.clone()));
+    assert_eq!(vm.load_save(&save, &[]), Err(refused.clone()));
 
     assert_eq!((vm.standing(), vm.history()), (standing, history));
     assert_eq!(
@@ -502,7 +502,7 @@ fn a_loaded_story_lists_its_globals_in_the_order_they_were_assigned() {
     give(&mut vm, "u", Value::Number(1.0));
     give(&mut vm, "t", Value::Number(2.0));
     let names = |vm: &mut Vm<Silent>| {
-        let variables = vm.variables(VariableScope::Globals).into_iter();
+        let variables = vm.variables(VariableScope::Globals).unwrap().into_iter();
         variables
             .map(|variable| variable.name)
             .collect::<Vec<Box<[u8]>>>()
@@ -513,7 +513,7 @@ fn a_loaded_story_lists_its_globals_in_the_order_they_were_assigned() {
 
     assert_eq!(listed, [&b"u"[..], b"t"].map(Box::from));
     assert_eq!(names(&mut other), listed);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     give(&mut other, "t", Value::Nil);
     loaded_into(&text, &mut other);
     assert_eq!(names(&mut other), listed);
@@ -526,7 +526,7 @@ fn loading_a_save_is_no_write_of_the_story_s_and_leaves_the_state_that_was_saved
     give(&mut vm, "t", Value::Table(table));
     let kept = vm.capture(SnapshotKind::Keyframe);
     let state = vm.snapshot_digest(kept);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     give(&mut vm, "u", Value::Number(3.0));
     run(&mut vm);
     let played = vm.capture(SnapshotKind::Delta);
@@ -596,12 +596,12 @@ fn a_function_that_an_update_removed_is_saved_by_its_name_or_its_label_and_comes
     let lost = labels(&vm);
     assert_eq!(lost[0].0.as_deref(), Some(&b"twice"[..]));
     assert_eq!(lost[1].0, None);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
-    let loaded = other.load_save(&Save::parse(&text).unwrap()).unwrap();
+    let loaded = other.load_save(&Save::parse(&text).unwrap(), &[]).unwrap();
     assert_eq!(loaded.report.warnings.len(), 2);
     assert_eq!(labels(&other), lost);
-    assert_eq!(other.to_save("").unwrap(), text);
+    assert_eq!(other.to_save("").unwrap().text, text);
 
     let has_it = story(&["twice"]);
     other.set_program(&has_it.pack_anew(&was)).unwrap();
@@ -663,7 +663,7 @@ fn a_save_holds_the_beats_of_earlier_versions_where_the_program_of_now_has_them(
         };
         assert_eq!(gold(&vm, "t"), Value::Number(3.0));
 
-        let text = vm.to_save("").unwrap();
+        let text = vm.to_save("").unwrap().text;
 
         assert_eq!(vm.standing(), standing);
         let snapshots = |history: &[BeatRecord]| {
@@ -716,7 +716,7 @@ fn what_an_update_gives_a_story_that_went_back_is_saved_by_where_it_stands_in_th
     let late = held(&vm, "u");
     give(&mut vm, "t", late);
     give(&mut vm, "u", first);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     for anchor in [r#"["t"]"#, r#"["u"]"#] {
         let anchor = alloc::format!("{anchor:?}");
         assert!(text.contains(&*anchor), "no {anchor} in {text}");
@@ -778,7 +778,7 @@ fn a_story_text_that_a_story_holds_twice_is_one_after_a_load() {
     let text = Value::Text(vm.story.heap.new_text(alloc::vec![part]));
     give(&mut vm, "t", text);
     give(&mut vm, "u", text);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
 
     let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
     loaded_into(&text, &mut other);
@@ -815,7 +815,7 @@ fn what_the_host_wrote_in_a_block_that_no_definition_leads_to_or_above_it_is_in_
         held.unwrap().set_metatable(Some(metatable));
     }
     give(&mut vm, "t", Value::Table(block));
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     assert!(text.contains(r#""obj":{"a":7,"b":6}"#), "{text}");
 
     for (table, key) in [(block, loading), (above, loading), (above, b), (block, a)] {
@@ -824,7 +824,7 @@ fn what_the_host_wrote_in_a_block_that_no_definition_leads_to_or_above_it_is_in_
             .heap
             .set_host_field(table, key, Value::Number(4242.0));
         written.unwrap();
-        let text = vm.to_save("").unwrap();
+        let text = vm.to_save("").unwrap().text;
         assert!(!text.contains("4242"), "{text}");
     }
 }
@@ -838,7 +838,7 @@ fn a_definition_that_a_save_names_is_no_other_table_that_a_global_holds() {
     packed.scene(&[line("one"), line("two")]);
     let mut vm = vm_with(&packed, with_namespace());
     run(&mut vm);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let own = held(&vm, "t");
 
     for said in [
@@ -852,7 +852,7 @@ fn a_definition_that_a_save_names_is_no_other_table_that_a_global_holds() {
         let save = Save::parse(&text).unwrap();
         let (mut other, _) = vm.sibling(Silent::default(), VmOptions::default());
         other.check_save(&save).unwrap();
-        other.load_save(&save).unwrap();
+        other.load_save(&save, &[]).unwrap();
 
         assert_eq!(table_in(&other, "u").metatable(), None, "{said}");
         assert_eq!(table_in(&other, "t").entries().count(), 1, "{said}");

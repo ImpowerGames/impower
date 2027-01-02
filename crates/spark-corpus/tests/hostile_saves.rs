@@ -90,7 +90,7 @@ fn load(vm: &mut Vm<CorpusHost>, text: &str) -> bool {
     };
     let (standing, stack, history) = (vm.standing(), vm.stack(), vm.history());
     let checked = vm.check_save(&save);
-    let loaded = vm.load_save(&save);
+    let loaded = vm.load_save(&save, &[]);
     assert_eq!(checked.err(), loaded.as_ref().err().cloned());
     if loaded.is_err() {
         assert_eq!((vm.standing(), vm.stack()), (standing, stack));
@@ -101,7 +101,7 @@ fn load(vm: &mut Vm<CorpusHost>, text: &str) -> bool {
         play(vm);
     }
     if vm.standing().status != Status::Paused {
-        let again = vm.to_save("").unwrap();
+        let again = vm.to_save("").unwrap().text;
         Save::parse(&again).unwrap();
     }
     true
@@ -413,7 +413,7 @@ proptest! {
         let packed = program(area, name).unwrap();
         let mut vm = vm(&packed).unwrap();
         vm.run(&RunOptions::default());
-        let text = vm.to_save("").unwrap();
+        let text = vm.to_save("").unwrap().text;
         let mut save: Value = serde_json::from_str(&text).unwrap();
         if !is_typed {
             save.as_object_mut().unwrap().remove("vm");

@@ -76,12 +76,12 @@ fn unreadable(error: Result<(), LoadError>) -> bool {
 fn a_constant_keeps_its_value_whatever_a_save_says_of_it() {
     let limit = "a-constant-is-still-an-inspectable-runtime-global";
     let mut vm = case("const-save-isolation", limit);
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let frame = r#""temps":[{"LIMIT":999},{}],"upvalues":[{"^var":"LIMIT","ci":0}]"#;
     let save = Save::parse(&changed(&text, r#""temps":[{},{}]"#, frame)).unwrap();
 
     assert!(unreadable(vm.check_save(&save)));
-    assert!(vm.load_save(&save).is_err());
+    assert!(vm.load_save(&save, &[]).is_err());
     assert_eq!(vm.global("LIMIT"), Ok(SurfaceValue::Number(6.0)));
 }
 
@@ -98,7 +98,7 @@ fn a_check_refuses_what_a_load_refuses_once_the_story_read_the_library() {
     let mut vm = vm_of(&packed.pack());
     vm.run(&RunOptions::default());
     vm.run(&RunOptions::default());
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let tables: Vec<String> = (100..140)
         .map(|id| format!(r#"{{"objid":{id},"obj":{{}}}}"#))
         .collect();
@@ -110,7 +110,7 @@ fn a_check_refuses_what_a_load_refuses_once_the_story_read_the_library() {
         let save = Save::parse(&changed(&text, r#""tables":[]"#, &damaged)).unwrap();
 
         assert!(unreadable(vm.check_save(&save)), "{id}");
-        assert!(vm.load_save(&save).is_err(), "{id}");
+        assert!(vm.load_save(&save, &[]).is_err(), "{id}");
     }
 }
 
@@ -139,7 +139,7 @@ fn a_check_takes_a_name_of_the_program_s_for_the_kind_of_object_that_a_load_find
     packed.declare(Statement::new(&declares).block(function).export("\0fn", 1));
     packed.scene(&[line("one")]);
     let mut vm = vm_of(&packed.pack());
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let named = r#"{"objref":999,"anchor":"[\"c\"]","is":"closure"}"#;
     let says = |member: &str| {
         let text = changed(
@@ -152,11 +152,11 @@ fn a_check_takes_a_name_of_the_program_s_for_the_kind_of_object_that_a_load_find
 
     let in_the_line = says("output");
     assert!(unreadable(vm.check_save(&in_the_line)));
-    assert!(vm.load_save(&in_the_line).is_err());
+    assert!(vm.load_save(&in_the_line, &[]).is_err());
 
     let on_the_stack = says("evalStack");
     assert_eq!(vm.check_save(&on_the_stack), Ok(()));
-    assert!(vm.load_save(&on_the_stack).is_ok());
+    assert!(vm.load_save(&on_the_stack, &[]).is_ok());
 }
 
 #[test]
@@ -204,9 +204,9 @@ fn a_zero_that_became_negative_after_the_oldest_beat_is_negative_after_a_load() 
     let mut vm = vm_of(&packed.pack());
     vm.run(&RunOptions::default());
     vm.run(&RunOptions::default());
-    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&vm.to_save("").unwrap().text).unwrap();
     let mut other = sibling(&vm);
-    other.load_save(&save).unwrap();
+    other.load_save(&save, &[]).unwrap();
 
     let captured = other.call("captured", &[]).unwrap().values;
     for value in [&other.global("x").unwrap(), &captured[0]] {
@@ -250,7 +250,7 @@ fn a_stored_field_that_the_story_cleared_is_cleared_after_a_load_of_one_beat() {
     let mut other = sibling(&vm);
     assert_ne!(other.global("foe"), vm.global("foe"));
 
-    other.load_save(&Save::parse(&text).unwrap()).unwrap();
+    other.load_save(&Save::parse(&text).unwrap(), &[]).unwrap();
 
     assert_eq!(other.global("foe"), vm.global("foe"));
 }
@@ -296,10 +296,10 @@ fn a_cleared_key_that_nothing_can_name_again_is_in_no_save() {
     let mut vm = vm_of(&packed.pack());
     vm.run(&RunOptions::default());
 
-    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&vm.to_save("").unwrap().text).unwrap();
 
     assert_eq!(vm.check_save(&save), Ok(()));
-    assert!(vm.load_save(&save).is_ok());
+    assert!(vm.load_save(&save, &[]).is_ok());
 }
 
 #[test]
@@ -313,7 +313,7 @@ fn a_save_that_names_one_list_of_variables_many_times_over_is_refused_soon() {
     let function = r#"{"is":"closure","obj":{"__closure_fn":{"^symsave":"{\"n\":\"start\"}"},"__closure_upvals":{"objref":1},"__closure_user_arity":0}}"#;
     let list = format!(r#"{{"objid":1,"obj":{{{}}}}}"#, variables.join(","));
     let stack = [&[&*list][..], &vec![function; 40_000]].concat().join(",");
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let text = changed(
         &text,
         r#""evalStack":[]"#,
@@ -331,11 +331,11 @@ fn a_load_adds_nothing_to_what_a_caller_is_told_was_written_and_takes_nothing_fr
     let field = "a-save-keeps-a-change-to-the-type-s-stored-field-and-loading-it-b269fb65";
     let mut vm = case("define-named-after-field-saves", field);
     vm.run(&RunOptions::default());
-    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&vm.to_save("").unwrap().text).unwrap();
     vm.track_writes(Tracking::On);
     vm.track_changes(Tracking::On);
 
-    vm.load_save(&save).unwrap();
+    vm.load_save(&save, &[]).unwrap();
 
     let written = vm.take_write_summary();
     assert!(
@@ -353,13 +353,13 @@ fn a_load_adds_nothing_to_what_a_caller_is_told_was_written_and_takes_nothing_fr
 fn a_change_from_before_a_load_is_still_told_after_it_and_a_first_read_reads_what_was_loaded() {
     let tracked = "a-tracked-call-returns-its-reads-and-passes-a-table-by-id";
     let mut vm = case("reactive", tracked);
-    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&vm.to_save("").unwrap().text).unwrap();
     vm.track_changes(Tracking::On);
     let worth = vm.call_tracked("worth", &[], OnError::Stops).unwrap();
     let was = vm.global("gold").unwrap();
     vm.set_global("gold", &SurfaceValue::Number(900.0)).unwrap();
 
-    vm.load_save(&save).unwrap();
+    vm.load_save(&save, &[]).unwrap();
 
     let changes = vm.take_changes();
     assert!(changes.globals.iter().any(|name| **name == *b"gold"));
@@ -387,7 +387,7 @@ fn a_field_that_the_host_wrote_in_a_table_of_the_program_s_is_there_after_a_load
     packed.scene(&[line("one"), line("two")]);
     let mut vm = vm_of(&packed.pack());
     vm.run(&RunOptions::default());
-    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+    let save = Save::parse(&vm.to_save("").unwrap().text).unwrap();
     let loading = HostField {
         global: "bag",
         within: &[],
@@ -397,7 +397,7 @@ fn a_field_that_the_host_wrote_in_a_table_of_the_program_s_is_there_after_a_load
         .unwrap();
     let held = vm.global("bag");
 
-    vm.load_save(&save).unwrap();
+    vm.load_save(&save, &[]).unwrap();
 
     assert_eq!(vm.global("bag"), held);
 }
@@ -416,7 +416,7 @@ fn an_instruction_of_a_statement_that_reads_otherwise_is_none_that_the_line_came
     all.record_beat_addresses = true;
     let untouched = {
         let mut other = sibling(&vm);
-        other.load_save(&Save::parse(&text).unwrap()).unwrap();
+        other.load_save(&Save::parse(&text).unwrap(), &[]).unwrap();
         other.run(&all).beat_addresses
     };
 
@@ -427,7 +427,7 @@ fn an_instruction_of_a_statement_that_reads_otherwise_is_none_that_the_line_came
         let held = format!(r#""paused":true,"heldAddresses":["{place}"]"#);
         let save = Save::parse(&changed(&text, r#""paused":true"#, &held)).unwrap();
         let mut other = sibling(&vm);
-        other.load_save(&save).unwrap();
+        other.load_save(&save, &[]).unwrap();
 
         assert_eq!(other.run(&all).beat_addresses, untouched, "{place}");
     }
@@ -455,7 +455,7 @@ fn asks(name: &str, held: &str) -> Function {
 }
 
 fn global_names(vm: &mut Vm<CorpusHost>) -> Vec<String> {
-    let globals = vm.variables(VariableScope::Globals).into_iter();
+    let globals = vm.variables(VariableScope::Globals).unwrap().into_iter();
     let names = globals.map(|global| String::from_utf8_lossy(&global.name).into_owned());
     names.collect()
 }
@@ -542,7 +542,7 @@ fn what_a_beat_without_a_place_made_and_a_later_one_changed_is_what_the_later_on
     for _ in 0..3 {
         vm.run(&RunOptions::default());
     }
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     for displaced in [&[][..], &[0], &[0, 1], &[0, 1, 2]] {
         let save = rewritten(&text, |save| {
             for beat in displaced {
@@ -551,7 +551,7 @@ fn what_a_beat_without_a_place_made_and_a_later_one_changed_is_what_the_later_on
         });
         let mut other = sibling(&vm);
         assert_eq!(other.check_save(&save), Ok(()));
-        other.load_save(&save).unwrap();
+        other.load_save(&save, &[]).unwrap();
         assert_eq!(other.history().len(), 4 - displaced.len());
 
         other.run(&RunOptions::default());
@@ -597,10 +597,10 @@ fn a_variable_that_a_fork_took_over_holds_what_the_newest_beat_says() {
     for value in [2.0, 3.0, 99.0] {
         vm.run(&RunOptions::default());
         assert_eq!(number_from(&mut vm, "held"), SurfaceValue::Number(value));
-        let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+        let save = Save::parse(&vm.to_save("").unwrap().text).unwrap();
         let mut other = sibling(&vm);
         for _ in 0..2 {
-            other.load_save(&save).unwrap();
+            other.load_save(&save, &[]).unwrap();
             assert_eq!(number_from(&mut other, "held"), SurfaceValue::Number(value));
         }
     }
@@ -613,10 +613,10 @@ fn the_oldest_beat_that_a_load_keeps_needs_nothing_of_the_story_before_it() {
     let mut vm = vm_of(&packed.pack());
     vm.run(&RunOptions::default());
     vm.run(&RunOptions::default());
-    let save = rewritten(&vm.to_save("").unwrap(), |save| displace(save, 0));
+    let save = rewritten(&vm.to_save("").unwrap().text, |save| displace(save, 0));
 
     for _ in 0..3 {
-        vm.load_save(&save).unwrap();
+        vm.load_save(&save, &[]).unwrap();
 
         let oldest = vm.history()[0].snapshot;
         assert_eq!(vm.snapshot_needs(oldest), Some(Vec::new()));
@@ -635,7 +635,7 @@ fn a_global_that_was_gone_is_assigned_again_after_those_assigned_meanwhile() {
     for _ in 0..3 {
         vm.run(&RunOptions::default());
     }
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let captured = json!({ "^var": "a", "ci": 0 });
     for stack in [json!([]), json!([captured])] {
         let save = rewritten(&text, |save| {
@@ -650,7 +650,7 @@ fn a_global_that_was_gone_is_assigned_again_after_those_assigned_meanwhile() {
             newest["globals"] = json!({ "a": 4 });
         });
         let mut other = sibling(&vm);
-        other.load_save(&save).unwrap();
+        other.load_save(&save, &[]).unwrap();
         assert_eq!(global_names(&mut other), ["c", "a"], "{stack}");
 
         let gone = other.history()[1].snapshot;
@@ -672,7 +672,7 @@ fn a_choice_that_no_menu_shows_makes_no_menu_of_a_save() {
         assert_eq!(choices.len(), 1);
     });
 
-    vm.load_save(&save).unwrap();
+    vm.load_save(&save, &[]).unwrap();
 
     assert_eq!(vm.standing().status, Status::Stopped);
 }
@@ -687,7 +687,7 @@ fn with_an_instance() -> Vm<CorpusHost> {
 fn a_stored_field_that_the_host_wrote_is_in_no_save_and_is_there_after_a_load() {
     for global in ["item", "$item_sword", "worn"] {
         let mut vm = with_an_instance();
-        let before = Save::parse(&vm.to_save("").unwrap()).unwrap();
+        let before = Save::parse(&vm.to_save("").unwrap().text).unwrap();
         let uses = HostField {
             global,
             within: &[],
@@ -697,11 +697,11 @@ fn a_stored_field_that_the_host_wrote_is_in_no_save_and_is_there_after_a_load() 
             .unwrap();
         let held = vm.global(global);
 
-        let text = vm.to_save("").unwrap();
+        let text = vm.to_save("").unwrap().text;
         assert!(!text.contains("4242"), "{global}: {text}");
 
         for save in [before, Save::parse(&text).unwrap()] {
-            vm.load_save(&save).unwrap();
+            vm.load_save(&save, &[]).unwrap();
             assert_eq!(vm.global(global), held, "{global}");
         }
     }
@@ -711,7 +711,7 @@ fn a_stored_field_that_the_host_wrote_is_in_no_save_and_is_there_after_a_load() 
 fn a_kind_is_given_to_no_table_of_a_save_that_does_not_say_it_is_the_kind() {
     let mut vm = with_an_instance();
     vm.run(&RunOptions::default());
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let save = rewritten(&text, |save| {
         for beat in save["beats"].as_array_mut().unwrap() {
             let Some(item) = beat
@@ -732,7 +732,7 @@ fn a_kind_is_given_to_no_table_of_a_save_that_does_not_say_it_is_the_kind() {
     };
     let levels = above_the_sword(&other);
 
-    other.load_save(&save).unwrap();
+    other.load_save(&save, &[]).unwrap();
 
     assert_eq!(above_the_sword(&other), levels);
 }
@@ -742,7 +742,7 @@ fn a_check_and_a_load_read_the_same_of_what_a_constant_s_table_holds() {
     let name = "run-again-where-the-story-wrote-to-a-constant-s-table";
     let mut vm = case("program-updates", name);
     vm.run(&RunOptions::default());
-    let text = vm.to_save("").unwrap();
+    let text = vm.to_save("").unwrap().text;
     let limits = json!({ "objid": 900, "anchor": r#"["LIMITS"]"#, "obj": {} });
     let broken = json!("no value of any save");
     let variable = |_| json!({ "^var": "v", "ci": 1, "cell": 1 });
@@ -783,6 +783,6 @@ fn a_check_and_a_load_read_the_same_of_what_a_constant_s_table_holds() {
         });
         let mut other = sibling(&vm);
         let checked = other.check_save(&save).is_ok();
-        assert_eq!(other.load_save(&save).is_ok(), checked, "{number}");
+        assert_eq!(other.load_save(&save, &[]).is_ok(), checked, "{number}");
     }
 }

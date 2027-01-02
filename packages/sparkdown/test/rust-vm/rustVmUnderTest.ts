@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { rustVmOver, type CreateRustVm, type RustRunOptions, type RustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
-import type { CreateVm, Vm, VmReactive, VmSaves, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
+import { rustVmOver, type CreateRustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
+import type { CreateVm, Vm, VmDebug, VmReactive, VmSaves, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
 import type { CaseRef } from "../corpus/caseFiles";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 
@@ -46,18 +46,6 @@ const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void =
 
 const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace", "rewindBeats", "saveHistory"];
 
-const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
-  "steps",
-  "callbackSteps",
-  "callDepth",
-  "recordBeatAddresses",
-  "tunnelAtBase",
-  "history",
-  "stopAtBeats",
-  "decisions",
-  "within",
-];
-
 export const surfaceOf =
   (create: CreateRustVm): CreateVm =>
   (program, host, options = {}) => {
@@ -66,29 +54,16 @@ export const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const { toSave, toSaveAt, canSaveAt, parseSave, checkSave }: RustVm = created.vm;
-    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
-    const vm: Pick<Vm, "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables"> & VmSaves = {
+    const groups: VmSnapshots & VmSaves & VmDebug & VmReactive & VmSearch & VmWriteTracking = created.vm;
+    const vm: Pick<Vm, "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal"> = {
       ...groups,
-      toSave,
-      toSaveAt,
-      canSaveAt,
-      parseSave,
-      checkSave,
-      loadSave: (save, loadOptions = {}) => {
-        only(loadOptions, []);
-        return created.vm.loadSave(save);
-      },
       setProgram: (update) => created.vm.setProgram(update),
       standing: () => created.vm.standing(),
       stack: () => created.vm.stack(),
       choose: (index) => created.vm.choose(index),
       end: () => created.vm.end(),
       reset: (seed) => created.vm.reset(seed),
-      run: (runOptions = {}) => {
-        only(runOptions, RUN_OPTIONS);
-        return created.vm.run(runOptions);
-      },
+      run: (runOptions) => created.vm.run(runOptions),
       start: (target, preset) => {
         if (preset) {
           throw new Error("The Rust VM starts a story with no preset.");
@@ -99,13 +74,6 @@ export const surfaceOf =
       call: (name, args) => created.vm.call(name, args),
       global: (name) => created.vm.global(name),
       setGlobal: (name, value) => created.vm.setGlobal(name, value),
-      setEntry: (table, key, value) => created.vm.setEntry(table, key, value),
-      variables: (scope) => {
-        if (scope.kind !== "globals") {
-          throw new Error("The Rust VM gives the variables of no frame.");
-        }
-        return created.vm.variables(scope);
-      },
     };
     return { ...created, vm: vm as Vm };
   };

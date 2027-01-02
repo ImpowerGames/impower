@@ -2,7 +2,7 @@
 //!
 //! [`Vm::run`] executes one instruction after another until a line ends, a limit is reached, something the run asked to stop at comes or the story stops. Each instruction has a handler, a small function of [`Story`] that takes the instruction's operands and returns `Result<(), Fault>`, and [`Story::execute`] is the one `match` that picks it: it lists every instruction, so an instruction added to the program cannot be left without a handler. A handler that returns a [`Fault`] ends the story with an error diagnostic at the address of the instruction that was executing. Nothing a program holds makes a handler panic.
 //!
-//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one asks before each instruction whether the run stops there, as a search does that pauses at decisions or stays within a scene, so a run that watches nothing pays for none of it.
+//! The loop is [`Story::step_loop`], which is compiled twice. A run that asks for nothing to be watched takes the plain one. The instrumented one asks before each instruction whether the run stops there, as a search does that pauses at decisions or stays within a scene, and after it what it hit, as a debugger does that set breakpoints or watches, so a run that watches nothing pays for none of it.
 //!
 //! A run stops only between two instructions of the story's own code. A library function that calls back into the script, and an operator that calls a metamethod, run what they call as part of the one instruction that called them: [`Story::run_callback`] executes those instructions, which count towards the run's steps and against the instruction's own allowance, `callback_steps`.
 
@@ -19,8 +19,10 @@ use super::choice::Menu;
 use super::decision::Watched;
 use super::flow::{Ended, Ending, Next, Position, Standing};
 use super::frame::{BlockEntry, MOST_SCOPES};
+use super::observe::Observed;
 use super::output::Beat;
 use super::{Story, Vm};
+use crate::debug::{Break, InstructionStarts, WatchCheck};
 use crate::error::{Diagnostic, Fault, Raised, Severity};
 use crate::heap::{HoldsTables, NoMemory, Table, readable};
 use crate::host::{Host, PROGRESS_STEPS};
@@ -68,6 +70,8 @@ pub enum Stop {
     StepLimit,
     /// An instruction left the call stack deeper than the run allows, and the story is paused inside its line.
     DepthLimit,
+    /// An instruction hit what [`RunResult::breaks`] lists, and the story is paused inside its line, or ready where the instruction finished a line that the run goes on past.
+    Breakpoint,
     /// The story is paused before a condition that is a decision, for which no verdict waits.
     Decision {
         /// The decision site: the address of the condition's conditional jump.
@@ -104,8 +108,14 @@ pub struct RunResult {
     pub steps: u64,
     /// The errors and warnings the run raised, in order. An error ends the story.
     pub diagnostics: Vec<Diagnostic>,
+    /// What the last instruction of the story's own code hit, whatever stopped the run: the breakpoints, in the order their instructions ran, one for each time one ran, and then the watches, in their own order. It is empty unless the run asked for either.
+    pub breaks: Vec<Break>,
     /// Each decision condition the run evaluated, in order.
     pub conditions: Vec<ConditionTaken>,
+    /// The address of each instruction the run executed, in order, where the run was asked for them.
+    pub executed: Vec<Address>,
+    /// Where each instruction of the story's own code begins in [`RunResult::executed`] and in [`RunResult::diagnostics`], where the run was asked for what it executed.
+    pub instruction_starts: InstructionStarts,
     /// The address of each instruction that belongs to the beat the run ended with, in the order they ran, where the run was asked for them. An instruction that runs while a line's end waits is listed once it is known which beat it belongs to, so a run can list what an earlier run executed, and leave what it executed itself to a later one.
     pub beat_addresses: Vec<Address>,
     /// How many times the run drew from the story's random generator.
@@ -145,8 +155,14 @@ pub struct RunOptions<'name> {
     pub call_depth: Option<u32>,
     /// What a tunnel's return does where no tunnel is open.
     pub tunnel_at_base: TunnelAtBase,
+    /// Whether the run lists the address of each instruction it executes in [`RunResult::executed`], those a library function runs in the script among them.
+    pub record_executed: bool,
     /// Whether the run lists the addresses of its beat in [`RunResult::beat_addresses`].
     pub record_beat_addresses: bool,
+    /// The instructions after which the run stops with [`Stop::Breakpoint`]. One that a library function or a metamethod runs is hit when the instruction of the story's own code that called it has run.
+    pub breakpoints: &'name [Address],
+    /// Whether the run stops with [`Stop::Breakpoint`] after an instruction that assigned a variable which [`Vm::set_watches`] names.
+    pub watches: WatchCheck,
     /// Whether the run keeps the start of the beat it begins and records the points the story rests at on the beat history, which [`Vm::history`] gives.
     pub history: History,
     /// Whether the run stops at the end of each line, or goes on past it as a search does, which reads no beat.
@@ -212,10 +228,17 @@ impl<H: Host> Vm<H> {
                 beats: options.beats,
                 watched: story.watched(options.decisions, options.within),
             };
-            let stop = if limits.watched.is_nothing() {
+            let checks = options.watches == WatchCheck::Check && !story.watches.is_empty();
+            story.observed = Observed::of(options, checks);
+            let stop = if limits.watched.is_nothing() && story.observed.is_none() {
                 story.step_loop::<false>(&mut self.host, limits, &mut errors)
             } else {
-                story.step_loop::<true>(&mut self.host, limits, &mut errors)
+                if checks {
+                    story.begin_watching();
+                }
+                let stop = story.step_loop::<true>(&mut self.host, limits, &mut errors);
+                story.end_watching();
+                stop
             };
             story.collect_when_wanted();
             story.rest(options.history, &stop);
@@ -224,12 +247,19 @@ impl<H: Host> Vm<H> {
         story.collect_when_wanted();
         let mut diagnostics = mem::take(&mut story.warnings);
         diagnostics.extend(errors);
+        let (breaks, listed, instruction_starts) = match story.observed.take() {
+            Some(observed) => (observed.breaks, observed.executed, observed.starts),
+            None => Default::default(),
+        };
         RunResult {
             stop,
             standing: story.standing(),
             steps: story.executed.saturating_sub(executed),
             diagnostics,
+            breaks,
             conditions: mem::take(&mut story.conditions),
+            executed: listed,
+            instruction_starts,
             beat_addresses: story.beat_addresses.take().unwrap_or_default(),
             draws: story.random.draws(),
             ambient_reads: story.ambient_reads,
@@ -251,11 +281,12 @@ impl Story {
             self.begin_line();
         }
         if self.line.is_over() {
+            self.observe_next(errors);
             if limits.beats == Beats::Stop {
                 return self.finish_line(errors);
             }
             self.pass_line(limits.history);
-            self.begin_next(limits.history);
+            self.begin_next(limits.history, errors);
         }
         loop {
             if INSTRUMENTED && let Some(stop) = self.halt_before(&mut limits.watched) {
@@ -264,7 +295,12 @@ impl Story {
             }
             self.callback_limit = limits.callback_steps;
             self.callback_left = limits.callback_steps;
-            if let Some(ended) = self.step(host, errors) {
+            if INSTRUMENTED {
+                self.observe_next(errors);
+            }
+            let ended = self.step::<INSTRUMENTED>(host, errors);
+            let has_hit = INSTRUMENTED && self.settle_breaks();
+            if let Some(ended) = ended {
                 self.release_addresses();
                 let last = match self.line.take(&self.heap, self.reading) {
                     Ok(last) => last,
@@ -289,6 +325,10 @@ impl Story {
                 self.pass_line(limits.history);
             }
             self.collect_when_wanted();
+            if has_hit {
+                self.paused = !is_over;
+                return Stop::Breakpoint;
+            }
             if limits
                 .call_depth
                 .is_some_and(|depth| self.frames.depth() > depth)
@@ -301,7 +341,7 @@ impl Story {
                 return Stop::StepLimit;
             }
             if is_over {
-                self.begin_next(limits.history);
+                self.begin_next(limits.history, errors);
             }
         }
     }
@@ -315,11 +355,12 @@ impl Story {
         self.end_beat(history);
     }
 
-    /// Begins the line after the one that a run went on past. A line that is over already, because the output kept for it is a whole one, is gone past too.
-    fn begin_next(&mut self, history: History) {
+    /// Begins the line after the one that a run went on past. A line that is over already, because the output kept for it is a whole one, is gone past too, which is a step of the run that executes nothing. `errors` are those the run has raised.
+    fn begin_next(&mut self, history: History, errors: &[Diagnostic]) {
         self.go_on(history);
         self.begin_line();
         while self.line.is_over() {
+            self.observe_next(errors);
             self.pass_line(history);
             self.go_on(history);
             self.begin_line();
@@ -367,8 +408,12 @@ impl Story {
     }
 
     /// Executes the story's next instruction, and gives the end of the story when that ended it.
-    fn step(&mut self, host: &mut dyn Host, errors: &mut Vec<Diagnostic>) -> Option<Ended> {
-        match self.advance(host) {
+    fn step<const INSTRUMENTED: bool>(
+        &mut self,
+        host: &mut dyn Host,
+        errors: &mut Vec<Diagnostic>,
+    ) -> Option<Ended> {
+        match self.advance::<INSTRUMENTED>(host) {
             Ok(()) => self.ended.take(),
             Err(fault) => {
                 errors.push(self.diagnostic_of(&fault));
@@ -384,13 +429,16 @@ impl Story {
         }
     }
 
-    /// Executes the next instruction of the flow that is running, or ends the flow where it has none left.
-    pub(super) fn advance(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
+    /// Executes the next instruction of the flow that is running, or ends the flow where it has none left. `INSTRUMENTED` is whether the run looks at each instruction.
+    pub(super) fn advance<const INSTRUMENTED: bool>(
+        &mut self,
+        host: &mut dyn Host,
+    ) -> Result<(), Fault> {
         self.count_beginning();
         let next = self.fetch();
         self.count(host, next.map(|next| next.address));
         match next {
-            Some(next) => self.perform(host, next),
+            Some(next) => self.perform::<INSTRUMENTED>(host, next),
             None => self.run_out(),
         }
     }
@@ -403,8 +451,12 @@ impl Story {
         }
     }
 
-    /// Runs the handler of `next` with the story standing right after it, moves the story on to the next statement where that is where it then stands, and notes which beat the instruction belongs to.
-    pub(super) fn perform(&mut self, host: &mut dyn Host, next: Next) -> Result<(), Fault> {
+    /// Runs the handler of `next` with the story standing right after it, moves the story on to the next statement where that is where it then stands, and notes which beat the instruction belongs to. `INSTRUMENTED` is whether the run looks at each instruction.
+    pub(super) fn perform<const INSTRUMENTED: bool>(
+        &mut self,
+        host: &mut dyn Host,
+        next: Next,
+    ) -> Result<(), Fault> {
         let after = Some(next.at.at(next.at.instruction().saturating_add(1)));
         self.previous = Some(next.address);
         self.position = after;
@@ -412,6 +464,9 @@ impl Story {
         self.executing = Some(next.at);
         self.running = Some(next.address);
         self.note_address(next.address);
+        if INSTRUMENTED {
+            self.observe(next.address);
+        }
         let done = self.execute(host, next.instruction);
         let done = done.and_then(|()| {
             if self.stack.len() > self.most(MOST_VALUES) {
@@ -1104,6 +1159,7 @@ mod tests {
             | Stop::Chose { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
+            | Stop::Breakpoint
             | Stop::Decision { .. }
             | Stop::Left { .. } => None,
         }

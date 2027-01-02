@@ -28,9 +28,10 @@ use spark_vm::native::{Builtin, Library, NativeContext, NativeFault, Protected, 
 use spark_vm::refs::Argument;
 use spark_vm::value::{SurfaceValue, Value};
 use spark_vm::{
-    Beats, CallError, ChooseError, Console, Decisions, Diagnostic, History, Host, LineEnd, Literal,
-    LogLevel, OnError, Placement, RunOptions, SnapshotId, SnapshotKind, Standing, StartTarget,
-    Status, Stop, TrackedCallError, TunnelAtBase, Verdict, Vm, VmOptions, WriteSummary,
+    Beats, Break, CallError, ChooseError, Console, Decisions, Diagnostic, History, Host, LineEnd,
+    Literal, LogLevel, OnError, Placement, RunOptions, SetVariableError, SnapshotId, SnapshotKind,
+    Standing, StartTarget, Status, Stop, TrackedCallError, TunnelAtBase, VariableScope, Verdict,
+    Vm, VmOptions, Watch, WatchCheck, WriteSummary,
 };
 
 /// How many progress calls a host hears before it gives up, each one 1,024 instructions.
@@ -392,7 +393,7 @@ fn search(vm: &mut Vm<Impatient>, seed: usize) {
             }
             Stop::Left { .. } => options.within = None,
             Stop::Ended { .. } => break,
-            Stop::Chose { .. } | Stop::StepLimit | Stop::DepthLimit => {}
+            Stop::Chose { .. } | Stop::StepLimit | Stop::DepthLimit | Stop::Breakpoint => {}
             Stop::Beat { beat } => panic!("{beat:?}"),
         }
         let kinds = [SnapshotKind::Delta, SnapshotKind::Keyframe];
@@ -409,12 +410,95 @@ fn search(vm: &mut Vm<Impatient>, seed: usize) {
     assert_eq!(vm.restore(before, Placement::Exact), Ok(()));
 }
 
+/// Assigns `assigned` to each variable of the newest frames of every thread of `vm` and watches each of those and every global. The answer is how many it watches.
+fn watch_everything(vm: &mut Vm<Impatient>, assigned: f64) -> usize {
+    let mut watches = Vec::new();
+    for thread in vm.threads() {
+        let frames = vm.frames(thread.id).unwrap();
+        for (frame, called) in frames.iter().enumerate().rev().take(3) {
+            let scope = VariableScope::Frame {
+                thread: thread.id,
+                frame,
+            };
+            for local in vm.variables(scope).unwrap() {
+                let Ok(name) = String::from_utf8(local.name.into()) else {
+                    continue;
+                };
+                let value = Literal::Number(assigned);
+                let set = vm.set_variable(scope, &name, &value);
+                assert!(matches!(
+                    set,
+                    Ok(()) | Err(SetVariableError::BoundElsewhere)
+                ));
+                watches.push(Watch {
+                    scope: Some(called.scope.clone()),
+                    name,
+                });
+            }
+        }
+    }
+    for global in vm.variables(VariableScope::Globals).unwrap() {
+        let name = String::from_utf8_lossy(&global.name).into_owned();
+        watches.push(Watch { scope: None, name });
+    }
+    let watched = watches.len();
+    vm.set_watches(watches);
+    watched
+}
+
+/// Runs `vm` from where it stands as a debugger does, one instruction at a time and then to a breakpoint, watching every variable it comes to, and reads and assigns the variables of every frame of every thread at each stop. A run that lists what it executes does what a plain one does. The story then goes back to where it began.
+fn debug(vm: &mut Vm<Impatient>) {
+    let before = vm.capture(SnapshotKind::Keyframe);
+    let plain = vm.run(&limits());
+    assert_eq!(vm.restore(before, Placement::Exact), Ok(()));
+    let mut options = limits();
+    options.record_executed = true;
+    let listed = vm.run(&options);
+    assert_eq!((&listed.stop, listed.steps), (&plain.stop, plain.steps));
+    assert_eq!(listed.diagnostics, plain.diagnostics);
+    assert!(listed.executed.len() as u64 <= listed.steps);
+    let starts = &listed.instruction_starts;
+    assert_eq!(starts.executed.len(), starts.diagnostics.len());
+    for places in [&starts.executed, &starts.diagnostics] {
+        assert!(places.is_sorted());
+    }
+    assert_eq!(vm.restore(before, Placement::Exact), Ok(()));
+
+    let breakpoints: Vec<Address> = listed.executed.iter().rev().take(3).copied().collect();
+    for run in 0..RUNS {
+        let watched = watch_everything(vm, run as f64);
+        options.watches = WatchCheck::Check;
+        options.steps = Some(if run % 2 == 0 { 1 } else { STEPS });
+        options.breakpoints = if run % 2 == 0 { &[] } else { &breakpoints };
+        let ran = vm.run(&options);
+        for hit in &ran.breaks {
+            match hit {
+                Break::Address(address) => assert!(breakpoints.contains(address)),
+                Break::Write { watch } => assert!(*watch < watched),
+            }
+        }
+        match ran.stop {
+            Stop::Breakpoint => assert!(!ran.breaks.is_empty()),
+            Stop::StepLimit | Stop::DepthLimit => assert!(ran.breaks.is_empty()),
+            Stop::Ended { .. } => break,
+            Stop::Beat { .. }
+            | Stop::Choices { .. }
+            | Stop::Chose { .. }
+            | Stop::Decision { .. }
+            | Stop::Left { .. } => {}
+        }
+    }
+    vm.set_watches(Vec::new());
+    assert_eq!(vm.restore(before, Placement::Exact), Ok(()));
+}
+
 /// Searches from where `vm` stands, and then runs it until its story ends or it has had its runs, within the limits, taking a choice of each menu it shows, and checks what each run says of itself. It then goes back to where each run began. The answer is how many menus it showed.
 fn run_out(vm: &mut Vm<Impatient>) -> u32 {
     let mut menus = 0;
     let mut taken = Vec::new();
     let started = vm.stack().len();
     search(vm, started);
+    debug(vm);
     for run in 0..RUNS {
         let kind = [SnapshotKind::Keyframe, SnapshotKind::Delta][run.min(1)];
         taken.push((vm.capture(kind), vm.standing()));
@@ -445,6 +529,7 @@ fn run_out(vm: &mut Vm<Impatient>) -> u32 {
             | Stop::Chose { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
+            | Stop::Breakpoint
             | Stop::Decision { .. }
             | Stop::Left { .. } => {}
         }

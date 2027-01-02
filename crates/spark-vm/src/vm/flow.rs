@@ -155,6 +155,8 @@ impl Story {
         self.last_sequence = None;
         self.choices.clear();
         self.frames.reset();
+        self.threads.begin_first();
+        self.watches.leave_frames();
     }
 
     /// Leaves the story standing nowhere, with nothing on its stack. The call stack stays as it is.

@@ -126,7 +126,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `toSave` | `gameVersion`, and `as`, the name the save takes | `toSave(gameVersion)` |
 | `toSaveAt` | `snapshot`, a snapshot's name; `gameVersion`; `history`, `"beat"`, `"history"` or `"reached"`; and `as`, the name the save takes | `toSaveAt(snapshot, gameVersion, history)` |
 | `canSaveAt` | `snapshot` | `canSaveAt(snapshot)` |
-| `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` or `toSaveAt` step wrote | `loadSave(save)` with that save's text |
+| `loadSave` | `save`, the name of a stored save or of a save an earlier `toSave` or `toSaveAt` step wrote; and `watched`, optional, `true` to hand back what the `toSave` step that wrote the save returned of the watches | `loadSave(save, options)` with that save's text, and with the `watched` list of that `toSave` step, or an empty list for any other save, where the step sets `watched` |
 | `capture` | `kind`, `"keyframe"` or `"delta"`, and `as`, the name the snapshot takes | `capture(kind)` |
 | `captureBeat` | `kind` and `as`, as `capture` | `captureBeat(kind)` |
 | `canRestore` | `snapshot` and `placement`, as `restore` | `canRestore(snapshot, placement)` |

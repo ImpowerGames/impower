@@ -341,6 +341,12 @@ impl<'save> Reader<'save> {
         })
     }
 
+    /// The cell of the captured variable that the save gives the number `number`, or `None` where no beat that was read holds one.
+    pub(crate) fn cell_numbered(&self, number: u64) -> Option<CellId> {
+        let number = i64::try_from(number).ok()?;
+        self.cells.get(&number).copied()
+    }
+
     /// What the reader has to tell of the save, in the order it met it.
     pub(crate) fn warnings(&mut self) -> Vec<String> {
         core::mem::take(&mut self.warnings)

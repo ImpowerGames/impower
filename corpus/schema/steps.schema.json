@@ -431,7 +431,8 @@
       "additionalProperties": false,
       "properties": {
         "op": { "const": "loadSave" },
-        "save": { "$ref": "#/$defs/name" }
+        "save": { "$ref": "#/$defs/name" },
+        "watched": { "type": "boolean" }
       }
     },
     "saveValueChanges": {

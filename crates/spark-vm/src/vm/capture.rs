@@ -291,6 +291,7 @@ impl<H: Host> Vm<H> {
         story.snapshots.hold(snapshot);
         let from = story.program_of(snapshot);
         story.go_back(snapshot, translation);
+        story.watches.leave_frames();
         let (executed, to) = (story.executed, Arc::clone(&story.program));
         let now = |choice| match from {
             Some(from) if !Arc::ptr_eq(&from, &to) => Crossing::new(&from, &to).choice(choice),
@@ -320,6 +321,7 @@ impl<H: Host> Vm<H> {
         }
         story.snapshots.hold(snapshot);
         story.go_back(snapshot, None);
+        story.watches.leave_frames();
         let loaded = story.capture(SnapshotKind::Delta);
         let executed = story.executed;
         story
@@ -692,6 +694,7 @@ impl Story {
             | Stop::Chose { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
+            | Stop::Breakpoint
             | Stop::Decision { .. }
             | Stop::Left { .. } => {}
         }

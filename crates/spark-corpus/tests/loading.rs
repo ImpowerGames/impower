@@ -53,6 +53,7 @@ fn shown(mut ran: RunResult) -> String {
         Stop::Beat { .. }
         | Stop::StepLimit
         | Stop::DepthLimit
+        | Stop::Breakpoint
         | Stop::Decision { .. }
         | Stop::Left { .. } => {}
     }
@@ -94,7 +95,8 @@ fn plays_on_from_every_save(packed: &[u8], case: &str) -> bool {
         saves.push(save.unwrap());
         if vm.standing().at.is_some() {
             let state = vm.snapshot_digest(snapshot);
-            vm.load_save(&Save::parse(&saves[step]).unwrap()).unwrap();
+            vm.load_save(&Save::parse(&saves[step]).unwrap(), &[])
+                .unwrap();
             let loaded = vm.capture(SnapshotKind::Delta);
             let same = vm.snapshot_digest(loaded) == state;
             assert!(same, "{case}, save {step}, another state: {}", saves[step]);
@@ -105,7 +107,7 @@ fn plays_on_from_every_save(packed: &[u8], case: &str) -> bool {
     let (mut loaded, _) = vm.sibling(CorpusHost::new(), options);
     for (from, text) in saves.iter().enumerate() {
         let save = Save::parse(text).unwrap();
-        let load = loaded.load_save(&save);
+        let load = loaded.load_save(&save, &[]);
         let load = load.unwrap_or_else(|error| panic!("{case}, save {from}: {error}\n{text}"));
         assert!(load.report.exact, "{case}, save {from}: {load:?}");
         let mut warnings = load.report.warnings.iter();
@@ -167,7 +169,7 @@ fn holds_each_beat_of_every_save(packed: &[u8], case: &str) -> bool {
         if vm.standing().status != Status::Ready {
             continue;
         }
-        let text = vm.to_save("").unwrap();
+        let text = vm.to_save("").unwrap().text;
         let saved = states(&mut vm);
         if vm.standing().at.is_none() {
             at_ends.extend(saved.last().copied());
@@ -175,7 +177,7 @@ fn holds_each_beat_of_every_save(packed: &[u8], case: &str) -> bool {
         let mut save = text.clone();
         for (beat, then) in (0..saved.len()).map(|beat| (beat, &saved[beat..])) {
             let (mut other, _) = vm.sibling(CorpusHost::new(), options);
-            let load = other.load_save(&Save::parse(&save).unwrap());
+            let load = other.load_save(&Save::parse(&save).unwrap(), &[]);
             assert!(load.is_ok(), "{case}, line {line}: {load:?}");
             let loaded = states(&mut other);
             let mut both = loaded.iter().zip(then);

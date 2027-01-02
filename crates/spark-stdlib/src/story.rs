@@ -316,6 +316,7 @@ mod tests {
                 | Stop::Chose { .. }
                 | Stop::StepLimit
                 | Stop::DepthLimit
+                | Stop::Breakpoint
                 | Stop::Decision { .. }
                 | Stop::Left { .. }) => {
                     panic!("{other:?}")

@@ -11,15 +11,13 @@ import type {
   ProgramFailure,
   ProgramSet,
   ProgramUpdate,
+  RunOptions,
   RunResult,
-  SaveFailure,
-  SaveLoaded,
   Standing,
   StartFailure,
   StartTarget,
   UpdateFailure,
   Value,
-  Variable,
   VmDebug,
   VmReactive,
   VmSaves,
@@ -30,12 +28,15 @@ import type {
 } from "../vm";
 import {
   decodeAssignedGlobal,
+  decodeAssignedVariable,
   decodeCalled,
   decodeChanges,
   decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
+  decodeFrames,
+  decodeFunctionName,
   decodeGlobal,
   decodeHistory,
   decodeLoadedSave,
@@ -51,6 +52,7 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeThreads,
   decodeTrackedCall,
   decodeTrackedText,
   decodeVariables,
@@ -61,15 +63,19 @@ import {
   encodeEntry,
   encodeRunOptions,
   encodeSaveHistory,
+  encodeScope,
   encodeStartTarget,
+  encodeThread,
   encodeValues,
+  encodeVariable,
   encodeVerdicts,
   encodeVmOptions,
-  type RustRunOptions,
+  encodeWatched,
+  encodeWatches,
   type RustVmOptions,
 } from "./wire";
 
-export type { RustRunOptions, RustVmOptions } from "./wire";
+export type { RustVmOptions } from "./wire";
 
 export interface WireHost extends Omit<Host, "log"> {
   log(level: string, text: string, at: number | null, warnedBefore: Uint8Array): void;
@@ -86,7 +92,12 @@ interface VmHandle {
   run(options: Uint8Array): Uint8Array;
   call(name: string, args: Uint8Array): Uint8Array;
   global(name: string): Uint8Array;
-  globals(): Uint8Array;
+  setWatches(watches: Uint8Array): void;
+  threads(): Uint8Array;
+  frames(thread: number): Uint8Array;
+  variables(scope: Uint8Array): Uint8Array;
+  functionName(fn: number): Uint8Array;
+  setVariable(variable: Uint8Array): Uint8Array;
   setGlobal(name: string, value: Uint8Array): Uint8Array;
   setEntry(table: number, entry: Uint8Array): Uint8Array;
   trackChanges(on: boolean): void;
@@ -114,7 +125,7 @@ interface VmHandle {
   canSaveAt(snapshot: number): boolean;
   parseSave(save: string): Uint8Array;
   checkSave(save: string): Uint8Array;
-  loadSave(save: string): Uint8Array;
+  loadSave(save: string, watched: Uint8Array): Uint8Array;
 }
 
 interface MadeHandle {
@@ -127,8 +138,7 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, Omit<VmSaves, "loadSave"> {
-  loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
+export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, VmSaves, VmDebug {
   setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
   start(target: StartTarget): Done | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
@@ -136,12 +146,10 @@ export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracki
   reset(seed?: number): Declared;
   stack(): readonly ProgramAddress[];
   standing(): Standing;
-  run(options?: RustRunOptions): RunResult;
+  run(options?: RunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
-  variables(scope: { readonly kind: "globals" }): readonly Variable[];
   setGlobal: VmValues["setGlobal"];
-  setEntry: VmDebug["setEntry"];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -190,18 +198,18 @@ const vmOver = (handle: VmHandle): RustVm => ({
   reset: (seed) => decodeDeclared(handle.reset(seed === undefined ? undefined : Math.floor(seed))),
   stack: () => decodeStack(handle.stack()),
   standing: () => decodeStanding(handle.standing()),
-  run: (options = {}) => ({
-    ...decodeRun(handle.run(encodeRunOptions(options))),
-    breaks: [],
-    executed: [],
-    instructionStarts: { executed: [], diagnostics: [] },
-  }),
+  run: (options = {}) => decodeRun(handle.run(encodeRunOptions(options))),
   call: (name, args) => decodeCalled(handle.call(name, encodeValues(args))),
   global: (name) => {
     const held = decodeGlobal(handle.global(name));
     return held ? { ok: true, value: held.value } : { ok: false, failure: { kind: "unknownGlobal" } };
   },
-  variables: () => decodeVariables(handle.globals()),
+  setWatches: (watches) => handle.setWatches(encodeWatches(watches)),
+  threads: () => decodeThreads(handle.threads()),
+  frames: (thread) => decodeFrames(handle.frames(encodeThread(thread))),
+  variables: (scope) => decodeVariables(handle.variables(encodeScope(scope))),
+  functionName: (fn) => decodeFunctionName(handle.functionName(fn)),
+  setVariable: (scope, name, value) => decodeAssignedVariable(handle.setVariable(encodeVariable(scope, name, value))),
   setGlobal: (name, value) => decodeAssignedGlobal(handle.setGlobal(name, encodeValues([value]))),
   setEntry: (table, key, value) => decodeWrittenEntry(handle.setEntry(table, encodeEntry(key, value))),
   trackChanges: (tracking) => handle.trackChanges(tracking === "on"),
@@ -225,16 +233,13 @@ const vmOver = (handle: VmHandle): RustVm => ({
   snapshotNeeds: (snapshot) => decodeNeeds(handle.snapshotNeeds(snapshot)),
   snapshotsSize: (snapshots) => handle.snapshotsSize(Float64Array.from(snapshots)) ?? null,
   history: () => decodeHistory(handle.history()),
-  toSave: (gameVersion) => {
-    const saved = decodeSaved(handle.toSave(gameVersion));
-    return saved.ok ? { ...saved, watched: [] } : saved;
-  },
+  toSave: (gameVersion) => decodeSaved(handle.toSave(gameVersion)),
   toSaveAt: (snapshot, gameVersion, history) =>
     decodeSavedAt(handle.toSaveAt(snapshot, gameVersion, encodeSaveHistory(history))),
   canSaveAt: (snapshot) => handle.canSaveAt(snapshot),
   parseSave: (save) => decodeParsedSave(handle.parseSave(save)),
   checkSave: (save) => decodeCheckedSave(handle.checkSave(save)),
-  loadSave: (save) => decodeLoadedSave(handle.loadSave(save)),
+  loadSave: (save, { watched = [] } = {}) => decodeLoadedSave(handle.loadSave(save, encodeWatched(watched))),
 });
 
 export const rustVmOver =

@@ -24,7 +24,10 @@ mod story_part;
 pub mod value;
 mod vm;
 
-pub use debug::{Variable, VariableScope};
+pub use debug::{
+    Break, CallFrame, CallKind, InstructionStarts, SetVariableError, ThreadInfo, Variable,
+    VariableScope, Watch, WatchCheck, WatchedCapture,
+};
 pub use error::{
     CallError, DeclarationDiagnostic, Diagnostic, GlobalError, HostWriteError, LinkError,
     SetGlobalError, SetProgramError, Severity, TrackedCallError, TrackedError, TrackedTextError,
@@ -47,6 +50,6 @@ pub use value::SurfaceValue;
 pub use vm::{
     Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declarations, Declared, Define,
     DefineError, DefineName, Ending, HostField, LineEnd, LoadError, LoadReport, Loaded, Menu,
-    MenuTaken, Meter, RunOptions, RunResult, SaveAtError, Standing, StartError, StartTarget,
-    Status, Stop, Strings, TunnelAtBase, Vm, VmOptions, WriteSaveError,
+    MenuTaken, Meter, RunOptions, RunResult, SaveAtError, SavedStory, Standing, StartError,
+    StartTarget, Status, Stop, Strings, TunnelAtBase, Vm, VmOptions, WriteSaveError,
 };

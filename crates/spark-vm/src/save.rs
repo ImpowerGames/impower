@@ -32,7 +32,7 @@ use json::{Document, Json, JsonError};
 
 pub(crate) use anchors::Anchors;
 pub(crate) use read::{Plan, ReadError, Reader, ToRead, names_shared_tables};
-pub(crate) use write::{ToWrite, write_save};
+pub(crate) use write::{ToWrite, Written, write_save};
 
 /// The version of the save format.
 const FORMAT: i64 = 3;
@@ -125,7 +125,7 @@ impl Save {
     /// let library = Arc::new(spark_stdlib::library());
     /// let (mut vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
     ///
-    /// let save = Save::parse(&vm.to_save("1.2.0")?)?;
+    /// let save = Save::parse(&vm.to_save("1.2.0")?.text)?;
     /// assert_eq!((save.header().format, &*save.header().game_version), (3, "1.2.0"));
     ///
     /// assert!(matches!(Save::parse("no save"), Err(SaveReadError::Unreadable { .. })));

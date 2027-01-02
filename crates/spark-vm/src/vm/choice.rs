@@ -521,6 +521,7 @@ impl Story {
             self.move_variable(copy, Value::VarPtr(cell));
         }
         self.frames = offer.frames;
+        self.threads.begin_next();
         self.position = Some(offer.target);
         self.settle();
         let aside = self.choices.aside;

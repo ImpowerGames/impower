@@ -315,6 +315,7 @@ impl Story {
                 let value = self.bound_to(value);
                 self.globals.declare(slot, value, &mut self.heap);
                 self.note_assigned(slot);
+                self.note_global_declared(slot, self.plain(value));
                 self.note_declared_global();
             } else {
                 let (declared, number) = self.declared(name)?;
@@ -328,10 +329,13 @@ impl Story {
             Some((place, local)) => {
                 let Value::VarPtr(cell) = local.value else {
                     self.frames.set_at(place, value);
+                    if !assignment.initializes() {
+                        self.note_local_assigned(place, value);
+                    }
                     return Ok(());
                 };
                 let cell = referred(&self.heap, cell);
-                self.store_cell(host, cell, value)
+                self.store_cell(host, cell, value, assignment)
             }
             None => {
                 let slot = self.global_slot(link, string)?;
@@ -340,7 +344,7 @@ impl Story {
                     return Ok(());
                 }
                 match self.globals.bound(slot, &self.heap) {
-                    Some(cell) => self.store_cell(host, cell, value),
+                    Some(cell) => self.store_cell(host, cell, value, assignment),
                     None => self.store_global(host, string, value),
                 }
             }
@@ -367,8 +371,14 @@ impl Story {
         }
     }
 
-    /// Writes `value` to the variable whose cell is `cell`, the cell at the end of whatever references led to it. Where the cell is a global's own and a script guarded the table of globals, the write goes through the table, as a write of that global by its name does; a local's cell, and any cell while the table is unguarded, is written itself.
-    fn store_cell(&mut self, host: &mut dyn Host, cell: CellId, value: Value) -> Result<(), Fault> {
+    /// Writes `value` to the variable whose cell is `cell`, the cell at the end of whatever references led to it, as `assignment` says. Where the cell is a global's own and a script guarded the table of globals, the write goes through the table, as a write of that global by its name does; a local's cell, and any cell while the table is unguarded, is written itself.
+    fn store_cell(
+        &mut self,
+        host: &mut dyn Host,
+        cell: CellId,
+        value: Value,
+        assignment: Assignment,
+    ) -> Result<(), Fault> {
         if self.globals.is_guarded(&self.heap)
             && let Some(global) = self.globals.name_of_cell(cell)
         {
@@ -376,6 +386,9 @@ impl Story {
         }
         self.heap.set_cell(cell, value);
         self.note_written_cell(cell);
+        if !assignment.initializes() {
+            self.note_cell_assigned(cell, value);
+        }
         Ok(())
     }
 

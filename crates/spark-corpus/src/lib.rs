@@ -4,6 +4,7 @@ extern crate alloc;
 
 mod case;
 mod compare;
+mod debug;
 mod error;
 mod faulting;
 mod host;

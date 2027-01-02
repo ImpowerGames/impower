@@ -289,7 +289,7 @@ mod update {
         vm.set_program(&now.pack_anew(&was)).unwrap();
         vm.restore(snapshot, Placement::Translated).unwrap();
 
-        let globals = vm.variables(VariableScope::Globals).into_iter();
+        let globals = vm.variables(VariableScope::Globals).unwrap().into_iter();
         let names: Vec<Box<[u8]>> = globals.map(|global| global.name).collect();
         assert_eq!(names, [&b"b"[..], b"a", b"d", b"c"].map(Box::from));
     }

@@ -396,6 +396,7 @@ impl Story {
     pub(super) fn assign_global(&mut self, slot: GlobalSlot, value: Value) {
         self.globals.set(slot, value, &mut self.heap);
         self.note_assigned(slot);
+        self.note_global_assigned(slot, value);
     }
 
     /// Notes that the global in `slot` was assigned or declared, and with it whatever else reads the variable that the global is bound to.

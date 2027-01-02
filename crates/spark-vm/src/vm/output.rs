@@ -1163,6 +1163,7 @@ mod tests {
                 | Stop::Chose { .. }
                 | Stop::StepLimit
                 | Stop::DepthLimit
+                | Stop::Breakpoint
                 | Stop::Decision { .. }
                 | Stop::Left { .. }) => {
                     panic!("{other:?}")
@@ -1324,6 +1325,23 @@ mod tests {
         assert_eq!(first.standing.at, second.standing.at);
     }
 
+    #[test]
+    fn a_run_that_lists_what_it_executes_lists_a_step_of_no_address_for_a_whole_line_kept_for_it() {
+        let mut vm = vm(&scene(&[shown("offered", "a"), shown("line", "b")]));
+        let options = RunOptions {
+            record_executed: true,
+            ..RunOptions::default()
+        };
+
+        let first = vm.run(&options);
+        let second = vm.run(&options);
+
+        assert_eq!(first.executed.len(), 8);
+        assert_eq!(first.instruction_starts.executed.len(), 8);
+        assert_eq!((second.steps, second.executed.len()), (0, 0));
+        assert_eq!(second.instruction_starts.executed, [0]);
+    }
+
     /// What a run said of a line that joins the one before it, and what it warned of.
     fn joined_after(before: &[Vec<Code>]) -> (Vec<String>, Vec<String>) {
         let mut code = before.to_vec();
@@ -1349,6 +1367,7 @@ mod tests {
                 | Stop::Chose { .. }
                 | Stop::StepLimit
                 | Stop::DepthLimit
+                | Stop::Breakpoint
                 | Stop::Decision { .. }
                 | Stop::Left { .. }) => {
                     panic!("{other:?}")

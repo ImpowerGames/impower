@@ -4,6 +4,7 @@ import type {
   Argument,
   Beat,
   BeatRecord,
+  Break,
   CallFailure,
   CallRecord,
   Called,
@@ -17,6 +18,7 @@ import type {
   Done,
   Ending,
   Failed,
+  Frame,
   Literal,
   LoadReport,
   LoadSnapshotFailure,
@@ -35,10 +37,12 @@ import type {
   SaveParsed,
   SaveReadFailure,
   SaveWriteFailure,
+  Saved,
   SavedAt,
   Scalar,
   SetEntryFailure,
   SetGlobalFailure,
+  SetVariableFailure,
   SnapshotId,
   Standing,
   StartFailure,
@@ -46,6 +50,7 @@ import type {
   Stop,
   StoryPart,
   TableId,
+  ThreadInfo,
   TrackedCall,
   TrackedCallFailure,
   TrackedCallRaised,
@@ -55,8 +60,11 @@ import type {
   Value,
   ValueRef,
   Variable,
+  VariableScope,
   Verdict,
   VmOptions,
+  Watch,
+  WatchedCapture,
   WriteSummary,
 } from "../vm";
 
@@ -70,6 +78,7 @@ const STOP_CHOSE = 2;
 const STOP_ENDED = 3;
 const STOP_STEP_LIMIT = 4;
 const STOP_DEPTH_LIMIT = 5;
+const STOP_BREAKPOINT = 6;
 const STOP_DECISION = 7;
 const STOP_LEFT = 8;
 
@@ -135,27 +144,26 @@ const SET_GLOBAL_FAILURES: readonly (SetGlobalFailure["kind"] | undefined)[] = [
 
 const SET_ENTRY_FAILURES: readonly (SetEntryFailure["kind"] | undefined)[] = ["staleTable", "frozen", "nanKey"];
 
+const BREAK_ADDRESS = 0;
+const BREAK_WRITE = 1;
+
+const FRAME_KINDS: readonly (Frame["kind"] | undefined)[] = ["function", "tunnel", "call"];
+
+const SCOPE_GLOBALS = 0;
+const SCOPE_FRAME = 1;
+
+const SET_VARIABLE_FAILURES: readonly (SetVariableFailure["kind"] | undefined)[] = [
+  "noSuchFrame",
+  "unknownVariable",
+  "constant",
+  "boundElsewhere",
+];
+
 const NO_ID = 0;
 
+const MOST_U32 = 2 ** 32 - 1;
+
 const SEVERITIES: readonly (Diagnostic["severity"] | undefined)[] = ["error", "warning"];
-
-export type RunFields = Pick<
-  RunResult,
-  "stop" | "standing" | "steps" | "diagnostics" | "conditions" | "beatAddresses" | "draws" | "ambientReads"
->;
-
-export type RustRunOptions = Pick<
-  RunOptions,
-  | "steps"
-  | "callbackSteps"
-  | "callDepth"
-  | "recordBeatAddresses"
-  | "tunnelAtBase"
-  | "history"
-  | "stopAtBeats"
-  | "decisions"
-  | "within"
->;
 
 export type RustVmOptions = Pick<VmOptions, "processEscapes" | "collapseWhitespace" | "rewindBeats" | "saveHistory">;
 
@@ -363,6 +371,9 @@ const readStop = (wire: WireReader): Stop => {
   if (kind === STOP_DEPTH_LIMIT) {
     return { kind: "depthLimit" };
   }
+  if (kind === STOP_BREAKPOINT) {
+    return { kind: "breakpoint" };
+  }
   if (kind === STOP_DECISION) {
     return {
       kind: "decision",
@@ -464,10 +475,16 @@ export const decodeHistory = (bytes: Uint8Array): BeatRecord[] =>
     })),
   );
 
-export const decodeSaved = (bytes: Uint8Array): SavedAt | Failed<SaveWriteFailure> =>
+const readWatchedCapture = (wire: WireReader): WatchedCapture => ({
+  watch: wire.u32(),
+  savedAs: wire.u64(),
+  lineage: wire.u64(),
+});
+
+export const decodeSaved = (bytes: Uint8Array): Saved | Failed<SaveWriteFailure> =>
   whole(bytes, (wire) =>
     wire.flag()
-      ? { ok: true, save: wire.text() }
+      ? { ok: true, save: wire.text(), watched: wire.list(() => readWatchedCapture(wire)) }
       : { ok: false, failure: { kind: wire.kind(SAVE_FAILURES, "a failure to save") } },
   );
 
@@ -540,7 +557,18 @@ export const decodeLoadedSave = (bytes: Uint8Array): SaveLoaded | Failed<SaveFai
 
 export const decodeStanding = (bytes: Uint8Array): Standing => whole(bytes, readStanding);
 
-export const decodeRun = (bytes: Uint8Array): RunFields =>
+const readBreak = (wire: WireReader): Break => {
+  const kind = wire.u8();
+  if (kind === BREAK_ADDRESS) {
+    return { kind: "address", address: wire.address() };
+  }
+  if (kind === BREAK_WRITE) {
+    return { kind: "write", watch: wire.u32() };
+  }
+  throw new Error(`The Rust VM answered with a break of kind ${kind}, which this reader does not know.`);
+};
+
+export const decodeRun = (bytes: Uint8Array): RunResult =>
   whole(bytes, (wire) => ({
     stop: readStop(wire),
     standing: readStanding(wire),
@@ -550,6 +578,12 @@ export const decodeRun = (bytes: Uint8Array): RunFields =>
     beatAddresses: wire.list(() => wire.address()),
     draws: wire.u32(),
     ambientReads: wire.u32(),
+    breaks: wire.list(() => readBreak(wire)),
+    executed: wire.list(() => wire.address()),
+    instructionStarts: {
+      executed: wire.list(() => wire.u32()),
+      diagnostics: wire.list(() => wire.u32()),
+    },
   }));
 
 const readCallRecord = (wire: WireReader): CallRecord => ({
@@ -664,8 +698,31 @@ export const decodeWrittenEntry = (bytes: Uint8Array): Done | Failed<SetEntryFai
     wire.flag() ? { ok: true } : { ok: false, failure: { kind: wire.kind(SET_ENTRY_FAILURES, "a failure to write an entry") } },
   );
 
-export const decodeVariables = (bytes: Uint8Array): Variable[] =>
-  whole(bytes, (wire) => wire.list(() => ({ name: wire.text(), value: readReference(wire) })));
+export const decodeThreads = (bytes: Uint8Array): ThreadInfo[] =>
+  whole(bytes, (wire) => wire.list(() => ({ id: wire.u32(), current: wire.flag() })));
+
+export const decodeFrames = (bytes: Uint8Array): Frame[] | null =>
+  whole(bytes, (wire) =>
+    wire.option(() =>
+      wire.list(() => ({
+        kind: wire.kind(FRAME_KINDS, "a frame"),
+        name: wire.text(),
+        scope: wire.text(),
+        address: wire.option(() => wire.address()),
+      })),
+    ),
+  );
+
+export const decodeVariables = (bytes: Uint8Array): Variable[] | null =>
+  whole(bytes, (wire) => wire.option(() => wire.list(() => ({ name: wire.text(), value: readReference(wire) }))));
+
+export const decodeFunctionName = (bytes: Uint8Array): string | null =>
+  whole(bytes, (wire) => wire.option(() => wire.text()));
+
+export const decodeAssignedVariable = (bytes: Uint8Array): Done | Failed<SetVariableFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag() ? { ok: true } : { ok: false, failure: { kind: wire.kind(SET_VARIABLE_FAILURES, "a failure to assign a variable") } },
+  );
 
 export const decodeCursors = (bytes: Uint8Array): DecisionCursors =>
   whole(bytes, (wire) => ({
@@ -814,24 +871,70 @@ export const encodeVmOptions = ({
     wire.flag(processEscapes);
     wire.flag(collapseWhitespace);
     for (const beats of [rewindBeats, saveHistory]) {
-      wire.option(limit(beats, 2 ** 32 - 1), (count) => wire.u32(count));
+      wire.option(limit(beats, MOST_U32), (count) => wire.u32(count));
     }
   });
 
 export const encodeSaveHistory = (history: SaveHistory): number => SAVE_HISTORIES[history];
 
-export const encodeRunOptions = (options: RustRunOptions): Uint8Array =>
+const isAddress = (address: ProgramAddress): boolean => Number.isSafeInteger(address) && address >= 0;
+
+export const encodeRunOptions = (options: RunOptions): Uint8Array =>
   writing((wire) => {
     wire.option(limit(options.steps, Number.MAX_SAFE_INTEGER), (steps) => wire.u64(steps));
     wire.option(limit(options.callbackSteps, Number.MAX_SAFE_INTEGER), (steps) => wire.u64(steps));
-    wire.option(limit(options.callDepth, 2 ** 32 - 1), (depth) => wire.u32(depth));
+    wire.option(limit(options.callDepth, MOST_U32), (depth) => wire.u32(depth));
     wire.flag(options.recordBeatAddresses ?? false);
     wire.flag(options.tunnelAtBase === "end");
     wire.flag(options.history === "skip");
     wire.flag(options.stopAtBeats === false);
     wire.flag(options.decisions === "pause");
     wire.option(options.within, (scene) => wire.text(scene));
+    wire.flag(options.recordExecuted ?? false);
+    wire.list((options.breakpoints ?? []).filter(isAddress), (address) => wire.address(address));
+    wire.flag(options.watches === "check");
   });
+
+const placeOf = (place: number): number =>
+  Number.isInteger(place) && place >= 0 && place < MOST_U32 ? place : MOST_U32;
+
+export const encodeThread = placeOf;
+
+const writeScope = (wire: WireWriter, scope: VariableScope): void => {
+  if (scope.kind === "globals") {
+    wire.u8(SCOPE_GLOBALS);
+  } else {
+    wire.u8(SCOPE_FRAME);
+    wire.u32(placeOf(scope.thread));
+    wire.u32(placeOf(scope.frame));
+  }
+};
+
+export const encodeScope = (scope: VariableScope): Uint8Array => writing((wire) => writeScope(wire, scope));
+
+export const encodeVariable = (scope: VariableScope, name: string, value: Literal): Uint8Array =>
+  writing((wire) => {
+    writeScope(wire, scope);
+    wire.text(name);
+    writeLiteral(wire, value);
+  });
+
+export const encodeWatches = (watches: readonly Watch[]): Uint8Array =>
+  writing((wire) =>
+    wire.list(watches, (watch) => {
+      wire.option(watch.scope ?? undefined, (scope) => wire.text(scope));
+      wire.text(watch.name);
+    }),
+  );
+
+export const encodeWatched = (watched: readonly WatchedCapture[]): Uint8Array =>
+  writing((wire) =>
+    wire.list(watched, (capture) => {
+      wire.u32(placeOf(capture.watch));
+      writeId(wire, capture.savedAs);
+      writeId(wire, capture.lineage);
+    }),
+  );
 
 export const encodeVerdicts = (verdicts: readonly Verdict[]): Uint8Array =>
   writing((wire) =>

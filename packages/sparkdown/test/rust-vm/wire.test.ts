@@ -2,12 +2,15 @@ import { describe, expect, test } from "vitest";
 import { TOP_LEVEL_START } from "../../src/compiler/types/programAddress";
 import {
   decodeAssignedGlobal,
+  decodeAssignedVariable,
   decodeCalled,
   decodeChanges,
   decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
+  decodeFrames,
+  decodeFunctionName,
   decodeGlobal,
   decodeHistory,
   decodeLoadedSave,
@@ -23,6 +26,7 @@ import {
   decodeStack,
   decodeStanding,
   decodeStarted,
+  decodeThreads,
   decodeTrackedCall,
   decodeTrackedText,
   decodeVariables,
@@ -33,10 +37,15 @@ import {
   encodeEntry,
   encodeRunOptions,
   encodeSaveHistory,
+  encodeScope,
   encodeStartTarget,
+  encodeThread,
   encodeValues,
+  encodeVariable,
   encodeVerdicts,
   encodeVmOptions,
+  encodeWatched,
+  encodeWatches,
 } from "../../src/rust-vm/wire";
 import type { Literal, Standing, Value } from "../../src/vm";
 
@@ -55,9 +64,13 @@ const READY: Standing = {
   callDepth: 1,
 };
 
+const OBSERVED_NOTHING = { breaks: [], executed: [], instructionStarts: { executed: [], diagnostics: [] } };
+
 const text = (value: string): number[] => [...new TextEncoder().encode(value)];
 
 const counted = (value: string): number[] => [text(value).length, 0, 0, 0, ...text(value)];
+
+const NOTHING_OBSERVED = new Array<number>(16).fill(0);
 
 const HEADER_BYTES = [3, 0, 0, 0, 0, 0, 0, 0, ...counted("program"), ...counted("2"), ...counted("1.0")];
 
@@ -128,7 +141,10 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   });
 
   test("a save is the flag and its text or why none was written", () => {
-    expect(decodeSaved(bytes(1, counted("{}")))).toEqual({ ok: true, save: "{}" });
+    expect(decodeSaved(bytes(1, counted("{}"), 0, 0, 0, 0))).toEqual({ ok: true, save: "{}", watched: [] });
+    expect(
+      decodeSaved(bytes(1, counted("{}"), [1, 0, 0, 0, 2, 0, 0, 0], [3, 0, 0, 0, 0, 0, 0, 0], [4, 0, 0, 0, 0, 0, 0, 0])),
+    ).toEqual({ ok: true, save: "{}", watched: [{ watch: 2, savedAs: 3, lineage: 4 }] });
     expect(decodeSaved(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "noBeatStart" } });
     expect(decodeSaved(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "outOfMemory" } });
     expect(decodeSavedAt(bytes(1, counted("{}")))).toEqual({ ok: true, save: "{}" });
@@ -213,7 +229,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     const parts = [1, 0, 0, 0, 0, 4, 0, 0, 0, ...text("Hi.\n")];
     const tags = [1, 0, 0, 0, 1, 0, 0, 0, ...text("t")];
     const display = [1, 0, 0, 0, 6, 1, 0, 0, 0, 4, 0, 0, 0, ...text("text"), 5, 1, 0, 0, 0, 4, 3, 0, 0, 0, ...text("Hi.")];
-    const rest = [7, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(12).fill(0), 2, 0, 0, 0, 3, 0, 0, 0];
+    const rest = [7, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(12).fill(0), 2, 0, 0, 0, 3, 0, 0, 0, ...NOTHING_OBSERVED];
 
     expect(decodeRun(bytes(0, parts, tags, display, READY_BYTES, rest))).toEqual({
       stop: {
@@ -227,6 +243,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       beatAddresses: [],
       draws: 2,
       ambientReads: 3,
+      ...OBSERVED_NOTHING,
     });
   });
 
@@ -237,7 +254,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       ...[...AT, 1, 0, 0, 0, 0, 2, 0, 0, 0, ...text("Go"), 1, 0, 0, 0, 1, 0, 0, 0, ...text("t")],
       ...[...AT, 0, 0, 0, 0, 0, 0, 0, 0],
     ];
-    const rest = [3, ...READY_BYTES.slice(1), ...new Array<number>(28).fill(0)];
+    const rest = [3, ...READY_BYTES.slice(1), ...new Array<number>(44).fill(0)];
     const shown = [
       { index: 0, address: ADDRESS, parts: [{ kind: "text", text: "Go" }], tags: ["t"] },
       { index: 1, address: ADDRESS, parts: [], tags: [] },
@@ -269,7 +286,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       [3, 6, 3, 0, 0, 0, ...key("kind"), ...string("load"), ...key("assets"), 5, 0, 0, 0, 0, ...key("clauses"), 6, 0, 0, 0, 0],
     ];
 
-    const run = decodeRun(bytes(0, parts.flat(), new Array<number>(8).fill(0), READY_BYTES, new Array<number>(28).fill(0)));
+    const run = decodeRun(bytes(0, parts.flat(), new Array<number>(8).fill(0), READY_BYTES, new Array<number>(44).fill(0)));
 
     expect(run.stop).toEqual({
       kind: "beat",
@@ -359,10 +376,11 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   test("the options and the arguments of a call are written as crates/spark-wire/src/input.rs reads them", () => {
     expect(encodeVmOptions({ processEscapes: false })).toEqual(bytes(0, 1, 0, 0));
     expect(encodeVmOptions({ rewindBeats: 2.5, saveHistory: -1 })).toEqual(bytes(1, 1, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0));
-    expect(encodeRunOptions({})).toEqual(bytes(0, 0, 0, 0, 0, 0, 0, 0, 0));
+    expect(encodeRunOptions({})).toEqual(bytes(new Array<number>(15).fill(0)));
     expect(encodeRunOptions({ history: "record" })).toEqual(encodeRunOptions({}));
     expect(encodeRunOptions({ tunnelAtBase: "error" })).toEqual(encodeRunOptions({}));
-    expect(encodeRunOptions({ stopAtBeats: true, decisions: "take" })).toEqual(encodeRunOptions({}));
+    expect(encodeRunOptions({ stopAtBeats: true, decisions: "take", watches: "ignore" })).toEqual(encodeRunOptions({}));
+    expect(encodeRunOptions({ breakpoints: [NaN, TOP_LEVEL_START] })).toEqual(encodeRunOptions({}));
     expect(
       encodeRunOptions({
         steps: 9.7,
@@ -374,6 +392,9 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
         stopAtBeats: false,
         decisions: "pause",
         within: "hi",
+        recordExecuted: true,
+        breakpoints: [ADDRESS],
+        watches: "check",
       }),
     ).toEqual(
       bytes(
@@ -382,6 +403,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
         [1, 0xff, 0xff, 0xff, 0xff],
         [1, 1, 1, 1, 1],
         [1, 2, 0, 0, 0, ...text("hi")],
+        [1, 1, 0, 0, 0, ...AT, 1],
       ),
     );
     expect(
@@ -446,7 +468,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     ];
     const display = [1, 0, 0, 0, 5, 6, 0, 0, 0, 0, 1, 2, ...numbers.flat()];
     const empty = new Array<number>(8).fill(0);
-    const rest = new Array<number>(28).fill(0);
+    const rest = new Array<number>(44).fill(0);
 
     const run = decodeRun(bytes(0, empty, display, READY_BYTES, rest));
 
@@ -459,7 +481,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   });
 
   test("a run that ended the story says how and where", () => {
-    const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(20).fill(0)];
+    const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(36).fill(0)];
     const ended = (ending: string | null, address: number | null) => ({
       stop: { kind: "ended", ending, last: null, address, tunnelReturn: false },
       standing: READY,
@@ -469,6 +491,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       beatAddresses: [],
       draws: 0,
       ambientReads: 0,
+      ...OBSERVED_NOTHING,
     });
 
     expect(decodeRun(bytes(3, 1, 0, 1, AT, 0, rest))).toEqual(ended("fin", ADDRESS));
@@ -480,7 +503,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   test("a run that a limit stopped is the limit's kind and a paused standing", () => {
     const pausedBytes = [2, ...READY_BYTES.slice(1)];
     const paused: Standing = { ...READY, status: "paused" };
-    const rest = [...pausedBytes, 5, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(20).fill(0)];
+    const rest = [...pausedBytes, 5, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(36).fill(0)];
     const stoppedBy = (kind: string) => ({
       stop: { kind },
       standing: paused,
@@ -490,11 +513,13 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       beatAddresses: [],
       draws: 0,
       ambientReads: 0,
+      ...OBSERVED_NOTHING,
     });
 
     expect(decodeStanding(bytes(pausedBytes))).toEqual(paused);
     expect(decodeRun(bytes(4, rest))).toEqual(stoppedBy("stepLimit"));
     expect(decodeRun(bytes(5, rest))).toEqual(stoppedBy("depthLimit"));
+    expect(decodeRun(bytes(6, rest))).toEqual(stoppedBy("breakpoint"));
     expect(decodeRun(bytes(7, AT, 1, 1, 1, 0, 0, 0, AT, rest)).stop).toEqual({
       kind: "decision",
       site: ADDRESS,
@@ -511,7 +536,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   });
 
   test("a menu whose choice a verdict took is the menu and the choice's index", () => {
-    const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(20).fill(0)];
+    const rest = [...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(36).fill(0)];
     const choices = [1, 0, 0, 0, ...AT, 0, 0, 0, 0, 0, 0, 0, 0];
 
     expect(decodeRun(bytes(2, 0, 0, choices, 0, 0, 0, 0, rest)).stop).toEqual({
@@ -556,7 +581,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     const warning = [1, 3, 0, 0, 0, ...text("Hm."), 0];
     const diagnostics = [2, 0, 0, 0, ...warning, 0, 3, 0, 0, 0, ...text("No."), 1, ...AT];
     const conditions = [1, 0, 0, 0, ...AT, 0];
-    const rest = [...steps, ...diagnostics, ...conditions, 1, 0, 0, 0, ...AT, ...new Array<number>(8).fill(0)];
+    const rest = [...steps, ...diagnostics, ...conditions, 1, 0, 0, 0, ...AT, ...new Array<number>(24).fill(0)];
 
     expect(decodeRun(bytes(3, 3, last, 0, 1, READY_BYTES, rest))).toEqual({
       stop: {
@@ -576,6 +601,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       beatAddresses: [ADDRESS],
       draws: 0,
       ambientReads: 0,
+      ...OBSERVED_NOTHING,
     });
   });
 
@@ -592,7 +618,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       ...[...name("g"), 0, 2],
     ];
 
-    expect(decodeVariables(bytes(7, 0, 0, 0, written))).toEqual([
+    expect(decodeVariables(bytes(1, 7, 0, 0, 0, written))).toEqual([
       { name: "a", value: { kind: "value", value: 1 } },
       { name: "b", value: { kind: "value", value: "x" } },
       { name: "c", value: { kind: "text", text: [{ kind: "text", text: "hi" }] } },
@@ -601,8 +627,66 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
       { name: "f", value: { kind: "value", value: null } },
       { name: "g", value: { kind: "value", value: true } },
     ]);
-    expect(decodeVariables(bytes(0, 0, 0, 0))).toEqual([]);
-    expect(() => decodeVariables(bytes(1, 0, 0, 0, name("a"), 4))).toThrow("a reference of kind 4");
+    expect(decodeVariables(bytes(1, 0, 0, 0, 0))).toEqual([]);
+    expect(decodeVariables(bytes(0))).toBeNull();
+    expect(() => decodeVariables(bytes(1, 1, 0, 0, 0, name("a"), 4))).toThrow("a reference of kind 4");
+  });
+
+  test("a run that hit something says what and where its instructions begin", () => {
+    const breaks = [2, 0, 0, 0, 0, ...AT, 1, 2, 0, 0, 0];
+    const starts = [1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+    const head = [6, ...READY_BYTES, 1, 0, 0, 0, 0, 0, 0, 0, ...new Array<number>(20).fill(0)];
+
+    expect(decodeRun(bytes(head, breaks, 1, 0, 0, 0, AT, starts))).toMatchObject({
+      stop: { kind: "breakpoint" },
+      breaks: [{ kind: "address", address: ADDRESS }, { kind: "write", watch: 2 }],
+      executed: [ADDRESS],
+      instructionStarts: { executed: [0], diagnostics: [1] },
+    });
+    expect(() => decodeRun(bytes(head, 1, 0, 0, 0, 2))).toThrow("a break of kind 2");
+  });
+
+  test("a thread is its number, a frame its kind, its names and its place, and a function its name", () => {
+    const names = [...counted("f"), ...counted("a.f")];
+    const frames = [1, 3, 0, 0, 0, 1, ...names, 0, 0, ...names, 1, ...AT, 2, ...names, 0];
+
+    expect(decodeThreads(bytes(2, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 1))).toEqual([
+      { id: 0, current: false },
+      { id: 3, current: true },
+    ]);
+    expect(decodeFrames(bytes(frames))).toEqual([
+      { kind: "tunnel", name: "f", scope: "a.f", address: null },
+      { kind: "function", name: "f", scope: "a.f", address: ADDRESS },
+      { kind: "call", name: "f", scope: "a.f", address: null },
+    ]);
+    expect(decodeFrames(bytes(0))).toBeNull();
+    expect(decodeFunctionName(bytes(1, counted("f")))).toBe("f");
+    expect(decodeFunctionName(bytes(0))).toBeNull();
+  });
+
+  test("an assigned variable is the flag or why it was not assigned", () => {
+    expect(decodeAssignedVariable(bytes(1))).toEqual({ ok: true });
+    for (const [at, kind] of ["noSuchFrame", "unknownVariable", "constant", "boundElsewhere"].entries()) {
+      expect(decodeAssignedVariable(bytes(0, at))).toEqual({ ok: false, failure: { kind } });
+    }
+  });
+
+  test("the watches, a scope and a variable are written as crates/spark-wire/src/input.rs reads them", () => {
+    const frame = { kind: "frame", thread: 1, frame: 2 } as const;
+    const inFrame = [1, 1, 0, 0, 0, 2, 0, 0, 0];
+    const none = [0xff, 0xff, 0xff, 0xff];
+
+    expect(encodeWatches([{ scope: null, name: "g" }, { scope: "f", name: "n" }])).toEqual(
+      bytes(2, 0, 0, 0, 0, counted("g"), 1, counted("f"), counted("n")),
+    );
+    expect(encodeWatched([{ watch: 2, savedAs: 3, lineage: 4 }])).toEqual(
+      bytes(1, 0, 0, 0, 2, 0, 0, 0, [3, 0, 0, 0, 0, 0, 0, 0], [4, 0, 0, 0, 0, 0, 0, 0]),
+    );
+    expect(encodeScope({ kind: "globals" })).toEqual(bytes(0));
+    expect(encodeScope(frame)).toEqual(bytes(inFrame));
+    expect(encodeScope({ kind: "frame", thread: -1, frame: NaN })).toEqual(bytes(1, none, none));
+    expect(encodeVariable(frame, "n", true)).toEqual(bytes(inFrame, counted("n"), 2));
+    expect([0, 1.5, NaN].map(encodeThread)).toEqual([0, 2 ** 32 - 1, 2 ** 32 - 1]);
   });
 
   test("a text keeps the byte order mark it begins with, and a NUL", () => {
@@ -611,7 +695,7 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     const parts = [1, 0, 0, 0, 0, ...written];
     const tags = [1, 0, 0, 0, ...written];
     const display = [1, 0, 0, 0, 6, 1, 0, 0, 0, ...written, 4, ...written];
-    const rest = [...READY_BYTES, ...new Array<number>(28).fill(0)];
+    const rest = [...READY_BYTES, ...new Array<number>(44).fill(0)];
 
     expect(text(marked)).toHaveLength(7);
     expect(decodeRun(bytes(0, parts, tags, display, rest)).stop).toEqual({

@@ -7,7 +7,7 @@ use alloc::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 use spark_program::Address;
 use spark_vm::refs::{FunctionId, TableRefId};
-use spark_vm::{Menu, RunResult, SnapshotId, Stop};
+use spark_vm::{Menu, RunResult, SnapshotId, Stop, WatchedCapture};
 
 use crate::case::Positions;
 use crate::track::ChangedSets;
@@ -27,6 +27,10 @@ pub(crate) struct Names {
     pub(crate) decisions: DecisionPlaces,
     /// The texts of the saves that the case holds and of those that the VM wrote.
     pub(crate) saves: BTreeMap<String, String>,
+    /// What the steps that wrote those saves said of the watches.
+    pub(crate) watched: BTreeMap<String, Vec<WatchedCapture>>,
+    /// The number of each thread that the latest `threads` step listed.
+    pub(crate) threads: Vec<u32>,
 }
 
 /// The position that a record writes for the site of a menu that shows before the story executed anything.
@@ -69,6 +73,7 @@ impl DecisionPlaces {
             | Stop::Ended { .. }
             | Stop::StepLimit
             | Stop::DepthLimit
+            | Stop::Breakpoint
             | Stop::Left { .. } => {}
         }
         for condition in &run.conditions {
