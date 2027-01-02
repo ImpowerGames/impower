@@ -311,6 +311,70 @@ describe.each(planners)("%s", (_, budget) => {
     ]);
   }, 120_000);
 
+  const AWAY = [
+    "  if away then",
+    "    choose",
+    "      + [Near.]",
+    "      + [Far.]",
+    "    end",
+    "  end",
+  ];
+  const INNER_MENU = ["  choose", "    + [Stay.]", "    + [Go.]", "  end"];
+
+  test.each([
+    ["before the line's own `if`", [...AWAY, "  if no then", "    Target.", "  end"], []],
+    ["inside the line's own `if`", ["  if no then", ...AWAY, "    Target.", "  end"], []],
+    [
+      "before another menu and the line's own `if`",
+      [...AWAY, ...INNER_MENU, "  if no then", "    Target.", "  end"],
+      ["auto Stay."],
+    ],
+  ] as const)(
+    "does not force the `if` around a pinned menu %s",
+    (_, lines, taken) => {
+      expect(routeOf(scene(...lines), "Target.", ["[Far.]"])).toEqual([
+        ...taken,
+        "forced no",
+      ]);
+    },
+    120_000,
+  );
+
+  const twoWays = (...options: readonly string[]) => [
+    "store shut = false",
+    ...scene(
+      "  if no then",
+      "    -> hall",
+      "  end",
+      "  if away then",
+      "    choose",
+      "      + [Near.]",
+      ...options,
+      "    end",
+      "    if not shut then",
+      "      -> hall",
+      "    end",
+      "  end",
+    ),
+    "",
+    "branch hall",
+    "  Target.",
+    "end",
+  ];
+
+  test("forces the `if` around a pinned menu in place of another one the line needs", () => {
+    const lines = twoWays("      + [Far.]");
+    expect(routeOf(lines, "Target.", ["[Far.]"])).toEqual([
+      "forced away",
+      "pinned Far.",
+    ]);
+  }, 120_000);
+
+  test("does not force the `if` around a pinned menu whose option then needs one more", () => {
+    const lines = twoWays("      + [Far.]", "        & shut = true");
+    expect(routeOf(lines, "Target.", ["[Far.]"])).toEqual(["forced no"]);
+  }, 120_000);
+
   const PLAIN = (index: number) => [
     "  choose",
     `    + [A${index}.]`,

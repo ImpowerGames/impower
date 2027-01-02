@@ -89,14 +89,27 @@ export class PinRanking {
     return (
       !isWithin(met, route.pins.followed) &&
       isWithin(route.pins.followed, [...followed, ...open]) &&
-      this.isMet(strayed, route)
+      (strayed.length <= this._mostStrayed || this.strays(strayed, route))
+    );
+  }
+
+  mayFindMore(route: RouteCandidate): boolean {
+    return [...this._arrivals.values()].some(
+      ({ due, followed, strayed }) =>
+        strayed.length <= this._mostStrayed &&
+        !this.strays(strayed, route) &&
+        due.some(
+          (key) =>
+            !route.pins.followed.includes(key) &&
+            !this.reachesLineWith([...followed, key]),
+        ),
     );
   }
 
   settled(lost: number): RouteCandidate | null {
     if (this._settled?.lost !== lost) {
       let route: RouteCandidate | undefined;
-      for (const ignored of lost === 0 ? [[]] : this.lostUpTo(lost)) {
+      for (const ignored of [[], ...this.lostUpTo(lost)]) {
         route ??= this.fullWithout(ignored);
       }
       this._settled = { lost, route: route ?? null };
@@ -104,14 +117,19 @@ export class PinRanking {
     return this._settled.route;
   }
 
-  protected isMet(
+  protected strays(
     strayed: readonly ProgramAddress[],
     route: RouteCandidate,
   ): boolean {
     const departures = this._departures.get(route)!;
-    return (
-      strayed.length <= this._mostStrayed ||
-      strayed.every((site) => departures.has(site))
+    return strayed.every((site) => departures.has(site));
+  }
+
+  protected reachesLineWith(keys: readonly string[]): boolean {
+    return this._candidates.some(
+      ({ pins }) =>
+        pins.strayed.length <= this._mostStrayed &&
+        isWithin(keys, pins.followed),
     );
   }
 
@@ -175,10 +193,22 @@ export class PinRanking {
   ): RouteCandidate | undefined {
     const arrivals = [...this._arrivals.values()].flatMap(
       ({ lost, due, followed, strayed }) => {
-        const first = left(due, ignored)[0];
-        return first !== undefined && isWithin(lost, ignored)
-          ? [{ keys: left([...followed, first], ignored), strayed }]
-          : [];
+        const [first, ...others] = left(due, ignored);
+        if (first === undefined || !isWithin(lost, ignored)) {
+          return [];
+        }
+        const sparing =
+          strayed.length <= this._mostStrayed
+            ? [first, ...others].find((key) =>
+                this.reachesLineWith([...followed, key]),
+              )
+            : undefined;
+        return [
+          { keys: left([...followed, first], ignored), strayed },
+          ...(sparing === undefined
+            ? []
+            : [{ keys: left([...followed, sparing], ignored), strayed: [] }]),
+        ];
       },
     );
     return firstBy(
@@ -190,7 +220,7 @@ export class PinRanking {
             ({ keys, strayed }) =>
               keys.length > followed.length &&
               isWithin(followed, keys) &&
-              this.isMet(strayed, candidate),
+              this.strays(strayed, candidate),
           )
         );
       }),

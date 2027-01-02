@@ -731,7 +731,7 @@ describe("a resumed search with no choice played", () => {
     expect(resumed).toEqual(fresh);
   }, 120_000);
 
-  test("forces an earlier condition to meet a pinned option once an edit leaves no route that forces nothing", () => {
+  test("leaves an earlier condition around a pinned menu alone once an edit leaves no route that forces nothing", () => {
     const { first, resumed, fresh } = afterEdit(
       [],
       "if barred then",
@@ -740,7 +740,7 @@ describe("a resumed search with no choice played", () => {
       [pinOf("[Stay.]", PASSED_BY)],
     );
     expect(first).toEqual([AUTO_FIRST]);
-    expect(resumed.choices).toContainEqual(["pinned", "Stay.", undefined]);
+    expect(resumed.choices).toEqual(FORCED_ROUTE);
     expect(resumed).toEqual(fresh);
   }, 120_000);
 

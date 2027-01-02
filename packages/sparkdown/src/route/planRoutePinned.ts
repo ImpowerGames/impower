@@ -122,7 +122,7 @@ export const searchPinnedRoute = (search: PinnedRouteSearch): RouteCandidate => 
     const levels = loop.waiting.get(loop.lost)!;
     loop.waiting.delete(loop.lost);
     const route = searchLevels(loop, levels);
-    if (route) {
+    if (route && !ranking.mayFindMore(route)) {
       return route;
     }
   }
