@@ -71,6 +71,8 @@ export class AssetPinCoordinator {
 
   protected readonly _pendingBeatPins = new Set<string>();
 
+  protected readonly _keptBeatPins = new Set<string>();
+
   protected _reachedLoads: string[] = [];
 
   protected _shownLoads: string[] = [];
@@ -390,12 +392,22 @@ export class AssetPinCoordinator {
     return id;
   }
 
-  releasePendingBeatPins(): void {
-    if (this._pendingBeatPins.size > 0) {
-      const pins = [...this._pendingBeatPins];
-      this._pendingBeatPins.clear();
+  keepBeatPins(): void {
+    this._pendingBeatPins.forEach((pin) => this._keptBeatPins.add(pin));
+    this._pendingBeatPins.clear();
+  }
+
+  releaseKeptBeatPins(): void {
+    if (this._keptBeatPins.size > 0) {
+      const pins = [...this._keptBeatPins];
+      this._keptBeatPins.clear();
       this.release(pins, false);
     }
+  }
+
+  releasePendingBeatPins(): void {
+    this.keepBeatPins();
+    this.releaseKeptBeatPins();
   }
 
   prepareLayout(name: string, showing = name): Promise<void> | undefined {
@@ -699,6 +711,7 @@ export class AssetPinCoordinator {
     const pins = [
       ...(this._restorePending ? ["restore"] : []),
       ...this._pendingBeatPins,
+      ...this._keptBeatPins,
       ...this._previewPins,
       ...this._abandonedPins,
       ...[...this._loadPins].map((flow) => `load:${flow}`),
@@ -710,6 +723,7 @@ export class AssetPinCoordinator {
     }
     this._restorePending = false;
     this._pendingBeatPins.clear();
+    this._keptBeatPins.clear();
     this._previewPins.clear();
     this._abandonedPins.clear();
     this._loadPins.clear();

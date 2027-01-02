@@ -345,6 +345,21 @@ describe("with the built-in text box, whose mark shows that a line waits for a c
     expect(marksShown(line)).toEqual([]);
   });
 
+  test.each([
+    ["the speaker who spoke before", "ALICE:\n  Before."],
+    ["another speaker", "Before."],
+  ])("directives do not wait for words of %s that come after a pause", async (_, before) => {
+    const line = await LinePage.play(withBuiltInTextbox(`${before}\n${PHONE}\nALICE:\n  <wait=3> Words.`));
+    await line.click();
+    await line.page.runTo("Before.");
+    await line.page.run(1000);
+    const from = line.page.now;
+    await line.click();
+    await line.page.run(100);
+    expect(line.batchWith("fadein")).not.toBe(line.batchWith("ALICE"));
+    expect(line.batchWith("fadein").params.time).toBeLessThan(from + 100);
+  });
+
   const mountedLate = async (next: string): Promise<LinePage> => {
     const line = await LinePage.play(withBuiltInTextbox(`${LETTER}\n${next}`), { holdAssets: true });
     await line.click();
@@ -823,6 +838,35 @@ describe("the files of directives whose next line still waits (#5177)", () => {
     await leave(line, saved);
     await line.page.run(100);
     expect(line.messages.flatMap(({ method, params }) => (method === "assets/release" ? params.pins : []))).toContain(pin);
+  });
+
+  test.each([
+    ["a debugger's step", "over"],
+    ["a breakpoint ahead of the line after", "continue"],
+  ] as const)("are let go by %s, and those of the waiting line are not", async (_, step) => {
+    const story = source("[[open phone]] [[show backdrop dawn]]\n[[show portrait dusk]] Words.\n~ x = 1\nNext.", {}).replace("scene start", "store x = 0\n\nscene start");
+    const line = await LinePage.play(story, { holdAssets: true });
+    const { game } = line.page.h;
+    game.setBreakpoints([{ file: Object.keys(game.program.scripts)[0]!, line: story.split("\n").findIndex((each) => each.includes("~ x = 1")) }]);
+    await line.click();
+    line.page.h.releaseAssets();
+    await line.page.run(200);
+    const pinOf = (name: string) => line.messages.find(({ method, params }) => method === "assets/load" && JSON.stringify(params).includes(name)).params.pin;
+    const released = () => line.messages.flatMap(({ method, params }) => (method === "assets/release" ? params.pins : []));
+    expect(game.module.ui.passing).toBe(true);
+    game.step(step);
+    await flushMicrotasks(30);
+    expect(line.sent("fadein") || line.sent("Phone")).toBe(true);
+    expect(line.page.line).toBe("Words.");
+    expect(released()).toContain(pinOf("dawn"));
+    expect(released()).not.toContain(pinOf("dusk"));
+    line.page.h.releaseAssets();
+    if (game.paused) {
+      game.step("continue");
+    }
+    await line.page.run(1500);
+    expect(line.sent("Words.")).toBe(true);
+    expect(released()).toContain(pinOf("dusk"));
   });
 });
 

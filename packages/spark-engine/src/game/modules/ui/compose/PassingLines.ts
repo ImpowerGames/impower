@@ -47,10 +47,13 @@ const startsLate = ({ messages }: BatchElementsParams): boolean => {
   if (ops.some((op) => StartWordsMessage.type.isRequest(op) || (op.params as { startsWithLine?: boolean } | undefined)?.startsWithLine)) {
     return false;
   }
-  const written = ops.flatMap((op) =>
-    WriteTextMessage.type.isRequest(op) && !op.params.held ? op.params.instructions.slice(op.params.shown ?? 0).filter(({ text }) => text == null || /\S/.test(text)) : [],
-  );
-  return written.length > 0 && written.every(({ after }) => (after ?? 0) > 0);
+  return ops.some((op) => {
+    if (!WriteTextMessage.type.isRequest(op) || op.params.held) {
+      return false;
+    }
+    const written = op.params.instructions.slice(op.params.shown ?? 0).filter(({ text }) => text == null || /\S/.test(text));
+    return written.length > 0 && written.every(({ after }) => (after ?? 0) > 0);
+  });
 };
 
 const liftsMade = (first: BatchElementsParams, next: BatchElementsParams): boolean => {

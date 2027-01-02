@@ -7,7 +7,7 @@ export const changesOnlyStage = (instructions: Instructions): boolean => {
 };
 
 export const passedAlone = ({ module: { assets } }: Game, moved: boolean): void => {
-  assets.onBeatDisplayed();
+  assets.onBeatDisplayed(true);
   if (moved) {
     assets.onBeatSettled();
   }

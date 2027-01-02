@@ -553,11 +553,13 @@ export class Coordinator<G extends Game> {
     );
   }
 
-  protected passOn(): void {
-    const { ui } = this._game.module;
+  protected passOn(start: () => void): void {
+    start();
+    const { ui, assets } = this._game.module;
     if (!ui.passing) {
       return;
     }
+    assets.onBeatKept();
     let moved = false;
     if (!this._game.paused && this._game.presents(this)) {
       moved = this.shouldContinue() === 1;
@@ -915,10 +917,7 @@ export class Coordinator<G extends Game> {
       if (beat) {
         this._beatStartedMS = null;
         this._startBeat = () => start();
-        void beat.then((at) => {
-          start(at ?? undefined, at !== null);
-          this.passOn();
-        });
+        void beat.then((at) => this.passOn(() => start(at ?? undefined, at !== null)));
       } else {
         start(game.module.ui.wordsTime(time));
       }
