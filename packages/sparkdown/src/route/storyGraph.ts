@@ -179,10 +179,12 @@ export class StoryGraph {
   }
 
   protected metKey({ offered, picked, owed }: MetOptions): string {
-    const counts = [this._pins, this._played].map(({ recurring }) =>
-      [...recurring.offers].map(([source, offers]) =>
-        Math.min(offered.get(source) ?? 0, Math.max(...offers)),
-      ),
+    const counts = [this._pins, this._played].map(({ pinned, metAgain }) =>
+      [...pinned.offers]
+        .filter(([source]) => metAgain.has(source))
+        .map(([source, offers]) =>
+          Math.min(offered.get(source) ?? 0, Math.max(...offers)),
+        ),
     );
     const spent = [...picked].filter((source) => this._pins.metAgain.has(source));
     return [...counts, spent.sort(), owed.join(";")].join("|");

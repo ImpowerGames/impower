@@ -7,6 +7,7 @@ import type { ProgramRoot } from "../program/ProgramRoot";
 import {
   NO_PINS,
   pinnedOfferKey,
+  pinnedOfferKeys,
   type OptionGate,
   type PinnedOptions,
 } from "./routePins";
@@ -15,18 +16,12 @@ export interface PinsOnTheWay {
   readonly pinned: PinnedOptions;
   readonly keys: readonly string[];
   readonly metAgain: ReadonlySet<string>;
-  readonly recurring: PinnedOptions;
 }
 
 interface PlacedPin {
   readonly kept: boolean;
   readonly metAgain: boolean;
 }
-
-const keysOf = ({ offers }: PinnedOptions): string[] =>
-  [...offers].flatMap(([source, pinned]) =>
-    [...pinned].map((offer) => pinnedOfferKey(source, offer)),
-  );
 
 const gatesOfSource = (
   { gates }: PinnedOptions,
@@ -61,7 +56,7 @@ const withOffers = (
     return NO_PINS;
   }
   const isKept = ({ source }: OptionGate) => offers.has(source);
-  const kept = {
+  return {
     ...pinned,
     offers,
     gates: new Map(
@@ -71,8 +66,8 @@ const withOffers = (
       }),
     ),
     once: new Set([...pinned.once].filter((source) => offers.has(source))),
+    key: pinnedOfferKeys(offers).sort().join(","),
   };
-  return { ...kept, key: keysOf(kept).sort().join(",") };
 };
 
 export const onlyPins = (
@@ -137,7 +132,7 @@ export const pinsOnTheWay = (
   pinned: PinnedOptions = NO_PINS,
 ): PinsOnTheWay => {
   if (pinned.offers.size === 0) {
-    return { pinned, keys: [], metAgain: new Set(), recurring: pinned };
+    return { pinned, keys: [], metAgain: new Set() };
   }
   const placeOf = placePins(root, from, to, within, pinned);
   const placed = new Map(
@@ -149,8 +144,7 @@ export const pinsOnTheWay = (
   );
   return {
     pinned: kept,
-    keys: keysOf(kept),
+    keys: pinnedOfferKeys(kept.offers),
     metAgain,
-    recurring: withSources(kept, (source) => metAgain.has(source)),
   };
 };

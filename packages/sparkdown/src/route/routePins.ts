@@ -79,12 +79,7 @@ export const pinnedOptionsOf = (
       }
     }
   }
-  const key = [...offers]
-    .flatMap(([source, pinned]) =>
-      [...pinned].map((offer) => `${source}:${offer}`),
-    )
-    .sort()
-    .join(",");
+  const key = pinnedOfferKeys(offers).sort().join(",");
   return { offers, gates, once, unresolved, key };
 };
 
@@ -126,6 +121,11 @@ export const heldOffersKey = (
 
 export const pinnedOfferKey = (source: string, offer: number): string =>
   `${source}:${offer}`;
+
+export const pinnedOfferKeys = (offers: PinnedOptions["offers"]): string[] =>
+  [...offers].flatMap(([source, pinned]) =>
+    [...pinned].map((offer) => pinnedOfferKey(source, offer)),
+  );
 
 export interface DueGate {
   readonly key: string;

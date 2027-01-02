@@ -2,7 +2,7 @@ import type { StoryEdge, StoryNode } from "./storyGraph";
 
 export type EdgesOf = (node: StoryNode) => readonly StoryEdge[];
 
-export type StraysOn = (node: StoryNode, edge: StoryEdge) => number;
+type StraysOn = (node: StoryNode, edge: StoryEdge) => number;
 
 interface Arrival {
   readonly node: StoryNode;

@@ -102,7 +102,7 @@ const writeRoute = (
   writer.add(from, at.node.arrival!);
 };
 
-export interface PinnedRouteSearch {
+interface PinnedRouteSearch {
   readonly search: Omit<FaithfulSearch, "budget" | "pinned">;
   readonly options: SearchOptions | undefined;
   readonly budget: FaithfulBudget;
