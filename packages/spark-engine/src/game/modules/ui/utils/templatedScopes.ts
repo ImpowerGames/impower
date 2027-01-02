@@ -33,6 +33,7 @@ import type { Deps } from "@impower/sparkdown/src/vm";
 import type { Instructions, SurroundingReads } from "../../../core/types/Instructions";
 import { callBase, placeName, slotPlace, type ElementPlace } from "../inspect/LayoutCatalog";
 import { showingName } from "../navigation/layoutPaths";
+import type { LineLabels } from "../state/UIStateStore";
 import type { LoopEntry } from "./loopItems";
 
 export type ScopeEnv = Record<string, unknown>;
@@ -247,6 +248,11 @@ export class TemplatedScopes {
     });
   }
 
+  settledReads(line: Instructions): object | undefined {
+    const known = this._lines.get(line);
+    return known?.read && this._ahead.has(known) ? known : undefined;
+  }
+
   due<T extends Instructions | undefined>(line: T): T {
     const known = line && this.readsOf(line, line.around !== undefined);
     this.drop(this._shown);
@@ -375,9 +381,9 @@ export class TemplatedScopes {
 
   *passesAt(path: LayoutTreePath, owner: number, choice: PathChoice): Generator<Pick<Frame, "env" | "pass">> {
     const outer = path.slice(0, owner);
-    const from = this.firstFrame(outer, "showing") ?? (choice === "every" ? this.firstFrame(outer, choice) : undefined);
-    if (from) {
-      yield* this.frames(path, owner, { ...from, pass: "" }, choice);
+    const around = choice === "every" && !this.showsAt(outer) ? "every" : "showing";
+    for (const frame of this.frames(outer, 0, undefined, around)) {
+      yield* this.frames(path, owner, frame, choice);
     }
   }
 
@@ -418,6 +424,15 @@ export class TemplatedScopes {
       }
       return false;
     }).value;
+  }
+
+  drawingsAt(path: LayoutTreePath, owner: number): { pass: string; within: string[] }[] {
+    return this._reads.trapped(() =>
+      [...this.frames(path.slice(0, owner))].map((frame) => ({
+        pass: frame.pass,
+        within: [...this.frames(path, owner, frame)].map(({ pass }) => pass),
+      })),
+    ).value;
   }
 
   protected firstFrame(path: LayoutTreePath, choice: PathChoice): Frame | undefined {
@@ -758,6 +773,8 @@ export class TemplatedScopes {
           written: lineName(node, from.layout),
           ...(from.base === undefined || own === undefined ? {} : { path: `${from.base}${own}` }),
           pass: from.pass,
+          node,
+          limits: this.limitsOf(node, from.env),
           certain: true,
           children: this.drawnFrom(node.children, from),
         },
@@ -772,6 +789,18 @@ export class TemplatedScopes {
       base: from.base === undefined || own === undefined ? undefined : callBase(from.base, own, component.name),
       slots: new Map([...fillsOf(node)].map(([name, children]) => [name, { children, from }])),
     });
+  }
+
+  protected limitsOf(node: ElementNode, env: ScopeEnv): LineLabels {
+    const limits: LineLabels = {};
+    for (const key of LABELS) {
+      const prop = Object.hasOwn(node.props, key) ? node.props[key] : undefined;
+      const value = prop && this._reads.resolve(prop, env);
+      if (value != null && value !== "") {
+        limits[key] = String(value);
+      }
+    }
+    return limits;
   }
 
   protected drawnEach(node: ForNode, from: DrawnFrom): ElementPlace[] {

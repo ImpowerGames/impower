@@ -10,6 +10,7 @@ import type { ElementState } from "../types/ElementState";
 import { PAGE_ENTRY_KINDS, PAGE_SCROLLER, type PageEntry, type PageRecord, type PageState } from "../types/PageState";
 import type { Presented } from "../types/Presented";
 import type { LineClock } from "../utils/lineClock";
+import { holdsWords } from "../utils/streamTemplate";
 import type { TextChannel } from "./TextChannel";
 
 type PresentedPage = Omit<Presented, "complete"> & { instant: boolean };
@@ -22,6 +23,7 @@ export interface PagePort {
   updateElement(element: Element, state: ElementState): void;
   destroyElement(element: Element): void;
   markHandler(element: Element): void;
+  noteWords(element: Element): void;
 }
 
 export class PageChannel {
@@ -281,6 +283,13 @@ export class PageChannel {
     return el;
   }
 
+  protected createWords(parent: Element, name: string, words: PageEntry["text"]): void {
+    const el = this.create(parent, { name });
+    if (holdsWords(words)) {
+      this._port.noteWords(el);
+    }
+  }
+
   protected build(
     column: Element,
     entry: PageEntry,
@@ -314,7 +323,7 @@ export class PageChannel {
           name: "pick",
           attributes: { type: "button", ...(current ? {} : { disabled: "" }) },
         });
-        this.create(button, { name: "text accent" });
+        this.createWords(button, "text accent", option);
         void this._text.writeElements(button.id, [button], option, !typed, time, 0, false, false, clock);
         if (current) {
           this._port.markHandler(button);
@@ -352,7 +361,7 @@ export class PageChannel {
         content: { text: entry.name },
       });
     }
-    this.create(el, { name: "text" });
+    this.createWords(el, "text", entry.text);
     this.writeEntry(el, entry, !typed, time, clock);
     return el;
   }
