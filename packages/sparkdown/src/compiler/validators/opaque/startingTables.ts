@@ -2,7 +2,6 @@ import { constantNumber } from "../../lower/define/configDefineEval";
 import { HIDDEN_LINES } from "../../typecheck/bridge/LuauDocumentChecker";
 import {
   AstExprBinary,
-  AstExprCall,
   AstExprConstantBool,
   AstExprConstantNil,
   AstExprConstantString,
@@ -17,9 +16,6 @@ import {
   AstExprSparkdownNew,
   AstExprTable,
   AstExprTypeAssertion,
-  AstStatAssign,
-  AstStatFunction,
-  AstStatLocal,
   AstType,
   AstTypeFunction,
   AstTypeGroup,
@@ -34,29 +30,22 @@ import {
   BinaryOp,
   QuoteStyle,
   TableItemKind,
-  visitAst,
   type AstExpr,
   type AstExprTableItem,
-  type AstLocal,
-  type AstStatBlock,
 } from "../../typecheck/luau/Ast";
 import { Location, Position } from "../../typecheck/luau/Location";
 import { literalType } from "./definitionAnnotationTypes";
+import { COMPUTED, type FieldPath, isItemKey, isSameKey, keysIn, type WrittenField } from "./writtenFields";
 
 export const HIDDEN = new Location(new Position(HIDDEN_LINES, 0), new Position(HIDDEN_LINES, 0));
 
 export const MOST_PARTS = 500;
-
-const COMPUTED = "\u0001computed";
-const ITEM = "\u0001item";
 
 const SCALAR_TYPES: Readonly<Record<string, string>> = { n: "number", s: "string", b: "boolean", t: "StoryText", nil: "nil" };
 
 const OWN_TYPES: ReadonlySet<string> = new Set(["number", "string", "boolean", "nil", "any", "unknown", "never", "StoryText"]);
 
 export type Aliases = ReadonlyMap<string, AstType>;
-
-export type FieldPath = readonly string[];
 
 export interface DeclaredStart {
   uri: string;
@@ -67,7 +56,7 @@ export interface DeclaredStart {
 export interface StartSources {
   startOf(name: string): DeclaredStart | undefined;
   aliasesIn(uri: string): Aliases;
-  writtenFields(uri: string, name: string): readonly FieldPath[];
+  writtenFields(uri: string, name: string): readonly WrittenField[];
   isDefinition(type: string, name: string): boolean;
 }
 
@@ -79,7 +68,7 @@ export interface StartReading {
 interface Link {
   name: string;
   uri: string;
-  path: FieldPath | undefined;
+  path: FieldPath;
 }
 
 export interface Followed {
@@ -107,43 +96,16 @@ export const isNumbered = ({ kind, key }: AstExprTableItem): boolean => kind ===
 
 export const itemNamed = ({ items }: AstExprTable, name: string): AstExprTableItem | undefined => items.findLast(({ key }) => key instanceof AstExprConstantString && key.value === name);
 
-export const startsUnknown = ({ from, links }: Followed): boolean => links.at(-1)?.path?.length === 0 && (from instanceof AstExprConstantNil || (from instanceof AstExprTable && from.items.length === 0));
+export const startsUnknown = ({ from, links }: Followed): boolean => links.at(-1)?.path.length === 0 && (from instanceof AstExprConstantNil || (from instanceof AstExprTable && from.items.length === 0));
 
 const holdsUnion = (type: AstType): boolean =>
   type instanceof AstTypeUnion || (type instanceof AstTypeTable && [...type.props.map((prop) => prop.type), ...(type.indexer ? [type.indexer.resultType] : [])].some(holdsUnion));
 
 const holdsTable = (type: AstType): boolean => type instanceof AstTypeTable || (type instanceof AstTypeUnion && type.types.some(holdsTable));
 
-export function writtenFieldsIn(root: AstStatBlock): ReadonlyMap<string, readonly FieldPath[]> {
-  const found = new Map<string, FieldPath[]>();
-  const localValues = new Map<AstLocal, AstExpr[]>();
-  const give = (local: AstLocal, value: AstExpr | undefined) => value && localValues.set(local, [...(localValues.get(local) ?? []), value]);
-  const keyOf = (key: AstExpr): string => (key instanceof AstExprConstantString ? key.value : constantNumber(key) === null ? COMPUTED : ITEM);
-  const add = (target: AstExpr, inner: FieldPath, through = new Set<AstLocal>()) => {
-    if (target instanceof AstExprLocal && !through.has(target.local)) {
-      through.add(target.local);
-      for (const value of localValues.get(target.local) ?? []) add(value, inner, through);
-    }
-    if (target instanceof AstExprGroup || target instanceof AstExprTypeAssertion) add(target.expr, inner, through);
-    else if (target instanceof AstExprIndexName) add(target.expr, [target.index, ...inner], through);
-    else if (target instanceof AstExprIndexExpr) add(target.expr, [keyOf(target.index), ...inner], through);
-    else if (inner.length > 0) {
-      const name = target instanceof AstExprGlobal ? target.name : target instanceof AstExprLocal && target.local.isConst ? target.local.name : undefined;
-      if (name !== undefined) found.set(name, [...(found.get(name) ?? []), inner]);
-    }
-  };
-  visitAst(root, {
-    visit(node) {
-      if (node instanceof AstStatLocal) node.vars.forEach((local, at) => give(local, node.values[at]));
-      if (node instanceof AstExprCall && node.func instanceof AstExprGlobal && node.func.name === "rawset" && node.args.length > 1) add(node.args[0]!, [keyOf(node.args[1]!)]);
-      if (node instanceof AstStatAssign) {
-        node.vars.forEach((target, at) => (target instanceof AstExprLocal ? give(target.local, node.values[at]) : add(target, [])));
-      }
-      if (node instanceof AstStatFunction) add(node.name, []);
-      return true;
-    },
-  });
-  return found;
+function onlyValue([first, ...others]: readonly (AstExpr | undefined)[]): AstExpr {
+  const isKnown = first !== undefined && (others.length === 0 || [first, ...others].every((value) => value && literalType(value) === "n"));
+  return isKnown ? first : valueOf(ANY);
 }
 
 export class StartingTables {
@@ -169,7 +131,7 @@ export class StartingTables {
     if (from instanceof AstExprGroup) return this.follow({ ...start, from: from.expr });
     if (from instanceof AstExprTypeAssertion) return this.typed({ uri, links, from: from.annotation }, from.annotation, from.expr);
     if (from instanceof AstExprGlobal) return this.followName(from.name, links);
-    if (from instanceof AstExprLocal) return links.length > 0 && from.local.isConst ? this.followName(from.local.name, links) : undefined;
+    if (from instanceof AstExprLocal) return links.length > 0 && from.local.isConst && from.local.functionDepth === 0 ? this.followName(from.local.name, links) : undefined;
     if (this.definitionAt(from)) return start;
     if (from instanceof AstExprIndexName) return this.followKey(start, from.expr, from.index);
     if (from instanceof AstExprIndexExpr && from.index instanceof AstExprConstantString) return this.followKey(start, from.expr, from.index.value);
@@ -209,11 +171,11 @@ export class StartingTables {
     }
     if (!(from instanceof AstExprTable) || from.items.some((item) => !isNamedKey(item) && !isNumbered(item))) return undefined;
     const item = itemNamed(from, key);
-    return item && this.follow(this.inside(holder, item, start.links.length));
+    return item && this.follow(this.inside(holder, item.value, key, start.links.length));
   }
 
-  protected inside({ uri, links }: Followed, { key, value }: AstExprTableItem, outside = 0): Followed {
-    return { uri, from: value, links: links.map((link, at) => (at < outside ? link : { ...link, path: link.path && key instanceof AstExprConstantString ? [...link.path, key.value] : undefined })) };
+  protected inside({ uri, links }: Followed, value: AstExpr, key: string, outside = 0): Followed {
+    return { uri, from: value, links: links.map((link, at) => (at < outside ? link : { ...link, path: [...link.path, key] })) };
   }
 
   protected definitionAt(expr: AstExpr | AstType): AstExpr | undefined {
@@ -253,21 +215,33 @@ export class StartingTables {
   private tableFrom(followed: Followed, table: AstExprTable): AstExpr {
     this.parts += 1;
     const isComplete = table.items.every((item) => isNamedKey(item) || isNumbered(item));
-    if (!isComplete || this.parts > MOST_PARTS || followed.links.some((link) => this.isGrown(table, link))) return valueOf(ANY);
-    const items = table.items
-      .filter((item) => !(item.key instanceof AstExprConstantString) || itemNamed(table, item.key.value) === item)
+    const added = isComplete && this.parts <= MOST_PARTS ? this.fieldsAdded(table, followed) : undefined;
+    if (!added) return valueOf(ANY);
+    const keys = new Map([...keysIn(table), ...added]);
+    const items = [...keys.keys()]
+      .filter((item) => added.has(item) || !(item.key instanceof AstExprConstantString) || itemNamed(table, item.key.value) === item)
       .map((item): AstExprTableItem => {
-        const held = this.follow(this.inside(followed, item));
+        const held = this.follow(this.inside(followed, item.value, keys.get(item)!));
         const value = held ? this.valueFrom(held) : valueOf(ANY);
         return item.key instanceof AstExprConstantString ? { kind: TableItemKind.Record, key: textKey(item.key.value), value } : { kind: TableItemKind.List, key: undefined, value };
       });
     return new AstExprTable(HIDDEN, items);
   }
 
-  private isGrown(table: AstExprTable, { name, uri, path }: Link): boolean {
-    if (!path) return false;
-    const keys = this.sources.writtenFields(uri, name).flatMap((written) => (written.length > path.length && path.every((key, at) => written[at] === key) ? [written[path.length]!] : []));
-    return keys.some((key) => key !== ITEM && itemNamed(table, key) === undefined);
+  private fieldsAdded(table: AstExprTable, { uri: tableUri, links }: Followed): ReadonlyMap<AstExprTableItem, string> | undefined {
+    const isList = table.items.length > 0 && table.items.every(isNumbered);
+    const added = new Map<string, Set<AstExpr | undefined>>();
+    for (const { name, uri, path } of links) {
+      for (const { path: at, value } of this.sources.writtenFields(uri, name)) {
+        const key = at[path.length];
+        const isWhole = at.length === path.length + 1;
+        if (key === undefined || isItemKey(key) || itemNamed(table, key) || !path.every((step, index) => isSameKey(step, at[index]))) continue;
+        if (key === COMPUTED && (isList || !isWhole)) continue;
+        if (key === COMPUTED || isList) return undefined;
+        added.set(key, (added.get(key) ?? new Set()).add(isWhole && uri === tableUri ? value : undefined));
+      }
+    }
+    return new Map([...added].map(([key, values]) => [{ kind: TableItemKind.Record, key: textKey(key), value: onlyValue([...values]) }, key]));
   }
 
   private written(type: AstType, aliases: Aliases, through: ReadonlySet<string> = new Set()): AstType {
