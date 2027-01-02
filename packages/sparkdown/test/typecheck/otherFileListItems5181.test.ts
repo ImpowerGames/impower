@@ -50,6 +50,10 @@ describe("a list of tables from a store of another file, where a function of tha
     ["by what `setmetatable` gives back", growing("local held = setmetatable(mine[1], {})", "held.FIELD = 1")],
     ["by what `assert` gives back", growing("local held = assert(mine[1])", "held.FIELD = 1")],
     ["by what `table.unpack` gives back", growing("local held = table.unpack(mine)", "held.FIELD = 1")],
+    ["in a function that is given the item", `${MINE}\nfunction fill(amount, each)\n  each.FIELD = amount\nend\n${grow("fill(1, mine[1])")}`],
+    ["in a function that another one gives the item", `${MINE}\nfunction grow()\n  for _, each in ipairs(mine) do pass(each) end\nend\nfunction pass(each)\n  fill(each)\nend\nfunction fill(each)\n  each.FIELD = 1\nend\n`],
+    ["in a local function that is given the list", growing("local function fill(list)", "  for _, each in ipairs(list) do each.FIELD = 1 end", "end", "fill(mine)")],
+    ["in a function that calls itself", `${MINE}\nfunction fill(list, at)\n  list[at].FIELD = 1\n  if at > 1 then fill(list, at - 1) end\nend\n${grow("fill(mine, #mine)")}`],
     ["by the second thing that `table.unpack` gives back", growing("local first, second = table.unpack(mine)", "second.FIELD = 1")],
     ["by what `next` gives back", growing("local _, held = next(mine)", "held.FIELD = 1")],
     ["by the second thing that a function gives back", `${MINE}\nfunction found()\n  return 1, mine[1]\nend\n${grow("local _, held = found()", "held.FIELD = 1")}`],
@@ -91,6 +95,8 @@ describe("a list of tables from a store of another file, where a function of tha
     ["a function adds the field to the other item", `store mine = { { strength = 1 }, { strength = 1, luck = 1 } }\n${grow("mine[2].luck = 1")}`],
     ["a function gives the field a value of another type", growing('mine[1].luck = "x"')],
     ["a function gives the field a store of another type, whatever its own constant holds", `${MINE}\nstore bonus = "x"\n${grow("mine[1].luck = bonus")}`],
+    ["a function adds the field to another list that it is given", `${MINE}\nstore others = { { strength = 1 } }\nfunction fill(each)\n  each.luck = 1\nend\n${grow("fill(others[1])", "print(mine[1])")}`],
+    ["a function that is given the item changes what it has", `${MINE}\nfunction fill(each)\n  each.strength = 5\nend\n${grow("fill(mine[1])")}`],
     ["a scene adds the field", `${MINE}\nscene later\n  & mine[1].luck = 1\n  Hi.\nend`],
   ])("is still reported where %s", async (_case, other) => {
     expect(await places(LIST, `${other}\n`)).toEqual(["mine"]);

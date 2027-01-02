@@ -73,6 +73,8 @@ function calledName(func: AstExpr): string | undefined {
   return func instanceof AstExprGlobal ? func.name : undefined;
 }
 
+const holderOf = (expr: AstExpr): Holder | undefined => (expr instanceof AstExprLocal ? expr.local : expr instanceof AstExprGlobal ? expr.name : undefined);
+
 const GIVES_FIRST: ReadonlySet<string> = new Set(["setmetatable", "assert"]);
 const GIVES_ITEMS: ReadonlySet<string> = new Set(["table.unpack", "unpack", "next"]);
 const LOOPS: ReadonlySet<string> = new Set(["ipairs", "pairs"]);
@@ -104,10 +106,14 @@ class FieldWrites {
   readonly found = new Map<string, WrittenField[]>();
   private readonly held = new Map<Holder, AstExpr[]>();
   private readonly writes: { target: AstExpr; value: AstExpr | undefined }[] = [];
+  private readonly calls: AstExprCall[] = [];
   private steps = 0;
 
   constructor(roots: readonly AstStatBlock[]) {
     for (const root of roots) this.read(root);
+    for (const { func, args } of this.calls) {
+      for (const called of this.functionsIn(holderOf(func))) called.args.forEach((local, at) => this.give(local, valueAt(args, at)));
+    }
     for (const { target, value } of this.writes) this.add(target, value);
   }
 
@@ -152,7 +158,14 @@ class FieldWrites {
     if (looped && vars[1]) this.give(vars[1], anyItemOf(looped));
   }
 
-  private call({ func, args }: AstExprCall): void {
+  private functionsIn(holder: Holder | undefined): readonly AstExprFunction[] {
+    const values = holder === undefined ? [] : (this.held.get(holder) ?? []);
+    return values.filter((value) => value instanceof AstExprFunction);
+  }
+
+  private call(node: AstExprCall): void {
+    const { func, args } = node;
+    this.calls.push(node);
     const name = calledName(func);
     const [list, key, value] = args;
     if (!list || !key) return;
@@ -203,9 +216,8 @@ class FieldWrites {
     const name = calledName(func) ?? "";
     if (first && GIVES_FIRST.has(name)) return this.places(first, { path, through });
     if (first && GIVES_ITEMS.has(name)) return this.places(anyItemOf(first), { path, through });
-    const holder = func instanceof AstExprLocal ? func.local : func instanceof AstExprGlobal ? func.name : undefined;
-    const functions = holder === undefined || through.has(holder) ? [] : (this.held.get(holder) ?? []);
-    const returned = functions.flatMap((value) => (value instanceof AstExprFunction ? returnedBy(value) : []));
+    const holder = holderOf(func);
+    const returned = holder === undefined || through.has(holder) ? [] : this.functionsIn(holder).flatMap(returnedBy);
     if (holder === undefined || returned.length === 0) return [{ name: undefined, path, isSure: true }];
     return joined(returned.map((value) => this.places(value, { path, through: new Set([...through, holder]) })));
   }
