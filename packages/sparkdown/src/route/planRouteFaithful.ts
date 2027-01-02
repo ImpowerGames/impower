@@ -12,27 +12,22 @@ import {
   levelZeroKey,
   newLevel,
   nextLevelQueue,
-  nextRouteId,
   searchBudgetExhausted,
+  spentNodes,
   spentSteps,
   type FaithfulBudget,
   type QueueEntry,
   type RouteCandidate,
   type SearchLevel,
 } from "./routeCandidates";
-import { isWithin, startProgress } from "./pinProgress";
-import { PinRanking } from "./pinRanking";
-import { pinsOnTheWay, type PinsOnTheWay } from "./pinsOnTheWay";
-import { searchPinnedRoute } from "./planRoutePinned";
+import { followPins, pinnedNodes } from "./planRoutePinned";
 import { followPlayed } from "./planRoutePlayed";
 import { NO_PINS } from "./routePins";
-import { extendTrail } from "./routeTrail";
+import { firstNode } from "./routeStart";
 import type {
   LevelZeroStore,
   LevelZeroWork,
   RoutePlan,
-  RouteResumePoint,
-  RouteStart,
   SearchNode,
   SearchOptions,
 } from "./routeTypes";
@@ -47,7 +42,7 @@ import {
   resetSearchStats,
   searchWithin,
 } from "./searchRunner";
-import { enterStart, SearchStates } from "./searchStates";
+import { SearchStates } from "./searchStates";
 
 interface FaithfulLoopState {
   readonly search: FaithfulSearch;
@@ -63,53 +58,6 @@ interface FaithfulLoopState {
   head: number;
   nodeErrored: boolean;
 }
-
-const makeStartNode = (
-  vm: Vm,
-  states: SearchStates,
-  from: string,
-  pins: PinsOnTheWay,
-  start?: RouteStart,
-): SearchNode => {
-  enterStart(vm, from, start);
-  const { state } = states.fork();
-  states.hold(state);
-  return {
-    state,
-    seq: "",
-    steps: null,
-    decisions: null,
-    conditions: null,
-    choices: null,
-    overrides: [],
-    forced: 0,
-    playedLeft: 0,
-    pins: startProgress(pins.keys),
-    route: nextRouteId(),
-    work: -1,
-  };
-};
-
-const makeResumeNode = (
-  resumeFrom: RouteResumePoint,
-  pins: PinsOnTheWay,
-): SearchNode => ({
-  state: resumeFrom.state,
-  seq: resumeFrom.steps.at(-1)?.seq ?? "",
-  steps: extendTrail(null, resumeFrom.steps),
-  decisions: extendTrail(null, resumeFrom.decisions),
-  conditions: extendTrail(null, resumeFrom.conditions),
-  choices: extendTrail(null, resumeFrom.choices),
-  overrides: [],
-  forced: 0,
-  playedLeft: 0,
-  pins: startProgress(pins.keys),
-  route: nextRouteId(),
-  work:
-    resumeFrom.charge === undefined || resumeFrom.charge.work < 0
-      ? -1
-      : Math.max(0, resumeFrom.charge.work - 1),
-});
 
 const applyLevelZeroReuse = (
   loop: FaithfulLoopState,
@@ -154,7 +102,6 @@ const saveLevelZeroWork = (
     moves: trace.moves,
     first: trace.first,
     ends: trace.ends,
-    pins: loop.options?.pins?.key ?? "",
     queue: [...next],
     snapshots,
     cut: budget.cut,
@@ -171,24 +118,11 @@ const saveLevelZeroWork = (
   });
 };
 
-const firstNode = (
-  vm: Vm,
-  states: SearchStates,
-  from: string,
-  options: SearchOptions | undefined,
-  pins: PinsOnTheWay,
-): SearchNode =>
-  options?.resumeFrom
-    ? makeResumeNode(options.resumeFrom, pins)
-    : makeStartNode(vm, states, from, pins, options?.start);
-
 const expandNode = (
   loop: FaithfulLoopState,
-  search: FaithfulSearch,
   node: SearchNode,
-  level: SearchLevel,
-  queue: (QueueEntry | undefined)[],
 ): RouteCandidate | null => {
+  const { search, level } = loop;
   const { budget, states } = search;
   budget.nodesRemaining -= 1;
   lastSearchStats.nodesExpanded += 1;
@@ -200,15 +134,14 @@ const expandNode = (
       }
     });
     if (result.hitTarget) {
-      const { steps, decisions, conditions, choices, pins } = result;
+      const { steps, decisions, conditions, choices } = result;
       const { from, to } = loop;
       return {
         plan: { from, to, steps, decisions, conditions, choices },
         forced: node.forced,
-        pins,
       };
     }
-    queue.push(...result.branches);
+    loop.queue.push(...result.branches);
   } catch {
     loop.nodeErrored = true;
   }
@@ -239,7 +172,7 @@ const drainLevelQueue = (loop: FaithfulLoopState): RouteCandidate | null => {
       states.drop(node.state);
       continue;
     }
-    const candidate = expandNode(loop, loop.search, node, loop.level, loop.queue);
+    const candidate = expandNode(loop, node);
     if (candidate) {
       found.push(candidate);
     }
@@ -269,31 +202,6 @@ const searchUsualRoute = (
   return null;
 };
 
-const followPins = (
-  loop: FaithfulLoopState,
-  usual: RouteCandidate,
-): { search: FaithfulSearch; route: RouteCandidate } => {
-  const { vm, states, pins, budget: usualBudget } = loop.search;
-  const ranking = new PinRanking(usual);
-  const search: FaithfulSearch = {
-    ...loop.search,
-    budget: createFaithfulBudget(loop.options).budget,
-    heeds: () => true,
-    arrive: (arrival) => ranking.arrive(arrival),
-  };
-  const route = searchPinnedRoute({
-    budget: search.budget,
-    states,
-    usual,
-    usualBudget,
-    isBfs: loop.isBfs,
-    start: firstNode(vm, states, loop.from, loop.options, pins),
-    ranking,
-    expand: (node, level, queue) => expandNode(loop, search, node, level, queue),
-  });
-  return { search, route };
-};
-
 interface FaithfulSetup {
   readonly states: SearchStates;
   readonly budget: FaithfulBudget;
@@ -306,6 +214,7 @@ interface FaithfulSetup {
 
 const createFaithfulBudget = (
   options: SearchOptions | undefined,
+  mostNodes = Infinity,
 ): {
   budget: FaithfulBudget;
   maxSteps: number;
@@ -316,6 +225,7 @@ const createFaithfulBudget = (
   const maxNodes = Math.min(
     options?.maxNodes ?? DEFAULT_MAX_NODES,
     faithfulBudget.nodes,
+    mostNodes,
   );
   const charge = options?.resumeFrom?.charge;
   const prefixSteps = charge ? Math.max(0, charge.steps - 1) : 0;
@@ -344,10 +254,9 @@ const createFaithfulSetup = (
   const isBfs = (options?.searchStrategy ?? "bfs") === "bfs";
   const { budget, maxSteps, maxNodes } = createFaithfulBudget(options);
   const within = searchWithin(from, options);
-  const pins = pinsOnTheWay(root, from, to, within, options?.pins);
   const store =
     options?.resumeFrom || !isBfs ? undefined : options?.levelZeroStore;
-  const key = store ? levelZeroKey(from, options, maxSteps, maxNodes, pins.pinned.key) : "";
+  const key = store ? levelZeroKey(from, options, maxSteps, maxNodes) : "";
   const kept = store?.find(key);
   const reuse =
     kept && !kept.chunks.has(chunkOfAddress(to)) ? kept : undefined;
@@ -368,8 +277,7 @@ const createFaithfulSetup = (
     budget,
     target: to,
     within,
-    pins,
-    heeds: () => false,
+    pinned: NO_PINS,
     tunnelAtBase: root.startsAwayFromStart(from) ? "end" : "error",
     callDepthLimit: options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
     raisedErrors: new Set<string>(
@@ -396,7 +304,7 @@ const createLoopState = (
   const { search, states, reuse } = setup;
   const start = reuse
     ? null
-    : firstNode(search.vm, states, from, options, search.pins);
+    : firstNode(search.vm, states, from, options);
   const levelZero = newLevel(0);
   return {
     search,
@@ -412,6 +320,37 @@ const createLoopState = (
     head: 0,
     nodeErrored: reuse?.nodeErrored ?? false,
   };
+};
+
+const followOptions = (
+  { search, from, options }: FaithfulLoopState,
+  usual: RouteCandidate,
+): RoutePlan => {
+  const { vm, states, budget } = search;
+  const start = () => firstNode(vm, states, from, options);
+  const { budget: pinBudget } = createFaithfulBudget(
+    options,
+    pinnedNodes(spentNodes(budget)),
+  );
+  const { stepsRemaining } = pinBudget;
+  const pinned = followPins(usual.plan, {
+    search,
+    options,
+    budget: pinBudget,
+    fewestForced: usual.forced,
+    start,
+  });
+  lastSearchStats.stepsUsed += stepsRemaining - pinBudget.stepsRemaining;
+  lastSearchStats.exhaustedBudget ||= pinBudget.cut !== null;
+  return (
+    pinned ??
+    followPlayed(usual, options?.played ?? NO_PINS, {
+      search,
+      from,
+      charge: options?.resumeFrom?.charge,
+      start,
+    })
+  );
 };
 
 export const planRouteFaithful = (
@@ -437,25 +376,7 @@ export const planRouteFaithful = (
     lastSearchStats.endReason = usual
       ? "found"
       : (budget.cut ?? (loop.nodeErrored ? "errored" : "exhausted"));
-    const { keys } = setup.search.pins;
-    const followed =
-      usual &&
-      (isWithin(keys, usual.pins.followed)
-        ? { search: setup.search, route: usual }
-        : followPins(loop, usual));
-    if (followed && followed.search !== setup.search) {
-      lastSearchStats.stepsUsed +=
-        startingSteps - followed.search.budget.stepsRemaining;
-      lastSearchStats.exhaustedBudget = followed.search.budget.cut !== null;
-    }
-    routePlan =
-      followed &&
-      followPlayed(followed.route, options?.played ?? NO_PINS, {
-        search: followed.search,
-        from,
-        charge: options?.resumeFrom?.charge,
-        start: () => firstNode(vm, states, from, options, setup.search.pins),
-      });
+    routePlan = usual && followOptions(loop, usual);
     lastSearchStats.stepsUsed += lastSearchStats.playedSearch?.stepsUsed ?? 0;
   } finally {
     try {

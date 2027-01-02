@@ -12,7 +12,6 @@ import {
   type NotTaken,
   type RouteCandidate,
 } from "./routeCandidates";
-import { isWithin } from "./pinProgress";
 import { playedLeftOn, type PinnedOptions } from "./routePins";
 import { flattenTrail, trailLength } from "./routeTrail";
 import type { RouteCharge, RoutePlan, SearchNode } from "./routeTypes";
@@ -45,7 +44,6 @@ const budgetLeftBy = (
 
 interface PlayedSearch {
   readonly search: FaithfulSearch;
-  readonly usual: RouteCandidate;
   readonly usualPlayedLeft: number;
   readonly from: string;
   readonly start: SearchNode;
@@ -53,16 +51,14 @@ interface PlayedSearch {
 
 const searchFewestLeft = ({
   search,
-  usual,
   usualPlayedLeft,
   from,
   start,
 }: PlayedSearch): RoutePlan | null => {
   const { budget, states, target } = search;
-  const { lost, followed } = usual.pins;
   const queue: SearchNode[] = [];
   const enqueue = (node: SearchNode) => {
-    if (node.playedLeft < usualPlayedLeft && isWithin(node.pins.lost, lost)) {
+    if (node.playedLeft < usualPlayedLeft) {
       enqueueInOrder(queue, node, compareNodes);
     } else {
       states.drop(node.state);
@@ -117,16 +113,12 @@ const searchFewestLeft = ({
         level,
         defer,
       );
-      const { steps, decisions, conditions, choices, pins } = result;
+      const { steps, decisions, conditions, choices } = result;
       if (result.hitTarget) {
-        const candidate: RouteCandidate = {
+        found.push({
           plan: { from, to: target!, steps, decisions, conditions, choices },
           forced: node.forced,
-          pins,
-        };
-        if (isWithin(pins.lost, lost) && isWithin(followed, pins.followed)) {
-          found.push(candidate);
-        }
+        });
         continue;
       }
       result.branches.forEach(enqueue);
@@ -147,7 +139,7 @@ export const followPlayed = (
     readonly start: () => SearchNode;
   },
 ): RoutePlan => {
-  const { plan, forced, pins } = usual;
+  const { plan, forced } = usual;
   const usualPlayedLeft = playedLeftOn(plan.choices, played);
   if (usualPlayedLeft === 0) {
     return plan;
@@ -161,11 +153,8 @@ export const followPlayed = (
     search: {
       ...search,
       budget,
-      arrive: undefined,
-      heeds: (pin) => !pins.lost.includes(pin),
       played: { options: played, maxForced: forced },
     },
-    usual,
     usualPlayedLeft,
     from,
     start: {

@@ -431,12 +431,12 @@ describe("the preview's route follows the choices last played", () => {
 
 describe("the search for the played route", () => {
   const usual = [
-    ["a pin that forces a condition", interrogation, 13, [at(5)], 6, 97],
+    ["a pin that forces a condition", interrogation, 13, [at(5)], 8, 138],
     ["a pin the line is not under", interrogation, 8, [at(9)], 8, 128],
     ["a pin on the last option", interrogation, 15, [at(9)], 4, 60],
-    ["two pins on one menu", interrogation, 15, [at(9), at(7)], 4, 71],
+    ["two pins on one menu", interrogation, 15, [at(9), at(7)], 6, 103],
     ["the guide's example", example, 21, [], 24, 300_063],
-    ["the guide's example, pinned", example, 21, [at(8)], 37, 450_109],
+    ["the guide's example, pinned", example, 21, [at(8)], 60, 750_134],
     ["the guide's example, the pin left", example, 11, [at(12)], 18, 150_129],
     ["a hub pinned at each meeting", talk, 14, [at(6, 1), at(8, 2), at(10, 3)], 8, 192],
     ["a hub met twice", hub, 12, [], 4, 75],

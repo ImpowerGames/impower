@@ -4,6 +4,7 @@ import type {
   SourceLocation,
 } from "../compiler/types/programAddress";
 import type { StructDefinitionTable } from "./StructDefinition";
+import { countsAheadOf, type CountsAhead } from "./CountsAhead";
 import {
   START_FLOW_NAME,
   SymbolKind,
@@ -457,6 +458,10 @@ export class ProgramRoot {
       kind === SymbolKind.Branch ||
       (kind === SymbolKind.Scene && symbol !== this.startSymbol())
     );
+  }
+
+  get countsAhead(): CountsAhead {
+    return countsAheadOf(this);
   }
 
   parentOf(symbol: number): number {

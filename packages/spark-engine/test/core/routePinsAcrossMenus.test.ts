@@ -64,6 +64,7 @@ const planned = (
   target: string,
   pins: readonly string[],
   budget: number,
+  played: readonly string[] = [],
 ): Planned => {
   const lineOf = (text: string) => {
     const line = lines.findIndex((l) => l.includes(text));
@@ -72,9 +73,10 @@ const planned = (
   };
   const { compiler, program } = compileSrc(lines.join("\n"));
   const game: any = newGame(program);
-  game.setRoutePins(
-    pins.map((option) => ({ uri: URI, line: lineOf(option), offer: 1 })),
-  );
+  const offersOf = (options: readonly string[]) =>
+    options.map((option) => ({ uri: URI, line: lineOf(option), offer: 1 }));
+  game.setRoutePins(offersOf(pins));
+  game.setPlayedChoices(offersOf(played));
   game.setStartFrom({ file: URI, line: lineOf(target) });
   faithfulBudget.nodes = budget;
   game.simulate();
@@ -120,8 +122,9 @@ describe.each(planners)("%s", (_, budget) => {
     lines: readonly string[],
     target: string,
     pins: readonly string[],
+    played: readonly string[] = [],
   ) => {
-    const { route, fallback } = planned(lines, target, pins, budget);
+    const { route, fallback } = planned(lines, target, pins, budget, played);
     expect(fallback).toBe(budget === 0);
     return route;
   };
@@ -393,9 +396,357 @@ describe.each(planners)("%s", (_, budget) => {
     ]);
   }, 120_000);
 
-  test("does not force the `if` around a pinned menu whose option then needs one more", () => {
+  test("forces one more where the option taken in place of another way needs it", () => {
     const lines = twoWays("      + [Far.]", "        & shut = true");
-    expect(routeOf(lines, "Target.", ["[Far.]"])).toEqual(["forced no"]);
+    expect(routeOf(lines, "Target.", ["[Far.]"])).toEqual([
+      "forced away",
+      "pinned Far.",
+      "forced not shut",
+    ]);
+  }, 120_000);
+
+  const LEAVES_UNLESS = (condition: string) => [
+    `          if ${condition} then`,
+    "            -> goal",
+    "          end",
+    "          done",
+  ];
+
+  test.each([
+    [
+      "the only pin",
+      ["        + [Stay.]", "          -> goal", "        + [Horse.]", ...LEAVES_UNLESS("no")],
+      ["[Horse.]"],
+      ["auto Second.", "pinned Horse.", "forced no"],
+    ],
+    [
+      "the first-listed of two",
+      [
+        "        * [Horse.]",
+        ...LEAVES_UNLESS("no"),
+        "        * [Goat.]",
+        "          -> goal",
+        "        + [Leave.]",
+        "          -> goal",
+      ],
+      ["[Horse.]", "[Goat.]"],
+      ["auto Second.", "pinned Horse.", "forced no"],
+    ],
+    [
+      "on a second missed menu",
+      [
+        "        + [Stay.]",
+        "        + [Horse.]",
+        "      end",
+        "      choose",
+        "        + [Sit.]",
+        "          -> goal",
+        "        + [Goat.]",
+        ...LEAVES_UNLESS("no"),
+      ],
+      ["[Horse.]", "[Goat.]"],
+      ["auto Second.", "pinned Horse.", "pinned Goat.", "forced no"],
+    ],
+  ])(
+    "follows a pin on a missed menu whose option needs an `if` forced after it: %s",
+    (_, menu, pins, expected) => {
+      const lines = scene(
+        "  choose",
+        "    + [First.]",
+        "      -> goal",
+        "    + [Second.]",
+        "      choose",
+        ...menu,
+        "      end",
+        "  end",
+        "  label goal",
+        "  Target.",
+      );
+      expect(routeOf(lines, "Target.", pins)).toEqual(expected);
+    },
+    120_000,
+  );
+
+  test("takes the first-listed of two pins in an `if` and its `else`", () => {
+    const lines = [
+      "store yes = true",
+      ...scene(
+        "  choose",
+        "    + [First.]",
+        "    + [Second.]",
+        "      & yes = false",
+        "  end",
+        "  choose",
+        "    if yes then",
+        "      * [Horse.]",
+        "        choose",
+        "          + [Step.]",
+        "        end",
+        "    else",
+        "      * [Goat.]",
+        "    end",
+        "    + [Leave.]",
+        "  end",
+        "  Target.",
+      ),
+    ];
+    expect(routeOf(lines, "Target.", ["[Horse.]", "[Goat.]"])).toEqual([
+      "auto First.",
+      "pinned Horse.",
+      "auto Step.",
+    ]);
+  }, 120_000);
+
+  test("takes the first-listed of two pins in an `if` and its `else` although it forces more later", () => {
+    const lines = [
+      "store yes = true",
+      ...scene(
+        "  choose",
+        "    if yes then",
+        "      * [Horse.]",
+        "        if no then",
+        "          -> goal",
+        "        end",
+        "        done",
+        "    else",
+        "      * [Goat.]",
+        "        -> goal",
+        "    end",
+        "    + [Leave.]",
+        "      done",
+        "  end",
+        "  label goal",
+        "  Target.",
+      ),
+    ];
+    expect(routeOf(lines, "Target.", ["[Horse.]", "[Goat.]"])).toEqual([
+      "pinned Horse.",
+      "forced no",
+    ]);
+  }, 120_000);
+
+  test("takes the first-listed of two pins in the arms of a `cycle`", () => {
+    const lines = scene(
+      "  choose",
+      "    cycle",
+      "      | * [Horse.]",
+      "          if no then",
+      "            -> goal",
+      "          end",
+      "          done",
+      "      | * [Goat.]",
+      "          -> goal",
+      "    end",
+      "    + [Leave.]",
+      "      done",
+      "  end",
+      "  label goal",
+      "  Target.",
+    );
+    expect(routeOf(lines, "Target.", ["[Goat.]"])).toEqual([
+      "forced cycle",
+      "pinned Goat.",
+    ]);
+    expect(routeOf(lines, "Target.", ["[Horse.]", "[Goat.]"])).toEqual([
+      "pinned Horse.",
+      "forced no",
+    ]);
+  }, 120_000);
+
+  test("takes the first-listed pin where the second leads to a third", () => {
+    const lines = scene(
+      "  choose",
+      "    if no then",
+      "      + [Horse.]",
+      "        choose",
+      "          + [Step.]",
+      "        end",
+      "        -> goal",
+      "    end",
+      "    + [Goat.]",
+      "      choose",
+      "        + [Stay.]",
+      "        + [Hen.]",
+      "      end",
+      "  end",
+      "  label goal",
+      "  Target.",
+    );
+    expect(
+      routeOf(lines, "Target.", ["[Horse.]", "[Goat.]", "[Hen.]"]),
+    ).toEqual(["forced no", "pinned Horse.", "auto Step."]);
+  }, 120_000);
+
+  test("follows more pins on a way whose first-listed pin ends the scene", () => {
+    const lines = [
+      ...scene(
+        "  choose",
+        "    + [Near.]",
+        "      -> stable ->",
+        "    + [Far.]",
+        "      choose",
+        "        * [Horse.]",
+        "          done",
+        "        * [Goat.]",
+        "        + [Leave.]",
+        "      end",
+        "      -> stable ->",
+        "  end",
+        "  Target.",
+      ),
+      "branch stable",
+      "  choose",
+      "    + [Stay.]",
+      "    + [Hen.]",
+      "  end",
+      "  ->->",
+      "end",
+      "",
+    ];
+    expect(
+      routeOf(lines, "Target.", ["[Horse.]", "[Goat.]", "[Hen.]"]),
+    ).toEqual(["auto Far.", "pinned Goat.", "pinned Hen."]);
+  }, 120_000);
+
+  const SHARED_MENU = [
+    "branch stable",
+    "  choose",
+    "    + [Stay.]",
+    "    if flag then",
+    "      + [Horse.]",
+    "    end",
+    "  end",
+    "  ->->",
+    "end",
+    "",
+  ];
+  const GOAT_WHERE_FORCED = [
+    "      if open then",
+    "        choose",
+    "          + [Sit.]",
+    "          + [Goat.]",
+    "        end",
+    "        -> goal",
+    "      end",
+    "      done",
+  ];
+
+  test.each([
+    [
+      "one way opens the first pinned option and the other holds the second pinned menu",
+      [
+        "    + [Near.]",
+        "      & flag = true",
+        "      -> stable ->",
+        "      if away then",
+        "        -> goal",
+        "      end",
+        "      done",
+        "    + [Far.]",
+        "      -> stable ->",
+        ...GOAT_WHERE_FORCED,
+      ],
+      ["auto Far."],
+    ],
+    [
+      "two ways meet before the second pinned menu",
+      [
+        "    + [Near.]",
+        "      if away then",
+        "        & flag = true",
+        "        -> stable ->",
+        "        -> join",
+        "      end",
+        "      done",
+        "    + [Far.]",
+        "      choose",
+        "        + [Step.]",
+        "      end",
+        "      -> stable ->",
+        "      label join",
+        "      & flag = false",
+        ...GOAT_WHERE_FORCED,
+      ],
+      ["auto Far.", "auto Step."],
+    ],
+  ])(
+    "follows the pins of two menus the line can pass through: %s",
+    (_, ways, before) => {
+      const lines = [
+        "store open = false",
+        ...scene("  choose", ...ways, "  end", "  label goal", "  Target."),
+        ...SHARED_MENU,
+      ];
+      expect(routeOf(lines, "Target.", ["[Horse.]", "[Goat.]"])).toEqual([
+        ...before,
+        "forced flag",
+        "pinned Horse.",
+        "forced open",
+        "pinned Goat.",
+      ]);
+    },
+    120_000,
+  );
+
+  test("meets a pinned option without forcing its `if` where an earlier option leaves it open", () => {
+    const lines = scene(
+      "  choose",
+      "    + [First.]",
+      "      & flag = true",
+      "    + [Second.]",
+      "  end",
+      "  choose",
+      "    + [Stay.]",
+      "    if not flag then",
+      "      + [Horse.]",
+      "    end",
+      "  end",
+      "  Target.",
+    );
+    expect(routeOf(lines, "Target.", ["[Horse.]"])).toEqual([
+      "auto Second.",
+      "pinned Horse.",
+    ]);
+  }, 120_000);
+
+  test("follows a played choice past a pinned option that ends the scene", () => {
+    const lines = scene(
+      "  choose",
+      "    + [First.]",
+      "    + [Second.]",
+      "      choose",
+      "        * [Horse.]",
+      "          done",
+      "        + [Go.]",
+      "      end",
+      "  end",
+      "  Target.",
+    );
+    expect(routeOf(lines, "Target.", ["[Horse.]"], ["[Second.]"])).toEqual([
+      "played Second.",
+      "auto Go.",
+    ]);
+  }, 120_000);
+
+  test("follows a pin in a scene with thousands of ways through it", () => {
+    const menus = 12;
+    const flags = Array.from({ length: menus }, (_, index) => index);
+    const lines = [
+      ...flags.map((index) => `store flag${index} = false`),
+      ...scene(
+        ...flags.flatMap((index) => [
+          "  choose",
+          `    + [A${index}.]`,
+          `      & flag${index} = true`,
+          `    + [B${index}.]`,
+          "  end",
+        ]),
+        "  Target.",
+      ),
+    ];
+    expect(routeOf(lines, "Target.", ["[B3.]"])).toEqual(
+      flags.map((index) => (index === 3 ? "pinned B3." : `auto A${index}.`)),
+    );
   }, 120_000);
 
   const PLAIN = (index: number) => [
@@ -414,6 +765,31 @@ describe.each(planners)("%s", (_, budget) => {
     `    + [C${index}.]`,
     "  end",
   ];
+  const MISSED = (index: number) => [
+    "  choose",
+    `    + [A${index}.]`,
+    `    + [Enter${index}.]`,
+    "      choose",
+    `        + [Stay${index}.]`,
+    `        + [B${index}.]`,
+    `        + [C${index}.]`,
+    "      end",
+    "  end",
+  ];
+  const ONE_OF_TWO = (index: number) => [
+    "  choose",
+    `    + [Left${index}.]`,
+    "      choose",
+    `        + [A${index}.]`,
+    `        + [B${index}.]`,
+    "      end",
+    `    + [Right${index}.]`,
+    "      choose",
+    `        + [Stay${index}.]`,
+    `        + [C${index}.]`,
+    "      end",
+    "  end",
+  ];
   const everyMenu = (menus: number) =>
     Array.from({ length: menus }, (_, index) => index);
 
@@ -426,10 +802,22 @@ describe.each(planners)("%s", (_, budget) => {
       everyMenu,
       (i: number) => ["forced no", `pinned B${i}.`],
     ],
+    [
+      "on menus an earlier option leads to",
+      MISSED,
+      everyMenu,
+      (i: number) => [`auto Enter${i}.`, `pinned B${i}.`],
+    ],
+    [
+      "of which a way meets only one",
+      ONE_OF_TWO,
+      everyMenu,
+      (i: number) => [`auto Left${i}.`, `pinned B${i}.`],
+    ],
   ] as const)(
     "searches in proportion to the options, not to their combinations, with two pins %s",
     (_, menu, pinnedMenus, taken) => {
-      const [three, six] = [3, 6].map((menus) => {
+      const [four, eight] = [4, 8].map((menus) => {
         const at = pinnedMenus(menus);
         const { route, steps } = planned(
           scene(...everyMenu(menus).flatMap(menu), "  Target."),
@@ -444,7 +832,7 @@ describe.each(planners)("%s", (_, budget) => {
         );
         return steps;
       });
-      expect(six!).toBeLessThan(three! * 5);
+      expect(eight!).toBeLessThan(four! * 5);
     },
     240_000,
   );

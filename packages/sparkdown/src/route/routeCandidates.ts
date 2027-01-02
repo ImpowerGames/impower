@@ -2,7 +2,6 @@ import {
   chunkOfAddress,
   type ProgramAddress,
 } from "../compiler/types/programAddress";
-import { isWithin, type PinProgress } from "./pinProgress";
 import { flattenTrail, trailLength } from "./routeTrail";
 import type {
   ForkArrival,
@@ -54,7 +53,6 @@ export interface SearchLevel {
 export interface RouteCandidate {
   plan: RoutePlan;
   forced: number;
-  pins: PinProgress;
 }
 
 let lastRoute = 0;
@@ -114,7 +112,6 @@ export const levelZeroKey = (
   options: SearchOptions | undefined,
   maxSteps: number,
   maxNodes: number,
-  pins: string,
 ): string =>
   JSON.stringify([
     from,
@@ -124,8 +121,6 @@ export const levelZeroKey = (
     faithfulBudget.steps,
     faithfulBudget.total,
     options?.start?.key ?? null,
-    options?.pins?.key ?? "",
-    pins,
     options?.callDepthLimit ?? CALL_DEPTH_LIMIT,
   ]);
 
@@ -212,40 +207,24 @@ const comparePaths = (
     flattenTrail(b.choices),
   );
 
-const keepsAsMany = (
-  a: PinProgress,
-  b: PinProgress,
-  heeds: (pin: string) => boolean,
-): boolean =>
-  isWithin(b.followed.filter(heeds), a.followed) &&
-  isWithin(a.lost.filter(heeds), b.lost) &&
-  isWithin(a.passed.filter(heeds), b.passed);
-
-const servesAsWellAs = (
-  earlier: ForkArrival,
-  later: ForkArrival,
-  heeds: (pin: string) => boolean,
-): boolean =>
+const servesAsWellAs = (earlier: ForkArrival, later: ForkArrival): boolean =>
   earlier.forced <= later.forced &&
   earlier.playedLeft <= later.playedLeft &&
-  keepsAsMany(earlier.pins, later.pins, heeds) &&
   (earlier.forced < later.forced ||
     earlier.playedLeft < later.playedLeft ||
-    !keepsAsMany(later.pins, earlier.pins, heeds) ||
     comparePaths(earlier, later) <= 0);
 
 export const claimFork = (
   arrivals: ForkArrivals,
   key: string,
   arrival: ForkArrival,
-  heeds: (pin: string) => boolean,
 ): boolean => {
   const earlier = arrivals.get(key);
   if (!earlier) {
     arrivals.set(key, [arrival]);
     return true;
   }
-  if (earlier.some((other) => servesAsWellAs(other, arrival, heeds))) {
+  if (earlier.some((other) => servesAsWellAs(other, arrival))) {
     lastSearchStats.forkSitesSkipped += 1;
     return false;
   }

@@ -14,17 +14,6 @@ import {
   type SearchLevel,
 } from "./routeCandidates";
 import {
-  decisionGatesAt,
-  endProgress,
-  forceVerdict,
-  meetGates,
-  meetMenu,
-  takeOption,
-  type PinArrival,
-  type PinProgress,
-} from "./pinProgress";
-import type { PinsOnTheWay } from "./pinsOnTheWay";
-import {
   heldOffersKey,
   pinnedAtMenu,
   pinnedOfferCounts,
@@ -47,6 +36,7 @@ import type {
   RunResult,
   SearchNode,
   SearchState,
+  Trail,
 } from "./routeTypes";
 import {
   faithfulBudget,
@@ -67,6 +57,15 @@ export interface PlayedGuide {
   readonly maxForced: number;
 }
 
+export interface ForkPoint {
+  readonly site: ProgramAddress;
+  readonly key: string;
+  readonly raised: readonly ProgramAddress[];
+  readonly steps: Trail<RouteStep> | null;
+  readonly decisions: Trail<RouteOverride> | null;
+  readonly conditions: Trail<{ selected: boolean }> | null;
+}
+
 export interface FaithfulSearch {
   readonly vm: Vm;
   readonly root: ProgramRoot;
@@ -77,9 +76,8 @@ export interface FaithfulSearch {
   readonly tunnelAtBase: "error" | "end";
   readonly callDepthLimit: number;
   readonly raisedErrors: Set<string>;
-  readonly pins: PinsOnTheWay;
-  readonly heeds: (pin: string) => boolean;
-  readonly arrive?: (arrival: PinArrival) => void;
+  readonly pinned: PinnedOptions;
+  readonly claim?: (point: ForkPoint) => boolean;
   readonly played?: PlayedGuide;
 }
 
@@ -97,7 +95,6 @@ interface ForkSpec {
   add?: RouteOverride;
   choice?: RouteChoice;
   playedLeft?: number;
-  pins?: PinProgress;
 }
 
 interface NodeRunContext {
@@ -114,7 +111,6 @@ interface NodeRunContext {
   seq: string;
   work: number;
   turnEnd: number;
-  pins: PinProgress;
   putBack: RouteStep | undefined;
   offersHeld: string | undefined;
   standingPassed: boolean;
@@ -172,7 +168,6 @@ const buildForkNode = (ctx: NodeRunContext, spec: ForkSpec): SearchNode => {
     forced:
       node.forced + (spec.add?.kind === "condition" && spec.add.departs ? 1 : 0),
     playedLeft: spec.playedLeft ?? node.playedLeft,
-    pins: spec.pins ?? ctx.pins,
     route: spec.add ? nextRouteId() : node.route,
     work: spec.add?.kind === "condition" && spec.add.departs ? 0 : spec.at.work,
   };
@@ -216,36 +211,43 @@ const recordPassedAddress = (
 const claimForkSite = (
   ctx: NodeRunContext,
   site: ProgramAddress,
-  stateKey: string,
+  key: string,
+  raised: readonly ProgramAddress[],
 ): boolean => {
-  const { budget, played, pins, heeds } = ctx.search;
+  const { budget, played, claim } = ctx.search;
   const { node } = ctx;
-  const heeded = pins.keys.some(heeds);
-  if (ctx.offersHeld === undefined) {
-    const guides = [
-      ...(heeded ? [pins.recurring] : []),
-      ...(played ? [played.options] : []),
-    ];
-    const menus = guides.length > 0 ? flattenTrail(node.choices) : [];
-    ctx.offersHeld = guides.map((guide) => heldOffersKey(guide, menus)).join("|");
-  }
-  const gated = heeded ? ctx.pins.gated.map(({ key }) => key) : [];
-  return claimFork(
-    budget.arrivals,
-    [site, stateKey, ctx.offersHeld, gated].join("|"),
-    {
-      forced: node.forced,
-      playedLeft: node.playedLeft,
-      pins: ctx.pins,
-      choices: node.choices,
-      decisions: extendTrail(
-        node.decisions,
-        ctx.runDecisions,
-        ctx.runDecisions.length,
-      ),
-    },
-    heeds,
+  const decisions = extendTrail(
+    node.decisions,
+    ctx.runDecisions,
+    ctx.runDecisions.length,
   );
+  if (claim) {
+    return claim({
+      site,
+      key,
+      raised,
+      steps: extendTrail(
+        node.steps,
+        ctx.stepsEncountered,
+        ctx.stepsEncountered.length,
+      ),
+      decisions,
+      conditions: extendTrail(
+        node.conditions,
+        ctx.runConditions,
+        ctx.runConditions.length,
+      ),
+    });
+  }
+  ctx.offersHeld ??= played
+    ? heldOffersKey(played.options, flattenTrail(node.choices))
+    : "";
+  return claimFork(budget.arrivals, [site, key, ctx.offersHeld].join("|"), {
+    forced: node.forced,
+    playedLeft: node.playedLeft,
+    choices: node.choices,
+    decisions,
+  });
 };
 
 const handleChoicesStop = (
@@ -255,13 +257,13 @@ const handleChoicesStop = (
   if (ctx.awaitingChoice) {
     return true;
   }
-  const { states, played, pins, arrive } = ctx.search;
+  const { states, played } = ctx.search;
   const site = stop.site;
   ctx.stepsEncountered.pop();
   enterDecidedWork(ctx);
   const fork = states.fork();
   const forkState = fork.state;
-  if (!claimForkSite(ctx, site, fork.key)) {
+  if (!claimForkSite(ctx, site, fork.key, [])) {
     states.settle(forkState);
     return true;
   }
@@ -275,18 +277,6 @@ const handleChoicesStop = (
         pinnedOfferCounts(flattenTrail(ctx.node.choices), played.options),
       )
     : [];
-  const menu =
-    pins.keys.length > 0
-      ? meetMenu(
-          ctx.pins,
-          pins,
-          sources,
-          pinnedOfferCounts(flattenTrail(ctx.node.choices), pins.pinned),
-        )
-      : null;
-  if (menu?.arrival) {
-    arrive?.(menu.arrival);
-  }
   sources.forEach((source, selected) => {
     const ov: ChoiceOverride = { kind: "choice", site, value: source };
     ctx.branches.push(
@@ -297,7 +287,6 @@ const handleChoicesStop = (
         add: ov,
         choice: { options, selected, sources },
         playedLeft: ctx.node.playedLeft + playedLeftAt(playedHere, selected),
-        pins: menu ? takeOption(ctx.pins, pins, menu, selected, source) : ctx.pins,
       }),
     );
   });
@@ -317,29 +306,25 @@ const handleDecisionStop = (
   ctx: NodeRunContext,
   stop: Extract<Stop, { kind: "decision" }>,
 ): "continue" | "break" | "terminal" => {
-  const { states, root, played, pins } = ctx.search;
+  const { states, root, played, pinned } = ctx.search;
   enterDecidedWork(ctx);
   const site = stop.site;
   const natural = stop.value;
   ctx.putBack = ctx.stepsEncountered.pop();
   ctx.seq = ctx.stepsEncountered.at(-1)?.seq ?? ctx.node.seq;
 
-  if (natural !== null && followsNaturally(root, pins.pinned, site)) {
+  if (natural !== null && followsNaturally(root, pinned, site)) {
     followCondition(ctx, { kind: "condition", site, value: natural });
     return "continue";
   }
 
   const fork = states.fork();
-  if (!claimForkSite(ctx, site, fork.key)) {
+  if (!claimForkSite(ctx, site, fork.key, stop.raised)) {
     states.settle(fork.state);
     return "terminal";
   }
 
-  const gates = decisionGatesAt(pins, site, stop.raised, () =>
-    flattenTrail(ctx.node.choices),
-  );
   const at = markOf(ctx);
-  ctx.pins = meetGates(ctx.pins, gates, stop.raised);
 
   if (natural !== null && played && ctx.node.forced >= played.maxForced) {
     states.settle(fork.state);
@@ -354,7 +339,6 @@ const handleDecisionStop = (
       value: !natural,
       departs: true,
     };
-    const otherPins = forceVerdict(ctx.pins, gates, site, !natural);
     states.hold(fork.state);
     ctx.defer(ctx.node.forced + 1, {
       site,
@@ -366,7 +350,6 @@ const handleDecisionStop = (
           at,
           overrides: [other],
           add: other,
-          pins: otherPins,
         });
         states.drop(fork.state);
         return deferred;
@@ -448,7 +431,6 @@ const buildRunResult = (
       conditions: [],
       choices: [],
       terminal,
-      pins: ctx.pins,
     };
   }
   const all = markOf(ctx);
@@ -464,7 +446,6 @@ const buildRunResult = (
     ),
     choices: flattenTrail(ctx.node.choices),
     terminal,
-    pins: endProgress(ctx.pins),
   };
 };
 
@@ -490,7 +471,6 @@ const createNodeRunContext = (
     node.work < 0
       ? Infinity
       : (Math.floor(node.work / RUN_TURN_STEPS) + 1) * RUN_TURN_STEPS,
-  pins: node.pins,
   putBack: undefined,
   offersHeld: undefined,
   standingPassed: !node.continued,

@@ -127,55 +127,29 @@ export const heldOffersKey = (
 export const pinnedOfferKey = (source: string, offer: number): string =>
   `${source}:${offer}`;
 
-const pickedBefore = (menus: readonly RouteChoice[], source: string): boolean =>
-  menus.some((menu) => menu.sources?.[menu.selected] === source);
-
 export interface DueGate {
   readonly key: string;
-  readonly source: string;
   readonly verdict: boolean;
-}
-
-export interface DueGates {
-  readonly gates: readonly DueGate[];
-  readonly yields: boolean;
 }
 
 export const dueGatesAt = (
   pinned: PinnedOptions,
   site: ProgramAddress,
   raised: readonly ProgramAddress[],
-  menusBefore: () => readonly RouteChoice[],
-): DueGates => {
-  const gates = pinned.gates.get(site);
-  if (!gates) {
-    return { gates: [], yields: false };
-  }
-  const menus = menusBefore();
-  const counts = pinnedOfferCounts(menus, pinned);
-  const isDue = (source: string) =>
-    pinsNextOffer(pinned, source, counts.get(source) ?? 0);
-  const raisedHere = raised.map(String);
-  return {
-    gates: gates
-      .filter(
-        ({ source }) =>
-          isDue(source) &&
-          !raisedHere.includes(source) &&
-          !(pinned.once.has(source) && pickedBefore(menus, source)),
-      )
-      .map(({ source, verdict }) => ({
-        key: pinnedOfferKey(source, (counts.get(source) ?? 0) + 1),
-        source,
-        verdict,
-      })),
-    yields: raisedHere.some(isDue),
-  };
-};
-
-export const isListedAfter = (option: string, other: string): boolean =>
-  chunkOfAddress(parseInt(option)) === chunkOfAddress(parseInt(other)) &&
-  parseInt(option) > parseInt(other);
+  offered: ReadonlyMap<string, number>,
+  picked: ReadonlySet<string>,
+): readonly DueGate[] =>
+  (pinned.gates.get(site) ?? [])
+    .filter(
+      ({ source }) =>
+        pinsNextOffer(pinned, source, offered.get(source) ?? 0) &&
+        !raised.includes(Number(source)) &&
+        !(pinned.once.has(source) && picked.has(source)),
+    )
+    .map(({ source, verdict }) => ({
+      key: pinnedOfferKey(source, (offered.get(source) ?? 0) + 1),
+      verdict,
+    }));
 
 export const pinnedAtMenu = (
   pinned: PinnedOptions,

@@ -48,10 +48,10 @@ export class LevelZeroWorks implements LevelZeroStore {
     }
   }
 
-  reaches(from: string, to: ProgramAddress, pins: string): boolean {
+  reaches(from: string, to: ProgramAddress): boolean {
     const chunk = chunkOfAddress(to);
     for (const work of this.held().values()) {
-      if (work.from === from && work.pins === pins && !work.chunks.has(chunk)) {
+      if (work.from === from && !work.chunks.has(chunk)) {
         return true;
       }
     }

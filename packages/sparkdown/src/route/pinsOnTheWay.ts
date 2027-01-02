@@ -3,7 +3,6 @@ import {
   offsetOfAddress,
   type ProgramAddress,
 } from "../compiler/types/programAddress";
-import { countsAheadOf } from "../program/CountsAhead";
 import type { ProgramRoot } from "../program/ProgramRoot";
 import { NO_PINS, pinnedOfferKey, type PinnedOptions } from "./routePins";
 
@@ -74,9 +73,11 @@ const placePins = (
   const anywhere = { kept: true, metAgain: true };
   const symbol = root.table.symbolIds.get(from);
   const start = symbol === undefined ? undefined : root.place(symbol);
-  const story = countsAheadOf(root);
   const aheadOf = (sequence: number, entry: number, offset: number) =>
-    story.placesFrom({ places: [{ sequence, entry, offset }], nested: false }, within);
+    root.countsAhead.placesFrom(
+      { places: [{ sequence, entry, offset }], nested: false },
+      within,
+    );
   const fromStart =
     start && aheadOf(start.sequence.id, start.entry, start.offset);
   return (source) => {

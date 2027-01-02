@@ -1,133 +1,191 @@
-import { PinRanking } from "./pinRanking";
+import type { FaithfulSearch } from "./faithfulStep";
 import {
-  newLevel,
-  nextLevelQueue,
-  searchBudgetExhausted,
-  spentNodes,
-  type FaithfulBudget,
-  type QueueEntry,
-  type RouteCandidate,
-  type SearchLevel,
-} from "./routeCandidates";
-import type { SearchNode } from "./routeTypes";
+  compareAhead,
+  everyEdge,
+  pinnedEdgeOnly,
+  PinnedRoutes,
+  type RouteAhead,
+} from "./pinnedRoutes";
+import { pinsOnTheWay } from "./pinsOnTheWay";
+import type { FaithfulBudget } from "./routeCandidates";
+import {
+  NO_PINS,
+  pinsTakenOn,
+  playedLeftOn,
+  takesEveryPin,
+} from "./routePins";
+import { extendSeq, firstPinMet, flattenTrail } from "./routeTrail";
+import type {
+  RouteChoice,
+  RouteOverride,
+  RoutePlan,
+  RouteStep,
+  SearchNode,
+  SearchOptions,
+} from "./routeTypes";
 import { faithfulBudget } from "./searchRunner";
-import type { SearchStates } from "./searchStates";
+import {
+  StoryGraph,
+  type RouteTrails,
+  type StoryEdge,
+  type StoryNode,
+} from "./storyGraph";
+import type { EdgesOf } from "./strayCosts";
 
-export interface PinnedRouteSearch {
-  readonly budget: FaithfulBudget;
-  readonly states: SearchStates;
-  readonly usual: RouteCandidate;
-  readonly usualBudget: FaithfulBudget;
-  readonly isBfs: boolean;
-  readonly start: SearchNode;
-  readonly ranking: PinRanking;
-  readonly expand: (
-    node: SearchNode,
-    level: SearchLevel,
-    queue: QueueEntry[],
-  ) => RouteCandidate | null;
-}
+class RouteWriter {
+  readonly steps: RouteStep[] = [];
 
-type WaitingLevels = Map<number, QueueEntry[]>;
+  readonly decisions: RouteOverride[] = [];
 
-interface PinnedSearchLoop extends PinnedRouteSearch {
-  readonly waiting: Map<number, WaitingLevels>;
-  readonly mostNodes: number;
-  lost: number;
-  settled: RouteCandidate | null;
-}
+  readonly conditions: { selected: boolean }[] = [];
 
-const wait = ({ waiting }: PinnedSearchLoop, node: SearchNode): void => {
-  const lost = node.pins.lost.length;
-  const levels: WaitingLevels = waiting.get(lost) ?? new Map();
-  const queue = levels.get(node.forced) ?? [];
-  queue.push(node);
-  levels.set(node.forced, queue);
-  waiting.set(lost, levels);
-};
+  readonly choices: RouteChoice[];
 
-const isSettled = (loop: PinnedSearchLoop): boolean =>
-  spentNodes(loop.budget) >= loop.mostNodes &&
-  loop.ranking.settled(loop.lost) !== null;
+  protected _forced = false;
 
-const drainLevel = (
-  loop: PinnedSearchLoop,
-  level: SearchLevel,
-  queue: QueueEntry[],
-): void => {
-  const { budget, states, ranking, isBfs } = loop;
-  let head = 0;
-  while (
-    head < queue.length &&
-    !searchBudgetExhausted(budget) &&
-    !isSettled(loop)
-  ) {
-    const entry = isBfs ? queue[head]! : queue.pop()!;
-    head += isBfs ? 1 : 0;
-    const node = typeof entry === "function" ? entry() : entry;
-    if (!node) {
-      continue;
-    }
-    const { settled } = loop;
-    if (
-      ranking.prunes(node) ||
-      (settled && !ranking.mayFollowMore(settled, node))
-    ) {
-      states.drop(node.state);
-    } else if (node.pins.lost.length > loop.lost) {
-      wait(loop, node);
-    } else {
-      const candidate = loop.expand(node, level, queue);
-      if (candidate) {
-        ranking.add(candidate);
+  constructor(choices: readonly RouteChoice[]) {
+    this.choices = [...choices];
+  }
+
+  add(entry: RouteTrails, exit: RouteTrails): void {
+    const skipped = entry.decisions?.length ?? 0;
+    const before = this.decisions.length - skipped;
+    for (const step of flattenTrail(exit.steps).slice(entry.steps?.length ?? 0)) {
+      const last = this.steps.at(-1);
+      const { address } = step;
+      if (address !== last?.address) {
+        const decision = before + step.decision;
+        const seq = extendSeq(last?.seq ?? "", address);
+        this.steps.push(
+          this._forced ? { address, decision, seq } : { ...step, decision, seq },
+        );
       }
     }
+    this.decisions.push(...flattenTrail(exit.decisions).slice(skipped));
+    this.conditions.push(
+      ...flattenTrail(exit.conditions).slice(entry.conditions?.length ?? 0),
+    );
   }
-};
 
-const searchLevels = (
-  loop: PinnedSearchLoop,
-  levels: WaitingLevels,
-): RouteCandidate | null => {
-  let next: QueueEntry[] = [];
-  let index = Math.min(...levels.keys());
-  while (next.length > 0 || levels.size > 0) {
-    const level = newLevel(index);
-    const waiting = levels.get(index) ?? [];
-    levels.delete(index);
-    drainLevel(loop, level, [...next, ...waiting]);
-    loop.settled = loop.ranking.settled(loop.lost);
-    if (loop.budget.cut) {
-      return loop.settled;
-    }
-    next = nextLevelQueue(level);
-    index = next.length > 0 ? index + 1 : Math.min(...levels.keys());
+  get route(): Pick<
+    RoutePlan,
+    "steps" | "decisions" | "conditions" | "choices"
+  > {
+    const { steps, decisions, conditions, choices } = this;
+    return { steps, decisions, conditions, choices };
   }
-  return loop.settled;
-};
 
-export const searchPinnedRoute = (search: PinnedRouteSearch): RouteCandidate => {
-  const { budget, ranking, usual, usualBudget } = search;
-  const { pinShare, pinNodes } = faithfulBudget;
-  const loop: PinnedSearchLoop = {
-    ...search,
-    waiting: new Map(),
-    mostNodes: Math.max(pinNodes, pinShare * spentNodes(usualBudget)),
-    lost: 0,
-    settled: null,
-  };
-  wait(loop, search.start);
-  while (loop.waiting.size > 0 && !budget.cut) {
-    loop.lost = Math.min(...loop.waiting.keys());
-    const levels = loop.waiting.get(loop.lost)!;
-    loop.waiting.delete(loop.lost);
-    const route = searchLevels(loop, levels);
-    if (route && !ranking.mayFindMore(route)) {
-      return route;
+  take({ departs, choice }: StoryEdge): void {
+    this._forced ||= departs;
+    if (choice) {
+      this.choices.push(choice);
     }
   }
-  if (budget.cut) {
-    ranking.add(usual);
+}
+
+const writeRoute = (
+  writer: RouteWriter,
+  entry: RouteTrails,
+  route: RouteAhead,
+): void => {
+  let from = entry;
+  let at = route;
+  for (; at.edge; at = at.next!) {
+    if (at.edge.exit) {
+      writer.add(from, at.edge.exit);
+      from = at.entry!;
+    }
+    writer.take(at.edge);
   }
-  return ranking.pick() ?? usual;
+  writer.add(from, at.node.arrival!);
+};
+
+export interface PinnedRouteSearch {
+  readonly search: Omit<FaithfulSearch, "budget" | "pinned">;
+  readonly options: SearchOptions | undefined;
+  readonly budget: FaithfulBudget;
+  readonly fewestForced?: number;
+  readonly start: () => SearchNode;
+}
+
+export const pinnedNodes = (usualNodes: number): number =>
+  Math.max(faithfulBudget.pinNodes, faithfulBudget.pinShare * usualNodes);
+
+const bestRoute = (
+  graph: StoryGraph,
+  start: StoryNode,
+  edgesOf: EdgesOf,
+): RouteAhead | undefined => {
+  const route = new PinnedRoutes(edgesOf).from(start);
+  if (!graph.isCut || graph.isFrozen) {
+    return route;
+  }
+  graph.freeze();
+  return new PinnedRoutes(edgesOf).from(start);
+};
+
+const betterOf = (
+  a: RouteAhead | undefined,
+  b: RouteAhead | undefined,
+): RouteAhead | undefined =>
+  a && b ? (compareAhead(a, b) <= 0 ? a : b) : (a ?? b);
+
+const writePlan = (
+  { from, to }: RoutePlan,
+  menus: readonly RouteChoice[],
+  entry: RouteTrails,
+  route: RouteAhead,
+): RoutePlan => {
+  const writer = new RouteWriter(menus);
+  writeRoute(writer, entry, route);
+  return { from, to, ...writer.route };
+};
+
+export const followPins = (
+  usual: RoutePlan,
+  { search, options, budget, fewestForced = 0, start }: PinnedRouteSearch,
+): RoutePlan | null => {
+  const { from, to, choices } = usual;
+  const { root, states, within } = search;
+  const pins = pinsOnTheWay(root, from, to, within, options?.pins);
+  if (
+    pins.keys.length === 0 ||
+    (takesEveryPin(choices, pins.pinned) &&
+      playedLeftOn(choices, options?.played ?? NO_PINS) === 0)
+  ) {
+    return null;
+  }
+  const played = pinsOnTheWay(root, from, to, within, options?.played);
+  states.releaseAll();
+  const first = start();
+  const menus = flattenTrail(first.choices);
+  const graph = new StoryGraph(
+    { ...search, pinned: pins.pinned, budget },
+    pins,
+    played,
+  );
+  const landing = graph.enter(first);
+  if (!landing) {
+    return null;
+  }
+  const direct = bestRoute(graph, landing.node, pinnedEdgeOnly);
+  const fewestStrays = pins.pinned.gates.size === 0 ? fewestForced : 0;
+  if (
+    direct &&
+    direct.strays <= fewestStrays &&
+    direct.followed + pinsTakenOn(menus, pins.pinned).size === pins.keys.length
+  ) {
+    return writePlan(usual, menus, landing.entry, direct);
+  }
+  const full = bestRoute(graph, landing.node, everyEdge);
+  const { isCut } = graph;
+  const route = isCut ? betterOf(full, direct) : full;
+  const meetsPin = firstPinMet(usual, pins.pinned) >= 0;
+  if (!route || (!route.followed && (isCut || !meetsPin))) {
+    return null;
+  }
+  const plan = writePlan(usual, menus, landing.entry, route);
+  return isCut && playedLeftOn(plan.choices, played.pinned) > 0
+    ? { ...plan, playedCut: true }
+    : plan;
 };

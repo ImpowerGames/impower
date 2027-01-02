@@ -1,0 +1,401 @@
+import type { ProgramAddress } from "../compiler/types/programAddress";
+import {
+  runFaithfulNode,
+  type FaithfulSearch,
+  type ForkPoint,
+} from "./faithfulStep";
+import { newLevel, searchBudgetExhausted } from "./routeCandidates";
+import type { PinsOnTheWay } from "./pinsOnTheWay";
+import {
+  dueGatesAt,
+  pinnedAtMenu,
+  pinnedOfferKey,
+  playedLeftAt,
+  type DueGate,
+} from "./routePins";
+import { extendTrail, flattenTrail, lastOfTrail } from "./routeTrail";
+import type {
+  RouteChoice,
+  RouteOverride,
+  RouteStep,
+  RunResult,
+  SearchNode,
+  Trail,
+} from "./routeTypes";
+import { lastSearchStats } from "./searchRunner";
+
+export interface RouteTrails {
+  readonly steps: Trail<RouteStep> | null;
+  readonly decisions: Trail<RouteOverride> | null;
+  readonly conditions: Trail<{ selected: boolean }> | null;
+}
+
+export interface StoryLanding {
+  readonly node: StoryNode;
+  readonly entry: RouteTrails;
+}
+
+export interface StoryEdge {
+  readonly departs: boolean;
+  readonly strays: boolean;
+  readonly rank: number;
+  readonly verdict?: boolean;
+  readonly choice?: RouteChoice;
+  readonly pin?: string;
+  readonly pinsLeft: number;
+  readonly playedLeft: number;
+  readonly exit: RouteTrails | null;
+  readonly land: () => StoryLanding | null;
+}
+
+export interface StoryNode {
+  readonly edges: readonly StoryEdge[];
+  readonly gates: readonly DueGate[];
+  readonly arrival: RouteTrails | null;
+}
+
+interface StoryRun {
+  readonly forks: RunFork[];
+  readonly exits: Map<ProgramAddress, RunExit>;
+  readonly met: MetOptions;
+  first: StoryLanding | null;
+}
+
+interface RunFork extends RouteTrails {
+  readonly site: ProgramAddress;
+  readonly gates: readonly DueGate[];
+}
+
+interface RunExit {
+  readonly fork: number;
+  readonly node: () => SearchNode;
+  readonly drop: () => void;
+}
+
+interface RunPlace {
+  readonly run: StoryRun;
+  readonly fork: number;
+}
+
+interface MetOptions {
+  readonly offered: ReadonlyMap<string, number>;
+  readonly picked: ReadonlySet<string>;
+}
+
+const NO_TRAILS: RouteTrails = { steps: null, decisions: null, conditions: null };
+
+const DEAD_END: StoryNode = { edges: [], gates: [], arrival: null };
+
+const NOTHING_MET: MetOptions = { offered: new Map(), picked: new Set() };
+
+export class StoryGraph {
+  protected readonly _places = new Map<string, RunPlace>();
+
+  protected readonly _landings = new Map<StoryRun, Map<number, StoryLanding | null>>();
+
+  protected _isFrozen = false;
+
+  constructor(
+    protected readonly _search: FaithfulSearch,
+    protected readonly _pins: PinsOnTheWay,
+    protected readonly _played: PinsOnTheWay,
+  ) {}
+
+  get isCut(): boolean {
+    return this._search.budget.cut !== null;
+  }
+
+  get isFrozen(): boolean {
+    return this._isFrozen;
+  }
+
+  freeze(): void {
+    this._isFrozen = true;
+  }
+
+  enter(start: SearchNode): StoryLanding | null {
+    const met = flattenTrail(start.choices).reduce(
+      (before, { sources = [], selected }) =>
+        this.metAfter(before, sources, selected),
+      NOTHING_MET,
+    );
+    return this.follow({ ...start, choices: null }, met);
+  }
+
+  protected metAfter(
+    { offered, picked }: MetOptions,
+    sources: readonly string[],
+    selected: number,
+  ): MetOptions {
+    const isTracked = (source: string) =>
+      this._pins.pinned.offers.has(source) ||
+      this._played.pinned.offers.has(source);
+    const tracked = sources.filter(isTracked);
+    if (tracked.length === 0) {
+      return { offered, picked };
+    }
+    const source = sources[selected]!;
+    return {
+      offered: new Map([
+        ...offered,
+        ...tracked.map(
+          (option) => [option, (offered.get(option) ?? 0) + 1] as const,
+        ),
+      ]),
+      picked: this._pins.pinned.once.has(source)
+        ? new Set([...picked, source])
+        : picked,
+    };
+  }
+
+  protected metKey({ offered, picked }: MetOptions): string {
+    const counts = [this._pins, this._played].map(({ recurring }) =>
+      [...recurring.offers].map(([source, offers]) =>
+        Math.min(offered.get(source) ?? 0, Math.max(...offers)),
+      ),
+    );
+    const spent = [...picked].filter((source) => this._pins.metAgain.has(source));
+    return [...counts, spent.sort()].join("|");
+  }
+
+  protected follow(start: SearchNode, met: MetOptions): StoryLanding | null {
+    const run: StoryRun = { forks: [], exits: new Map(), met, first: null };
+    this.link(run, this.runToEnd(run, start) ?? DEAD_END);
+    return run.first;
+  }
+
+  protected runToEnd(run: StoryRun, start: SearchNode): StoryNode | null {
+    const { met } = run;
+    const metKey = this.metKey(met);
+    let joined: RunPlace | undefined;
+    const search: FaithfulSearch = {
+      ...this._search,
+      claim: (point) => {
+        const key = `${point.site}|${point.key}|${metKey}`;
+        joined = this._places.get(key);
+        run.forks.push(this.forkAt(point, met));
+        if (joined) {
+          lastSearchStats.forkSitesSkipped += 1;
+          return false;
+        }
+        this._places.set(key, { run, fork: run.forks.length - 1 });
+        return true;
+      },
+    };
+    let node = start;
+    while (true) {
+      const result = this.runNode(run, search, node);
+      const [next] = result?.branches ?? [];
+      if (next?.route === node.route) {
+        node = next;
+        continue;
+      }
+      if (result?.hitTarget) {
+        const { steps, decisions, conditions } = result;
+        return {
+          edges: [],
+          gates: [],
+          arrival: {
+            steps: extendTrail(null, steps),
+            decisions: extendTrail(null, decisions),
+            conditions: extendTrail(null, conditions),
+          },
+        };
+      }
+      if (joined) {
+        return this.joinNode(run.forks.at(-1)!, joined);
+      }
+      return result && this.branchNode(result.branches, met);
+    }
+  }
+
+  protected runNode(
+    { forks, exits }: StoryRun,
+    search: FaithfulSearch,
+    node: SearchNode,
+  ): RunResult | null {
+    search.budget.nodesRemaining -= 1;
+    lastSearchStats.nodesExpanded += 1;
+    try {
+      return runFaithfulNode(
+        search,
+        node,
+        newLevel(0),
+        (_, { site, node: leave, state }) => {
+          exits.get(site)?.drop();
+          exits.delete(site);
+          exits.set(site, {
+            fork: forks.length - 1,
+            node: leave,
+            drop: () => search.states.drop(state),
+          });
+        },
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  protected forkAt(
+    { site, raised, ...trails }: ForkPoint,
+    { offered, picked }: MetOptions,
+  ): RunFork {
+    const { pinned } = this._pins;
+    return {
+      site,
+      ...trails,
+      gates: dueGatesAt(pinned, site, raised, offered, picked),
+    };
+  }
+
+  protected link(run: StoryRun, end: StoryNode): void {
+    const landings = new Map<number, StoryLanding | null>();
+    let node = end;
+    let last = run.forks.length;
+    const isDead = (at: StoryNode) => at.edges.length === 0 && !at.arrival;
+    const landAt = (at: StoryNode, fork: number): StoryLanding | null =>
+      isDead(at) ? null : { node: at, entry: run.forks[fork] ?? NO_TRAILS };
+    for (const exit of [...run.exits.values()].reverse()) {
+      for (let fork = last - 1; fork > exit.fork; fork -= 1) {
+        landings.set(fork, landAt(node, fork));
+      }
+      last = exit.fork + 1;
+      node = this.forkNode(run, exit, node);
+    }
+    for (let fork = last - 1; fork >= 0; fork -= 1) {
+      landings.set(fork, landAt(node, fork));
+    }
+    this._landings.set(run, landings);
+    run.first = isDead(node) ? null : { node, entry: NO_TRAILS };
+  }
+
+  protected forkNode(
+    { forks, met }: StoryRun,
+    { fork, node }: RunExit,
+    natural: StoryNode,
+  ): StoryNode {
+    const { gates } = forks[fork]!;
+    const departure = node();
+    const { value } = lastOfTrail(departure.decisions)!;
+    const isOpening = gates.some(({ verdict }) => verdict === value);
+    const shutBy = (chosen: boolean) =>
+      gates.filter(({ verdict }) => verdict !== chosen).length;
+    return {
+      gates,
+      arrival: null,
+      edges: [
+        {
+          departs: false,
+          strays: false,
+          rank: 0,
+          verdict: !value,
+          pinsLeft: shutBy(!value),
+          playedLeft: 0,
+          exit: null,
+          land: () =>
+            natural.edges.length === 0 && !natural.arrival
+              ? null
+              : { node: natural, entry: NO_TRAILS },
+        },
+        {
+          departs: true,
+          strays: !isOpening,
+          rank: 1,
+          verdict: Boolean(value),
+          pinsLeft: shutBy(Boolean(value)),
+          playedLeft: 0,
+          exit: forks[fork]!,
+          land: this.landing(departure, met),
+        },
+      ],
+    };
+  }
+
+  protected joinNode(
+    exit: RouteTrails,
+    { run, fork }: RunPlace,
+  ): StoryNode {
+    return {
+      gates: [],
+      arrival: null,
+      edges: [
+        {
+          departs: false,
+          strays: false,
+          rank: 0,
+          pinsLeft: 0,
+          playedLeft: 0,
+          exit,
+          land: () => this._landings.get(run)?.get(fork) ?? null,
+        },
+      ],
+    };
+  }
+
+  protected branchNode(
+    branches: readonly SearchNode[],
+    met: MetOptions,
+  ): StoryNode {
+    const menu = lastOfTrail(branches[0]?.choices ?? null);
+    const sources = menu?.sources ?? [];
+    const pinned = pinnedAtMenu(this._pins.pinned, sources, met.offered);
+    const played = pinnedAtMenu(this._played.pinned, sources, met.offered);
+    return {
+      gates: [],
+      arrival: null,
+      edges: branches.map((branch, option) => {
+        const { steps, decisions, conditions } = branch;
+        const source = sources[option];
+        return {
+          departs: false,
+          strays: false,
+          rank: option,
+          pinsLeft: pinned.includes(option) ? 0 : pinned.length,
+          playedLeft: menu ? playedLeftAt(played, option) : 0,
+          ...(menu ? { choice: lastOfTrail(branch.choices)! } : {}),
+          ...(source !== undefined && pinned.includes(option)
+            ? { pin: pinnedOfferKey(source, (met.offered.get(source) ?? 0) + 1) }
+            : {}),
+          exit: {
+            steps,
+            decisions: decisions!.prev,
+            conditions: menu ? conditions : conditions!.prev,
+          },
+          land: this.landing(
+            branch,
+            menu ? this.metAfter(met, sources, option) : met,
+          ),
+        };
+      }),
+    };
+  }
+
+  protected landing(
+    node: SearchNode,
+    met: MetOptions,
+  ): () => StoryLanding | null {
+    let landed: StoryLanding | null | undefined;
+    return () => {
+      if (landed === undefined) {
+        if (this._isFrozen || searchBudgetExhausted(this._search.budget)) {
+          return null;
+        }
+        const decision = lastOfTrail(node.decisions)!;
+        landed = this.follow(
+          {
+            ...node,
+            steps: null,
+            decisions: extendTrail(null, [decision]),
+            conditions:
+              decision.kind === "condition"
+                ? extendTrail(null, [{ selected: decision.value }])
+                : null,
+            choices: null,
+          },
+          met,
+        );
+      }
+      return landed;
+    };
+  }
+}
