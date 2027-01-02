@@ -804,7 +804,6 @@ export class ImageChannel {
   async clear(target: string) {
     this._sent.forget(target);
     this.saveState(target, null);
-    this._port.noteCleared(target);
     this._parts.styleImages.forgetStyleImageShows(target);
     if (!this.simulating()) {
       await this.applyChanges(target, null, true);
@@ -820,6 +819,7 @@ export class ImageChannel {
   }
 
   async clearAll(targets: string[]) {
+    targets.forEach((target) => this._port.noteCleared(target));
     await Promise.all(targets.map((target) => this.clear(target)));
   }
 

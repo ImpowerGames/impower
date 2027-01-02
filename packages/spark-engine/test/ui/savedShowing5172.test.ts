@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { hud, playAndSearch, reportPictures, style, type Styled } from "./harness/playAndSearch";
+import { typed } from "./harness/reactiveDrivers";
 import { type Harness, next, start, ui } from "./harness/showings";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 
@@ -222,6 +223,23 @@ describe("the record of what shows an element with `#clear` (I-5172)", () => {
     h.game.load(JSON.stringify(saved));
     await flushMicrotasks(20);
     expect(Object.values(ui(h).state.clearShown ?? {})).toEqual(recorded);
+  });
+
+  test("comes back with a step back to the choice after a layout opened", async () => {
+    const source = story(BOX, ["One.", "[[open hud]] Two.", "choose", "  + [Go]", "    [[show box DUSK]] Three.", "    Four.", "end"]);
+    const h = await start(source);
+    await next(h);
+    await next(h);
+    const before = structuredClone(ui(h).state.clearShown);
+    expect(Object.values(before ?? {})).toEqual(["open"]);
+    h.game.chosePathToContinue(0);
+    await flushMicrotasks(20);
+    await typed(h);
+    expect(ui(h).state.image?.box).toBeDefined();
+    expect((await h.game.rollBack("beat")).moved).toBe(true);
+    await flushMicrotasks(20);
+    expect(ui(h).state.clearShown).toEqual(before);
+    expect(recordOf(h.game.save())).toEqual(before);
   });
 
   test("may be missing from a save", async () => {
