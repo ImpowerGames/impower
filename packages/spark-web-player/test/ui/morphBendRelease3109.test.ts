@@ -233,7 +233,7 @@ async function bending(options: { trim?: Trim; hidden?: boolean; slowArtwork?: b
   };
 }
 
-const BEND = 80;
+const BEND = 80 - 1000 / 60;
 
 const SOONEST = 10;
 

@@ -207,7 +207,7 @@ const arriving = (animations: globalThis.Animation[]): globalThis.Animation[] =>
   animations.filter((animation) => drivenByStyle(animation) && setsOpacity(animation));
 
 const fadesOut = (hide: globalThis.Animation): boolean =>
-  layerHides.has(hide) && setsOpacity(hide) && hide.playState === "running" && Number(hide.effect?.getComputedTiming().progress ?? 0) > 0;
+  layerHides.has(hide) && setsOpacity(hide) && (hide.playState === "running" || hide.playState === "paused") && Number(hide.effect?.getComputedTiming().progress ?? 0) > 0;
 
 const returnsByStyle = (layer: Element): boolean =>
   layer.getAttribute(PRESENCE_ATTRIBUTE) === "hide" && arriving(playing(layer)).length > 0;

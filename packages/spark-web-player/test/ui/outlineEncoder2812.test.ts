@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { browserOutlineEncoder } from "../../src/app/morph/MorphPlayback";
+import { browserOutlineEncoder } from "../../src/app/morph/outlineEncoder";
 
 type Reply = "blob" | "none" | "error" | "unreadable" | "silent" | "refused";
 

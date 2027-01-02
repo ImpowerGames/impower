@@ -9,6 +9,7 @@ import {
 import { resizesBox } from "../../../../spark-engine/src/game/core/utils/boxSizeStyles";
 import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import type { LineStart } from "../../../../spark-dom/src/classes/AnimationHold";
 import type { MorphLayer } from "../morph/MorphPlayback";
 import { animationsOf, endAfter } from "../utils/remainingMs";
 import { movesLetters } from "../utils/letterMotion";
@@ -29,9 +30,10 @@ export interface WordStartsHost {
   clockTime(shown: number): number;
   waits(animation: globalThis.Animation): boolean;
   restartsAt(animation: globalThis.Animation): number | undefined;
-  firesAt(): number | undefined;
   bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
+  held(element: HTMLElement): unknown;
+  line(): LineStart;
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
   answer(request: RequestMessage, starts: Starts): void;
@@ -44,7 +46,9 @@ const askOf = (op: IMessage): AskRequest | undefined => (StartWordsMessage.type.
 interface Asked {
   params: StartWordsParams;
   lag: number;
+  behind: number;
   answer: (starts: Starts) => void;
+  reveals?: Map<string, unknown>;
 }
 
 interface Foreseen {
@@ -67,7 +71,9 @@ export class WordStarts {
 
   ask(params: StartWordsParams): Promise<Starts> {
     return new Promise((answer) => {
-      this._asked.push({ params, lag: this._host.lag(), answer });
+      const line = this._host.line();
+      line.told = true;
+      this._asked.push({ params, lag: this._host.lag(), behind: line.behind, answer });
     });
   }
 
@@ -92,7 +98,7 @@ export class WordStarts {
     return this._foreseen.has(batch);
   }
 
-  start(batch: { time?: number }, fired: boolean): number | undefined {
+  start(batch: { time?: number }): void {
     const foreseen = this._foreseen.get(batch);
     if (foreseen) {
       this._foreseen.delete(batch);
@@ -103,26 +109,37 @@ export class WordStarts {
         }
       }
     }
-    return this.answerAsked(fired);
   }
 
-  resume(): number | undefined {
-    return this.answerAsked(false, this._host.firesAt());
+  follow(): void {
+    for (const asked of this._asked) {
+      asked.reveals ??= new Map(asked.params.texts.flatMap(({ elements }) => elements.map((id) => [id, this.heldOf(id)])));
+    }
   }
 
-  protected answerAsked(fired: boolean, firesAt?: number): number | undefined {
-    if (this._asked.length === 0 || this._host.paused()) {
-      return undefined;
+  get asked(): boolean {
+    return this._asked.length > 0;
+  }
+
+  resume(at: number): void {
+    const now = this._host.now();
+    this.opened(nextFire(now, this._host.preciseNow(now)), at - FRAME_MS);
+  }
+
+  opened(fires = this.lastFrame(), bends = fires, late = 0): void {
+    if (!this.asked || this._host.paused()) {
+      return;
     }
     const now = this._host.now();
-    const precise = this._host.preciseNow(now);
-    const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (firesAt ?? nextFire(now, precise));
-    const bends = fired ? fires : fires - FRAME_MS;
-    for (const { params, lag, answer } of this._asked.splice(0)) {
+    for (const { params, lag, behind, answer, reveals } of this._asked.splice(0)) {
       const { texts, line } = params;
-      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires, bends));
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag + Math.max(0, late - behind) }) }, now, fires, bends, reveals));
     }
-    return fires;
+  }
+
+  protected lastFrame(): number {
+    const now = this._host.now();
+    return now + FRAME_MS * Math.floor((this._host.preciseNow(now) - now) / FRAME_MS);
   }
 
   protected standsStill({ until }: WaitingText): boolean {
@@ -132,7 +149,7 @@ export class WordStarts {
     });
   }
 
-  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number, bends: number): Starts {
+  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number, bends: number, reveals?: Map<string, unknown>): Starts {
     const shown = (line === undefined ? undefined : this._host.displayTime(line)) ?? fires;
     const starts: Starts = { line: line ?? this._host.clockTime(fires) };
     const soonest = this.soonest();
@@ -140,7 +157,7 @@ export class WordStarts {
     for (const text of texts) {
       const start = Math.max(fires, soonest, this.endOf(text, now, fires, bends));
       if (!text.told) {
-        this.reveal(text, Math.max(start, shown + (text.hold ?? 0)));
+        this.reveal(text, Math.max(start, shown + (text.hold ?? 0)), reveals);
       }
       const told = this._host.clockTime(start);
       starts[text.waits] = Math.max(starts[text.waits] ?? -Infinity, told);
@@ -155,10 +172,15 @@ export class WordStarts {
     return this._host.preciseNow(this._host.now()) + this._host.outputLatency() + REPORT_MS;
   }
 
-  protected reveal({ elements, hold = 0 }: WaitingText, start: number): void {
+  protected heldOf(id: string): unknown {
+    const element = this._host.element(id);
+    return element && this._host.held(element);
+  }
+
+  protected reveal({ elements, hold = 0 }: WaitingText, start: number, reveals?: Map<string, unknown>): void {
     for (const id of elements) {
       const element = this._host.element(id);
-      if (element) {
+      if (element && (!reveals || reveals.get(id) === this._host.held(element))) {
         this._host.reveal(element, start - hold);
       }
     }

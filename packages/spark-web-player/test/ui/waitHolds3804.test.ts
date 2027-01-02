@@ -20,10 +20,11 @@ const page = () => {
     clockTime: (shown) => shown,
     waits: () => false,
     restartsAt: () => undefined,
-    firesAt: () => undefined,
     bendsFrom: () => undefined,
     layersIn: (root) => left.filter(([span]) => root.contains(span)).map(([span, ms]) => ({ span, changeLeft: () => ms, holdsChange: () => false }) as never),
     reveal: (element) => revealed.push(Object.keys(elements).find((id) => elements[id] === element)!),
+    held: () => undefined,
+    line: () => ({ behind: 0, told: false }),
     keepsSize: () => true,
     answer: () => {},
   });
@@ -41,7 +42,7 @@ describe("what the page answers for a `wait` (#3804)", () => {
   ])("a question with no text of its own is answered with the end of the last motion in %j", async (until, end) => {
     const { starts, revealed } = page();
     const answered = starts.ask({ texts: [{ elements: [], waits: "motion", until }] });
-    starts.start({ time: 1000 }, false);
+    starts.opened(1000 + 1000 / 60, 1000);
     const { motion, own } = await answered;
     expect(motion).toBeCloseTo(end, 0);
     expect(own).toEqual({});
@@ -57,7 +58,7 @@ describe("what the page answers for a `wait` (#3804)", () => {
       ],
       line: 1000,
     });
-    starts.start({ time: 1000 }, true);
+    starts.opened();
     expect(Object.keys((await answered).own!)).toEqual(["text", "menu"]);
     expect(revealed).toEqual(["menu"]);
   });

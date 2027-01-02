@@ -197,8 +197,8 @@ const soundSoon = (time: number): number | undefined =>
   speaker.instances.map(({ startedAt }) => startedAt * 1000 + latency).find((heard) => heard > time && heard - time <= BEFORE_SOUND_MS);
 
 const pauseInFrame = (time: number, late: number) => {
-  const startsIn = (player().ui?._unfired._armed?.at ?? Infinity) - time;
-  if (heldSince === undefined && startsIn <= 1) {
+  const drawn: number = player().ui?._unfired._opening?.drawn ?? Infinity;
+  if (heldSince === undefined && time > drawn) {
     spend(time + late - performance.now());
     still = true;
     holdGame(true);

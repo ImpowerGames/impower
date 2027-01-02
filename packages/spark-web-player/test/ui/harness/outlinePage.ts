@@ -1,5 +1,5 @@
 import NOVA from "../../../../../.agents/skills/drive-vscode-web/fixtures/pacing/project/assets/nova.svg";
-import { browserOutlineEncoder, workerOutlineEncode } from "../../../src/app/morph/MorphPlayback";
+import { browserOutlineEncoder, workerOutlineEncode } from "../../../src/app/morph/outlineEncoder";
 import { browserSvgLayerRasterizer, readSvgLayer } from "../../../src/app/morph/svgLayerFile";
 
 const NATURAL = { width: 1600, height: 1200 };

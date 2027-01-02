@@ -68,7 +68,7 @@ const run = async (timing: KeyframeAnimationOptions, way: Way = "open", waits = 
         if (way === "release") {
           hold.release();
         } else {
-          hold.open(start, true);
+          hold.open(start);
         }
         if (way === "pause") {
           hold.pause();
@@ -212,7 +212,7 @@ describe("in Chromium, a motion that stands at its first step until its line sta
         if (pauses === "after a pause that comes before it is let go") {
           hold.pause(paused);
         }
-        hold.open(paused + ahead, true);
+        hold.open(paused + ahead);
         if (pauses !== "with no pause") {
           hold.pause(paused);
           for (let i = 0; i < 12; i += 1) {

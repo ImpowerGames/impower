@@ -82,7 +82,7 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         line(() => [one, two].forEach((el) => el.classList.add("on")));
         await frames(3);
         const held = [Number(fade().currentTime), Number(slide().currentTime)];
-        hold.open(now(), true);
+        hold.open(now());
         await frames(4);
         return { held, later: [Number(fade().currentTime), Number(slide().currentTime)], state: slide().playState, rate: slide().playbackRate };
       }),
@@ -100,10 +100,10 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         const { two, hold, frames, now, slide, line } = (window as any).rig;
         await frames(2);
         line(() => two.classList.add("on", "endless"));
-        hold.open(now(), true);
+        hold.open(now());
         await frames(3);
         line(() => two.classList.add("stop"));
-        hold.open(now(), true);
+        hold.open(now());
         await frames(2);
         const stopped = Number(slide().currentTime);
         await frames(5);
@@ -112,7 +112,7 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         const held = Number(slide().currentTime);
         await frames(3);
         const stood = Number(slide().currentTime);
-        hold.open(now(), true);
+        hold.open(now());
         await frames(4);
         return { stopped, later, held, stood, moved: Number(slide().currentTime) };
       }),
@@ -129,7 +129,7 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         const { two, hold, frames, now, slide, line } = (window as any).rig;
         await frames(2);
         line(() => two.classList.add("on"));
-        hold.open(now(), true);
+        hold.open(now());
         await frames(3);
         hold.pause(now());
         two.classList.add("stop");
@@ -171,7 +171,7 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         const times = () => [Number(fade().currentTime), Number(slide().currentTime)];
         await frames(2);
         line(() => [one, two].forEach((el) => el.classList.add("on")));
-        hold.open(now(), true);
+        hold.open(now());
         await frames(3);
         hold.pause(now());
         const paused = times();
@@ -198,7 +198,7 @@ describe("in Chromium, an animation a style starts while a line is held (I-4989)
         void hold.add(slide()).then(() => (ended = true));
         const taken = [Number(slide().currentTime), slide().playbackRate, slide().playState];
         hold.finish(slide());
-        hold.open(now(), true);
+        hold.open(now());
         await frames(2);
         return { taken, ended, shown: getComputedStyle(two).translate };
       }),

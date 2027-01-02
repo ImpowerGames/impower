@@ -148,7 +148,7 @@ describe("a box whose style sets `image` in `@initial` and `@hide` (#3065)", () 
       expect(boxWrites(sent)).toEqual([]);
       expect(after).toHaveBeenCalled();
       expect(lineTexts(sent).map((m) => Boolean(m.params.held))).toEqual([true]);
-      expect(waits()).toEqual([200]);
+      expect(waits()).toEqual([expect.closeTo(200 - 1000 / 60)]);
     } finally {
       close();
     }

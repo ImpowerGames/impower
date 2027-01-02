@@ -250,11 +250,11 @@ describe("in Chromium, an animation an arrival plays through the hold (I-5022)",
         const held = time();
         await frames(4);
         const stood = time();
-        hold.open(now(), true);
+        hold.open(now());
         await frames(4);
         const ran = time();
         line(() => card.classList.add("stop"));
-        hold.open(now(), true);
+        hold.open(now());
         await frames(2);
         const stopped = time();
         const state = slide().playState;
@@ -264,7 +264,7 @@ describe("in Chromium, an animation an arrival plays through the hold (I-5022)",
         const waits = time();
         await frames(4);
         const waited = time();
-        hold.open(now(), true);
+        hold.open(now());
         await frames(4);
         return { held, stood, ran, stopped, state, later, waits, waited, moved: time(), rate: slide().playbackRate };
       }),
@@ -285,7 +285,7 @@ describe("in Chromium, an animation an arrival plays through the hold (I-5022)",
         card.classList.add("endless");
         await frames(2);
         void arrive();
-        hold.open(now(), true);
+        hold.open(now());
         await frames(3);
         hold.pause(now());
         const paused = time();
@@ -318,7 +318,7 @@ describe("in Chromium, an animation an arrival plays through the hold (I-5022)",
         let ended = false;
         void arrive().then(() => (ended = true));
         if (paused) {
-          hold.open(now(), true);
+          hold.open(now());
           await frames(3);
           hold.pause(now());
         }
@@ -328,7 +328,7 @@ describe("in Chromium, an animation an arrival plays through the hold (I-5022)",
         await frames(1);
         const state = slide().playState;
         const shown = getComputedStyle(card).translate;
-        hold.open(now(), true);
+        hold.open(now());
         hold.resume(now());
         await frames(3);
         return { before, ended, state, shown, after: [slide().playState, getComputedStyle(card).translate], mark: card.getAttribute("data-presence") };

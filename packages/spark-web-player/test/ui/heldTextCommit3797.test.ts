@@ -17,6 +17,8 @@ interface WriteOptions {
   shown?: number;
 }
 
+const FRAME = 16;
+
 let beatNumber = 0;
 
 const write = (target: string, text: string, { instant = false, after = 0, ...rest }: WriteOptions = {}) =>
@@ -45,7 +47,7 @@ const makePage = () => {
   ui.onUpdate({ elapsedTime: 0 } as never);
   const frames: FrameRequestCallback[] = [];
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
-  const pass = (ms: number) => {
+  const draw = (ms: number) => {
     timeline.currentTime += ms;
     for (const callback of frames.splice(0)) {
       callback(timeline.currentTime);
@@ -55,6 +57,7 @@ const makePage = () => {
       animation.update();
     }
   };
+  const pass = (ms: number) => [Math.min(ms, FRAME), ms - FRAME].filter((step, i) => i === 0 || step > 0).forEach(draw);
   const send = async (message: object) => {
     ui.onReceiveNotification(message as never);
     await flushMicrotasks(20);

@@ -36,6 +36,7 @@ export class FakeTransition {
   }
   pause() {
     this.playState = "paused";
+    this._startTime = null;
   }
   cancel() {
     this.playState = "idle";

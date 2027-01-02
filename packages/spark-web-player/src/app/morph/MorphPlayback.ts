@@ -60,6 +60,7 @@ import { STYLE_KEYS, positioningArea, styleSnapshot } from "./pictureStyle";
 import { pictureHider, type PictureHider } from "./pictureHider";
 import { FRAME_SECONDS, ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
+import { browserOutlineEncoder, decodeImage, type OutlineEncoder } from "./outlineEncoder";
 import { planOffsets, posePlan, type PosePlan } from "./posePlan";
 import { ResizeAhead } from "./resizeAhead";
 import { browserSvgLayerPainter, type SvgLayerPainter } from "./paintSvgLayer";
@@ -106,151 +107,6 @@ export interface PictureCanvasContext {
 }
 
 export type PictureCanvasFactory = (canvas: HTMLCanvasElement) => PictureCanvasContext | null | undefined;
-
-export type OutlineEncoder = (canvas: HTMLCanvasElement) => Promise<{ url: string; image?: HTMLImageElement; release(): void } | undefined>;
-
-function outlineWorker(scope: { onmessage: ((event: MessageEvent) => void) | null; postMessage(message: unknown): void }) {
-  scope.onmessage = async (event: MessageEvent) => {
-    const { id, image } = event.data as { id: number; image: ImageBitmap };
-    try {
-      const canvas = new OffscreenCanvas(image.width, image.height);
-      const context = canvas.getContext("2d");
-      if (!context) throw new Error("no context");
-      context.drawImage(image, 0, 0);
-      image.close();
-      scope.postMessage({ id, blob: await canvas.convertToBlob({ type: "image/png" }) });
-    } catch {
-      image.close();
-      scope.postMessage({ id });
-    }
-  };
-}
-
-const OUTLINE_WORKER_IDLE_MS = 5000;
-const OUTLINE_WORKER_ANSWER_MS = 5000;
-
-type OutlineWorkerEncode = (canvas: HTMLCanvasElement) => Promise<Blob | undefined>;
-
-const outlineWorkers = new WeakMap<Window, OutlineWorkerEncode | null>();
-
-export function workerOutlineEncode(view: Window & typeof globalThis): OutlineWorkerEncode | undefined {
-  const known = outlineWorkers.get(view);
-  if (known !== undefined) return known ?? undefined;
-  if (
-    typeof view.Worker !== "function" ||
-    typeof view.Blob !== "function" ||
-    typeof view.URL?.createObjectURL !== "function" ||
-    typeof view.createImageBitmap !== "function" ||
-    typeof (view as unknown as { OffscreenCanvas?: unknown }).OffscreenCanvas !== "function"
-  ) {
-    outlineWorkers.set(view, null);
-    return undefined;
-  }
-  let worker: Worker | undefined;
-  let broken = false;
-  let next = 0;
-  let idle: number | undefined;
-  const pending = new Map<number, { settle: (blob: Blob | undefined) => void; deadline: number }>();
-  const stop = () => {
-    if (idle !== undefined) view.clearTimeout(idle);
-    idle = undefined;
-    worker?.terminate();
-    worker = undefined;
-  };
-  const fail = () => {
-    broken = true;
-    stop();
-    const waiting = [...pending.values()];
-    pending.clear();
-    for (const request of waiting) {
-      view.clearTimeout(request.deadline);
-      request.settle(undefined);
-    }
-  };
-  const settled = () => {
-    if (pending.size === 0 && worker) idle = view.setTimeout(stop, OUTLINE_WORKER_IDLE_MS);
-  };
-  const start = (): Worker | undefined => {
-    if (worker || broken) return worker;
-    let url: string | undefined;
-    try {
-      url = view.URL.createObjectURL(new view.Blob([`(${outlineWorker.toString()})(self);\n`], { type: "text/javascript" }));
-      worker = new view.Worker(url);
-    } catch {
-      fail();
-      return undefined;
-    } finally {
-      if (url !== undefined) view.URL.revokeObjectURL(url);
-    }
-    worker.onerror = fail;
-    worker.onmessageerror = fail;
-    worker.onmessage = (event: MessageEvent) => {
-      const { id, blob } = event.data as { id: number; blob?: Blob };
-      const request = pending.get(id);
-      if (!request) return;
-      pending.delete(id);
-      view.clearTimeout(request.deadline);
-      request.settle(blob);
-      settled();
-    };
-    return worker;
-  };
-  const encode: OutlineWorkerEncode = async (canvas) => {
-    if (broken) return undefined;
-    let image: ImageBitmap;
-    try {
-      image = await view.createImageBitmap(canvas);
-    } catch {
-      return undefined;
-    }
-    if (idle !== undefined) view.clearTimeout(idle);
-    idle = undefined;
-    const target = start();
-    if (!target) {
-      image.close();
-      return undefined;
-    }
-    const id = ++next;
-    return new Promise((resolve) => {
-      const deadline = view.setTimeout(fail, OUTLINE_WORKER_ANSWER_MS);
-      pending.set(id, { settle: resolve, deadline });
-      try {
-        target.postMessage({ id, image }, [image]);
-      } catch {
-        pending.delete(id);
-        view.clearTimeout(deadline);
-        image.close();
-        settled();
-        resolve(undefined);
-      }
-    });
-  };
-  outlineWorkers.set(view, encode);
-  return encode;
-}
-
-export const browserOutlineEncoder: OutlineEncoder = async (canvas) => {
-  const doc = canvas.ownerDocument;
-  const view = doc.defaultView as (Window & typeof globalThis) | null;
-  const urls = view?.URL;
-  if (!view || typeof urls?.createObjectURL !== "function") return undefined;
-  const pending = workerOutlineEncode(view)?.(canvas);
-  const blob =
-    (await pending) ??
-    (typeof canvas.toBlob === "function"
-      ? await new Promise<Blob | null>((resolve) => {
-          try {
-            canvas.toBlob(resolve, "image/png");
-          } catch {
-            resolve(null);
-          }
-        })
-      : null);
-  if (!blob) return undefined;
-  const url = urls.createObjectURL(blob);
-  const image = await decodeImage(doc, url);
-  return { url, image, release: () => urls.revokeObjectURL(url) };
-};
 
 interface Outline {
   key: string;
@@ -586,6 +442,7 @@ export interface Occurrence {
   preempted: number;
   preemptedAt: number;
   unpainted?: boolean;
+  told?: ToldStart;
   resume?: { offset: number; skip: number; from: number; hull?: MorphEasingRange };
 }
 
@@ -1405,6 +1262,7 @@ export class MorphPlayback {
   advance(seconds: number) {
     if (!Number.isFinite(seconds) || seconds < 0 || this.paused) return;
     this.time += seconds;
+    this.advancedIn = this.pageFrame;
     if (seconds > 0) this.step = Math.min(LONGEST_FRAME_SECONDS, seconds);
     const unpainted = this.holdUnpainted();
     if (!unpainted && seconds === 0) return;
@@ -1414,17 +1272,36 @@ export class MorphPlayback {
     this.wakeWaiters();
   }
 
+  protected advancedIn?: unknown;
+
+  protected get pageFrame(): unknown {
+    return this.overlay.ownerDocument.timeline?.currentTime;
+  }
+
   protected gated = false;
 
-  readonly told = new ToldStart();
+  told = new ToldStart();
 
   gate() {
+    if (!this.gated && this.told.known) {
+      for (const occurrence of this.occurrences.values()) if (occurrence.unpainted) occurrence.told ??= this.told;
+      this.told = new ToldStart();
+    }
     this.gated = true;
     this.told.set(undefined);
   }
 
-  protected get late(): number {
-    return this.gated ? FRAME_SECONDS : this.told.late;
+  toldOf(occurrence: Occurrence): ToldStart {
+    return occurrence.told ?? this.told;
+  }
+
+  protected lateOf(told: ToldStart): number {
+    return this.gated && told === this.told ? FRAME_SECONDS : told.late;
+  }
+
+  protected tolds(): Set<ToldStart> {
+    const given = [...this.occurrences.values()].flatMap(({ unpainted, told }) => (unpainted && told ? [told] : []));
+    return new Set([...given, this.told]);
   }
 
   pose() {
@@ -1433,38 +1310,41 @@ export class MorphPlayback {
     this.holdWaiters();
   }
 
-  open(advanced: boolean, lateness?: () => number) {
+  open(framed: boolean, lateness?: () => number) {
     this.gated = false;
-    this.told.set(lateness ?? (advanced ? () => FRAME_SECONDS : undefined));
-    if (advanced && !this.paused && this.holdUnpainted()) {
+    this.told.set(lateness ?? (framed ? () => FRAME_SECONDS : undefined));
+    if (framed && !this.paused && this.advancedIn !== undefined && this.advancedIn === this.pageFrame && this.holdUnpainted()) {
       this.render();
       this.startUnpainted();
     }
-    if (!lateness && !(advanced && this.paused)) this.told.set(undefined);
+    if (!lateness && !(framed && this.paused)) this.told.set(undefined);
   }
 
   protected startUnpainted() {
     this.holdWaiters();
-    if (this.gated || this.told.early) return;
-    tickAround(this.startingChanges());
-    const started = [...this.layers].filter((layer) => layer.paintedChanges()).map((layer) => layer.span);
-    startPendingAround(started, this.told.late * 1000);
-    this.told.set(undefined);
+    for (const told of this.tolds()) {
+      if (told.early || (this.gated && told === this.told)) continue;
+      tickAround(this.startingChanges(told));
+      const started = [...this.layers].filter((layer) => layer.paintedChanges(told)).map((layer) => layer.span);
+      startPendingAround(started, told.late * 1000);
+      told.set(undefined);
+    }
   }
 
   protected holdUnpainted(): boolean {
-    const { late } = this;
     let held = false;
     for (const occurrence of this.occurrences.values()) {
       if (!occurrence.unpainted || occurrence.preempted) continue;
-      occurrence.start = this.time - late;
+      occurrence.start = this.time - this.lateOf(this.toldOf(occurrence));
       held = true;
     }
     return held;
   }
 
   painted(occurrence: Occurrence) {
-    if (!occurrence.preempted) delete occurrence.unpainted;
+    if (occurrence.preempted) return;
+    delete occurrence.unpainted;
+    delete occurrence.told;
   }
 
   protected waiters: { at: number; seconds: number; spans: readonly Element[]; resolve: () => void }[] = [];
@@ -1486,17 +1366,17 @@ export class MorphPlayback {
     return [...this.layers].filter((layer) => layer.holdsChange() || layer.changing()).map((layer) => layer.span);
   }
 
-  protected startingChanges(): Element[] {
-    return [...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span);
+  protected startingChanges(told: ToldStart): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange(told)).map((layer) => layer.span);
   }
 
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
-    const { late } = this;
-    const holding = new Set(this.startingChanges());
-    if (holding.size === 0) return;
-    for (const waiter of this.waiters) {
-      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;
+    for (const told of this.tolds()) {
+      const holding = new Set(this.startingChanges(told));
+      for (const waiter of this.waiters) {
+        if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - this.lateOf(told);
+      }
     }
   }
 
@@ -1537,6 +1417,7 @@ export class MorphPlayback {
   startChange(occurrence: Occurrence, offset?: number) {
     this.restart(occurrence);
     occurrence.unpainted = true;
+    delete occurrence.told;
     if (offset === undefined || !Number.isFinite(offset)) return;
     const reach = morphEasingRange(occurrence.timing.easing);
     const overshoots = reach.min < 0 || reach.max > 1;
@@ -1871,16 +1752,6 @@ export class MorphGroup {
     if (version !== this.version) return;
     for (const layer of members) layer.commit();
   }
-}
-
-async function decodeImage(doc: Document, url: string): Promise<HTMLImageElement | undefined> {
-  const Img = doc.defaultView?.Image;
-  if (!Img) return undefined;
-  const img = new Img();
-  img.crossOrigin = "anonymous";
-  img.src = url;
-  if (typeof img.decode === "function") await img.decode().catch(() => undefined);
-  return img;
 }
 
 export class MorphLayer {
@@ -2964,21 +2835,22 @@ export class MorphLayer {
     this.playback.track(this);
   }
 
-  paintedChanges(): boolean {
+  paintedChanges(told: ToldStart): boolean {
     if (this.frozen || this.disposed) return false;
-    const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted));
+    const starts = (occurrence?: Occurrence) => !!occurrence?.unpainted && this.playback.toldOf(occurrence) === told;
+    const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => starts(occurrence)));
     if (waiting.length === 0 || this.hidden()) return false;
     const shown = waiting.filter((image) => this.changeShown(image));
     for (const image of shown) {
-      for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
+      for (const { occurrence } of image.plays) if (occurrence && starts(occurrence)) this.playback.painted(occurrence);
     }
     this.finishDepartures();
     return shown.length > 0;
   }
 
-  holdsChange(): boolean {
+  holdsChange(told?: ToldStart): boolean {
     if (this.frozen || this.disposed) return false;
-    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
+    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted && (!told || this.playback.toldOf(occurrence) === told)));
   }
 
   changing(): boolean {

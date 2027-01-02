@@ -491,6 +491,28 @@ ${scene(`[[show guest mia@happy]]
     });
   }, 60_000);
 
+  test.each([
+    ["`[[hide]]`", ""],
+    ["`[[hide]]` with `over`", "over 0.6s"],
+  ])("an element that another line shows after its words, in the frame of its %s, keeps its look (I-5178)", async (_, clause) => {
+    const source = page(`[[show guest mia@happy]]
+<speed=0>One.
+[[hide guest ${clause}]]
+<speed=0>Two.
+<speed=0>Three. [[show guest]]`);
+    let sent: unknown;
+    await inPage(source, async (page) => void ({ sent } = await call<{ sent: unknown }>(page, "overtaken", ".guest")));
+    await inPage(source, async (page) => {
+      const { shots, met, missed } = await call<{ shots: Shot[]; met: number; missed?: string }>(page, "overtaken", ".guest", sent);
+      const own = shots.map(({ seen }) => seen[0]!.shown);
+      const told = `${met}: ${own.map((shown) => shown.toFixed(3)).join(" ")}`;
+      expect(missed, told).toBeUndefined();
+      expect(Math.min(...own.slice(met)), told).toBeLessThan(1);
+      expect(Math.min(...own.slice(met)), told).toBeGreaterThan(1 - (2 * FRAME_MS) / HIDE_MS - 0.01);
+      expect(own.at(-1)!, told).toBe(1);
+    });
+  }, 60_000);
+
   const page = (lines: string, look = FADE) => `${PEOPLE}
 replace layout main {
   guest { image }

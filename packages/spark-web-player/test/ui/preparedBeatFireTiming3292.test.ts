@@ -9,6 +9,8 @@ import { captureProperty, restoreProperty } from "./domGlobalsRegistry";
 import { createStubApp, installJSDOM } from "./domTestHarness";
 import { FakeTransition } from "./transitionFakes.fixture";
 
+const FRAME = 1000 / 60;
+
 const cleanups: (() => void)[] = [];
 
 afterEach(() => {
@@ -107,37 +109,37 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 
   test.each([
-    ["a fade waits for it", 300, false, -10],
-    ["what has a time of its own keeps that time", 300, true, 0],
-    ["what shows at once is shown", 0, false, 0],
-  ])("where the start is still to come, %s (I-4469)", (_, duration, timed, time) => {
-    const hold = new AnimationHold();
-    hold.gate();
-    const target = document.body.appendChild(document.createElement("div"));
-    cleanups.push(() => target.remove());
-    const animation = new FakeTransition(target, "opacity", duration) as unknown as Animation;
-    void hold.add(animation, timed);
-    animation.pause();
-    animation.currentTime = 0;
-    hold.open(10);
-    expect(animation.currentTime).toBe(time);
-  });
-
-  test.each([
-    ["a fade begun with the line starts when the words were told", 300, 50, 1080, 1030],
-    ["a picture shown at once is not hidden until the words' start", 0, 0, 1080, 1000],
-    ["a fade keeps the line's time where no words were told a start", 300, 50, undefined, 950],
-  ])("where a timer starts the batch before the page draws again, %s (I-4876)", (_, duration, begun, told, starts) => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    ["a fade waits for it", 300, false, 1000],
+    ["a fade that has its time from the line waits with it", 300, true, 1000],
+    ["what shows at once is shown", 0, false, 950],
+  ])("where the start is still to come, %s (I-4469)", (_, duration, timed, starts) => {
     const hold = new AnimationHold();
     hold.gate();
     const target = document.body.appendChild(document.createElement("div"));
     cleanups.push(() => target.remove());
     const animation = new FakeTransition(target, "opacity", duration) as unknown as Animation & FakeTransition;
+    animation.timeline = { currentTime: 950 } as never;
+    animation.startTime = 950;
+    void hold.add(animation, timed);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.pose();
+    hold.open(1000 + FRAME);
+    hold.release();
+    expect(animation.startTime).toBeCloseTo(starts);
+  });
+
+  test.each([
+    ["a fade begun with the line starts with the words", 300, 50, (words: number) => words - 50],
+    ["a picture shown at once is not hidden until the words' start", 0, 0, () => 1000],
+  ])("where timers start the batch before the page draws again, %s (I-4876)", (_, duration, begun, starts) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const hold = new AnimationHold();
+    const target = document.body.appendChild(document.createElement("div"));
+    cleanups.push(() => target.remove());
+    const animation = new FakeTransition(target, "opacity", duration) as unknown as Animation & FakeTransition;
     animation.timeline = { currentTime: 1000 } as never;
-    void hold.add(animation, true);
-    animation.pause();
-    animation.currentTime = begun;
+    let words = NaN;
     const prepared = new PreparedStart<string>({
       hold,
       morphs: () => undefined,
@@ -150,14 +152,21 @@ describe("an animation started while a batch is prepared waits for the batch to 
       framed: () => false,
       inFrame: (run) => run(),
       posed: () => {},
+      asked: () => true,
+      opened: (start) => (words = start),
       marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
+    prepared.gate();
+    void hold.add(animation, true);
+    animation.pause();
+    animation.currentTime = begun;
     prepared.arm("line", false);
-    prepared.tell(told);
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(200);
+    hold.release();
+    expect(words).toBeCloseTo(1000 + 5 * FRAME);
     expect(animation.playState).toBe("running");
-    expect(animation.startTime).toBe(starts);
+    expect(animation.startTime).toBeCloseTo(starts(words));
   });
 
   test("a picture that changed as the batch was applied still counts as changing until the batch starts (I-4950)", () => {
@@ -166,7 +175,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     layer.appendChild(document.createElement("div"));
     const swaps = new PictureSwaps({ pictures: () => [], bending: () => [], drawing: () => [], gated: () => true });
     const prepared = new PreparedStart<string>({
-      hold: { pose: () => {}, open: () => {} } as never,
+      hold: { waiting: true, pose: () => {}, open: () => {} } as never,
       morphs: () => undefined,
       swaps,
       root: () => ({ ownerDocument: { defaultView: { requestAnimationFrame: () => 0 } } }) as never,
@@ -177,6 +186,8 @@ describe("an animation started while a batch is prepared waits for the batch to 
       framed: () => false,
       inFrame: (run) => run(),
       posed: () => {},
+      asked: () => false,
+      opened: () => {},
       marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
@@ -188,10 +199,10 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 
   test.each([
-    ["with a frame painted during the pause", 1300, [[1000, 1500]], 1500],
-    ["with no frame painted since before the pause", 990, [[1000, 1500]], 1490],
-    ["after two pauses with no frame painted since", 990, [[1000, 1500], [1510, 2010]], 1990],
-  ])("what has a time of its own leaves out the pause where its batch starts before the page draws again, %s (I-4816)", (_, painted, pauses, from) => {
+    ["with a frame painted during the pause", 1300, [[1000, 1500]]],
+    ["with no frame painted since before the pause", 990, [[1000, 1500]]],
+    ["after two pauses with no frame painted since", 990, [[1000, 1500], [1510, 2010]]],
+  ])("what has a time of its own goes on from where it stood, %s (I-4816)", (_, painted, pauses) => {
     const hold = new AnimationHold();
     const animation = animated();
     animation.timeline = { currentTime: 990 } as never;
@@ -200,14 +211,34 @@ describe("an animation started while a batch is prepared waits for the batch to 
     animation.pause();
     animation.startTime = null;
     animation.currentTime = 50;
+    hold.pose();
     for (const [paused, resumed] of pauses) {
       hold.pause(paused);
       animation.timeline = { currentTime: painted } as never;
       hold.resume(resumed);
     }
     hold.open(2100);
+    hold.release();
     expect(animation.playState).toBe("running");
-    expect(animation.startTime).toBe(from - 50);
+    expect(animation.startTime).toBe(2050);
+  });
+
+  test.each([
+    ["the batch starts as soon as it was to", 0, 990],
+    ["the batch starts 40 ms later than it was to", 40, 1030],
+  ])("what begins with its line leaves out a pause, where %s (I-4816, I-5178)", (_, shift, starts) => {
+    const hold = new AnimationHold();
+    const animation = waiting(990, 0);
+    hold.gate();
+    void hold.add(animation, true);
+    animation.startTime = null;
+    animation.playState = "paused";
+    hold.pose();
+    hold.pause(1000);
+    hold.resume(1500);
+    hold.open(1490 + shift + FRAME, shift);
+    hold.release();
+    expect(animation.startTime).toBeCloseTo(starts + 500);
   });
 
   const waiting = (painted: number, time: number) => {
@@ -221,7 +252,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     ["the batch is prepared before the pause", true, 700],
     ["the batch is prepared during the pause", false, 700],
     ["the batch is prepared during the pause and a frame is painted in it", false, 1300],
-  ])("what has a time of its own and comes during a pause goes on from the pause's end, where %s (I-4816)", (_, before, painted) => {
+  ])("what has a time of its own and comes during a pause goes on from where it stood, where %s (I-4816)", (_, before, painted) => {
     const hold = new AnimationHold();
     if (before) hold.gate();
     hold.pause(1000);
@@ -230,12 +261,14 @@ describe("an animation started while a batch is prepared waits for the batch to 
     void hold.add(animation, true);
     animation.startTime = null;
     animation.playState = "paused";
+    hold.pose();
     hold.resume(1500);
     hold.open(1600);
-    expect(animation.startTime).toBe(1450);
+    hold.release();
+    expect(animation.startTime).toBe(1550);
   });
 
-  test("what comes during the first of two pauses leaves out both (I-4816)", () => {
+  test("what comes during the first of two pauses goes on from where it stood after both (I-4816)", () => {
     const hold = new AnimationHold();
     hold.pause(1000);
     hold.gate();
@@ -247,13 +280,14 @@ describe("an animation started while a batch is prepared waits for the batch to 
     hold.pause(1510);
     hold.resume(2010);
     hold.open(2100);
-    expect(animation.startTime).toBe(1950);
+    hold.release();
+    expect(animation.startTime).toBe(2050);
   });
 
   test.each([
-    ["comes before the pause has the time the page was busy before it", true, 1150],
-    ["comes during the pause goes on from its end", false, 1450],
-  ])("where the batch starts during a pause, what has a time of its own and %s (I-4816)", (_, before, starts) => {
+    ["comes before the pause", true],
+    ["comes during the pause", false],
+  ])("where the batch starts during a pause, what has a time of its own and %s goes on from where it stood (I-4816)", (_, before) => {
     const hold = new AnimationHold();
     hold.gate();
     const animation = waiting(700, 50);
@@ -267,11 +301,11 @@ describe("an animation started while a batch is prepared waits for the batch to 
     hold.open(700);
     hold.resume(1500);
     hold.release();
-    expect(animation.startTime).toBe(starts);
+    expect(animation.startTime).toBe(1450);
   });
 
   test.each([
-    ["comes before the pause", true, 1005],
+    ["comes before the pause", true, 1010 - FRAME],
     ["comes during the pause", false, 960],
   ])("what has a time of its own and %s leaves out a pause shorter than a frame (I-4816)", (_, before, starts) => {
     const hold = new AnimationHold();
@@ -283,14 +317,16 @@ describe("an animation started while a batch is prepared waits for the batch to 
     if (!before) void hold.add(animation, true);
     animation.startTime = null;
     animation.playState = "paused";
+    hold.pose();
     hold.resume(1010);
-    hold.open(before ? 1000 : 1005);
-    expect(animation.startTime).toBe(starts);
+    hold.open(1010);
+    hold.release();
+    expect(animation.startTime).toBeCloseTo(starts);
   });
 
   test.each([
     ["with no pause", undefined, false, 950],
-    ["with a pause", [1000, 1500], false, 1450],
+    ["with a pause", [1000, 1500], false, 1550],
     ["with a pause its batch starts in", [1000, 1500], true, 1450],
   ])("what waits while the page is busy goes on from where the last frame showed it, %s (I-4816)", (_, pause, during, starts) => {
     const hold = new AnimationHold();
@@ -303,12 +339,12 @@ describe("an animation started while a batch is prepared waits for the batch to 
     animation.timeline = { currentTime: pause ? 1300 : 1000 } as never;
     if (during) hold.open(1300);
     if (pause) hold.resume(pause[1]);
-    if (during) hold.release();
-    else hold.open(pause ? 1600 : undefined);
+    if (!during) hold.open(pause ? 1600 : undefined);
+    hold.release();
     expect(animation.startTime).toBe(starts);
   });
 
-  test("what has a time of its own and comes after a pause keeps it where its batch starts before the page draws again (I-4816)", () => {
+  test("what has a time of its own and comes after a pause keeps it where it is still to start (I-4816)", () => {
     const hold = new AnimationHold();
     hold.pause(1000);
     hold.resume(1500);
@@ -318,7 +354,9 @@ describe("an animation started while a batch is prepared waits for the batch to 
     animation.startTime = 1520;
     void hold.add(animation, true);
     expect(animation.currentTime).toBe(-220);
-    hold.open(1530);
+    hold.pose();
+    hold.open(1510);
+    hold.release();
     expect(animation.startTime).toBe(1520);
   });
 
@@ -336,7 +374,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     cleanups.push(() => restoreProperty(page, "timeline", timeline));
     Object.defineProperty(page, "timeline", { configurable: true, value: { currentTime: 1000 } });
     await player.play(...given);
-    expect(added).toHaveBeenCalledWith(animation, timed);
+    expect(added).toHaveBeenCalledWith(animation, timed, undefined);
   });
 
   test("a game pause while the batch is prepared keeps it held when the batch fires, until the game resumes", () => {
@@ -378,6 +416,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     void hold.add(during);
     during.timeline = { currentTime: now } as never;
     hold.open(told);
+    hold.release();
     expect(during.playState).toBe("running");
     expect(during.startTime).toBe(starts);
   });
@@ -409,32 +448,69 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 });
 
-describe("a line that moves nothing else starts its fade and its bend together (I-4469)", () => {
-  const FRAME = 1000 / 60;
-
-  const started = ({ framed = false, behind = 8, paused = false, told }: { framed?: boolean; behind?: number; paused?: boolean; told?: number }) => {
+describe("everything a line starts counts from the frame that first shows it (I-4469, I-5178)", () => {
+  const started = ({ framed = false, behind = 8, paused: held = false, moves = false, hidden = false, frameless = false }: { framed?: boolean; behind?: number; paused?: boolean; moves?: boolean; hidden?: boolean; frameless?: boolean }) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const frames = framesByHand();
     let now = 1000;
+    let precise = now + behind;
+    let inFrame = framed;
+    let paused = held;
+    let lag = 0;
     const start = new ToldStart();
-    let fade = NaN;
+    const told = { fade: NaN, shift: NaN, words: NaN, late: NaN };
+    const defaultView = frameless ? {} : { requestAnimationFrame: frames.request, cancelAnimationFrame: frames.cancel };
+    const overlay = { ownerDocument: { visibilityState: hidden ? "hidden" : "visible", defaultView } };
     const prepared = new PreparedStart<string>({
-      hold: { pose: () => {}, open: (at?: number) => (fade = at ?? now) } as never,
-      morphs: () => ({ told: start, pose: () => {}, open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
+      hold: { waiting: true, gate: () => {}, pose: () => {}, open: (at: number, shift: number) => Object.assign(told, { fade: at, shift }) } as never,
+      morphs: () => ({ gate: () => {}, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
       swaps: { changing: () => [], starting: () => [] },
-      root: () => document.body,
+      root: () => overlay as never,
       now: () => now,
-      preciseNow: () => now + behind,
-      lag: (at = now) => (paused ? at - 1000 : 0),
+      preciseNow: () => precise,
+      lag: (at = now) => (paused ? at - 1000 : lag),
       paused: () => paused,
-      framed: () => framed,
-      inFrame: (run) => run(),
+      framed: () => inFrame,
+      inFrame: (run) => {
+        inFrame = true;
+        run();
+        inFrame = false;
+      },
       posed: () => {},
+      asked: () => true,
+      opened: (at, late) => Object.assign(told, { words: at, late }),
       marks: { fired: () => {}, dropped: () => {} },
       drain: () => {},
     });
-    prepared.arm("line", true);
-    prepared.tell(told);
+    const draw = (at: number) => {
+      now = at;
+      precise = at;
+      frames.run(at);
+    };
+    const prepare = (framed = false) => {
+      inFrame = framed;
+      prepared.gate();
+      prepared.arm("line", !moves);
+      inFrame = false;
+    };
+    prepare(framed);
     return {
-      fade,
+      told,
+      prepared,
+      prepare,
+      draw,
+      at: (time: number) => {
+        now = time;
+        precise = time;
+      },
+      runFrames: (time?: number) => frames.run(time as number),
+      pause: () => (paused = true),
+      hide: () => (overlay.ownerDocument.visibilityState = "hidden"),
+      goOn: () => {
+        lag = now - 1000;
+        paused = false;
+        prepared.resume();
+      },
       bendAt: (frame: number) => {
         now = frame;
         return start.early ? undefined : now - start.late * 1000;
@@ -443,37 +519,151 @@ describe("a line that moves nothing else starts its fade and its bend together (
   };
 
   test.each([
-    ["with no words", undefined],
-    ["with words told to start then", 1000],
-    ["with words told to start a frame later", 1000 + FRAME],
-  ])("outside a frame, %s, both count from the last frame", (_, told) => {
-    const { fade, bendAt } = started({ told });
-    expect(fade).toBe(1000);
-    expect(bendAt(1000 + FRAME)).toBeCloseTo(1000);
+    ["a line that moves no box, prepared in a frame,", { framed: true }, [], 1000],
+    ["a line that moves no box, prepared between two frames,", {}, [1000 + FRAME], 1000 + FRAME],
+    ["a line that moves a box", { moves: true }, [1000 + FRAME], 1000 + FRAME],
+  ] as [string, Parameters<typeof started>[0], number[], number][])("%s starts its fade, its bend and its words one step before the frame after its first", (_, how, before, first) => {
+    for (const after of [1, 4]) {
+      const line = started(how);
+      before.forEach(line.draw);
+      expect(line.told.fade).toBeNaN();
+      const next = first + after * FRAME;
+      line.draw(next);
+      expect(line.told.fade).toBeCloseTo(next - FRAME);
+      expect(line.told.words).toBeCloseTo(next - FRAME);
+      expect(line.told.late).toBeCloseTo((after - 1) * FRAME);
+      expect(line.bendAt(next)).toBeCloseTo(next - 2 * FRAME);
+    }
   });
 
-  test("outside a frame the page is late for, both count from the last frame it missed", () => {
-    const { fade, bendAt } = started({ behind: 138 });
-    expect(fade).toBeCloseTo(1000 + 8 * FRAME);
-    expect(bendAt(1000 + 9 * FRAME)).toBeCloseTo(fade);
+  test.each([
+    ["the game is paused", { paused: true, behind: 138 }, 1000],
+    ["the page is hidden", { hidden: true, behind: 138 }, 1000 + 8 * FRAME],
+    ["the page is hidden and the line moves a box", { hidden: true, moves: true, behind: 138 }, 1000 + 8 * FRAME],
+    ["the page has been hidden for ten seconds", { hidden: true, behind: 10_000 }, 11_000],
+    ["the page draws no frames", { frameless: true, behind: 138 }, 1000 + 8 * FRAME],
+  ])("a line starts at once where %s, as no frame is to come, and nothing of it counts as late", (_, how, fade) => {
+    const line = started(how);
+    expect(line.prepared.pending).toBe(false);
+    expect(line.told.fade).toBeCloseTo(fade);
+    expect(line.told.words).toBeCloseTo(fade);
+    expect(line.told.shift).toBeCloseTo(0);
+    expect(line.told.late).toBeCloseTo(0);
   });
 
-  test("while the game is paused, frames the page misses count for neither", () => {
-    const { fade, bendAt } = started({ behind: 138, paused: true });
-    expect(fade).toBe(1000);
-    expect(bendAt(5000)).toBeUndefined();
+  test.each([
+    ["moves no box", false],
+    ["moves a box", true],
+  ])("a line that %s starts at once where the game goes on behind a hidden page", (_, moves) => {
+    const line = started({ framed: true, moves });
+    line.pause();
+    line.draw(1500);
+    line.hide();
+    expect(line.told.fade).toBeNaN();
+    line.goOn();
+    expect(line.told.fade).toBeCloseTo(1500);
+    expect(line.told.words).toBeCloseTo(1500);
+    expect(line.told.late).toBeCloseTo(0);
   });
 
-  test("a frame that comes just before the fade's start leaves the bend its start", () => {
-    const { fade, bendAt } = started({ behind: 20 });
-    expect(bendAt(fade - 0.07)).toBeUndefined();
-    expect(bendAt(fade + FRAME)).toBeCloseTo(fade);
+  test.each([
+    ["moves no box", false],
+    ["moves a box", true],
+  ])("a line that %s starts in the frame after its first on a page whose frames and clock bring no later time", (_, moves) => {
+    const line = started({ moves, behind: 0 });
+    line.runFrames();
+    expect(line.told.fade).toBeNaN();
+    line.runFrames();
+    expect(line.told.fade).not.toBeNaN();
+    expect(line.told.words).toBeCloseTo(line.told.fade);
   });
 
-  test("inside a frame, the bend is drawn at once and carries no lateness into the next frame", () => {
-    const { fade, bendAt } = started({ framed: true, told: 1000 });
-    expect(fade).toBe(1000);
-    expect(bendAt(1016)).toBe(1016);
+  test("a line that waits for a frame of its own time does not wait past the time limit, however many earlier frames come", () => {
+    const line = started({ moves: true });
+    for (let waited = 0; waited < 90; waited += 10) {
+      line.runFrames(999);
+      vi.advanceTimersByTime(10);
+    }
+    expect(line.prepared.pending).toBe(true);
+    line.runFrames(999);
+    vi.advanceTimersByTime(10);
+    expect(line.prepared.pending).toBe(false);
+  });
+
+  test("a line whose frames stop coming starts after a short time", () => {
+    const line = started({});
+    vi.advanceTimersByTime(99);
+    expect(line.told.fade).toBeNaN();
+    vi.advanceTimersByTime(1);
+    expect(line.told.fade).toBeCloseTo(1000 + FRAME);
+    expect(line.told.words).toBeCloseTo(1000 + FRAME);
+  });
+
+  test.each([[1000 + 5 * FRAME, 1000 + 9 * FRAME], [1000 + FRAME, 1000 + 6.5 * FRAME]])("a line first drawn at %f ms waits for the next frame, which comes at %f ms", (first, next) => {
+    const line = started({});
+    vi.advanceTimersByTime(first - 1000);
+    line.draw(first);
+    vi.advanceTimersByTime(next - first);
+    expect(line.told.fade).toBeNaN();
+    line.draw(next);
+    expect(line.told.fade).toBeCloseTo(next - FRAME);
+  });
+
+  test.each([1, 4])("a line that moves a box and is first drawn %i frames after it came moves its words as far as its motions", (frames) => {
+    const line = started({ framed: true, moves: true });
+    line.draw(1000 + frames * FRAME);
+    expect(line.told.fade).toBeNaN();
+    line.draw(1000 + (frames + 1) * FRAME);
+    expect(line.told.shift).toBeCloseTo(frames * FRAME);
+    expect(line.told.late).toBeCloseTo(frames * FRAME);
+  });
+
+  test("a pause before the frame after its first leaves the line where it stands until the game goes on", () => {
+    const line = started({ framed: true });
+    line.pause();
+    line.draw(1000 + FRAME);
+    line.draw(1500);
+    vi.advanceTimersByTime(1000);
+    expect(line.told.fade).toBeNaN();
+    line.goOn();
+    line.draw(1500 + FRAME);
+    expect(line.told.fade).toBeCloseTo(1500);
+    expect(line.told.words).toBeCloseTo(1500);
+    expect(line.told.late).toBeCloseTo(0);
+  });
+
+  test("a line prepared in the same frame starts with the one before it", () => {
+    const line = started({ framed: true });
+    line.prepare(true);
+    expect(line.told.fade).toBeNaN();
+    line.draw(1000 + FRAME);
+    expect(line.told.fade).toBeCloseTo(1000);
+  });
+
+  test("lines that follow each other in every frame do not hold the first back for long", () => {
+    const line = started({});
+    let frame = 1;
+    for (; Number.isNaN(line.told.fade) && frame < 60; frame += 1) {
+      line.draw(1000 + frame * FRAME);
+      line.prepare();
+    }
+    expect(line.told.fade).toBeLessThan(1000 + 9 * FRAME);
+  });
+
+  test("a line prepared in a later frame does not hold back the one before it", () => {
+    const line = started({});
+    line.draw(1000 + FRAME);
+    line.at(1000 + 3 * FRAME);
+    line.prepare();
+    expect(line.told.fade).toBeCloseTo(1000 + 3 * FRAME);
+  });
+
+  test("a line that must show at once starts at once", () => {
+    const line = started({ framed: true });
+    line.prepared.fire(true);
+    expect(line.told.fade).toBeCloseTo(1000);
+    line.draw(1000 + FRAME);
+    expect(line.told.fade).toBeCloseTo(1000);
   });
 });
 
@@ -728,17 +918,23 @@ describe("a motion held by a pause goes on from where it stood (I-4525)", () => 
   });
 
   test.each([
-    ["before the batch was due", 990],
-    ["after the batch was due", 1008],
-  ])("a motion given its start while its batch waits to start leaves out only the pause, where the pause comes %s (I-5035)", (_, paused) => {
+    ["before the batch was due", 990, false],
+    ["after the batch was due", 1008, false],
+    ["before the batch was due, with the line at its first step", 990, true],
+    ["after the batch was due, with the line at its first step", 1008, true],
+  ])("a motion given its start while its batch waits to start leaves out only the pause, where the pause comes %s (I-5035)", (_, paused, posed) => {
     const { hold, motion, paint } = moving();
     hold.gate();
     void hold.add(motion, true);
     hold.retime(motion, 1300);
+    if (posed) {
+      hold.pose();
+    }
     hold.pause(paused);
     paint(paused + 400);
     hold.resume(paused + 400);
-    hold.open(1000 + 400, true);
+    hold.open(1000 + 400, 0);
+    hold.release();
     expect(motion.startTime).toBe(1300 + 400);
   });
 });

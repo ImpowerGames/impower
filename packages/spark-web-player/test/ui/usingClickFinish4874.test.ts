@@ -146,6 +146,7 @@ describe("one click while a line types ends what its `using` plays on an element
     ["a cut-short leave", (h: Awaited<ReturnType<typeof setup>>) => h.ui.onReceiveNotification(EndLeaveMessage.type.notification({}) as never)],
   ])("%s before the first frame of the effect has been drawn ends it for good", async (_, end) => {
     const h = await setup(["notes"]);
+    Object.assign(h.overlay.ownerDocument.defaultView!, { requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
     const c = await play(h, [{ control: "close", name: "notes", ...using }]);
     const [effect] = pulses(h);
     expect(effect!.playState).toBe("paused");
@@ -199,7 +200,10 @@ describe("one click while a line types ends what its `using` plays on an element
     await play(h, [], [{ control: "show", assets: ["square"], ...using }]);
     at(250);
     const c = await play(h, [], image);
-    expect(states(h).filter((state) => state === "running")).toHaveLength(image.some((event) => "using" in event) ? 2 : 1);
+    await vi.waitFor(() => {
+      at(timeline.currentTime + 1);
+      expect(states(h).filter((state) => state === "running")).toHaveLength(image.some((event) => "using" in event) ? 2 : 1);
+    });
     at(500);
     click(c);
     await pump(h);

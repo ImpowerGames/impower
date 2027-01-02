@@ -149,6 +149,7 @@ import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
 import { getEventData } from "../utils/getEventData";
 import { typesLetters, type WriteParams } from "../utils/typesLetters";
+import { whenExitStarts } from "../utils/whenExitStarts";
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 
 type ContentTarget = { els: HTMLElement[]; property: string };
@@ -685,7 +686,7 @@ export default class UIManager extends Manager {
     write: (leaf, instructions) => this.processText(leaf, instructions, true, [], 0, [], [], []),
   });
 
-  protected _wordStarts = new WordStarts({
+  protected _wordStarts: WordStarts = new WordStarts({
     element: (id) => this.peekElement(id) ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
@@ -696,9 +697,10 @@ export default class UIManager extends Manager {
     clockTime: (shown) => this.app.audioClock.toClockTime(shown) - this.app.audioClock.reading.outputLatency * 1000,
     waits: (animation) => this._hold.waits(animation),
     restartsAt: (animation) => this._hold.restartsAt(animation),
-    firesAt: () => this._unfired.firesAt(),
     bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
+    held: (element) => (element as any).__sdHeldReveal,
+    line: () => this._unfired.line,
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
@@ -777,7 +779,7 @@ export default class UIManager extends Manager {
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
-    busy: () => this.busy() || this._hold.restarting,
+    busy: () => this.busy() || this._hold.restarting || this._hold.gated,
     seconds: () => this.drawSeconds(),
     box: () => {
       const view = this.app.overlay?.ownerDocument.defaultView;
@@ -1265,18 +1267,23 @@ export default class UIManager extends Manager {
 
   override onUnpause() {
     const now = this.presentNow();
-    if (this._heldAt != null) {
+    const held = this._heldAt;
+    if (held != null) {
       this._queue.markHeld();
-      this._lag += now - this._heldAt;
+      this._lag += now - held;
       this._heldAt = undefined;
       this._bendClock.resume(now);
-      this._unfired.resume();
     }
     this._hold.resume(now);
     this.morphs?.setPaused(false, now);
+    if (held != null) {
+      this._unfired.resume();
+    }
     this._speech?.clips?.retime();
     this.resumeMovies();
-    this._unfired.tell(this._wordStarts.resume());
+    if (!this._unfired.gated) {
+      this._wordStarts.resume(now);
+    }
     this.scheduleCommit();
     this.drainWaiting();
   }
@@ -2510,7 +2517,7 @@ export default class UIManager extends Manager {
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       shiftBatch(params, ops, this.lag(now) - lag);
-      this.applyBatch(params, ops, plan, veil, force || startsAtOnce(params));
+      this.applyBatch(params, ops, plan, veil, force || startsAtOnce(params), force);
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
       this.discardPrepared(params.staged ?? []);
@@ -3404,7 +3411,7 @@ export default class UIManager extends Manager {
   }
 
   protected flushPendingBatch(force = false) {
-    if (force) {
+    if (force && this._applying === 0) {
       this._unfired.fire();
     }
     this.applyPendingBatch(force);
@@ -3442,7 +3449,7 @@ export default class UIManager extends Manager {
       this._leaveCheck = undefined;
     }
     shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
-    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || startsAtOnce(pending.params));
+    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || startsAtOnce(pending.params), force);
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
     this.discardPrepared(pending.params.staged ?? []);
@@ -3677,8 +3684,10 @@ export default class UIManager extends Manager {
     plan: Map<IMessage, WriteDecision>,
     veil = false,
     now = false,
+    atOnce = false,
   ) {
-    this._unfired.fire();
+    this._unfired.fire(atOnce || veil);
+    this._wordStarts.follow();
     const overlay = this.app.overlay;
     const staged = this.stagedSwap?.params === params;
     const before =
@@ -3687,8 +3696,7 @@ export default class UIManager extends Manager {
         : undefined;
     const gated = !before;
     if (gated) {
-      this._hold.gate();
-      this.morphs?.gate();
+      this._unfired.gate();
     }
     let moves = false;
     this._applying += 1;
@@ -3700,21 +3708,20 @@ export default class UIManager extends Manager {
         this._presence.settleAll();
         moves = false;
       }
+      this._wordStarts.start(params);
     } finally {
       this._applying -= 1;
       if (gated) {
-        this._unfired.arm(params, now || !moves);
-      } else if (!before) {
-        this._batchMarks.fired(params);
+        this._unfired.arm(params, now || !moves, atOnce);
       }
     }
     if (before) {
       this.veilMade(params, before);
+      this._wordStarts.opened();
     }
-    this._unfired.tell(this._wordStarts.start(params, !this._unfired.pending));
   }
 
-  protected _unfired = new PreparedStart<BatchElementsParams>({
+  protected _unfired: PreparedStart<BatchElementsParams> = new PreparedStart({
     hold: this._hold,
     morphs: () => this.morphs,
     swaps: this._swaps,
@@ -3726,6 +3733,8 @@ export default class UIManager extends Manager {
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
     posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
+    asked: () => this._wordStarts.asked,
+    opened: (start, late) => this._wordStarts.opened(start, start - PREPARED_FRAME_MS, late),
     marks: this._batchMarks,
     drain: () => this.drainWaiting(),
   });
@@ -4000,7 +4009,7 @@ export default class UIManager extends Manager {
   }
 
   protected animating(el: Element): boolean {
-    return el.getAnimations?.().some((animation) => (animation.playState === "running" && animation.playbackRate !== 0) || animation.pending || this._hold.restartsAt(animation) !== undefined) ?? false;
+    return el.getAnimations?.().some((animation) => (animation.playState === "running" && animation.playbackRate !== 0) || animation.pending || this._hold.waits(animation) || this._hold.restartsAt(animation) !== undefined) ?? false;
   }
 
   protected planBatch(ops: IMessage[]): Map<IMessage, WriteDecision> {
@@ -4875,7 +4884,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this._hold.restarting || this.busy() || this._presenceRequests.playing,
+      () => this._heldAt != null || this._hold.restarting || this._hold.gated || this.busy() || this._presenceRequests.playing,
       () => playedAnimations(this.app.overlay).filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );
@@ -5595,6 +5604,8 @@ export default class UIManager extends Manager {
       await player.play(
         held ? this.documentNow() + HELD_REVEAL_MS : startTime,
         settle,
+        held || startTime != null,
+        { spoken: true },
       );
     }
     await showing;
@@ -6349,15 +6360,15 @@ export default class UIManager extends Manager {
         const animations = player.add(e);
         created?.set(e.element, [...(created.get(e.element) ?? []), ...animations]);
       }
-      return players.map(({ after, player }) =>
-        player.play(
-          startTime == null
-            ? undefined
-            : startTime + (after?.endTimeUndelayed ?? 0),
+      return players.map(({ after, player }) => {
+        const follows = after?.longest;
+        return player.play(
+          startTime == null ? undefined : startTime + (follows?.length ?? 0),
           onEnd,
           timed,
-        ),
-      );
+          follows?.length ? { follows } : undefined,
+        );
+      });
     };
     const entering = new Map<HTMLElement, ReturnType<AnimationPlayer["add"]>>();
     const played = Promise.all([
@@ -6395,10 +6406,10 @@ export default class UIManager extends Manager {
       this.freezeWhenExitStarts(el, exiting.get(el) ?? []);
     }
     for (const { pictureEl, exits } of hiding) {
-      this.whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
+      whenExitStarts(pictureEl, exits, () => haltPicture(pictureEl));
     }
     for (const { pictureEl, animation, start } of starting) {
-      this.whenExitStarts(pictureEl, [animation], () => {
+      whenExitStarts(pictureEl, [animation], () => {
         start();
         this.morphs?.requestRelayout();
       });
@@ -6464,48 +6475,10 @@ export default class UIManager extends Manager {
     el: HTMLElement,
     exits: ReturnType<AnimationPlayer["add"]>,
   ) {
-    this.whenExitStarts(el, exits, () => {
+    whenExitStarts(el, exits, () => {
       this.morphs?.freezeWithin(el);
       haltPicture(el);
     });
-  }
-
-  protected whenExitStarts(
-    el: HTMLElement,
-    exits: ReturnType<AnimationPlayer["add"]>,
-    run: () => void,
-  ) {
-    const doc = el.ownerDocument;
-    const view = doc.defaultView;
-    const startOf = (exit: globalThis.Animation, now: number) =>
-      exit.startTime != null
-        ? Number(exit.startTime)
-        : exit.currentTime != null
-          ? now - Number(exit.currentTime) / exit.playbackRate
-          : NaN;
-    const check = () => {
-      if (!el.isConnected) {
-        return;
-      }
-      const now = Number(doc.timeline?.currentTime);
-      const starts = exits
-        .map(
-          (exit) =>
-            startOf(exit, now) + Number(exit.effect?.getTiming?.().delay ?? 0),
-        )
-        .filter((at) => Number.isFinite(at));
-      const at = starts.length > 0 ? Math.min(...starts) : -Infinity;
-      if (!(now < at)) {
-        run();
-        return;
-      }
-      if (view?.requestAnimationFrame) {
-        view.requestAnimationFrame(check);
-      } else {
-        setTimeout(check, Math.max(1, at - now));
-      }
-    };
-    check();
   }
 
   private _tracksPreviewReplays = false;

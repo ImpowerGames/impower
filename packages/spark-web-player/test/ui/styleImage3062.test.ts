@@ -450,6 +450,6 @@ end
       inner(sent).filter((m) => m?.method === "ui/write-text" && m.params.target === "action" && m.params.instructions.length);
     await tick();
     expect(textWrites().map((m) => Boolean(m.params.held))).toEqual([true]);
-    expect(waits()).toEqual([80]);
+    expect(waits()).toEqual([80 - 1000 / 60]);
   });
 });

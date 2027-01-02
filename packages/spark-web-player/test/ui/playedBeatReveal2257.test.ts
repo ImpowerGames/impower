@@ -8,6 +8,8 @@ import { MorphPlayback } from "../../src/app/morph/MorphPlayback";
 import { flushMicrotasks } from "./domTestHarness";
 import { animations, TimedAnimation, TimedEffect, timeline } from "./timedAnimation";
 
+const FRAME = 16;
+
 const LETTER_STEP = 0.1;
 const PREVIEW = true;
 const PLAY = false;
@@ -52,7 +54,7 @@ const makePage = (previewing: boolean) => {
   let elapsed = 0;
   const frames: FrameRequestCallback[] = [];
   vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
-  const frame = (ms: number) => {
+  const draw = (ms: number) => {
     timeline.currentTime += ms;
     for (const cb of frames.splice(0)) {
       cb(timeline.currentTime);
@@ -63,6 +65,7 @@ const makePage = (previewing: boolean) => {
       animation.update();
     }
   };
+  const frame = (ms: number) => [Math.min(ms, FRAME), ms - FRAME].filter((step, i) => i === 0 || step > 0).forEach(draw);
   const letters = () => Array.from(overlay.querySelectorAll(".dialogue .text .textletter"));
   const revealed = () =>
     letters().filter((letter) => {

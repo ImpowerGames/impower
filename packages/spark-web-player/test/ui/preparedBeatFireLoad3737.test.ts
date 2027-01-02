@@ -57,13 +57,14 @@ interface LateFrames {
   lateReads: number;
   injected: number;
   justFired: boolean;
+  justOpened: boolean;
 }
 
 const holdClearTimers = (page: Page, injectRead: boolean) =>
   page.evaluate(
     (injectRead) => {
       const target = document.querySelector<HTMLElement>("#game-ui .stream")!;
-      const counts = { held: 0, lateReads: 0, injected: 0, justFired: false };
+      const counts = { held: 0, lateReads: 0, injected: 0, justFired: false, justOpened: false };
       (window as unknown as { __lateFrames: typeof counts }).__lateFrames = counts;
       const origSetTimeout = window.setTimeout.bind(window);
       const origRaf = window.requestAnimationFrame.bind(window);
@@ -115,11 +116,12 @@ const holdClearTimers = (page: Page, injectRead: boolean) =>
     injectRead,
   );
 
-const withholdFrameAfterFire = (page: Page) => () =>
+const withholdFrameAfterOpening = (page: Page) => () =>
   page.evaluate(
     ({ usual, late }) => {
       const counts = (window as unknown as { __lateFrames: LateFrames }).__lateFrames;
-      const interval = counts.justFired ? late : usual;
+      const interval = counts.justOpened ? late : usual;
+      counts.justOpened = counts.justFired;
       counts.justFired = false;
       return interval;
     },
@@ -287,11 +289,11 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     await page.close();
   }, 120_000);
 
-  test("does not attribute the work that follows a slide's end to the firing task when no frame follows it until the slide is over (I-4130)", async () => {
+  test("does not attribute the work that follows a slide's end to the firing task when no frame follows the slide's first until it is over (I-4130)", async () => {
     const { page, frames } = await drivenBrowser.openDriven(SCRIPT);
     await call(page, "follow", message(12));
     await holdClearTimers(page, false);
-    frames.spaceBy(withholdFrameAfterFire(page));
+    frames.spaceBy(withholdFrameAfterOpening(page));
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
     expect(late.held, "fires whose clear timer waited past the late frame").toBeGreaterThanOrEqual(6);
@@ -300,11 +302,11 @@ describe("prepared beat fire probe under slow frames (I-3737)", () => {
     expect(result.reads, "layout reads and measures after a fired mark").toEqual({});
   }, 120_000);
 
-  test("records exactly the firing task's own layout reads when no frame follows it until the slide is over (I-4130)", async () => {
+  test("records exactly the firing task's own layout reads when no frame follows the slide's first until it is over (I-4130)", async () => {
     const { page, frames } = await drivenBrowser.openDriven(SCRIPT);
     await call(page, "follow", message(12));
     await holdClearTimers(page, true);
-    frames.spaceBy(withholdFrameAfterFire(page));
+    frames.spaceBy(withholdFrameAfterOpening(page));
     const result = await call<FireReads>(page, "readsAfterFire", message(20));
     const late = await readLateFrames(page);
     expect(late.injected, "layout reads injected into a firing task").toBeGreaterThanOrEqual(6);

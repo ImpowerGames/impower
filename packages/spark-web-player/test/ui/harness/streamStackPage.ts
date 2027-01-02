@@ -615,6 +615,7 @@ async function ride(text: string, held = false) {
       entry != null &&
       getComputedStyle(entry).visibility === "visible" &&
       !ui.batchWaiting &&
+      !ui._hold.gated &&
       entriesOf().every((el) => el.getAnimations({ subtree: true }).every((animation) => animation.playState !== "running"))
     );
   };
