@@ -21,6 +21,7 @@ export interface CastEntry {
   lines?: Record<string, CastLine[]>;
   emptied?: string[];
   places?: Record<string, string[]>;
+  left?: string[];
 }
 
 export interface CastState {

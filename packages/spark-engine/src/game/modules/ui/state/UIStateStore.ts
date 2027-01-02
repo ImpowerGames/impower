@@ -248,6 +248,10 @@ export class UIStateStore {
       }
       state.streams = streams;
     }
+    if (state.streamAhead) {
+      parts.push(...Object.entries(state.streamAhead).map(([key, items]) => ({ path: ["streamAhead", key], items })));
+      state.streamAhead = {};
+    }
     return { state, parts };
   }
 

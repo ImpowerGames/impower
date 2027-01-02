@@ -55,6 +55,7 @@ function pageOf() {
         log.push(`destroy ${el.id}`);
       },
       markHandler: (el) => log.push(`handler ${el.id}`),
+      noteWords: () => {},
     },
   );
   const beat = (key: string, ...entries: PageEntry[]) => {
