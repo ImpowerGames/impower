@@ -232,6 +232,11 @@ describe("a comment inside or beside an arm's styled text", () => {
     expect(play(scene("queue", "  | *Red /* note */ one*. // note", "  | Blue.", "end")).shown).toEqual(["Red one."]);
   });
 
+  test.each(["red `a // b`", "red # lamp `a // b`", "red # lamp /* note */"])("an option's arm `%s` keeps the line after it", (arm) => {
+    const { choices } = play(scene("choose", `  * Take .. queue | ${arm} | blue .. door. // note`, "    Gone.", "end"));
+    expect(choices).toEqual([arm.includes("#") ? "Take red door." : "Take red a // b door."]);
+  });
+
   test.each(["../* note */ now", ".. /* note */ now"])("an option's alternator ends at its `%s`", (close) => {
     expect(play(scene("choose", `  * Take .. cycle |a|b ${close}`, "    Gone.", "end")).choices).toEqual(["Take a now"]);
   });

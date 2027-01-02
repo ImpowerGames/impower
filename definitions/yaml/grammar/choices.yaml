@@ -484,6 +484,7 @@ variables:
 
   CHOICE_START_GLUED_ARMS_PART:
     - '{{WS}}*{{BLOCK_COMMENT_CLOSED}}'
+    - '{{CHOICE_START_TAG_SPAN}}'
     - '{{CHOICE_START_TEXT_RUN}}'
 
   # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
