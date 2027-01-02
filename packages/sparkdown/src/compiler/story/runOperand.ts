@@ -23,25 +23,20 @@ const withoutLuauExtensionInAnyCase = (text: string): string =>
 export const runPathDisplay = (path: string): string =>
   endsWithLuauExtension(path) ? path : path + LUAU_EXTENSION;
 
-const quoted = (items: readonly string[]): string => items.map((item) => `'${item}'`).join(", ");
-
-const eitherOf = (items: readonly string[]): string =>
-  items.length === 1 ? quoted(items) : `${quoted(items.slice(0, -1))} or ${quoted(items.slice(-1))}`;
-
 export const unknownRunName = (name: string, matches: readonly string[]): Reported =>
   matches.length > 0
-    ? report(diagnostics["unknown-run-name-with-matches"], { name, matches: eitherOf(matches) })
+    ? report(diagnostics["unknown-run-name-with-matches"], { name, matches })
     : report(diagnostics["unknown-run-name"], { name });
 
 export const unknownRunPath = (written: string, matches: readonly string[]): Reported => {
   const path = runPathDisplay(written);
   return matches.length > 0
-    ? report(diagnostics["unknown-run-path-with-matches"], { path, matches: eitherOf(matches) })
+    ? report(diagnostics["unknown-run-path-with-matches"], { path, matches })
     : report(diagnostics["unknown-run-path"], { path });
 };
 
 export const ambiguousRunName = (name: string, paths: readonly string[]): Reported =>
-  report(diagnostics["ambiguous-run-name"], { name, paths: quoted(paths.slice(0, -1)), path_last: paths.at(-1)! });
+  report(diagnostics["ambiguous-run-name"], { name, paths });
 
 export interface RunFix {
   title: string;

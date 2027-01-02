@@ -28,6 +28,7 @@ mod piece;
 mod place;
 mod placement;
 mod random;
+mod save_values;
 mod saving;
 mod start;
 mod step;
@@ -62,6 +63,10 @@ pub use choice::{Choice, ChooseError, Menu};
 pub use define::{Amending, Clearing, Define, DefineError, DefineName, DefinitionName};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
+pub use save_values::{
+    FrameLink, ReseedError, SaveValue, SaveValues, SavedFrame, SavedLocal, SkipReason,
+    SkippedValue, StartPreset, Started,
+};
 pub use saving::{
     ChosenAgain, LoadError, LoadReport, Loaded, MenuTaken, SaveAtError, WriteSaveError,
 };
@@ -88,7 +93,7 @@ pub(crate) use placement::{
 pub(crate) use random::Random;
 pub(crate) use saving::{
     LoadedFrame, LoadedGlobal, LoadedLocal, LoadedMoment, LoadedOffer, LoadedStanding,
-    LoadedThread, Moment,
+    LoadedThread, LoadedValues, Moment,
 };
 pub(crate) use thread::Threads;
 pub(crate) use translate::{
@@ -112,6 +117,7 @@ use link::Linked;
 use meta::Metanames;
 use output::Reading;
 use place::Marked;
+use save_values::{CountKeys, LoadedFrames, Stores};
 use start::Beginning;
 use text::Identities;
 use writes::Writes;
@@ -278,6 +284,12 @@ pub(crate) struct Story {
     anchors: Arc<Anchors>,
     /// The symbols that values name and no program of the VM's holds any longer.
     lost: Lost,
+    /// The stores that the declarations left, by their keys, once a caller has asked for one.
+    stores: Option<Arc<Stores>>,
+    /// The counts of the program by their keys, once a caller has asked for one.
+    count_keys: Option<Arc<CountKeys>>,
+    /// The frames of the save whose values alone were loaded, until the story is next placed or given another state.
+    loaded: Option<LoadedFrames>,
     /// How many of the newest records a save holds.
     save_history: usize,
     /// The verdicts a caller gave, which are no part of the story: a snapshot holds none, and a reset keeps them.
@@ -333,6 +345,7 @@ impl<H: Host> Vm<H> {
         let story = &mut self.story;
         story.begin_operation();
         story.abandon();
+        story.loaded = None;
         story.forget_beats();
         story.track_writes(Tracking::Off);
         story.globals = Globals::new(story.linked.globals(), &mut story.heap);
@@ -443,6 +456,9 @@ impl Story {
             initial: Initial::default(),
             anchors: Arc::default(),
             lost: Lost::default(),
+            stores: None,
+            count_keys: None,
+            loaded: None,
             save_history: options.save_history.max(1) as usize,
             script: Script::default(),
             writes: None,
@@ -507,6 +523,7 @@ impl Story {
                 tracker: &self.tracker,
                 library: self.library_tables.as_ref(),
                 snapshots: &self.snapshots,
+                loaded: self.loaded.as_ref(),
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
@@ -516,7 +533,7 @@ impl Story {
     }
 }
 
-/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, what it notes for a caller that shows values, the tables it reads the library through, what its snapshots captured and what its declarations left.
+/// What a story holds outside its heap: the strings and story texts of its program, the names of the built-in methods it calls, the names its marked names mean, the names it asks metatables by, what code outside the VM holds, its stack, the values that were called to reach the library functions that are running, the handlers of the protected calls that are, the line it is writing, the local variables of its call frames, of those of the threads that wait and of those of the choices that were raised, its globals, what it notes for a caller that shows values, the tables it reads the library through, what its snapshots captured, what its declarations left and the frames of a save whose values were loaded.
 struct Roots<'story> {
     strings: &'story [StringId],
     texts: &'story [Option<TextId>],
@@ -538,6 +555,7 @@ struct Roots<'story> {
     tracker: &'story Tracker,
     library: Option<&'story LibraryTables>,
     snapshots: &'story Snapshots<Captured>,
+    loaded: Option<&'story LoadedFrames>,
 }
 
 impl Trace for Roots<'_> {
@@ -576,6 +594,9 @@ impl Trace for Roots<'_> {
             tables.trace(marker);
         }
         self.snapshots.trace(marker);
+        if let Some(loaded) = self.loaded {
+            loaded.trace(marker);
+        }
     }
 }
 
@@ -692,7 +713,7 @@ mod tests {
 
         for _ in 0..2000 {
             run(&mut vm);
-            vm.start(&StartTarget::Beginning).unwrap();
+            vm.start(&StartTarget::Beginning, None).unwrap();
             assert_eq!(run(&mut vm), first);
         }
 

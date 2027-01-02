@@ -169,6 +169,11 @@ impl Heap {
         self.written_as(table, Changes::story_wrote_table)
     }
 
+    /// A table to write as [`Heap::table_mut`] hands one out, frozen or not, for a person who changes what the story holds. `None` when the id names no table the heap holds.
+    pub(crate) fn edited_table_mut(&mut self, table: TableId) -> Option<TableMut<'_>> {
+        self.noted_table_mut(table, Changes::story_wrote_table)
+    }
+
     /// A table to write that no script reaches, in which a library function keeps something of its own between two calls, as a walk keeps its place.
     ///
     /// It is handed out as [`Heap::table_mut`] hands one out, and the next snapshot hears of the write, so a story that goes back goes back in it too. The write summary and the changed set do not, since the story wrote nothing.
@@ -205,9 +210,18 @@ impl Heap {
 
     /// A table to give what a save says that it holds, frozen or not. The next snapshot hears of the write, and the write summary and the changed set do not. `None` when the id names no table the heap holds.
     pub(crate) fn loaded_table_mut(&mut self, table: TableId) -> Option<TableMut<'_>> {
+        self.noted_table_mut(table, Changes::touched_table)
+    }
+
+    /// A table to write, frozen or not, whose write `note` tells the lists of.
+    fn noted_table_mut(
+        &mut self,
+        table: TableId,
+        note: fn(&mut Changes, TableId, &mut Noted),
+    ) -> Option<TableMut<'_>> {
         let version = self.own_version(table)?;
         let slot = self.tables.get_mut(table.0)?;
-        self.changes.touched_table(table, &mut slot.noted);
+        note(&mut self.changes, table, &mut slot.noted);
         let held = self.versions.get_mut(version.0)?;
         Some(TableMut {
             before: held.state.bytes(),
@@ -236,15 +250,7 @@ impl Heap {
         if self.table(table).ok_or(WriteError::Stale)?.is_frozen() {
             return Err(WriteError::Frozen);
         }
-        let version = self.own_version(table).ok_or(WriteError::Stale)?;
-        let slot = self.tables.get_mut(table.0).ok_or(WriteError::Stale)?;
-        note(&mut self.changes, table, &mut slot.noted);
-        let held = self.versions.get_mut(version.0).ok_or(WriteError::Stale)?;
-        Ok(TableMut {
-            before: held.state.bytes(),
-            table: &mut held.state,
-            debt: &mut self.debt,
-        })
+        self.noted_table_mut(table, note).ok_or(WriteError::Stale)
     }
 
     /// Writes one field in which the host publishes its own state to the script: `value` under `key`, where nil removes the field.

@@ -7,10 +7,10 @@ export default defineDiagnostics({
   },
   "empty-choice": {
     severity: "warning",
-    text: "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: * ->",
+    text: "Choice is completely empty. Interpreting as a default fallback choice. Add a divert arrow to remove this warning: `* ->`.",
   },
   "blank-choice": {
     severity: "warning",
-    text: "Blank choice - if you intended a default fallback choice, use the `* ->` syntax",
+    text: "Blank choice - if you intended a default fallback choice, use the `* ->` syntax.",
   },
 });

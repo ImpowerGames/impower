@@ -34,8 +34,8 @@ use crate::story_part::StoryPart;
 use crate::value::{SurfaceValue, SymbolRef, Value};
 use crate::vm::{
     Access, BodyOf, Carried, Choice, Form, Joining, Line, LoadedFrame, LoadedGlobal, LoadedLocal,
-    LoadedMoment, LoadedOffer, LoadedStanding, LoadedThread, Lost, Passed, Piece, Placer, Position,
-    Random, Source, TextKind, Translation, Visits,
+    LoadedMoment, LoadedOffer, LoadedStanding, LoadedThread, LoadedValues, Lost, Passed, Piece,
+    Placer, Position, Random, Source, TextKind, Translation, Visits,
 };
 
 /// The names that the compiler gives the hidden locals of a `for` loop: its iterator, its state and the key it came to last.
@@ -58,6 +58,9 @@ const SPARE_SLOTS: usize = 1 << 22;
 
 /// What a player is told of a save whose text says something that no save says.
 pub(super) const DAMAGED: &str = "The save holds something that this engine does not read.";
+
+/// What a player is told of a save without beats.
+const NO_BEAT: &str = "The save holds no beat.";
 
 /// What a player is told of a save that the machine cannot hold.
 const TOO_LARGE: &str = "There is not enough memory to load the save.";
@@ -150,6 +153,15 @@ enum Fill<'save> {
     Cell(CellId, Json<'save>),
     /// What the text says of a table of a constant's, which keeps what it holds. What it holds can be no constant's, and the text can say it there alone. So it is read as a trial reads it, into a table that nothing holds.
     Within(Json<'save>),
+}
+
+/// What is read of where a beat stood.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stood {
+    /// Everything, where the program has a place for it.
+    Placed,
+    /// What it holds by value, whatever the program has.
+    Values,
 }
 
 /// Reads the beats of one save into one heap.
@@ -361,10 +373,22 @@ impl<'save> Reader<'save> {
     /// Step 7: the error of a save none of whose beats the program has a place for, which names the flow of the newest.
     fn refusal(&self) -> ReadError {
         let Some(newest) = self.beats.last() else {
-            return ReadError::Unreadable("The save holds no beat.");
+            return ReadError::Unreadable(NO_BEAT);
         };
         let form = newest.member("position").and_then(read_form);
         ReadError::Unplaced(form.as_ref().map(flow_of).unwrap_or_default())
+    }
+
+    /// How many beats the save holds.
+    ///
+    /// # Errors
+    ///
+    /// [`ReadError::Unreadable`] for a save without beats.
+    pub(crate) const fn beats(&self) -> Result<usize, ReadError> {
+        match self.beats.len() {
+            0 => Err(ReadError::Unreadable(NO_BEAT)),
+            beats => Ok(beats),
+        }
     }
 
     /// What the reader has to tell of the save, in the order it met it.
@@ -383,8 +407,33 @@ impl<'save> Reader<'save> {
     ///
     /// [`ReadError::Unreadable`] for a beat that says what no save says, and where there is no memory for it.
     pub(crate) fn read(&mut self, beat: usize, heap: &mut Heap) -> Result<LoadedMoment, ReadError> {
+        self.read_as(beat, Stood::Placed, heap)
+    }
+
+    /// Reads the beat numbered `beat` into `heap` as [`Reader::read`] does, except that of where the beat stood it reads what is there by value, and nothing of the program's places.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Reader::read`].
+    pub(crate) fn read_values(
+        &mut self,
+        beat: usize,
+        heap: &mut Heap,
+    ) -> Result<LoadedMoment, ReadError> {
+        self.read_as(beat, Stood::Values, heap)
+    }
+
+    fn read_as(
+        &mut self,
+        beat: usize,
+        stood: Stood,
+        heap: &mut Heap,
+    ) -> Result<LoadedMoment, ReadError> {
         self.beat = beat;
-        let place = self.places.get_mut(beat).and_then(Option::take);
+        let place = match stood {
+            Stood::Placed => self.places.get_mut(beat).and_then(Option::take),
+            Stood::Values => None,
+        };
         let beat = self.beats.get(beat).copied().ok_or_else(damaged)?;
         let mut standing = if let Some(place) = place {
             self.beat_warnings = place.warnings;
@@ -392,6 +441,10 @@ impl<'save> Reader<'save> {
         } else {
             self.make_all(beat, heap)?;
             None
+        };
+        let values = match stood {
+            Stood::Placed => None,
+            Stood::Values => Some(self.values_of_standing(beat, heap)?),
         };
         let globals = self.globals(beat, heap)?;
         for token in items_of(beat, "tables") {
@@ -450,6 +503,7 @@ impl<'save> Reader<'save> {
             },
             turns: turns_of(beat.member("turnIdx")).ok_or_else(damaged)?,
             standing,
+            values,
             visits,
             globals,
             global_cells: of_globals,
@@ -490,6 +544,39 @@ impl<'save> Reader<'save> {
         Ok(())
     }
 
+    /// What `beat` says by value of where it stood: the state of its random generator, and the locals of the call stack that its flow ran in with the name of the flow that each frame stood in.
+    fn values_of_standing(
+        &mut self,
+        beat: Json<'save>,
+        heap: &mut Heap,
+    ) -> Result<LoadedValues, ReadError> {
+        let held = gathered(items_of(beat, "frames"))?;
+        let above = held.iter().skip(1).map(|frame| frame.member("returnTo"));
+        let places = above.chain([beat.member("position")]);
+        let mut frames = Vec::new();
+        for (frame, place) in held.iter().zip(places) {
+            let form = place.and_then(read_form);
+            let level = form.and_then(|form| form.levels.into_iter().next());
+            let flow = level.and_then(|level| match level.of {
+                BodyOf::Flow(name) => Some(name),
+                BodyOf::Script(..) | BodyOf::Block { .. } => None,
+            });
+            let frame = LoadedFrame {
+                is_function: false,
+                closure: None,
+                stack: 0,
+                output: None,
+                is_dropped: false,
+                scopes: self.scopes(*frame, heap)?,
+            };
+            add(&mut frames, (flow, frame))?;
+        }
+        Ok(LoadedValues {
+            random: random_of(beat)?,
+            frames,
+        })
+    }
+
     /// What the beat's record says of it.
     fn beat_of(&mut self, beat: Json<'save>) -> Result<Beat, NoMemory> {
         let flags = beat.member("flags").and_then(Json::whole).unwrap_or(1);
@@ -516,12 +603,6 @@ impl<'save> Reader<'save> {
         for value in items_of(beat, "evalStack") {
             add(&mut stack, self.value(value, heap, 0)?)?;
         }
-        let seed = beat.member("storySeed").and_then(whole_of);
-        let previous = beat
-            .member("previousRandom")
-            .and_then(whole_of)
-            .unwrap_or(0);
-        let previous = u32::try_from(previous).ok().ok_or_else(damaged)?;
         let mut threads = Vec::new();
         for (thread, walk) in items_of(beat, "threads").zip(&translation.waiting) {
             let thread = LoadedThread {
@@ -547,7 +628,7 @@ impl<'save> Reader<'save> {
             is_paused: beat.member("paused").and_then(Json::bool) == Some(true),
             stack,
             line: self.line(beat, heap)?,
-            random: Random::after(seed.ok_or_else(damaged)?, previous),
+            random: random_of(beat)?,
             last_sequence: flow.and_then(|flow| self.placer.flow(flow)),
             frames,
             threads,
@@ -653,42 +734,7 @@ impl<'save> Reader<'save> {
             }
             let start = frame.member("start").and_then(Json::whole);
             let start = start.and_then(|start| usize::try_from(start).ok());
-            let mut scopes = Vec::new();
-            for scope in items_of(frame, "temps") {
-                let mut locals = Vec::new();
-                for (name, value) in scope.members() {
-                    let local = LoadedLocal {
-                        name: heap.try_intern(name)?,
-                        value: self.value(value, heap, 0)?,
-                        open: None,
-                        borrowed: Vec::new(),
-                    };
-                    add(&mut locals, local)?;
-                }
-                add(&mut scopes, locals)?;
-            }
-            if scopes.is_empty() {
-                scopes.push(Vec::new());
-            }
-            for (list, is_open) in [("upvalues", true), ("borrowedUpvalues", false)] {
-                for variable in items_of(frame, list) {
-                    let cell = self.local_variable(variable, heap)?;
-                    let name = variable.member("^var").and_then(Json::text);
-                    let name = name.and_then(|name| heap.find(name));
-                    let scope = self.scope_of(variable);
-                    let Some(local) = named_in(&mut scopes, name, scope) else {
-                        continue;
-                    };
-                    if is_open {
-                        let own = *local.open.get_or_insert(cell);
-                        if own != cell {
-                            heap.set_cell(cell, Value::VarPtr(own));
-                        }
-                    } else {
-                        add(&mut local.borrowed, cell)?;
-                    }
-                }
-            }
+            let scopes = self.scopes(frame, heap)?;
             let closure = match frame.member("closure") {
                 Some(closure) => {
                     let Value::Closure(closure) = self.value(closure, heap, 0)? else {
@@ -709,6 +755,51 @@ impl<'save> Reader<'save> {
             add(&mut frames, frame)?;
         }
         Ok(frames)
+    }
+
+    /// The locals of each scope of `frame`. There is a scope at least.
+    fn scopes(
+        &mut self,
+        frame: Json<'save>,
+        heap: &mut Heap,
+    ) -> Result<Vec<Vec<LoadedLocal>>, ReadError> {
+        let mut scopes = Vec::new();
+        for scope in items_of(frame, "temps") {
+            let mut locals = Vec::new();
+            for (name, value) in scope.members() {
+                let local = LoadedLocal {
+                    name: heap.try_intern(name)?,
+                    value: self.value(value, heap, 0)?,
+                    open: None,
+                    borrowed: Vec::new(),
+                };
+                add(&mut locals, local)?;
+            }
+            add(&mut scopes, locals)?;
+        }
+        if scopes.is_empty() {
+            scopes.push(Vec::new());
+        }
+        for (list, is_open) in [("upvalues", true), ("borrowedUpvalues", false)] {
+            for variable in items_of(frame, list) {
+                let cell = self.local_variable(variable, heap)?;
+                let name = variable.member("^var").and_then(Json::text);
+                let name = name.and_then(|name| heap.find(name));
+                let scope = self.scope_of(variable);
+                let Some(local) = named_in(&mut scopes, name, scope) else {
+                    continue;
+                };
+                if is_open {
+                    let own = *local.open.get_or_insert(cell);
+                    if own != cell {
+                        heap.set_cell(cell, Value::VarPtr(own));
+                    }
+                } else {
+                    add(&mut local.borrowed, cell)?;
+                }
+            }
+        }
+        Ok(scopes)
     }
 
     /// The scope that a captured variable is declared in, which the text says where it defines the variable.
@@ -1946,6 +2037,15 @@ fn mark_of(mark: Json<'_>) -> Result<Option<Piece>, ReadError> {
         Some(_) => Ok(part_of(mark)?.map(Piece::Part)),
         None => Err(damaged()),
     }
+}
+
+/// The state of the random generator at `beat`.
+fn random_of(beat: Json<'_>) -> Result<Random, ReadError> {
+    let seed = beat.member("storySeed").and_then(whole_of);
+    let previous = beat.member("previousRandom").and_then(whole_of);
+    let previous = u32::try_from(previous.unwrap_or(0)).ok();
+    let (seed, previous) = seed.zip(previous).ok_or_else(damaged)?;
+    Ok(Random::after(seed, previous))
 }
 
 #[cfg(test)]

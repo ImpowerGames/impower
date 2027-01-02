@@ -1,4 +1,9 @@
+a-save-keeps-a-change-to-the-type-s-stored-field-and-loading-it-b269fb65
 a-save-keeps-the-fields-a-type-shares-a-name-with-a-define-over
 a-save-loads-into-the-script-with-the-define-of-that-name-added
 a-save-loads-into-the-script-with-the-define-of-that-name-removed
+a-snapshot-taken-before-a-change-to-the-type-s-stored-field-res-92928b06
+a-stored-field-changed-to-nil-is-no-entry-of-what-new-makes-wit-632d8460
+a-stored-field-changed-to-nil-is-no-entry-of-what-new-makes-wit-632d8460-2
 a-value-a-script-gave-the-type-s-stored-field-loads-into-the-sc-68d5e91d
+the-save-values-list-the-type-s-stored-field-and-a-change-to-it-843927ec

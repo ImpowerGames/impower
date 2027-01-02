@@ -515,6 +515,18 @@ impl Refs {
         key: &EntryKey,
         value: &Literal,
     ) -> Result<(), SetEntryError> {
+        let value = heap.value_of_literal(value);
+        self.set_entry_to(heap, table, key, value)
+    }
+
+    /// Writes `value`, a value of `heap`, as [`Refs::set_entry`] writes the value of a literal.
+    pub(crate) fn set_entry_to(
+        &self,
+        heap: &mut Heap,
+        table: TableRefId,
+        key: &EntryKey,
+        value: Value,
+    ) -> Result<(), SetEntryError> {
         let table = self.table(heap, table).ok_or(SetEntryError::StaleTable)?;
         let held = heap.table(table).ok_or(SetEntryError::StaleTable)?;
         if held.is_frozen() {
@@ -528,7 +540,6 @@ impl Refs {
                 Value::String(key.map_err(|_| SetEntryError::OutOfMemory)?)
             }
         };
-        let value = heap.value_of_literal(value);
         let written = heap.table_mut(table);
         let mut written = written.map_err(|error| match error {
             WriteError::Stale => SetEntryError::StaleTable,
