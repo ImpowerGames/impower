@@ -173,7 +173,7 @@ describe.each(WORDS)("an assignment to `%s` that is not finished or not valid is
 });
 
 describe("a call in a function that begins its line with a variable named `scene` or `branch` opens no scene or branch", () => {
-  const CALLS = ["W(x)", "W (x)", "W:m()", "W :m()", "W.m()", "W .m()", "W 'a'", 'W "a"', "W [[a]]", "W {1}", "W --[[c]] (x)", "W (x):m()"];
+  const CALLS = ["W(x)", "W (x)", "W:m()", "W :m()", "W.m()", "W .m()", "W 'a'", 'W "a"', "W [[a]]", "W {1}", "W --[[c]] (x)", "W (x):m()", "W <<number>>(x)", "W --[[c]] <<number>>(x)"];
 
   test.each(WORDS.flatMap((word) => CALLS.map((form) => ({ line: written(form, word), word, form }))))("$line", ({ line, word, form }) => {
     for (const [, place] of Object.entries(PLACES).filter(([name]) => name.includes("function"))) {

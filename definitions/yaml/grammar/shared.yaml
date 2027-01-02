@@ -707,7 +707,8 @@ variables:
 
   LUAU_NAME_GOES_ON_IN_CODE:
     - '{{LUAU_ASSIGNMENT_OPERATORS}}'
-    - '[.,:\[({"'']'
+    - '[.,:\[]'
+    - '{{LUAU_FUNCTION_CALL_START}}'
 
   # lookaround: as FLOW_HEADER_KEYWORD_END, for a rule left open by a missing
   # closer, which ends at this pattern, and for a call too (`scene:play()`),
