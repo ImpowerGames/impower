@@ -116,6 +116,11 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     return this._bytes + (this._host.snapshotsSize([...this._holders.keys()]) ?? 0);
   }
 
+  protected bytesWithin(budget: number): number {
+    const held = [...this._holders.keys()];
+    return this._bytes + (this._host.snapshotsSize(held, budget - this._bytes) ?? 0);
+  }
+
   protected _holders = new Map<SnapshotId, CheckpointEntry<Mark>>();
 
   protected _uses = new Map<SnapshotId, number>();
@@ -336,15 +341,15 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
 
   fold(budget: number, keep: number): number[] {
     const folded: number[] = [];
-    let total = this.bytes;
-    if (total <= budget) {
-      return folded;
-    }
     let newest = this._entries.length - 1;
     while (newest > 0 && !this._entries[newest]!.keyframe) {
       newest--;
     }
     if (newest === this._foldExhaustedAt) {
+      return folded;
+    }
+    let total = this.bytesWithin(budget);
+    if (total <= budget) {
       return folded;
     }
     const first = Math.max(0, keep + 1);
@@ -383,14 +388,14 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
         }
         if (segment) {
           progress = true;
-          total = this.bytes;
+          total = this.bytesWithin(budget);
         }
         from = next + 1;
       }
       for (let i = first; i < newest && total > budget; i++) {
         if (this._entries[i]!.keyframe && foldAt(i)) {
           progress = true;
-          total = this.bytes;
+          total = this.bytesWithin(budget);
         }
       }
     }

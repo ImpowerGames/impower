@@ -203,7 +203,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | `_source`, the script place of the line on screen, which the warning for a line written to no element names. Keeps and drops the saved texts of that line. |
 | `packages/spark-engine/src/game/modules/ui/channels/SavedContent.ts` | No state. Which saved text or picture an element shows. |
 | `packages/spark-engine/src/game/modules/ui/channels/LoadedContent.ts` | No state. Whether the screen holds the content that a loaded state saved. |
-| `packages/spark-engine/src/game/modules/ui/channels/UnwrittenTargets.ts` | `_kept`. Empties and hides the targets that a redraw leaves without content. |
+| `packages/spark-engine/src/game/modules/ui/channels/UnwrittenTargets.ts` | `_kept`, `_cleared`. Empties and hides the targets that a redraw leaves without content, and puts back the text a menu keeps beside it. |
 | `packages/spark-engine/src/game/modules/ui/channels/ContentRestorer.ts` | No state. Writes the saved content again after a load, a redraw or a mount. |
 | `packages/spark-engine/src/game/modules/ui/channels/ReplayMounts.ts` | `_putBack`. Sets the mounted layouts, streams and casts aside while a route is replayed. |
 

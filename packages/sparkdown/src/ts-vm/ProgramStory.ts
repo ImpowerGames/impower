@@ -514,6 +514,7 @@ export class ProgramStory {
     }
     this.saveHistory = options.saveHistory ?? 16;
     this.snapshots = options.snapshots ?? new ProgramSnapshots();
+    this.snapshots.contentWatch = null;
     this._tracker = new SnapshotTracker(this.snapshots);
     this.resetState(options.declarations);
   }
@@ -545,6 +546,10 @@ export class ProgramStory {
 
   get declarationsCarried(): boolean {
     return this._declarationsCarried;
+  }
+
+  get reportsWrites(): boolean {
+    return this._snapshotsOn;
   }
 
   enableSnapshots(): void {

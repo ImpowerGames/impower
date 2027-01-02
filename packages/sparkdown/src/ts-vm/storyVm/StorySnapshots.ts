@@ -237,6 +237,7 @@ export class StorySnapshots {
     if (snapshot) {
       this._ids.delete(snapshot);
       snapshot.snapshots.unbridgeTo(snapshot);
+      snapshot.snapshots.contentWatch = null;
     }
     this._forgotten = true;
   }
