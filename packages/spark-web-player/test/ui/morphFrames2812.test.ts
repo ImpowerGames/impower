@@ -107,6 +107,7 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
   await h.ready;
   await h.rerender(SOURCE, 0);
   await untilShown(h.overlay);
+  h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
   const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
   const effect = (win as unknown as { KeyframeEffect: { prototype: Record<string, unknown> } }).KeyframeEffect.prototype;
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });
@@ -114,7 +115,7 @@ async function setup(recipes: Record<string, MorphRecipe>, art = ART) {
   Object.defineProperty(win, "devicePixelRatio", { configurable: true, value: 1 });
   Object.defineProperty(win, "screen", { configurable: true, value: { width: BOX.width, height: BOX.height } });
   const sheet = win.document.createElement("style");
-  sheet.textContent = `.portrait { display: block !important; } .image > .instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
+  sheet.textContent = `.image > .instance { width: ${BOX.width}px !important; height: ${BOX.height}px !important; background-size: 100% 100% !important; background-position: 0% 0% !important; background-repeat: no-repeat !important; }`;
   win.document.head.appendChild(sheet);
   const proto = win.HTMLElement.prototype as HTMLElement;
   const width = Object.getOwnPropertyDescriptor(proto, "offsetWidth");

@@ -8,7 +8,7 @@ import { talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import { MorphGroup, MorphPlayback, type MorphImageContent } from "../../src/app/morph/MorphPlayback";
 import { clipsAway } from "../../src/app/morph/pictureHider";
 import { drawPosesOnCanvases, layOutPictures, showsPose, untilDrawn } from "./canvasPoses";
-import { installJSDOM } from "./domTestHarness";
+import { flushMicrotasks, installJSDOM } from "./domTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -118,11 +118,15 @@ async function setup() {
     for (let i = 0; i < steps; i++) playback.advance(0.25);
     return count.paints - before;
   };
+  const lineChanges = () => {
+    playback.requestRelayout();
+    return flushMicrotasks(4);
+  };
   const watch = () => {
     for (const frame of frames.splice(0)) frame();
   };
   play(1);
-  return { env, playback, holder, span, shows, play, watch, count };
+  return { playback, holder, span, shows, play, lineChanges, watch };
 }
 
 type Subject = Awaited<ReturnType<typeof setup>>;
@@ -153,7 +157,7 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     test(`${way}: no redraw while unseen, and the pose of the moment in the frame that shows it`, async () => {
       const t = await setup();
       hide(t);
-      t.playback.look();
+      await t.lineChanges();
       expect(t.shows(0)).toBe(true);
       expect(t.play(9)).toBe(0);
       expect(t.shows(0)).toBe(true);
@@ -173,11 +177,11 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
   test("a picture is drawn from the frame its fade in starts, before its opacity has left 0", async () => {
     const t = await setup();
     t.span.style.opacity = "0";
-    t.playback.look();
+    await t.lineChanges();
     t.play(1);
     expect(t.shows(0.5)).toBe(false);
     t.span.getAnimations = () => [transition("opacity")];
-    t.playback.look();
+    await t.lineChanges();
     expect(t.shows(0.5)).toBe(true);
   });
 
@@ -189,14 +193,14 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     const t = await setup();
     t.span.style.opacity = "0";
     t.span.getAnimations = () => [animation];
-    t.playback.look();
+    await t.lineChanges();
     expect(t.play(8)).toBe(0);
   });
 
   test("a picture shown while the game is paused is drawn in the next frame, at the pose the clock stopped on", async () => {
     const t = await setup();
     t.span.style.opacity = "0";
-    t.playback.look();
+    await t.lineChanges();
     t.play(1);
     t.playback.setPaused(true);
     t.watch();
@@ -208,7 +212,7 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
   test("an unseen picture that is frozen takes the pose of the moment with it", async () => {
     const t = await setup();
     t.span.style.opacity = "0";
-    t.playback.look();
+    await t.lineChanges();
     t.play(1);
     t.playback.freezeWithin(t.holder);
     expect(t.shows(0.5)).toBe(true);
@@ -219,13 +223,13 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     clip(t.holder);
     layOut(t.holder, { ...PLACE, left: 500 });
     t.span.style.position = "absolute";
-    t.playback.look();
+    await t.lineChanges();
     expect(t.play(8)).toBeGreaterThanOrEqual(4);
     t.holder.style.position = "relative";
-    t.playback.look();
+    await t.lineChanges();
     expect(t.play(8)).toBe(0);
     t.span.style.filter = "blur(4px)";
-    t.playback.look();
+    await t.lineChanges();
     expect(t.play(8)).toBeGreaterThanOrEqual(4);
   });
 

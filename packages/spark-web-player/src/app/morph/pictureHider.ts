@@ -23,9 +23,11 @@ const parentOf = (element: Element): Element | null => element.parentElement ?? 
 
 const set = (value: string | undefined): boolean => !!value && value !== "none";
 
-const zeroScale = (scale: string | undefined): boolean =>
+const transparent = ({ opacity }: CSSStyleDeclaration): boolean => Number(opacity || 1) === 0;
+
+const shrunkAway = ({ scale }: CSSStyleDeclaration): boolean =>
   set(scale) &&
-  scale!
+  scale
     .split(" ")
     .slice(0, 2)
     .some((part) => Number.parseFloat(part) === 0);
@@ -42,6 +44,8 @@ export function clipsAway(clipPath: string | undefined): boolean {
   const [top, right = top, bottom = top, left = right] = body!.split(" round ")[0]!.trim().split(/\s+/).map(percent);
   return top! + bottom! >= 100 || left! + right! >= 100;
 }
+
+const cutAway = ({ clipPath }: CSSStyleDeclaration): boolean => clipsAway(clipPath);
 
 const boxOf = (element: Element): DOMRect | undefined => element.getClientRects?.()[0];
 
@@ -99,7 +103,7 @@ export function pictureHider(picture: HTMLElement): PictureHider | undefined {
   if (styleOf(picture).visibility === "hidden") return byStyle(picture, "visibility", (style) => style.visibility === "hidden");
 
   const chain: Element[] = [];
-  const clippers: { element: Element; axes: Axes }[] = [];
+  const clippers: Element[] = [];
   let position = "static";
   let spreads = false;
   for (let el: Element | null = picture; el; el = parentOf(el)) {
@@ -107,14 +111,13 @@ export function pictureHider(picture: HTMLElement): PictureHider | undefined {
     if (style.display === "none") return byStyle(el, "display", (own) => own.display === "none");
     if (style.display === "contents") continue;
     const hider =
-      (Number(style.opacity || 1) === 0 && byStyle(el, "opacity", (own) => Number(own.opacity) === 0)) ||
-      (zeroScale(style.scale) && byStyle(el, "scale", (own) => zeroScale(own.scale))) ||
-      (clipsAway(style.clipPath) && byStyle(el, "clipPath", (own) => clipsAway(own.clipPath)));
+      (transparent(style) && byStyle(el, "opacity", transparent)) ||
+      (shrunkAway(style) && byStyle(el, "scale", shrunkAway)) ||
+      (cutAway(style) && byStyle(el, "clipPath", cutAway));
     if (hider) return hider;
     const page = el === el.ownerDocument.body || el === el.ownerDocument.documentElement;
     if (el === picture || holds(position, style)) {
-      const axes = el === picture || page || spreads ? undefined : clippingOf(style);
-      if (axes) clippers.push({ element: el, axes });
+      if (el !== picture && !page && !spreads && clippingOf(style)) clippers.push(el);
       position = style.position;
     }
     spreads ||= SPREADING_FILTER.test(style.filter);
@@ -128,16 +131,14 @@ export function pictureHider(picture: HTMLElement): PictureHider | undefined {
   const box = boxOf(picture);
   if (!sized(box)) return byPlace(picture, () => !sized(boxOf(picture)));
   if (!box) return undefined;
-  const beyond = (frameOf: () => Edges | undefined, axes: Axes) => () => {
-    const frame = frameOf();
+  const beyond = (frame: Edges | undefined, axes: Axes | undefined): boolean => {
     const own = boxOf(picture);
-    return !!frame && !!own && outside(own, frame, axes);
+    return !!frame && !!axes && !!own && outside(own, frame, axes);
   };
-  for (const { element, axes } of clippers) {
-    const hider = byPlace(element, beyond(() => boxOf(element), axes));
+  for (const clipper of clippers) {
+    const hider = byPlace(clipper, () => beyond(boxOf(clipper), clippingOf(styleOf(clipper))));
     if (hider) return hider;
   }
   if (spreads) return undefined;
-  const page = () => ({ left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight });
-  return byPlace(picture, beyond(page, { x: true, y: true, slack: 0 }));
+  return byPlace(picture, () => beyond({ left: 0, top: 0, right: view.innerWidth, bottom: view.innerHeight }, { x: true, y: true, slack: 0 }));
 }

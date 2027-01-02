@@ -56,6 +56,7 @@ import {
 } from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { fadeBegun } from "./fadeBegun";
+import { STYLE_KEYS, positioningArea, styleSnapshot } from "./pictureStyle";
 import { pictureHider, type PictureHider } from "./pictureHider";
 import { FRAME_SECONDS, ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
@@ -444,33 +445,6 @@ interface StillSegment {
   blend: string;
   layers: number[];
 }
-
-const STYLE_KEYS = [
-  "width",
-  "height",
-  "box-sizing",
-  "padding-top",
-  "padding-right",
-  "padding-bottom",
-  "padding-left",
-  "border-top-width",
-  "border-right-width",
-  "border-bottom-width",
-  "border-left-width",
-  "border-top-left-radius",
-  "border-top-right-radius",
-  "border-bottom-right-radius",
-  "border-bottom-left-radius",
-  "background-size",
-  "background-position",
-  "background-repeat",
-  "background-origin",
-  "background-clip",
-  "background-blend-mode",
-  "background-color",
-  "background-attachment",
-  "image-rendering",
-];
 
 interface StillCanvas {
   box: HTMLElement;
@@ -898,7 +872,11 @@ export class MorphPlayback {
     const Observer = (view as (Window & typeof globalThis) | null)?.ResizeObserver;
     if (Observer) {
       this.resizeObserver = new Observer((entries) => {
-        for (const entry of entries) (entry.target as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph?.layout();
+        for (const entry of entries) {
+          const layer = (entry.target as HTMLElement & { __sdMorph?: MorphLayer }).__sdMorph;
+          layer?.catchUp();
+          layer?.layout();
+        }
       });
     }
   }
@@ -1338,11 +1316,6 @@ export class MorphPlayback {
 
   protected rendered = false;
 
-  look() {
-    for (const layer of this.layers) layer.look(true);
-    for (const layer of this.layers) layer.paintOwed();
-  }
-
   protected relayoutQueued = false;
 
   requestRelayout() {
@@ -1350,8 +1323,11 @@ export class MorphPlayback {
     this.relayoutQueued = true;
     queueMicrotask(() => {
       this.relayoutQueued = false;
-      this.look();
-      for (const layer of this.layers) layer.layout();
+      for (const layer of this.layers) {
+        layer.look(true);
+        layer.layout();
+        layer.paintOwed();
+      }
     });
     this.watchShown();
   }
@@ -3037,16 +3013,15 @@ export class MorphLayer {
       this.hider = undefined;
       return;
     }
-    if (this.hider?.hides()) return;
     const { now } = this.playback;
-    if (!this.hider && !anew && now < this.lookAt) return;
+    if (!anew && now < this.lookAt && (!this.hider || this.hider.hides())) return;
     this.hider = this.live ? pictureHider(this.span) : undefined;
     this.lookAt = now + LOOK_SECONDS;
   }
 
   catchUp() {
     if (!this.hider) return;
-    this.look();
+    this.look(true);
     this.paintOwed();
   }
 
@@ -5396,40 +5371,6 @@ function clearCanvas(context: PictureCanvasContext, canvas: HTMLCanvasElement, s
   context.globalAlpha = 1;
   context.clearRect(0, 0, canvas.width, canvas.height);
   context.imageSmoothingEnabled = smooth;
-}
-
-function styleSnapshot(computed: CSSStyleDeclaration, settled: boolean): CSSStyleDeclaration {
-  const values = new Map(STYLE_KEYS.map((name) => [name, computed.getPropertyValue(name)]));
-  return {
-    getPropertyValue: (name: string) => {
-      let value = values.get(name);
-      if (value === undefined) {
-        value = computed.getPropertyValue(name);
-        if (settled) values.set(name, value);
-      }
-      return value;
-    },
-  } as unknown as CSSStyleDeclaration;
-}
-
-function positioningArea(span: HTMLElement, computed: CSSStyleDeclaration | undefined) {
-  const px = (name: string) => Number.parseFloat(computed?.getPropertyValue(name) ?? "");
-  const width = px("width");
-  const height = px("height");
-  if (!Number.isFinite(width) || !Number.isFinite(height)) {
-    return { width: span.clientWidth, height: span.clientHeight };
-  }
-  const sum = (...names: string[]) => names.reduce((total, name) => total + (px(name) || 0), 0);
-  const borderBox = computed?.getPropertyValue("box-sizing") === "border-box";
-  return borderBox
-    ? {
-        width: width - sum("border-left-width", "border-right-width"),
-        height: height - sum("border-top-width", "border-bottom-width"),
-      }
-    : {
-        width: width + sum("padding-left", "padding-right"),
-        height: height + sum("padding-top", "padding-bottom"),
-      };
 }
 
 const EXECUTABLE = new Set(["script", "iframe", "object", "embed"]);
