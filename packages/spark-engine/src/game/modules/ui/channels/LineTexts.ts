@@ -1,6 +1,7 @@
 import { foldLayoutTree, limitsLine, showsLine } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import type { Instructions } from "../../../core/types/Instructions";
+import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import type { BeatWait } from "../compose/Composition";
 import type { UIContext } from "../media/PictureResolver";
@@ -23,12 +24,18 @@ export interface LineTextPort {
 }
 
 export class LineTexts {
+  protected _source?: ScriptLocation;
+  get source(): ScriptLocation | undefined {
+    return this._source;
+  }
+
   constructor(
     protected readonly _parts: LineTextParts,
     protected readonly _port: LineTextPort,
   ) {}
 
   noteLine(instructions: Instructions): void {
+    this._source = instructions.source;
     const { store, styleImages } = this._parts;
     const system = this._port.context()?.system;
     if (!system?.composeBeats || this._port.replaying() || system.simulating || !store.state.styleConditions) {

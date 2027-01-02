@@ -1,13 +1,11 @@
 import type { ProgramAddress } from "@impower/sparkdown/src/compiler/types";
-import {
-  plainText,
-  type StoryPart,
-} from "@impower/sparkdown/src/display/storyParts";
+import { plainText } from "@impower/sparkdown/src/display/storyParts";
 import type { ProgramRoot } from "@impower/sparkdown/src/program/ProgramRoot";
 import type { StartSetting } from "@impower/sparkdown/src/program/startingValueLiterals";
 import {
   CALL_DEPTH_LIMIT,
   callDepthExceededMessage,
+  RUN_TURN_STEPS,
 } from "@impower/sparkdown/src/route";
 import type {
   CallRecord,
@@ -17,7 +15,6 @@ import type {
   RunResult,
   Standing,
   Stop,
-  Value,
   Vm,
 } from "@impower/sparkdown/src/vm";
 import type { InterpreterModule } from "../../modules/interpreter/classes/InterpreterModule";
@@ -35,6 +32,7 @@ import type { BeatPresenter } from "./BeatPresenter";
 import type { RunHistoryController } from "./RunHistoryController";
 import type { SceneObserver } from "./SceneObserver";
 import { DeclarationReporter } from "./DeclarationReporter";
+import { shownBy } from "./shownBy";
 import { WarningsInOrder } from "./WarningsInOrder";
 
 export type Traversal = "in" | "out" | "over" | "continue";
@@ -65,12 +63,12 @@ export interface RunnerHost {
   readonly reachedTarget: boolean;
   readonly interpreter: Pick<
     InterpreterModule,
+    | "copyState"
     | "flush"
     | "nextBeat"
     | "queue"
     | "queuedBeats"
     | "shouldFlush"
-    | "state"
   >;
   readonly inspector: Pick<
     DebugInspector,
@@ -124,37 +122,6 @@ const sameLocation = (
     return !a && !b;
   }
   return a.length === b.length && a.every((value, i) => value === b[i]);
-};
-
-export const shownBy = (
-  stop: Stop,
-): {
-  display: readonly Value[];
-  choices: readonly Choice[];
-  parts: readonly StoryPart[];
-} | null => {
-  const beat =
-    stop.kind === "beat"
-      ? stop.beat
-      : stop.kind === "choices" || stop.kind === "chose"
-        ? stop.caption
-        : stop.kind === "ended"
-          ? stop.last
-          : null;
-  const choices =
-    stop.kind === "choices" || stop.kind === "chose" ? stop.choices : [];
-  if (
-    !beat?.parts.length &&
-    !beat?.display.length &&
-    choices.length === 0
-  ) {
-    return null;
-  }
-  return {
-    display: beat?.display ?? [],
-    choices: stop.kind === "chose" ? [] : choices,
-    parts: beat?.parts ?? [],
-  };
 };
 
 export class StoryRunner {
@@ -583,10 +550,10 @@ export class StoryRunner {
   }
 
   protected noteBeatStart(): void {
-    const { state, queuedBeats } = this._host.interpreter;
+    const { interpreter } = this._host;
     this._beatStart = {
-      interpreter: structuredClone(state),
-      queued: queuedBeats.length,
+      interpreter: interpreter.copyState(),
+      queued: interpreter.queuedBeats.length,
     };
   }
 
@@ -652,12 +619,16 @@ export class StoryRunner {
   }
 
   protected runBatch(): boolean | undefined {
-    const { simulating } = this._host;
+    const { simulating, stopsAfter } = this._host;
     const budget = this._executionStepsRemaining + 1;
+    const turn =
+      simulating && stopsAfter !== null
+        ? Math.min(budget, RUN_TURN_STEPS)
+        : budget;
     const breakpoints = this.batchStops();
     const run = this.inOrder(() =>
       this._vm.run({
-        steps: budget,
+        steps: turn,
         callbackSteps: budget - 1,
         callDepth: this._callDepthLimit,
         tunnelAtBase: this.tunnelAtBase,
@@ -691,7 +662,9 @@ export class StoryRunner {
       this._host.notifyHitBreakpoint();
       return true;
     }
-    return run.stop.kind === "breakpoint" ? undefined : false;
+    return run.stop.kind === "breakpoint" || run.stop.kind === "stepLimit"
+      ? undefined
+      : false;
   }
 
   protected batchStops(): ProgramAddress[] {

@@ -443,18 +443,19 @@ export class SparkleDomRenderer<Scope extends ElementScope> {
   ): ElementProps {
     const props: ElementProps = { resolved: {}, style: {}, attributes: {}, styles: [], attrs: [] };
     for (const [prop, propValue] of entries) {
-      const { value: resolved, deps } = this._bindings.tracked(() => this._props.resolveShown(propValue, env));
-      const reactive = isReactiveProp(propValue);
-      setOwnEntry(props.resolved, prop, resolved);
       const attribute = attributeOf(prop);
+      const reactive = isReactiveProp(propValue);
       if (attribute === undefined) {
-        const last = resolved == null ? null : String(resolved);
+        const { value: last, deps } = this._bindings.tracked(() => this._props.resolveStyle(prop, propValue, env));
+        setOwnEntry(props.resolved, prop, last);
         setOwnEntry(props.style, prop, last);
         if (reactive) {
           props.styles.push({ prop, propValue, last, deps });
         }
         continue;
       }
+      const { value: resolved, deps } = this._bindings.tracked(() => this._props.resolveShown(propValue, env));
+      setOwnEntry(props.resolved, prop, resolved);
       const boolean = BOOLEAN_ATTRIBUTES.has(prop);
       const last = this._props.propToAttr(resolved, boolean);
       setOwnEntry(props.attributes, attribute, last);
