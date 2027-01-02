@@ -5,6 +5,9 @@ import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 const marked = (presence: string) =>
   `:is([data-presence="${presence}"],[data-presence="${presence}"] *)`;
 
+const nested = (presence: string) =>
+  `&:is([data-presence="${presence}"],[data-presence="${presence}"] :where(&))`;
+
 async function css(src: string): Promise<string> {
   const h = createDOMHarness(src, 0, { autoOpenAll: true });
   await h.ready;
@@ -50,9 +53,9 @@ replace layout main {
     const frame = blockAfter(out, ".frame {");
     expect(frame).toContain("opacity: 1;");
     expect(frame).toContain("transition-duration: 80ms;");
-    expect(blockAfter(frame, `&${marked("initial")} {`)).toContain("opacity: 0;");
-    expect(blockAfter(frame, `&${marked("show")} {`)).toContain("transition-duration: 280ms;");
-    const hide = blockAfter(frame, `&${marked("hide")} {`);
+    expect(blockAfter(frame, `${nested("initial")} {`)).toContain("opacity: 0;");
+    expect(blockAfter(frame, `${nested("show")} {`)).toContain("transition-duration: 280ms;");
+    const hide = blockAfter(frame, `${nested("hide")} {`);
     expect(hide).toContain("opacity: 0;");
     expect(hide).toContain("transition-duration: 0s;");
     expect(out).not.toContain("@starting-style");
@@ -73,8 +76,8 @@ replace layout main {
       { breakpoints: {}, theme: {} as any },
     );
     const left = blockAfter(blockAfter(out, ".line {"), "&[side=left] {");
-    expect(blockAfter(left, `&${marked("initial")} {`)).toContain("translate: -150px 0px;");
-    expect(blockAfter(left, `&${marked("hide")} {`)).toContain("opacity: 0;");
+    expect(blockAfter(left, `${nested("initial")} {`)).toContain("translate: -150px 0px;");
+    expect(blockAfter(left, `${nested("hide")} {`)).toContain("opacity: 0;");
   });
 
   test("an animation may be set inside each block", async () => {
@@ -98,7 +101,7 @@ replace layout main {
 `);
     const balloon = blockAfter(out, ".balloon {");
     for (const presence of ["initial", "show", "hide"]) {
-      const block = blockAfter(balloon, `&${marked(presence)} {`);
+      const block = blockAfter(balloon, `${nested(presence)} {`);
       expect(block).toMatch(/animation[\w-]*: [^;]*pop/);
       expect(block).toContain("animation-duration: 0.3s;");
     }

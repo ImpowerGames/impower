@@ -172,13 +172,13 @@ function carriedTo(game: StoryGame, source: string, line: string): boolean {
   const from = game.plannedRoute!.from;
   const { validSteps, replayCheckpointIndex, checkpointIndex } = game.routeResumption(from, to);
   const route = game.searchRoute(from, to)!;
-  const passed = game.routeStepsPassed;
+  const passed = game.routeHeadway;
   game.replayPatchedRoute(
     route,
     validSteps == null ? undefined : { steps: validSteps, checkpoint: replayCheckpointIndex ?? checkpointIndex ?? -1 },
   );
   expect(game.simulation).toBe("success");
-  return game.routeStepsPassed - passed < route.steps.length;
+  return game.routeHeadway - passed < route.steps.length;
 }
 
 describe("a preview routes a line by the branch its open layout shows, as play does (I-4219)", () => {

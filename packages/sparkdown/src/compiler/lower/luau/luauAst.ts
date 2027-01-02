@@ -104,6 +104,10 @@ export function readAlternatorAst(node: SyntaxNode, ctx: LowerContext): AstExpr 
   return readLuauExpression(node, documentText(ctx), ctx.luauCache, READ_ARMS).expr;
 }
 
+export function readValueAst(nodes: readonly SyntaxNode[], ctx: LowerContext): AstExpr | null {
+  return nodes.length > 0 ? readLuauExpression(nodes, documentText(ctx), ctx.luauCache, READ_ARMS).expr : null;
+}
+
 export function readPlainValueAst<N extends SyntaxNodeLike>(
   nodes: readonly N[],
   ctx: LowerContext,

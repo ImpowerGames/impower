@@ -142,7 +142,7 @@ text.source.sparkdown [0..356]
  │   ├─ keyword.operator.assignment.luau [180..181]: "="
  │   ├─ punctuation.whitespace.optional.sd [181..182]: " "
  │   ├─ constant.numeric.decimal.luau [182..183]: "9"
- │   ├─ punctuation.whitespace.extra.sd [183..184]: " "
+ │   ├─ punctuation.whitespace.optional.sd [183..184]: " "
  │   ├─ variable.other.readwrite.luau [184..185]: "t"
  │   ├─ meta.template.expression.accessor.sd [185..186]: "."
  │   ├─ variable.other.property.luau [186..187]: "k"

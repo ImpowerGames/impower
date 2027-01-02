@@ -28,6 +28,7 @@ export interface Fault {
   busy?: number;
   pause?: number;
   pauseAfter?: number;
+  pauseInFrame?: number;
   late?: number;
   behind?: number;
   stall?: number;
@@ -178,6 +179,8 @@ let framesBehind = 0;
 
 let framesGapped = 0;
 
+let heldSince: number | undefined;
+
 let latency = 0;
 
 let beat: number | undefined;
@@ -193,8 +196,25 @@ const BEFORE_SOUND_MS = 150;
 const soundSoon = (time: number): number | undefined =>
   speaker.instances.map(({ startedAt }) => startedAt * 1000 + latency).find((heard) => heard > time && heard - time <= BEFORE_SOUND_MS);
 
+const pauseInFrame = (time: number, late: number) => {
+  const startsIn = (player().ui?._unfired._armed?.at ?? Infinity) - time;
+  if (heldSince === undefined && startsIn <= 1) {
+    spend(time + late - performance.now());
+    still = true;
+    holdGame(true);
+    heldSince = time;
+  } else if (still && time - heldSince! >= PAUSE_MS) {
+    spend(time + 1.5 * late - performance.now());
+    holdGame(false);
+    still = false;
+  }
+};
+
 const holdFrames = (time: number) => {
   requestAnimationFrame(holdFrames);
+  if (fault.pauseInFrame !== undefined) {
+    pauseInFrame(time, fault.pauseInFrame);
+  }
   const heard = fault.behind && framesBehind === 0 ? soundSoon(time) : undefined;
   if (heard !== undefined) {
     framesBehind += 1;
@@ -242,6 +262,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   lateStarts = 0;
   framesBehind = 0;
   framesGapped = 0;
+  heldSince = undefined;
   still = false;
   pauses.splice(0).forEach(clearTimeout);
   assetFiles.length = 0;

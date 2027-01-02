@@ -161,6 +161,29 @@ describe("stores by path", () => {
     expect(shown(game)).toContain("Ana 3 5");
   });
 
+  test("a definition set with another picture holds that picture, and none of the one it names (I-4767)", () => {
+    const script = [
+      "define image.framed {",
+      '  src = "framed.png"',
+      "}",
+      "define look.base {",
+      "  art = image.framed",
+      "}",
+      "store held = look.base",
+      "",
+      "scene s",
+      "  Hello.",
+      "end",
+    ];
+    const named = (type: string, name: string, rest = "") => `{ ["$type"] = "${type}", ["$name"] = "${name}"${rest} }`;
+    const { game } = routeTo(script, 10, {
+      s: { [storeKey("held")]: named("look", "base", `, art = ${named("image", "paper")}`) },
+    });
+    expect(game.simulation).toBe("success");
+    expect(game.vm.defineOf(["held"])).toEqual({ ok: true, type: "look", name: "base" });
+    expect(game.vm.defineOf(["held", "art"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+  });
+
   test("the listing names each store with its first value, a table's fields and a define's store fields", () => {
     const { game } = routeTo(tables, 6);
     const listing = game.startingValueListing("s");
