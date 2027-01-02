@@ -97,7 +97,7 @@ end
 const MIA = [image("mia", looks("face", "calm", "smile"))];
 
 describe("the picture the next line changes is listed as that line draws it (#3806)", () => {
-  it("with the picture it changes from and the frames between, equal to what the line then writes, and the lines after it at rest", async () => {
+  it("with the picture it changes from and the frames between, equal to what the line then writes, and the same for each line after it", async () => {
     const t = await play(CHANGES, MIA);
     await t.lines(3);
     const written = writes(t.messages(), "portrait");
@@ -111,8 +111,8 @@ describe("the picture the next line changes is listed as that line draws it (#38
     for (const [index, line] of written.entries()) {
       expect(lists[index]!.filter((p) => p.distance === 1)).toEqual([{ distance: 1, ...line }]);
     }
-    expect(lists.flat().filter((p) => p.distance > 1 && (p.from.length > 0 || p.plays.length > 0))).toEqual([]);
-    expect(lists[0]!.map((p) => p.distance)).toEqual([1, 2]);
+    expect(lists[0]!.filter((p) => p.distance === 2)).toEqual([{ distance: 2, ...written[1]! }]);
+    expect(lists[0]!.map((p) => p.distance)).toEqual([1, 2, 3]);
   });
 
   it("after a branch, with the lines of the other branches not counted", async () => {
@@ -256,7 +256,7 @@ end
     expect(single.written.plays).toEqual([expect.stringMatching(/^change /)]);
     expect(single.list).toEqual([
       { distance: 1, ...single.written },
-      { distance: 2, name: "mia", from: [], plays: [] },
+      { distance: 2, name: "mia", from: [expect.any(String)], plays: [expect.stringMatching(/^change /)] },
     ]);
     const preloading = await listed("  -> Later\n", "  [[load Other]]\n");
     expect(preloading.list[0]).toEqual({ distance: 1, ...preloading.written });
