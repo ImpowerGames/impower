@@ -14,9 +14,6 @@ use crate::vm::Story;
 /// What a scheme variant's key begins with.
 const SCHEME: &[u8] = b"@theme(";
 
-/// The keys that name a definition, in the table of one that was only named.
-const NAMES: [&[u8]; 2] = [b"$type", b"$name"];
-
 /// One property of a style.
 #[derive(Clone, Debug, PartialEq)]
 enum Property {
@@ -74,13 +71,6 @@ fn spelling(heap: &Heap, key: Value) -> Option<Vec<u8>> {
     })
 }
 
-/// Whether `properties` are those of a table that names a definition.
-fn names_definition(heap: &Heap, properties: &Properties) -> bool {
-    properties
-        .iter()
-        .any(|(key, _)| NAMES.contains(&bytes(heap, *key)))
-}
-
 /// The properties of `base` with those of `given` over them.
 fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
     let is_name = |key: Value| bytes(heap, key).starts_with(b"$");
@@ -105,7 +95,7 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
         }
         if let (Some(Property::Block(above)), Property::Block(own)) = (inherited, value) {
             result.retain(|(held, _)| held != key);
-            let block = joined_block(heap, above, own);
+            let block = joined(heap, above, own);
             result.push((*key, Property::Block(block)));
         } else {
             place(&mut result, *key, value.clone());
@@ -113,21 +103,6 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
     }
     yield_schemes(heap, base, given, &mut result);
     result
-}
-
-/// The block that `own` makes over `above`. One that names a definition replaces what is there.
-fn joined_block(heap: &Heap, above: &Properties, own: &Properties) -> Properties {
-    if names_definition(heap, own) {
-        return own.clone();
-    }
-    let names = above
-        .iter()
-        .filter(|(key, _)| NAMES.contains(&bytes(heap, *key)));
-    let mut block: Properties = names.cloned().collect();
-    for (key, value) in joined(heap, above, own) {
-        place(&mut block, key, value);
-    }
-    block
 }
 
 /// Writes the property that `others` spell another way as `key`, in the place of the first of them.
@@ -214,13 +189,13 @@ impl Story {
         for (key, value) in entries {
             let is_here =
                 holder.is_some_and(|holder| self.heap.placed_at(*value, holder, *key).is_some());
-            let elsewhere = value
-                .as_table()
-                .filter(|table| self.heap.is_block(*table) && !is_here);
+            let elsewhere = value.as_table().filter(|table| {
+                self.heap.is_block(*table) && !is_here && !self.heap.names_definition(*table)
+            });
             let block = match elsewhere {
                 Some(table) => Some((self.heap.block_fields(table), None)),
                 None => {
-                    let record = self.heap.as_record(*value);
+                    let record = self.heap.as_style_block(*value);
                     record.map(|record| (self.heap.own_entries(record), Some(record)))
                 }
             };
@@ -239,7 +214,7 @@ impl Story {
         for (key, value) in self.heap.own_entries(literals) {
             let inner = self
                 .heap
-                .as_record(value)
+                .as_style_block(value)
                 .and_then(|inner| self.deeper(None, |story| Some(story.literal_properties(inner))));
             place(
                 &mut properties,
@@ -302,7 +277,7 @@ impl Story {
                     Property::Unset => false,
                     Property::Value(value) => field == Some(*value),
                     Property::Block(inner) => field
-                        .and_then(|field| self.heap.as_record(field))
+                        .and_then(|field| self.heap.as_style_block(field))
                         .is_some_and(|field| self.holds_style(field, inner)),
                 }
             })
@@ -323,7 +298,7 @@ impl Story {
             let name = self.style_key(sources.held, *key);
             let record = |table: Option<TableId>, key: Value| {
                 let value = self.heap.held(table?, key)?;
-                self.heap.as_record(value)
+                self.heap.as_style_block(value)
             };
             let above = record(sources.held, name);
             let own = record(sources.given, *key);

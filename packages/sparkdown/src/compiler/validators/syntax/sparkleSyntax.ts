@@ -137,7 +137,7 @@ function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
       if (prop.property === "image" && prop.bound && !isEmptyClosure(node)) {
         outcomes.push(validationDiagnostic(report(diagnostics["bound-image-prop"]), prop.bound.from, prop.bound.to));
       }
-      if (prop.property === "background-image" && prop.value && isPictureWithOptions(prop.value.text)) {
+      if (prop.property === "background-image" && prop.value && isPictureWithOptions(prop.value)) {
         outcomes.push(validationDiagnostic(report(diagnostics["options-on-background-image"]), prop.value.from, prop.value.to));
       }
     }

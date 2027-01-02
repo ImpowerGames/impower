@@ -1,4 +1,4 @@
-import { continues, definitionNamedBy, fieldChanges, fieldOf, inheritedFrom } from "../definitionBlocks";
+import { continues, defineTableOf, definitionNamedBy, fieldChanges, fieldOf, inheritedFrom } from "../definitionBlocks";
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
 import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, isDefinitionField, metaText, type FieldPath } from "../typeFields";
 import { ObjectValue, VariablePointerValue } from "../Value";
@@ -63,18 +63,6 @@ const levelsOf = (define: ObjectValue, kind: ObjectValue | null, copies: Map<Obj
     level = inheritedFrom(level) ?? own;
   }
   return levels;
-};
-
-export const defineTableOf = (value: unknown): ObjectValue | null => {
-  let level: unknown = value;
-  for (let depth = 0; level instanceof ObjectValue && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
-    const table: ObjectValue = level;
-    if (metaText(table, DEFINE_MARKER) !== null) {
-      return table;
-    }
-    level = inheritedFrom(table);
-  }
-  return null;
 };
 
 export const defineOfValue = (value: unknown): { type: string | null; name: string } | null => {

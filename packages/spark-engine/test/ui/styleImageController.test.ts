@@ -75,7 +75,7 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
   const styles = new StyleImageController<Beat>(
     store,
     tree,
-    { refilledElement: (cleared) => [...cleared] },
+    { drawnTree: () => [], placeKeys: () => new Map(), waits: () => false, refilledElement: (cleared) => [...cleared] },
     {
       program: () => program,
       context: () => now.context,
@@ -90,7 +90,6 @@ function controllerOf(styleImages: SparkProgram["styleImages"], state: UIState =
       moves: () => false,
       ownsPresence: (bend, element) => now.presence === bend && !now.lost.has(element),
       pictureEmptied: () => false,
-      holderPaths: { pathAt: () => undefined, drawn: () => undefined },
       showingClaims: () => now.showing,
       own: (_beat, motion) => motions.push(motion),
       noteBending: (elements) => now.bending.push(...elements),

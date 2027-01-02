@@ -11,6 +11,7 @@ import { setStructField } from "../../../program/StructDefinition";
 import type { VariableLookup } from "../../syntax/contextEntries";
 import { type ConfigDefineKind, isPictureKind } from "../../syntax/defineSyntax";
 import { isKeyframePosition } from "../../syntax/keyframePositions";
+import { pictureValue } from "../../syntax/pictureReference";
 import { processLuauEscapes, stringLiteralValue, stripQuotes } from "../../syntax/literals";
 import {
   MORPH_LITERAL_KEYS,
@@ -29,6 +30,7 @@ import {
   AstExprGroup,
   AstExprIndexName,
   AstExprSparkdownInterpString,
+  AstExprSparkdownPicture,
   AstExprTypeAssertion,
   AstExprUnary,
   binaryOpToString,
@@ -396,6 +398,9 @@ function evaluateScalarConfigValue(
   evalCtx: EvaluateConfigContext,
 ): { ok: true; value: unknown } | { ok: false; name?: string } {
   const { expr } = value;
+  if (reading === "style" && expr instanceof AstExprSparkdownPicture) {
+    return { ok: true, value: pictureValue(expr.look) };
+  }
   if (reading !== "literal") {
     const number = reading === "typed" ? constantNumber(expr) : null;
     const constant = number ?? libraryConstant(expr);

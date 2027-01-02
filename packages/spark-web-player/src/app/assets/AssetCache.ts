@@ -37,6 +37,8 @@ const MIB = 1024 * KIB;
 const MIN_IMAGE_BYTES = 256 * KIB;
 const SVG_BYTES = 1 * MIB;
 
+export type DerivedPins = (asked?: ReadonlySet<string>) => Iterable<string>;
+
 type EntryState = "queued" | "loading" | "resident" | "failed";
 
 const audioSourceOf = (item: AssetItem): string | undefined =>
@@ -133,8 +135,8 @@ export class AssetCache {
 
   protected _loadTimeoutMs: number;
 
-  protected _derivedPins: () => Iterable<string> = () => [];
-  protected _handedOffPins?: () => Iterable<string>;
+  protected _derivedPins: DerivedPins = () => [];
+  protected _handedOffPins?: DerivedPins;
 
   protected _tracked = new Map<string, Tracked[]>();
 
@@ -190,11 +192,19 @@ export class AssetCache {
     if (line <= this._prediction.nextLine) {
       return this._predictBytes;
     }
-    const derived = new Set(this._derivedPins());
-    const before = this.unpinned().filter(
-      (e) => !derived.has(e.key) && this._prediction.lineOf(e.key) <= line,
+    const near = this.unpinned().filter(
+      (e) => this._prediction.lineOf(e.key) <= line,
     );
+    if (near.length === 0) {
+      return this._predictBytes;
+    }
+    const shown = this.shownAmong(near);
+    const before = near.filter((e) => !shown.has(e.key));
     return Math.max(0, this._predictBytes - bytesOf(before));
+  }
+
+  protected shownAmong(entries: readonly Entry[]): ReadonlySet<string> {
+    return new Set(this._derivedPins(new Set(entries.map((e) => e.key))));
   }
 
   protected unpinned(): Entry[] {
@@ -295,7 +305,7 @@ export class AssetCache {
     this.discardUnwanted(entry);
   }
 
-  handOffDerivedPins(provider: () => Iterable<string>): void {
+  handOffDerivedPins(provider: DerivedPins): void {
     if (this._derivedPins === provider) {
       const shown = [...provider()];
       const handedOff = () => shown;
@@ -319,7 +329,7 @@ export class AssetCache {
     }
   }
 
-  setDerivedPins(provider: () => Iterable<string>): void {
+  setDerivedPins(provider: DerivedPins): void {
     this._derivedPins = provider;
     this._handedOffPins = undefined;
   }
@@ -350,30 +360,14 @@ export class AssetCache {
     return this._entries.get(key)?.state === "resident";
   }
 
-  hasResidentFonts(): boolean {
-    for (const entry of this._entries.values()) {
-      if (entry.state === "resident" && entry.item.kind === "font") {
-        return true;
+  residentFonts(asked?: ReadonlySet<string>): Map<string, string[]> {
+    const fonts = new Map<string, string[]>();
+    for (const { state, item, key } of this._entries.values()) {
+      if (state === "resident" && item.kind === "font" && (!asked || asked.has(key))) {
+        fonts.set(item.family, [...(fonts.get(item.family) ?? []), key]);
       }
     }
-    return false;
-  }
-
-  residentFontKeysFor(families: ReadonlySet<string>): string[] {
-    if (families.size === 0) {
-      return [];
-    }
-    const keys: string[] = [];
-    for (const entry of this._entries.values()) {
-      if (
-        entry.state === "resident" &&
-        entry.item.kind === "font" &&
-        families.has(entry.item.family)
-      ) {
-        keys.push(entry.key);
-      }
-    }
-    return keys;
+    return fonts;
   }
 
   has(key: string): boolean {
@@ -619,7 +613,7 @@ export class AssetCache {
         drawings,
       );
     const without = withoutRoom(derived);
-    return derived || without.size === 0 ? without : withoutRoom(new Set(this._derivedPins()));
+    return derived || without.size === 0 ? without : withoutRoom(this.shownAmong(this.unpinned()));
   }
 
   hint(items: AssetItem[]): void {
@@ -1466,7 +1460,7 @@ export class AssetCache {
     if (drawnBytes + bytesOf(resident) <= this._predictBytes) {
       return undefined;
     }
-    const derived = new Set(this._derivedPins());
+    const derived = this.shownAmong(resident);
     const pool = resident.filter((e) => !derived.has(e.key));
     let poolBytes = drawnBytes + bytesOf(pool);
     if (poolBytes <= this._predictBytes) {

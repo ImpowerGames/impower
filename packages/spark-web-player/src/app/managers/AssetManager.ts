@@ -7,7 +7,7 @@ import { LoadAssetsMessage } from "../../../../spark-engine/src/game/modules/ass
 import { PrefetchAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/PrefetchAssetsMessage";
 import { ReleaseAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ReleaseAssetsMessage";
 import { type AssetsProgressParams } from "../../../../spark-engine/src/game/modules/assets/types/AssetsProgressParams";
-import { AssetCache } from "../assets/AssetCache";
+import { AssetCache, type DerivedPins } from "../assets/AssetCache";
 import { createDomAssetCacheDeps } from "../assets/domAssetCacheDeps";
 import { Manager } from "../Manager";
 import { pendingBatchImageSrcs } from "./UIManager";
@@ -25,7 +25,7 @@ export default class AssetManager extends Manager {
 
   protected _exposedProbe?: () => unknown;
 
-  protected _derivedPinsProvider?: () => Iterable<string>;
+  protected _derivedPinsProvider?: DerivedPins;
 
   protected _audioDecoder?: (
     params: import("../../../../spark-engine/src/game/modules/audio/types/LoadAudioPlayerParams").LoadAudioPlayerParams,
@@ -46,13 +46,13 @@ export default class AssetManager extends Manager {
         ? this.app.audio.decodeAudioBuffer(params)
         : Promise.resolve(null);
     cache.setAudioDecoder(this._audioDecoder);
-    this._derivedPinsProvider = () => this.derivedPins();
+    this._derivedPinsProvider = (asked) => this.derivedPins(asked);
     cache.setDerivedPins(this._derivedPinsProvider);
     this._unsubscribe = cache.onProgress((p) => this.queueProgress(p));
     this.exposeProbe();
   }
 
-  derivedPins(): Set<string> {
+  derivedPins(asked?: ReadonlySet<string>): Set<string> {
     const keys = new Set<string>();
     const overlay = this.app.overlay;
     if (overlay) {
@@ -80,38 +80,7 @@ export default class AssetManager extends Manager {
           keys.add(src);
         }
       }
-      if (this._cache?.hasResidentFonts()) {
-        const view = overlay.ownerDocument?.defaultView;
-        if (view) {
-          const families = new Set<string>();
-          const recordFont = (el: Element) => {
-            const family = view.getComputedStyle(el).fontFamily;
-            if (!family) {
-              return;
-            }
-            for (const part of family.split(",")) {
-              const cleaned = part.trim().replace(/^["']|["']$/g, "");
-              if (cleaned) {
-                families.add(cleaned);
-              }
-            }
-          };
-          recordFont(overlay);
-          for (const el of Array.from(overlay.querySelectorAll("*"))) {
-            const tag = el.tagName.toUpperCase();
-            if (tag === "STYLE" || tag === "SCRIPT") {
-              continue;
-            }
-            if (tag === "SPAN" && !el.className && !el.getAttribute("style")) {
-              continue;
-            }
-            recordFont(el);
-          }
-          for (const key of this._cache.residentFontKeysFor(families)) {
-            keys.add(key);
-          }
-        }
-      }
+      this.addFontsOnScreen(keys, overlay, asked);
     }
     for (const src of pendingBatchImageSrcs(overlay)) {
       keys.add(src);
@@ -120,6 +89,36 @@ export default class AssetManager extends Manager {
       keys.add(key);
     }
     return keys;
+  }
+
+  protected addFontsOnScreen(keys: Set<string>, overlay: HTMLElement, asked?: ReadonlySet<string>): void {
+    const fonts = this._cache?.residentFonts(asked) ?? new Map<string, string[]>();
+    const view = overlay.ownerDocument?.defaultView;
+    if (view && fonts.size > 0) {
+      const recordFont = (el: Element) => {
+        for (const part of view.getComputedStyle(el).fontFamily.split(",")) {
+          const family = part.trim().replace(/^["']|["']$/g, "");
+          for (const key of fonts.get(family) ?? []) {
+            keys.add(key);
+          }
+          fonts.delete(family);
+        }
+      };
+      recordFont(overlay);
+      for (const el of Array.from(overlay.querySelectorAll("*"))) {
+        if (fonts.size === 0) {
+          break;
+        }
+        const tag = el.tagName.toUpperCase();
+        if (tag === "STYLE" || tag === "SCRIPT") {
+          continue;
+        }
+        if (tag === "SPAN" && !el.className && !el.getAttribute("style")) {
+          continue;
+        }
+        recordFont(el);
+      }
+    }
   }
 
   protected queueProgress(params: AssetsProgressParams): void {
