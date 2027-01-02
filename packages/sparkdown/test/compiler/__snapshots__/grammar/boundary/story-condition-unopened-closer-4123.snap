@@ -132,11 +132,7 @@ sparkdown [0..256]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 83
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 83
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 83
- │   │   │       ├─ LuauSparkdownIfBlock_end_c8 83
- │   │   │       ├─ LuauSparkdownIfBlock_end_c9 83
- │   │   │       ├─ LuauSparkdownIfBlock_end_c10 83
- │   │   │       ├─ LuauSparkdownIfBlock_end_c11 83
- │   │   │       └─ LuauSparkdownIfBlock_end_c12 83
+ │   │   │       └─ LuauSparkdownIfBlock_end_c8 83
  │   │   ├─ Newline [83..84]: "\n"
  │   │   ├─ LuauSparkdownWhileLoop [84..121]
  │   │   │   ├─ LuauSparkdownWhileLoop_begin [84..92]
@@ -205,11 +201,7 @@ sparkdown [0..256]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 121
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 121
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 121
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 121
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 121
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 121
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 121
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 121
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 121
  │   │   │   └─ LuauSparkdownWhileLoop_end 121
  │   │   ├─ Newline [121..122]: "\n"
  │   │   ├─ LuauSparkdownForLoop [122..164]
@@ -303,11 +295,7 @@ sparkdown [0..256]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 164
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 164
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 164
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 164
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 164
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 164
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 164
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 164
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 164
  │   │   │   └─ LuauSparkdownForLoop_end 164
  │   │   ├─ Newline [164..165]: "\n"
  │   │   ├─ LuauSparkdownRepeatLoop [165..200]

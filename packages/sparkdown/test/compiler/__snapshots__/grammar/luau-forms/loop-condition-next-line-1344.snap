@@ -167,11 +167,7 @@ sparkdown [0..403]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c5 361
  │   │   │       ├─ LuauSparkdownDoBlock_end_c6 361
  │   │   │       ├─ LuauSparkdownDoBlock_end_c7 361
- │   │   │       ├─ LuauSparkdownDoBlock_end_c8 361
- │   │   │       ├─ LuauSparkdownDoBlock_end_c9 361
- │   │   │       ├─ LuauSparkdownDoBlock_end_c10 361
- │   │   │       ├─ LuauSparkdownDoBlock_end_c11 361
- │   │   │       └─ LuauSparkdownDoBlock_end_c12 361
+ │   │   │       └─ LuauSparkdownDoBlock_end_c8 361
  │   │   ├─ Newline [361..362]: "\n"
  │   │   ├─ LuauSparkdownWhileLoop [362..369]
  │   │   │   ├─ LuauSparkdownWhileLoop_begin [362..369]
@@ -254,11 +250,7 @@ sparkdown [0..403]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c5 398
  │   │   │       ├─ LuauSparkdownDoBlock_end_c6 398
  │   │   │       ├─ LuauSparkdownDoBlock_end_c7 398
- │   │   │       ├─ LuauSparkdownDoBlock_end_c8 398
- │   │   │       ├─ LuauSparkdownDoBlock_end_c9 398
- │   │   │       ├─ LuauSparkdownDoBlock_end_c10 398
- │   │   │       ├─ LuauSparkdownDoBlock_end_c11 398
- │   │   │       └─ LuauSparkdownDoBlock_end_c12 398
+ │   │   │       └─ LuauSparkdownDoBlock_end_c8 398
  │   │   └─ Newline [398..399]: "\n"
  │   └─ SceneBlock_end [399..402]
  │       ├─ SceneBlock_end_c1 [399..402]

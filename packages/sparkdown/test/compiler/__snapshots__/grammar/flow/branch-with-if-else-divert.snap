@@ -173,11 +173,7 @@ sparkdown [0..124]
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 113
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 113
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 113
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c8 113
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c9 113
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c10 113
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c11 113
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c12 113
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 113
  │   │   │   │   ├─ Newline [113..114]: "\n"
  │   │   │   │   └─ Whitespace [114..116]: "  "
  │   │   │   └─ BranchBlock_end [116..119]

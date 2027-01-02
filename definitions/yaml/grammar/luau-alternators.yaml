@@ -496,7 +496,7 @@ repository:
     patterns: [LuauSparkdownAlternatorArmLines, LuauSparkdownConditionalAlternatorHead]
     end:
       - '{{STORY_BLOCK_END}}'
-      - (?={{STORY_ARMS_TO_END}})(?<={{STORY_VALUE_LINE_BEHIND}}){{STORY_ARMS_ON_LINE}}
+      - (?<={{STORY_VALUE_LINE_BEHIND}}){{STORY_ARMS_ON_LINE}}
     stopBefore:
       - '{{BEAT}}'
       - '{{LINE_UNTIL}}'

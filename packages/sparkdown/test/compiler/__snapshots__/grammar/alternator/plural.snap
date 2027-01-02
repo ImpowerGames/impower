@@ -215,11 +215,7 @@ sparkdown [0..195]
      │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 191
      │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 191
      │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 191
-     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c12 191
-     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c13 191
-     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c14 191
-     │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c15 191
-     │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c16 191
+     │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c12 191
      │   └─ Newline [191..192]: "\n"
      └─ SceneBlock_end [192..195]
          ├─ SceneBlock_end_c1 [192..195]

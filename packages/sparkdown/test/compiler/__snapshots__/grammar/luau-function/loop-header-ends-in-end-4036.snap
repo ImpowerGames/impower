@@ -726,11 +726,7 @@ sparkdown [0..376]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 324
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 324
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 324
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 324
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 324
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 324
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 324
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 324
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 324
  │   │   │   └─ LuauSparkdownForLoop_end 324
  │   │   ├─ Newline [324..325]: "\n"
  │   │   ├─ LuauSparkdownExplicitStatement [325..371]

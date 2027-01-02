@@ -336,9 +336,5 @@ sparkdown [0..185]
          │       ├─ LuauSparkdownIfBlock_end_c5 184
          │       ├─ LuauSparkdownIfBlock_end_c6 184
          │       ├─ LuauSparkdownIfBlock_end_c7 184
-         │       ├─ LuauSparkdownIfBlock_end_c8 184
-         │       ├─ LuauSparkdownIfBlock_end_c9 184
-         │       ├─ LuauSparkdownIfBlock_end_c10 184
-         │       ├─ LuauSparkdownIfBlock_end_c11 184
-         │       └─ LuauSparkdownIfBlock_end_c12 184
+         │       └─ LuauSparkdownIfBlock_end_c8 184
          └─ Newline [184..185]: "\n"

@@ -129,11 +129,7 @@ sparkdown [0..184]
  │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c5 84
  │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c6 84
  │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c7 84
- │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c8 84
- │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c9 84
- │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c10 84
- │   │   │   │       │   │       ├─ LuauSparkdownChooseBlock_end_c11 84
- │   │   │   │       │   │       └─ LuauSparkdownChooseBlock_end_c12 84
+ │   │   │   │       │   │       └─ LuauSparkdownChooseBlock_end_c8 84
  │   │   │   │       │   └─ Newline [84..85]: "\n"
  │   │   │   │       └─ LuauSparkdownElseBlock_end 85
  │   │   │   └─ LuauSparkdownIfBlock_end [85..90]
@@ -146,11 +142,7 @@ sparkdown [0..184]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 90
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 90
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 90
- │   │   │       ├─ LuauSparkdownIfBlock_end_c8 90
- │   │   │       ├─ LuauSparkdownIfBlock_end_c9 90
- │   │   │       ├─ LuauSparkdownIfBlock_end_c10 90
- │   │   │       ├─ LuauSparkdownIfBlock_end_c11 90
- │   │   │       └─ LuauSparkdownIfBlock_end_c12 90
+ │   │   │       └─ LuauSparkdownIfBlock_end_c8 90
  │   │   ├─ Newline [90..91]: "\n"
  │   │   ├─ LuauSparkdownDoBlock [91..105]
  │   │   │   ├─ LuauSparkdownDoBlock_begin [91..96]
@@ -170,11 +162,7 @@ sparkdown [0..184]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c6 [96..105]
  │   │   │       │   └─ TextAfterKeyword [96..105]: "n = 1 end"
  │   │   │       ├─ LuauSparkdownDoBlock_end_c7 105
- │   │   │       ├─ LuauSparkdownDoBlock_end_c8 105
- │   │   │       ├─ LuauSparkdownDoBlock_end_c9 105
- │   │   │       ├─ LuauSparkdownDoBlock_end_c10 105
- │   │   │       ├─ LuauSparkdownDoBlock_end_c11 105
- │   │   │       └─ LuauSparkdownDoBlock_end_c12 105
+ │   │   │       └─ LuauSparkdownDoBlock_end_c8 105
  │   │   ├─ Newline [105..106]: "\n"
  │   │   └─ LuauSparkdownConditionalAlternatorBlock [106..155]
  │   │       ├─ LuauSparkdownConditionalAlternatorBlock_begin [106..114]
@@ -213,12 +201,21 @@ sparkdown [0..184]
  │   │       │   │   │       ├─ KeywordLineRest_c9 115
  │   │       │   │   │       ├─ KeywordLineRest_c10 115
  │   │       │   │   │       ├─ KeywordLineRest_c11 115
- │   │       │   │   │       ├─ KeywordLineRest_c12 [115..116]
+ │   │       │   │   │       ├─ KeywordLineRest_c12 115
+ │   │       │   │   │       ├─ KeywordLineRest_c13 115
+ │   │       │   │   │       ├─ KeywordLineRest_c14 115
+ │   │       │   │   │       ├─ KeywordLineRest_c15 115
+ │   │       │   │   │       ├─ KeywordLineRest_c16 115
+ │   │       │   │   │       ├─ KeywordLineRest_c17 115
+ │   │       │   │   │       ├─ KeywordLineRest_c18 115
+ │   │       │   │   │       ├─ KeywordLineRest_c19 115
+ │   │       │   │   │       ├─ KeywordLineRest_c20 [115..116]
  │   │       │   │   │       │   └─ OptionalWhitespace [115..116]: " "
- │   │       │   │   │       ├─ KeywordLineRest_c13 116
- │   │       │   │   │       ├─ KeywordLineRest_c14 116
- │   │       │   │   │       └─ KeywordLineRest_c15 [116..133]
- │   │       │   │   │           └─ TextAfterKeyword [116..133]: "In the end, rest."
+ │   │       │   │   │       ├─ KeywordLineRest_c21 116
+ │   │       │   │   │       ├─ KeywordLineRest_c22 116
+ │   │       │   │   │       ├─ KeywordLineRest_c23 [116..133]
+ │   │       │   │   │       │   └─ TextAfterKeyword [116..133]: "In the end, rest."
+ │   │       │   │   │       └─ KeywordLineRest_c24 133
  │   │       │   │   └─ LuauSparkdownConditionalAlternatorHead_end [133..134]
  │   │       │   │       └─ LuauSparkdownConditionalAlternatorHead_end_c1 [133..134]
  │   │       │   │           └─ Newline [133..134]: "\n"
@@ -278,11 +275,7 @@ sparkdown [0..184]
  │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 155
  │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 155
  │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 155
- │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c12 155
- │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c13 155
- │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c14 155
- │   │           ├─ LuauSparkdownConditionalAlternatorBlock_end_c15 155
- │   │           └─ LuauSparkdownConditionalAlternatorBlock_end_c16 155
+ │   │           └─ LuauSparkdownConditionalAlternatorBlock_end_c12 155
  │   └─ SceneBlock_end [155..159]
  │       ├─ SceneBlock_end_c1 155
  │       ├─ SceneBlock_end_c2 [155..156]
@@ -305,10 +298,10 @@ sparkdown [0..184]
          │   │   └─ KeywordLineRest [165..183]
          │   │       ├─ KeywordLineRest_c1 165
          │   │       ├─ KeywordLineRest_c2 165
-         │   │       ├─ KeywordLineRest_c3 [165..183]
+         │   │       ├─ KeywordLineRest_c3 165
+         │   │       ├─ KeywordLineRest_c4 165
+         │   │       ├─ KeywordLineRest_c5 [165..183]
          │   │       │   └─ TextAfterKeyword [165..183]: "you dare, come in."
-         │   │       ├─ KeywordLineRest_c4 183
-         │   │       ├─ KeywordLineRest_c5 183
          │   │       ├─ KeywordLineRest_c6 183
          │   │       ├─ KeywordLineRest_c7 183
          │   │       ├─ KeywordLineRest_c8 183
@@ -318,7 +311,16 @@ sparkdown [0..184]
          │   │       ├─ KeywordLineRest_c12 183
          │   │       ├─ KeywordLineRest_c13 183
          │   │       ├─ KeywordLineRest_c14 183
-         │   │       └─ KeywordLineRest_c15 183
+         │   │       ├─ KeywordLineRest_c15 183
+         │   │       ├─ KeywordLineRest_c16 183
+         │   │       ├─ KeywordLineRest_c17 183
+         │   │       ├─ KeywordLineRest_c18 183
+         │   │       ├─ KeywordLineRest_c19 183
+         │   │       ├─ KeywordLineRest_c20 183
+         │   │       ├─ KeywordLineRest_c21 183
+         │   │       ├─ KeywordLineRest_c22 183
+         │   │       ├─ KeywordLineRest_c23 183
+         │   │       └─ KeywordLineRest_c24 183
          │   └─ LuauSparkdownExplicitIfCondition_end 183
          │       ├─ LuauSparkdownExplicitIfCondition_end_c1 183
          │       └─ LuauSparkdownExplicitIfCondition_end_c2 183

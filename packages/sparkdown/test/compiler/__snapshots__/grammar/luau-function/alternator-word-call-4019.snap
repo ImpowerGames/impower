@@ -2134,11 +2134,7 @@ sparkdown [0..922]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 781
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 781
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 781
- │   │   │       ├─ LuauSparkdownIfBlock_end_c8 781
- │   │   │       ├─ LuauSparkdownIfBlock_end_c9 781
- │   │   │       ├─ LuauSparkdownIfBlock_end_c10 781
- │   │   │       ├─ LuauSparkdownIfBlock_end_c11 781
- │   │   │       └─ LuauSparkdownIfBlock_end_c12 781
+ │   │   │       └─ LuauSparkdownIfBlock_end_c8 781
  │   │   ├─ Newline [781..782]: "\n"
  │   │   ├─ LuauSparkdownForLoop [782..827]
  │   │   │   ├─ LuauSparkdownForLoop_begin [782..788]
@@ -2271,11 +2267,7 @@ sparkdown [0..922]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 827
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 827
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 827
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 827
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 827
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 827
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 827
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 827
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 827
  │   │   │   └─ LuauSparkdownForLoop_end 827
  │   │   ├─ Newline [827..828]: "\n"
  │   │   ├─ LuauSparkdownExplicitStatement [828..859]
@@ -2529,11 +2521,7 @@ sparkdown [0..922]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 917
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 917
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 917
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 917
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 917
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 917
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 917
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 917
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 917
  │   │   └─ Newline [917..918]: "\n"
  │   └─ SceneBlock_end [918..921]
  │       ├─ SceneBlock_end_c1 [918..921]

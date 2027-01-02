@@ -151,11 +151,7 @@ sparkdown [0..179]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 60
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 60
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 60
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 60
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 60
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 60
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 60
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 60
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 60
  │   │   │   └─ LuauSparkdownForLoop_end 60
  │   │   └─ Newline [60..61]: "\n"
  │   └─ SceneBlock_end [61..64]

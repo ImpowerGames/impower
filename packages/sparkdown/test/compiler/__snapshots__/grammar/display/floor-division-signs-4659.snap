@@ -721,11 +721,7 @@ sparkdown [0..265]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 260
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 260
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 260
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c8 260
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c9 260
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c10 260
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c11 260
- │   │   │       └─ LuauSparkdownChooseBlock_end_c12 260
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 260
  │   │   └─ Newline [260..261]: "\n"
  │   └─ SceneBlock_end [261..264]
  │       ├─ SceneBlock_end_c1 [261..264]

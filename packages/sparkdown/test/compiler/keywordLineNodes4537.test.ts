@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { printTree } from "@impower/textmate-grammar-tree/src/tree/utils/printTree";
+import grammar from "../../language/sparkdown.language-grammar.json";
 import { SparkdownDocumentRegistry } from "../../src/compiler/documents/SparkdownDocumentRegistry";
 import { compileScript, recordedScript, storyRun, type RecordingContext } from "../program/programHarness";
 import { coded, reportText } from "../reportText";
@@ -99,6 +100,13 @@ describe("text after a keyword is one error node (I-4537)", () => {
     expect(errorNodesIn(inScene(line))).toEqual([text]);
   });
 
+  test.each(CASES.filter(([line]) => /^(?:until|match|plural)/.test(line)))("a `//` comment after the text after `%s` is a comment", async (_line, keyword) => {
+    const script = withText(keyword, " Hello. // note");
+    expect(errorNodesIn(script)).toEqual(["Hello."]);
+    expect(await scopeAt(script, "// note")).toContain("comment.line");
+    expect(reportsIn(script)).toHaveLength(1);
+  });
+
   test("a condition that is still being typed is no error", () => {
     for (const line of ["if n", "if n >", "if n > 5", "if not x", "while n + 1", "for i", "for i = 1, 2", "for k, v in", "until n ==", "match n -"]) expect(errorNodesIn(inScene(line)), line).toEqual([]);
   });
@@ -111,6 +119,16 @@ describe("text after a keyword is one error node (I-4537)", () => {
     );
     const { divergences } = await compareEnginesFull(text);
     expect(divergences, formatDivergences(text, divergences)).toEqual([]);
+  });
+});
+
+describe("the patterns of keyword lines (I-4537)", () => {
+  test("none calls itself, since the tree parser unrolls such a call into a pattern that takes seconds to compile", () => {
+    const rules = Object.entries(grammar.repository as Record<string, { match?: string; begin?: string; end?: string }>)
+      .map(([name, { match = "", begin = "", end = "" }]) => [name, match + begin + end] as const)
+      .filter(([, patterns]) => patterns.includes("then|do|else|repeat|choose"));
+    expect(rules.length).toBeGreaterThan(10);
+    expect(rules.filter(([, patterns]) => patterns.includes(String.raw`\g<`)).map(([name]) => name)).toEqual([]);
   });
 });
 

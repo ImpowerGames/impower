@@ -4495,11 +4495,7 @@ sparkdown [0..1426]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 1397
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 1397
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 1397
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 1397
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 1397
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 1397
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 1397
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 1397
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 1397
  │   │   ├─ Newline [1397..1398]: "\n"
  │   │   ├─ ImplicitAction [1398..1421]
  │   │   │   ├─ ImplicitAction_begin [1398..1400]

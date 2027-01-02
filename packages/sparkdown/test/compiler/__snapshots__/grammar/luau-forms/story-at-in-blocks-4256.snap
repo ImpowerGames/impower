@@ -386,11 +386,7 @@ sparkdown [0..455]
  │   │   │       ├─ LuauSparkdownDoBlock_end_c5 297
  │   │   │       ├─ LuauSparkdownDoBlock_end_c6 297
  │   │   │       ├─ LuauSparkdownDoBlock_end_c7 297
- │   │   │       ├─ LuauSparkdownDoBlock_end_c8 297
- │   │   │       ├─ LuauSparkdownDoBlock_end_c9 297
- │   │   │       ├─ LuauSparkdownDoBlock_end_c10 297
- │   │   │       ├─ LuauSparkdownDoBlock_end_c11 297
- │   │   │       └─ LuauSparkdownDoBlock_end_c12 297
+ │   │   │       └─ LuauSparkdownDoBlock_end_c8 297
  │   │   ├─ Newline [297..298]: "\n"
  │   │   ├─ LuauSparkdownChooseBlock [298..369]
  │   │   │   ├─ LuauSparkdownChooseBlock_begin [298..306]
@@ -504,11 +500,7 @@ sparkdown [0..455]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 369
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 369
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 369
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c8 369
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c9 369
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c10 369
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c11 369
- │   │   │       └─ LuauSparkdownChooseBlock_end_c12 369
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 369
  │   │   ├─ Newline [369..370]: "\n"
  │   │   ├─ LuauSparkdownSequentialAlternatorBlock [370..450]
  │   │   │   ├─ LuauSparkdownSequentialAlternatorBlock_begin [370..377]
@@ -632,11 +624,7 @@ sparkdown [0..455]
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 450
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 450
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 450
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c12 450
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c13 450
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c14 450
- │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c15 450
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c16 450
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 450
  │   │   └─ Newline [450..451]: "\n"
  │   └─ SceneBlock_end [451..454]
  │       ├─ SceneBlock_end_c1 [451..454]

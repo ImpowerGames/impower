@@ -237,11 +237,7 @@ sparkdown [0..413]
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 197
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 197
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 197
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c8 197
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c9 197
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c10 197
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c11 197
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c12 197
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 197
  │   │   │   │   ├─ Newline [197..198]: "\n"
  │   │   │   │   ├─ Choice [198..239]
  │   │   │   │   │   ├─ Choice_begin [198..204]
@@ -516,11 +512,7 @@ sparkdown [0..413]
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 390
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 390
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 390
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c8 390
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c9 390
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c10 390
- │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c11 390
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c12 390
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 390
  │   │   │   │   ├─ Newline [390..391]: "\n"
  │   │   │   │   ├─ Choice [391..402]
  │   │   │   │   │   ├─ Choice_begin [391..397]
@@ -549,11 +541,7 @@ sparkdown [0..413]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 408
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 408
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 408
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c8 408
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c9 408
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c10 408
- │   │   │       ├─ LuauSparkdownChooseBlock_end_c11 408
- │   │   │       └─ LuauSparkdownChooseBlock_end_c12 408
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 408
  │   │   └─ Newline [408..409]: "\n"
  │   └─ SceneBlock_end [409..412]
  │       ├─ SceneBlock_end_c1 [409..412]

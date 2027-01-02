@@ -290,11 +290,7 @@ sparkdown [0..299]
  │   │   │       ├─ LuauSparkdownIfBlock_end_c5 159
  │   │   │       ├─ LuauSparkdownIfBlock_end_c6 159
  │   │   │       ├─ LuauSparkdownIfBlock_end_c7 159
- │   │   │       ├─ LuauSparkdownIfBlock_end_c8 159
- │   │   │       ├─ LuauSparkdownIfBlock_end_c9 159
- │   │   │       ├─ LuauSparkdownIfBlock_end_c10 159
- │   │   │       ├─ LuauSparkdownIfBlock_end_c11 159
- │   │   │       └─ LuauSparkdownIfBlock_end_c12 159
+ │   │   │       └─ LuauSparkdownIfBlock_end_c8 159
  │   │   ├─ Newline [159..160]: "\n"
  │   │   ├─ LuauSparkdownWhileLoop [160..198]
  │   │   │   ├─ LuauSparkdownWhileLoop_begin [160..168]
@@ -371,11 +367,7 @@ sparkdown [0..299]
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c5 198
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c6 198
  │   │   │   │           ├─ LuauSparkdownDoBlock_end_c7 198
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c8 198
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c9 198
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c10 198
- │   │   │   │           ├─ LuauSparkdownDoBlock_end_c11 198
- │   │   │   │           └─ LuauSparkdownDoBlock_end_c12 198
+ │   │   │   │           └─ LuauSparkdownDoBlock_end_c8 198
  │   │   │   └─ LuauSparkdownWhileLoop_end 198
  │   │   ├─ Newline [198..199]: "\n"
  │   │   ├─ LuauSparkdownRepeatLoop [199..234]
