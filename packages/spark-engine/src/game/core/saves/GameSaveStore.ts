@@ -534,8 +534,11 @@ export class GameSaveStore {
     if (!this._vm.restore(entry.snapshot).ok) {
       return false;
     }
+    this._host.ui.joinPassing(false);
     const saveData = readCheckpointBody(entry.body);
-    this.loadModules(saveData);
+    for (const [name, module] of this._host.modules()) {
+      module.load(saveData.modules[name]);
+    }
     this._host.runtimeState = RuntimeState.of({
       pe: entry.executed,
       ce: entry.ce,
@@ -556,16 +559,12 @@ export class GameSaveStore {
     }
   }
 
-  protected loadModules(saveData: SaveData): void {
+  protected finishLoad(saveData: SaveData, runtime: RuntimeState): void {
     this._host.ui.joinPassing(false);
+    this._host.cancelPreview();
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);
     }
-  }
-
-  protected finishLoad(saveData: SaveData, runtime: RuntimeState): void {
-    this._host.cancelPreview();
-    this.loadModules(saveData);
     if (this._host.previewing) {
       this._host.ui.carryReportedStyleImages();
     }
