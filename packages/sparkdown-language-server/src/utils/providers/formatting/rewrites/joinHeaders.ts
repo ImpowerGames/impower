@@ -97,9 +97,10 @@ function loopHeader(doKeyword: SyntaxNode): Header | undefined {
   return begin ? { keyword, from: begin.to } : undefined;
 }
 
+export const isHeaderOpener = (name: string): boolean => name === "LuauThenKeyword" || name === "LuauDoKeyword";
+
 function headerBefore(opener: SyntaxNode): Header | undefined {
-  if (opener.name === "LuauThenKeyword") return ifHeader(opener);
-  return opener.name === "LuauDoKeyword" ? loopHeader(opener) : undefined;
+  return opener.name === "LuauThenKeyword" ? ifHeader(opener) : loopHeader(opener);
 }
 
 function followsLineComment(document: SparkdownDocument, tree: Tree, pos: number): boolean {
@@ -124,30 +125,27 @@ function readOnOneLine(document: SparkdownDocument, tree: Tree, span: Span): str
 }
 
 export function joinHeaders(
-  { document, tree, walk, edits }: Rewrite,
+  { document, tree, edits, nodes }: Rewrite,
   options: FormattingOptions,
   format: FragmentFormatter,
 ): JoinedHeader[] {
   const joined: JoinedHeader[] = [];
-  tree.iterate({
-    ...walk,
-    enter: ({ node: opener }) => {
-      const header = headerBefore(opener);
-      if (!header || header.from >= opener.from) return;
-      const text = readOnOneLine(document, tree, { from: header.from, to: opener.from });
-      if (text === undefined) return;
-      const lineStart = document.offsetAt({ line: document.positionAt(header.from).line, character: 0 });
-      if (document.read(lineStart, opener.to).replace(/\s+/g, " ").length > HEADER_LINE_BUDGET) return;
-      const span: Span = {
-        from: lineStart + document.read(lineStart, header.from).trimEnd().length,
-        to: opener.from,
-      };
-      if (!edits.accepts(span)) return;
-      const formatted = formatHeaderOnOneLine(header, text.trim(), options, format);
-      if (formatted == null) return;
-      joined.push({ ...span, oneLine: !formatted.includes("\n") });
-      edits.push(span, formatted + " ", "opener_join");
-    },
-  });
+  for (const opener of nodes) {
+    const header = headerBefore(opener);
+    if (!header || header.from >= opener.from) continue;
+    const text = readOnOneLine(document, tree, { from: header.from, to: opener.from });
+    if (text === undefined) continue;
+    const lineStart = document.offsetAt({ line: document.positionAt(header.from).line, character: 0 });
+    if (document.read(lineStart, opener.to).replace(/\s+/g, " ").length > HEADER_LINE_BUDGET) continue;
+    const span: Span = {
+      from: lineStart + document.read(lineStart, header.from).trimEnd().length,
+      to: opener.from,
+    };
+    if (!edits.accepts(span)) continue;
+    const formatted = formatHeaderOnOneLine(header, text.trim(), options, format);
+    if (formatted == null) continue;
+    joined.push({ ...span, oneLine: !formatted.includes("\n") });
+    edits.push(span, formatted + " ", "opener_join");
+  }
   return joined;
 }
