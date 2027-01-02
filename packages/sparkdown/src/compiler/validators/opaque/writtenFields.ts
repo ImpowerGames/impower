@@ -74,8 +74,13 @@ function calledName(func: AstExpr): string | undefined {
 }
 
 const GIVES_FIRST: ReadonlySet<string> = new Set(["setmetatable", "assert"]);
-const GIVES_ITEMS: ReadonlySet<string> = new Set(["table.unpack", "unpack"]);
+const GIVES_ITEMS: ReadonlySet<string> = new Set(["table.unpack", "unpack", "next"]);
 const LOOPS: ReadonlySet<string> = new Set(["ipairs", "pairs"]);
+
+function valueAt(values: readonly AstExpr[], at: number): AstExpr | undefined {
+  const last = values.at(-1);
+  return values[at] ?? (last instanceof AstExprCall ? last : undefined);
+}
 
 const anyItemOf = (list: AstExpr): AstExpr => new AstExprIndexExpr(list.location, list, new AstExprConstantNil(list.location));
 
@@ -88,7 +93,7 @@ function returnedBy({ body }: AstExprFunction): readonly AstExpr[] {
   const found: AstExpr[] = [];
   visitAst(body, {
     visit(node) {
-      if (node instanceof AstStatReturn && node.list[0]) found.push(node.list[0]);
+      if (node instanceof AstStatReturn) found.push(...node.list);
       return !(node instanceof AstExprFunction);
     },
   });
@@ -109,8 +114,8 @@ class FieldWrites {
   private read(root: AstStatBlock): void {
     visitAst(root, {
       visit: (node) => {
-        if (node instanceof AstStatLocal) node.vars.forEach((local, at) => this.give(local, node.values[at]));
-        else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => this.assign(target, node.values[at]));
+        if (node instanceof AstStatLocal) node.vars.forEach((local, at) => this.give(local, valueAt(node.values, at)));
+        else if (node instanceof AstStatAssign) node.vars.forEach((target, at) => this.assign(target, valueAt(node.values, at)));
         else if (node instanceof AstStatFunction) this.assign(node.name, node.func);
         else if (node instanceof AstStatLocalFunction) this.give(node.name, node.func);
         else if (node instanceof AstStatForIn) this.loop(node);
