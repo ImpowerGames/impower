@@ -22,7 +22,7 @@ use crate::value::Value;
 use crate::vm::capture::Place;
 use crate::vm::flow::Position;
 use crate::vm::frame::{Answer, FrameKind, FrameParts, Frames, LocalSlot};
-use crate::vm::land::{blocks_around, depth_at, flow_symbol};
+use crate::vm::land::{blocks_around, depth_at, flow_symbol, is_written_at};
 use crate::vm::output::{BegunAt, Left};
 use crate::vm::place;
 use crate::vm::placement::{Arrival, Placed, Print, next_after};
@@ -95,17 +95,6 @@ fn awaited_at(program: &Program, position: Position) -> usize {
     };
     let bound = position.instruction() as usize;
     parameters_of(program, flow).len().saturating_sub(bound)
-}
-
-/// Whether `position` is in the statement of `program` that the function `symbol` is written in, where a frame of the function stands while it binds its arguments and once its body has run out. The blocks and the flow around the statement are not that frame's.
-fn is_written_at(program: &Program, symbol: Option<SymbolId>, position: Position) -> bool {
-    let definition = symbol.and_then(|symbol| program.definition(symbol));
-    let function = definition
-        .filter(|held| held.kind == Some(SymbolKind::Function) && held.sequence.is_none());
-    let entry = function.and_then(|function| function.entry);
-    let holder = entry.and_then(|entry| program.holder(entry.chunk()));
-    holder
-        .is_some_and(|(body, entry)| (body.id(), entry) == (position.sequence(), position.entry()))
 }
 
 /// How many captures, and how many tags, directives and printed values, are begun and not ended.
@@ -214,9 +203,10 @@ pub(crate) enum Came {
     There,
     /// It is after a statement that the frame was inside.
     After,
-    /// It is where the scene or the branch `flow` goes on once it has bound its parameters, which are now `now` and had the names `was`.
+    /// It is where the scene or the branch `flow` goes on once it has bound its parameters, which are now `now` and had the names `was` in the scope `scope` of the frame, or in the frame's own.
     Restarted {
         flow: SymbolId,
+        scope: usize,
         was: Vec<Box<[u8]>>,
         now: Vec<Parameter>,
     },
@@ -295,12 +285,14 @@ pub(crate) fn steps(
             }
             Stand::At(placed) => placed,
         };
-        let was = if is_written_at(program, step.symbol, placed.position) {
+        let is_written_there = is_written_at(program, step.symbol, placed.position);
+        let was = if is_written_there {
             Surroundings::default()
         } else {
             stack.surroundings(frame, placed)
         };
-        let placed = match lost_loop(program, placed, &was) {
+        let lost = lost_loop(program, placed, &was).filter(|_| !is_written_there);
+        let placed = match lost {
             Some(statement) => {
                 stack.leaves_loop(statement);
                 Placed {
@@ -363,9 +355,13 @@ fn restart(
         [own] => (None, Some(own)),
         _ => (None, None),
     };
+    let of_own = was.flows.len();
     let pairs = match flows_around(program, now.sequence()).as_slice() {
-        [scene, branch] => [Some((*scene, was_scene, 1)), Some((*branch, was_own, 2))],
-        [own] => [Some((*own, was_own, 1)), None],
+        [scene, branch] => [
+            Some((*scene, was_scene, 1)),
+            Some((*branch, was_own, of_own)),
+        ],
+        [own] => [Some((*own, was_own, of_own)), None],
         _ => [None, None],
     };
     pairs.into_iter().flatten().find_map(|(flow, was, scope)| {
@@ -380,6 +376,7 @@ fn restart(
         let position = past_binding(body, parameters.len());
         let came = Came::Restarted {
             flow,
+            scope,
             was: was.clone(),
             now: parameters,
         };
@@ -610,10 +607,18 @@ fn settle(
     let of_flows = flows_around(program, position.sequence());
     let flows = of_flows.len();
     let depth = depth_at(program, position, &blocks, flows);
-    if let Came::Restarted { was, now, .. } = &step.came {
+    if let Came::Restarted {
+        scope, was, now, ..
+    } = &step.came
+    {
+        let held = [*scope, 0].map(|scope| part.scopes.get(scope).cloned().unwrap_or_default());
+        if let Some(was) = &step.was {
+            was.rearrange_flows(&mut part.scopes, &of_flows);
+        }
         part.scopes.truncate(depth.min(flows.saturating_add(1)));
         part.scopes.resize_with(depth, Vec::new);
-        bind_again(&mut part.scopes, flows, (was, now), heap, kept);
+        let names = (was.as_slice(), now.as_slice());
+        bind_again(&mut part.scopes, flows, &held.concat(), names, heap, kept);
     } else {
         if let Some(was) = &step.was {
             was.rearrange(program, &mut part.scopes, (&blocks, &of_flows), depth);
@@ -623,10 +628,11 @@ fn settle(
     part.blocks = blocks;
 }
 
-/// Binds the parameters `now` of a flow in the scope at `own` of `scopes`, where the frame holds its parameters under the names `was`: each to what the parameter of its name held, as a variable of its own, and to nil, or to no value for the `...`, where there was none of its name.
+/// Binds the parameters `now` of a flow in the scope at `own` of `scopes`, where the frame held its parameters among `held`, the innermost first, under the names `was`: each to what the parameter of its name held, as a variable of its own, and to nil, or to no value for the `...`, where there was none of its name.
 fn bind_again(
     scopes: &mut [Vec<LocalSlot>],
     own: usize,
+    held: &[LocalSlot],
     (was, now): (&[Box<[u8]>], &[Parameter]),
     heap: &mut Heap,
     kept: &dyn Fn(CellId) -> Option<Value>,
@@ -642,8 +648,6 @@ fn bind_again(
     let now = now.iter();
     let now = now.map(|parameter| (variable(&parameter.name), parameter.is_variadic));
     let now: Vec<_> = now.collect();
-    let held = scopes.iter().take(own.saturating_add(1)).rev().flatten();
-    let held: Vec<LocalSlot> = held.copied().collect();
     let value_of = |variable, heap: &Heap| {
         let mut held = held.iter();
         let local = held.find(|local| was.contains(&variable) && is_it(local, variable))?;

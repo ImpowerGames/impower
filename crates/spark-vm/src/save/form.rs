@@ -529,7 +529,7 @@ mod tests {
             let mut placer = Placer::new(&program, &source, MATCHES);
             for (place, form) in places.iter().zip(save.member("places").unwrap().items()) {
                 let form = read_form(form).unwrap();
-                let found = placer.position(&form).unwrap().position;
+                let found = placer.position(&form, None).unwrap().position;
                 assert_eq!(found, *place, "{form:?}");
             }
             for (symbol, form) in symbols.iter().zip(save.member("symbols").unwrap().items()) {

@@ -26,7 +26,7 @@ use super::{
     Window, choices_of, prints_of,
 };
 use crate::vm::flow::Position;
-use crate::vm::land::{blocks_around, flow_symbol, row_of};
+use crate::vm::land::{blocks_around, flow_symbol, is_written_at, row_of};
 
 /// How many neighbours on each side of a statement are looked at to find it wherever it went.
 const LOOKED_AT: usize = 8;
@@ -265,17 +265,20 @@ impl<'program> Placer<'program> {
         self.source
     }
 
-    /// Where the position that `form` names stands, or `None` where the program has no place for it.
-    pub(crate) fn position(&mut self, form: &Form) -> Option<Placed> {
+    /// Where the position that `form` names stands, which is one of a frame that was entered at `entered`, or `None` where the program has no place for it. The loops around the statement that a function is written in are not around a frame of the function.
+    pub(crate) fn position(&mut self, form: &Form, entered: Option<SymbolId>) -> Option<Placed> {
         let statements = self.statements(&form.levels);
         let statement = statements.last().copied().flatten()?;
         let placed = self.anchored(form.anchor, statement)?;
+        if is_written_at(self.program, entered, placed.position) {
+            return Some(placed);
+        }
         Some(self.past_changed_loops(placed, &form.levels, &statements))
     }
 
     /// The instruction that raises the choice which `form` names, or `None` where the program has none that is that choice.
     pub(crate) fn choice(&mut self, form: &Form) -> Option<Address> {
-        let position = self.position(form)?.position;
+        let position = self.position(form, None)?.position;
         raising(self.program, position)
     }
 
@@ -775,7 +778,8 @@ mod tests {
                 parts: Vec::new(),
             };
             let mut placer = Placer::new(&program, &source, 100);
-            let found = [0, 1, 2].map(|at| placer.position(&form(at, Anchor::Start)).is_some());
+            let found =
+                [0, 1, 2].map(|at| placer.position(&form(at, Anchor::Start), None).is_some());
             assert_eq!(found, places, "{windows:?}");
         }
     }
@@ -798,16 +802,16 @@ mod tests {
         let option = form(1, Anchor::Choice(part));
 
         let mut placer = Placer::new(&program, &source, 500);
-        assert_eq!(placer.position(&option), None);
+        assert_eq!(placer.position(&option, None), None);
         assert_eq!(placer.spare, 0);
-        assert_eq!(placer.position(&form(0, Anchor::Start)), None);
+        assert_eq!(placer.position(&form(0, Anchor::Start), None), None);
 
         let mut placer = Placer::new(&program, &source, 5000);
-        assert!(placer.position(&option).is_some());
+        assert!(placer.position(&option, None).is_some());
         let left = placer.spare;
-        assert!(placer.position(&option).is_some());
+        assert!(placer.position(&option, None).is_some());
         assert_eq!(left - placer.spare, 1);
-        assert_eq!(placer.position(&form(0, Anchor::Choice(part))), None);
+        assert_eq!(placer.position(&form(0, Anchor::Choice(part)), None), None);
         assert_eq!(left - placer.spare, 2);
         let held = placer
             .parts

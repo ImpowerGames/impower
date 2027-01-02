@@ -169,12 +169,12 @@ impl Saved<'_, '_, '_> {
             let listing = source.listings.get(owner.listing);
             let print = listing.and_then(|listing| listing.print(owner.entry));
             let now = found.and_then(|found| placer.block_at(found, head));
-            let is_it = now.is_some_and(|(row, _)| row.form.is_function());
+            let same = now.filter(|(_, now)| Some(*now) == print);
+            let is_it = same.is_some_and(|(row, _)| row.form.is_function());
             if is_it || is_of_function(&level.of) {
                 in_function = true;
                 blocks.clear();
             }
-            let same = now.filter(|(_, now)| Some(*now) == print);
             let block = Block {
                 is_loop: looped.is_some(),
                 source: print.unwrap_or_default(),
@@ -290,8 +290,12 @@ impl Stack for Saved<'_, '_, '_> {
     }
 
     fn place(&mut self, frame: usize) -> Stand {
+        let entered = self.symbol(frame);
         match self.positions.get(frame) {
-            Some(Some(Some(form))) => self.placer.position(form).map_or(Stand::Lost, Stand::At),
+            Some(Some(Some(form))) => {
+                let placed = self.placer.position(form, entered);
+                placed.map_or(Stand::Lost, Stand::At)
+            }
             Some(Some(None)) => Stand::Nowhere,
             Some(None) | None => Stand::Lost,
         }

@@ -81,6 +81,21 @@ fn flow_around(program: &Program, sequence: SequenceId) -> Option<&Sequence> {
     Some(body)
 }
 
+/// Whether `position` is in the statement of `program` that the function `symbol` is written in, where a frame of the function stands while it binds its arguments and once its body has run out. The blocks and the flow around the statement are not that frame's.
+pub(super) fn is_written_at(
+    program: &Program,
+    symbol: Option<SymbolId>,
+    position: Position,
+) -> bool {
+    let definition = symbol.and_then(|symbol| program.definition(symbol));
+    let function = definition
+        .filter(|held| held.kind == Some(SymbolKind::Function) && held.sequence.is_none());
+    let entry = function.and_then(|function| function.entry);
+    let holder = entry.and_then(|entry| program.holder(entry.chunk()));
+    holder
+        .is_some_and(|(body, entry)| (body.id(), entry) == (position.sequence(), position.entry()))
+}
+
 /// Whether the body `sequence` is a function's own, or that of a block of one.
 pub(super) fn in_function(program: &Program, sequence: SequenceId) -> bool {
     let mut body = program.sequence(sequence);

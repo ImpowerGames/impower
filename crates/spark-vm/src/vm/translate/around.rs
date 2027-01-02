@@ -119,16 +119,12 @@ impl Surroundings {
         is_all.then_some(counts)
     }
 
-    /// Makes `scopes`, those of a frame that stood here, the ones of a place inside `blocks` and in the scene and the branch `flows`, which has `depth` of them. The scope of a flow stays with that flow, or with the one that has the place now where its own is not around it. The scopes that a block opened stay with the block that is the same one now, whose statement reads the same or is the edited one in its place: one that an edit wrote around the place opens scopes of its own, and those of one that is no longer around it are closed. The scopes that the statement the frame stood in had opened come after them.
-    ///
-    /// Where it is not known whose the scopes past those of the flows are, the frame keeps every variable. As many of the innermost as the statement at the place has open there are that statement's. The innermost of the others are the blocks', and what there is no block for goes to the scope around them.
-    pub(super) fn rearrange(
+    /// Makes `scopes`, those of a frame that stood here, the frame's own and those of the scene and the branch `flows` alone. The scope of a flow stays with that flow, or with the one that has the place now where its own is not around it. The answer is the scopes past those of the flows.
+    pub(super) fn rearrange_flows(
         &self,
-        program: &Program,
         scopes: &mut Vec<Vec<LocalSlot>>,
-        (blocks, flows): Inside<'_>,
-        depth: usize,
-    ) {
+        flows: &[SymbolId],
+    ) -> Vec<Vec<LocalSlot>> {
         let mut held = mem::take(scopes).into_iter();
         scopes.extend(held.next());
         let mut of_flows: Vec<(Option<SymbolId>, Vec<LocalSlot>)> = self
@@ -146,6 +142,20 @@ impl Surroundings {
             *own = of_flows.pop().map(|(_, locals)| locals);
         }
         scopes.extend(own.into_iter().map(Option::unwrap_or_default));
+        held.collect()
+    }
+
+    /// Makes `scopes`, those of a frame that stood here, the ones of a place inside `blocks` and in the scene and the branch `flows`, which has `depth` of them. The scopes of the flows are those that [`Surroundings::rearrange_flows`] gives them. The scopes that a block opened stay with the block that is the same one now, whose statement reads the same or is the edited one in its place: one that an edit wrote around the place opens scopes of its own, and those of one that is no longer around it are closed. The scopes that the statement the frame stood in had opened come after them.
+    ///
+    /// Where it is not known whose the scopes past those of the flows are, the frame keeps every variable. As many of the innermost as the statement at the place has open there are that statement's. The innermost of the others are the blocks', and what there is no block for goes to the scope around them.
+    pub(super) fn rearrange(
+        &self,
+        program: &Program,
+        scopes: &mut Vec<Vec<LocalSlot>>,
+        (blocks, flows): Inside<'_>,
+        depth: usize,
+    ) {
+        let mut held = self.rearrange_flows(scopes, flows).into_iter();
         let Some(counts) = self.counts(held.len()) else {
             let around = blocks.iter().map(|entered| scopes_in(program, *entered));
             let room = around.fold(0, usize::saturating_add);

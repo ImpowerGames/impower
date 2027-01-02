@@ -21,7 +21,7 @@ use super::capture::Place;
 use super::choice::Choices;
 use super::flow::Position;
 use super::frame::{Frames, LocalSlot};
-use super::land::flow_symbol;
+use super::land::{flow_symbol, is_written_at};
 use super::place;
 use super::placement::{Arrival, Form, Forms, Placed, Placer, next_after, raising, same_place};
 use super::thread::Threads;
@@ -128,7 +128,7 @@ impl<'program> Crossing<'program> {
     }
 
     /// Where `position` stands, where the program still holds the statement it is in, or the body it is at the end of, and the loops around that go on with what the frame holds. The start of a statement is right after the one before it for as long as both are held, so a statement that was written between the two runs.
-    fn kept(&self, position: Position) -> Option<Position> {
+    fn kept(&self, position: Position, entered: Option<SymbolId>) -> Option<Position> {
         if !self.keeps_statements {
             return None;
         }
@@ -140,13 +140,13 @@ impl<'program> Crossing<'program> {
             let body = self.to.sequence(position.sequence())?;
             Position::new(body.id(), body.chunks().len(), 0)
         };
-        self.keeps_loops(position, now).then_some(now)
+        self.keeps_loops(position, now, entered).then_some(now)
     }
 
-    /// Whether every loop around `now` goes on with what a frame holds that stood at `was`.
-    fn keeps_loops(&self, was: Position, now: Position) -> bool {
-        let was = self.surroundings(was);
-        was.loop_left(self.to, now).is_none()
+    /// Whether every loop around `now` goes on with what a frame holds that stood at `was` and was entered at what is `entered` now. None is around a frame of a function that stands in the statement the function is written in.
+    fn keeps_loops(&self, was: Position, now: Position, entered: Option<SymbolId>) -> bool {
+        is_written_at(self.to, entered, now)
+            || self.surroundings(was).loop_left(self.to, now).is_none()
     }
 
     /// What was around `position` in the first program.
@@ -169,13 +169,16 @@ impl<'program> Crossing<'program> {
     }
 
     /// Where `position` stands, where the program still holds it as it was: its statement, and the code that enters the scene or the branch it is in and the scene of that branch. The end of a body is right after its last statement, so a statement that was written there runs.
-    fn kept_exactly(&self, position: Position) -> Option<Position> {
+    fn kept_exactly(&self, position: Position, entered: Option<SymbolId>) -> Option<Position> {
         let was = self.from.sequence(position.sequence())?.chunks();
         let is_end = self.keeps_statements && position.entry() >= was.len();
         let last = is_end.then_some(position);
         let last = last.and_then(|position| self.after_the_one_before(position));
-        let last = last.filter(|now| self.keeps_loops(position, *now));
-        let now = last.or_else(|| self.kept(position))?;
+        let last = last.filter(|now| self.keeps_loops(position, *now, entered));
+        let now = last.or_else(|| self.kept(position, entered))?;
+        if is_written_at(self.to, entered, now) {
+            return Some(now);
+        }
         let entries = |program: &Program, position: Position| {
             let flow = flow_symbol(program, position.sequence());
             let kind = flow.and_then(|flow| program.definition(flow)?.kind);
@@ -218,14 +221,20 @@ pub(super) struct Whereabouts<'story> {
 }
 
 impl Whereabouts<'_> {
-    /// Every position that the story goes on at.
-    fn positions(self) -> impl Iterator<Item = Position> {
+    /// Every position that the story goes on at, each with what the frame that stands there was entered at.
+    fn positions(self) -> impl Iterator<Item = (Position, Option<SymbolId>)> {
+        let of = |frames: &Frames, top: Option<Position>| {
+            let returns = frames.list().iter().skip(1).map(|frame| frame.return_to);
+            let frames = frames.list().iter().zip(returns.chain([top]));
+            let stood = frames.filter_map(|(frame, at)| Some((at?, frame.symbol)));
+            stood.collect::<Vec<_>>()
+        };
         let waiting = self.threads.stacks();
-        let waiting = waiting.flat_map(|(frames, resume)| frames.returns().chain([resume]));
+        let waiting = waiting.flat_map(move |(frames, resume)| of(frames, Some(resume)));
         let choices = self.choices.offers();
-        let choices = choices.flat_map(|(_, frames, target)| frames.returns().chain([target]));
-        let running = self.frames.returns().chain(self.position);
-        running.chain(waiting).chain(choices)
+        let choices = choices.flat_map(move |(_, frames, target)| of(frames, Some(target)));
+        let running = of(self.frames, self.position);
+        running.into_iter().chain(waiting).chain(choices)
     }
 }
 
@@ -243,17 +252,22 @@ impl Crossing<'_> {
             Placement::Translated => exact.or_else(|| {
                 let mut forms = Forms::new(self.from);
                 let positions = stood.positions();
-                let positions = positions.filter(|position| self.kept(*position).is_none());
-                let mut written: Vec<(Position, Option<Form>)> = Vec::new();
-                for position in positions {
-                    if written.iter().all(|(held, _)| *held != position) {
-                        written.push((position, forms.position(position)));
+                let positions = positions.map(|(position, entered)| {
+                    let entered = entered.and_then(|symbol| self.symbol(symbol));
+                    (position, entered)
+                });
+                let mut written: Vec<(Position, Option<SymbolId>, Option<Form>)> = Vec::new();
+                for (position, entered) in positions {
+                    if self.kept(position, entered).is_none()
+                        && written.iter().all(|(held, ..)| *held != position)
+                    {
+                        written.push((position, entered, forms.position(position)));
                     }
                 }
                 let source = forms.source();
                 let mut placer = Placer::new(self.to, &source, usize::MAX);
-                let placed = written.into_iter().map(|(position, form)| {
-                    let placed = form.and_then(|form| placer.position(&form));
+                let placed = written.into_iter().map(|(position, entered, form)| {
+                    let placed = form.and_then(|form| placer.position(&form, entered));
                     (position, placed)
                 });
                 let placed: Vec<(Position, Option<Placed>)> = placed.collect();
@@ -364,9 +378,10 @@ impl Stack for Held<'_> {
             arrival: Arrival::There,
             statement: position.at(0),
         };
+        let entered = self.symbol(frame);
         let now = match self.placed {
-            None => self.crossing.kept_exactly(was).map(there),
-            Some(placed) => self.crossing.kept(was).map(there).or_else(|| {
+            None => self.crossing.kept_exactly(was, entered).map(there),
+            Some(placed) => self.crossing.kept(was, entered).map(there).or_else(|| {
                 let mut found = placed.iter().filter(|(held, _)| *held == was);
                 found.next()?.1
             }),
@@ -423,12 +438,21 @@ mod tests {
     use crate::story_part::StoryPart;
     use crate::vm::{RunOptions, Status, Stop, Vm};
 
-    /// Where the story of `vm` stands, with everything that its frames hold.
+    /// Where the story of `vm` stands, with everything that its frames hold. A load makes the closures of a save anew, so each stands there without its number.
     fn place(vm: &Vm<Silent>) -> String {
         let story = &vm.story;
         let frames = (&story.frames, &story.threads, &story.choices);
         let line = (&story.stack, &story.line, story.paused);
-        alloc::format!("{:?} {frames:?} {line:?}", story.position)
+        let stands = alloc::format!("{:?} {frames:?} {line:?}", story.position);
+        let number = "ClosureId(Key { slot: ";
+        let mut parts = stands.split(number);
+        let first = parts.next().unwrap();
+        let others = parts.map(|part| part.trim_start_matches(char::is_numeric));
+        [first]
+            .into_iter()
+            .chain(others)
+            .collect::<Vec<_>>()
+            .join(number)
     }
 
     /// The save `text` as the TypeScript VM writes it, which says of no block how many scopes it has.
@@ -970,6 +994,156 @@ mod tests {
             assert_eq!((told, pushed.is_some()), (Vec::new(), is_there));
             assert_eq!(shown(&mut vm), text("Two."));
             assert_eq!(shown(&mut vm), text("After."));
+        }
+    }
+
+    #[test]
+    fn a_function_written_in_a_loop_goes_on_binding_and_returning_whatever_became_of_the_loop() {
+        let story = |before: usize, around: &[(&str, i32)]| {
+            let entry = 4;
+            let code = [
+                Code::sym("written"),
+                Code::MakeClosure {
+                    captures: 0,
+                    arity: 1,
+                },
+                Code::set("f"),
+                Code::Jump { to: entry + 4 },
+                Code::local("a"),
+                Code::EnterBlock(0),
+                Code::Void,
+                Code::Return,
+            ];
+            let body = Body::new(BodyKind::Function, &[], entry + 2).of(&[line("In."), show("a")]);
+            let defining = Statement::new(&code).export("written", entry).block(body);
+            let mut inside = vec![defining, Statement::new(&[Code::jump_sym("caller")])];
+            for (name, value) in around {
+                let begin = [Code::Int(*value), Code::local(name)];
+                let begin = [&[Code::BeginScope], &begin[..]].concat();
+                let code = [&*begin, &[Code::EnterBlock(0), Code::EndScope]].concat();
+                let mut body = Body::new(BodyKind::Loop, &[], 4).of(&inside);
+                body.scopes = 1;
+                inside = vec![Statement::new(&code).block(body)];
+            }
+            inside.push(line("After the loop."));
+            let mut story = after_others(before, &inside);
+            let call = [Code::get("f"), Code::Int(5), Code::call_value(1), Code::Pop];
+            let caller = [Statement::new(&call), line("After.")];
+            story.add_scene(Scene::named("caller", &caller));
+            story.declare(Statement::new(&[Code::Nil, Code::global("f")]));
+            story
+        };
+        let one = ("__forIdx$", 1);
+        let step = RunOptions {
+            steps: Some(1),
+            ..RunOptions::default()
+        };
+        for now in [
+            &[("__forIdx$", 2)][..],
+            &[("__forIn_iter$", 1)],
+            &[one, ("__forIdx$", 3)],
+            &[],
+        ] {
+            let was = story(40, &[one]);
+            let mut vm = vm(&was);
+            while vm.story.frames.depth() == 1 {
+                vm.run(&step);
+            }
+            let binding = vm.capture(SnapshotKind::Keyframe);
+            assert_eq!(shown(&mut vm), text("In."));
+            assert_eq!(shown(&mut vm), text("5"));
+            vm.run(&step);
+            assert_eq!(vm.story.frames.depth(), 2);
+            let returning = vm.capture(SnapshotKind::Keyframe);
+            let now = story(0, now).pack_anew(&was);
+
+            assert_eq!(take_up(&mut vm, binding, &now), Vec::<String>::new());
+            assert_eq!(shown(&mut vm), text("In."));
+            assert_eq!(shown(&mut vm), text("5"));
+            assert_eq!(shown(&mut vm), text("After."));
+            vm.restore(returning, Placement::Translated).unwrap();
+            assert_eq!(shown(&mut vm), text("After."));
+        }
+    }
+
+    #[test]
+    fn a_statement_that_writes_a_function_stays_in_the_loop_that_an_edit_left_around_it() {
+        let entry = 4;
+        let code = [
+            Code::sym("written"),
+            Code::MakeClosure {
+                captures: 0,
+                arity: 1,
+            },
+            Code::set("f"),
+            Code::Jump { to: entry + 4 },
+            Code::local("a"),
+            Code::EnterBlock(0),
+            Code::Void,
+            Code::Return,
+        ];
+        let body = Body::new(BodyKind::Function, &[], entry + 2).of(&[line("In.")]);
+        let defining = Statement::new(&code).export("written", entry).block(body);
+        let inside = [defining, line("After.")];
+        let around = |value: i32, inside: &[Statement]| {
+            let begin = [Code::BeginScope, Code::Int(value), Code::local("__forIdx$")];
+            let code = [&begin[..], &[Code::EnterBlock(0), Code::EndScope]].concat();
+            let mut body = Body::new(BodyKind::Loop, &[], 4).of(inside);
+            body.scopes = 1;
+            Statement::new(&code).block(body)
+        };
+        let story = |before: usize, inside: &[Statement]| {
+            let mut story = after_others(before, &[around(1, inside), line("Last.")]);
+            story.declare(Statement::new(&[Code::Nil, Code::global("f")]));
+            story
+        };
+        let was = story(40, &[around(2, &inside)]);
+        let mut vm = vm(&was);
+        let options = RunOptions {
+            steps: Some(9),
+            ..RunOptions::default()
+        };
+        vm.run(&options);
+        assert_eq!(vm.story.stack.len(), 1);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        let told = take_up(&mut vm, snapshot, &story(0, &inside).pack_anew(&was));
+
+        assert_eq!(told, Vec::<String>::new());
+        assert_eq!(shown(&mut vm), text("After."));
+        assert_eq!(shown(&mut vm), text("Last."));
+    }
+
+    #[test]
+    fn a_branch_that_an_edit_made_a_scene_or_a_scene_that_it_made_a_branch_binds_its_own_parameters()
+     {
+        let body = [line("One."), show("a"), line("Two.")];
+        let story = |before: usize, outer: &str, inner: &str, parameters: &[&str]| {
+            let begin = Statement::new(&[Code::Int(1), Code::jump_sym("outer")]);
+            let given = (10..).take(parameters.len()).map(Code::Int);
+            let given: Vec<Code> = given.chain([Code::jump_sym(inner)]).collect();
+            let mut story = after_others(before, &[begin]);
+            let scene = Scene::named("outer", &[Statement::new(&given)]);
+            story.add_scene(scene.parameters(&[outer]));
+            story.add_scene(Scene::named(inner, &body).parameters(parameters));
+            story
+        };
+        let (branch, scene) = ("outer.inner", "inner");
+        for outer in ["s", "a"] {
+            for (from, to) in [(branch, scene), (scene, branch), (branch, branch)] {
+                let was = story(40, outer, from, &["a"]);
+                let mut vm = vm(&was);
+                assert_eq!(shown(&mut vm), text("One."));
+                let snapshot = vm.capture(SnapshotKind::Keyframe);
+                let now = story(0, outer, to, &["a", "b"]).pack_anew(&was);
+
+                let told = take_up(&mut vm, snapshot, &now);
+
+                assert_eq!(told.len(), 1, "{outer} {from} {to} {told:?}");
+                for words in ["One.", "10", "Two."] {
+                    assert_eq!(shown(&mut vm), text(words), "{outer} {from} {to}");
+                }
+            }
         }
     }
 
