@@ -266,6 +266,7 @@ This is the rule `#clear` has on any element (see [`#clear`: content that lasts 
 - A menu shown by itself leaves the entries alone, unless its choices are in the stream's own layout.
 - Every entry leaves by its `@hide`, and the stream's box changes size once, as at a `[[clear NAME]]`: as they start to leave, or with `#swap=wait` once they are gone. `#carry` keeps none of them.
 - In a layout with more than one stream, a line only one of them takes empties the others that are marked `#clear`.
+- When a layout draws one stream more than once, by a component used twice or a `for` loop around it, each drawing reads its own `#clear` value. The same line can then empty one drawing and leave the entries in another.
 - A picture or name a cast shows with `#clear` leaves with the entry of its line.
 
 `#clear` and `#replace=run` are independent. `#replace=run` decides what a new run does to the entries of the runs before it, and `#clear` decides what a line that goes elsewhere does to them:

@@ -16,6 +16,7 @@ import type { Element } from "../classes/helpers/Element";
 import type { ContentKind, ElementPlace, LayoutCatalog, PlacesIn } from "../inspect/LayoutCatalog";
 import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
+import type { StreamEntry } from "../types/StreamState";
 import { isStoryRef } from "../reactive/storyValues";
 import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
 import { LoopItems, type LoopEntry } from "./loopItems";
@@ -58,6 +59,11 @@ export interface CastMarks {
   unmarked: boolean;
   live: readonly ClearPlace[];
   drawn: readonly ClearPlace[];
+}
+
+export interface StreamClear {
+  entries: readonly StreamEntry[];
+  emptied: readonly string[];
 }
 
 export const refillCast = (entry: CastEntry, written: string): void => {
@@ -348,13 +354,26 @@ export class LiveClears {
     return line.emptied !== undefined && line.emptied.includes(this.liveKey(el) ?? "");
   }
 
-  stream(node: ElementNode, key: string): boolean {
+  streamAfter(node: ElementNode, key: string, entries: readonly StreamEntry[]): StreamClear {
     if (clearMarkOf(node) !== "live") {
-      return marksClear(node);
+      return { entries: marksClear(node) ? [] : entries, emptied: [] };
     }
     const places = [...this.places.all()].filter((place) => place.kind === "stream" && place.owner === key);
     places.forEach((place) => this.warnRefused(place));
-    return places.some((place) => this.onKeys(place).length > 0);
+    const emptied = places.flatMap((place) => this.onKeys(place));
+    if (emptied.length === 0) {
+      return { entries, emptied };
+    }
+    const drawn = places.filter((place) => !this.reading(place)?.hidden);
+    const holding = drawn.length > 0 ? drawn : places;
+    const staying = entries.flatMap((entry) => {
+      const left = [...new Set([...(entry.left ?? []), ...emptied])];
+      if (holding.every((place) => this.allGone(place, left))) {
+        return [];
+      }
+      return [left.length === entry.left?.length ? entry : { ...entry, left }];
+    });
+    return { entries: staying, emptied };
   }
 
   placesOf(elements: readonly Pick<LayoutTreeElement, "node" | "path">[], showing: string): ClearPlace[] {
@@ -554,6 +573,9 @@ export class LiveClears {
       reading.failed = true;
     } else if (place.byPass || reading.on.length + reading.off.length === 0) {
       this.readPasses(place, reading, "every");
+    }
+    if (place.kind === "stream" && place.readsScope && !this.shows(place)) {
+      reading.hidden = true;
     }
     return reading;
   }

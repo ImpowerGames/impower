@@ -40,6 +40,7 @@ export interface SurroundingReads {
 export interface ClearReading {
   on: string[];
   off: string[];
+  hidden?: true;
   got?: string[];
   failed?: true;
 }

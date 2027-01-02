@@ -191,11 +191,7 @@ export class ClearPlaces {
         const leaves = this.leaves(path, owner);
         const from = leaves ? `${standing.base.slice(root?.length)}${this._catalog.nodePath(node) ?? ""}` : "";
         const everyDrawing = `${root}:cast/${cast}/${templateSignature(template.choice)}/${owner.order}${from}`;
-        const drawnBy =
-          leaves || !readsScope(boundValue(node.props["clear"]!))
-            ? ""
-            : this.standing("", path.slice(0, owner.length)).base;
-        const key = drawnBy === "" ? everyDrawing : `${everyDrawing}@${drawnBy}`;
+        const key = leaves ? everyDrawing : this.drawingKey(everyDrawing, node, path.slice(0, owner.length));
         this.note({ ...found, key, everyDrawing, kind: "cast", owner: streamKey(at, cast), from: owner.length });
       }
       return;
@@ -203,8 +199,9 @@ export class ClearPlaces {
     if (isTemplated(node)) {
       if (isStream(node) && !template) {
         const stream = layoutStreams(this._sparkle, layout).indexOf(node);
-        const key = `${root}:stream/${stream}`;
-        this.note({ ...found, key, kind: "stream", owner: streamKey(at, stream), from: path.length });
+        const everyDrawing = `${root}:stream/${stream}`;
+        const key = this.drawingKey(everyDrawing, node, path);
+        this.note({ ...found, key, everyDrawing, kind: "stream", owner: streamKey(at, stream), from: path.length });
       }
       return;
     }
@@ -212,6 +209,11 @@ export class ClearPlaces {
     if (root !== undefined && own !== undefined) {
       this.note({ ...found, key: `${standing.base}${own}`, kind: "element", from: 0 });
     }
+  }
+
+  protected drawingKey(everyDrawing: string, node: ElementNode, path: LayoutTreePath): string {
+    const drawnBy = readsScope(boundValue(node.props["clear"]!)) ? this.standing("", path).base : "";
+    return drawnBy === "" ? everyDrawing : `${everyDrawing}@${drawnBy}`;
   }
 
   protected note(found: {
@@ -253,7 +255,7 @@ export class ClearPlaces {
     place.layouts.add(showing.key);
     if (!place.paths.some((known) => sameList(known.path, path))) {
       place.paths.push({ path, owner: from });
-      const loopsFrom = kind === "cast" && place.readsScope ? 0 : from;
+      const loopsFrom = place.readsScope ? 0 : from;
       place.looped ||= path.slice(loopsFrom).some((step) => step.kind === "loop" && !step.empty);
       place.byPass = place.readsScope && place.looped;
     }
