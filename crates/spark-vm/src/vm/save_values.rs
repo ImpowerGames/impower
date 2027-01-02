@@ -417,7 +417,9 @@ impl Story {
         let value = self.value_of_literal(value);
         let frames = self.loaded.as_mut().map(|loaded| &mut loaded.frames);
         let frames = frames.unwrap_or(&mut self.frames);
-        write_local(frames, &mut self.heap, place, value);
+        if let Some(cell) = write_local(frames, &mut self.heap, place, value) {
+            self.note_written_cell(cell);
+        }
         Ok(())
     }
 

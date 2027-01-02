@@ -63,15 +63,23 @@ pub(super) fn local_named(frames: &Frames, heap: &Heap, frame: usize, name: &str
     frames.newest(frame, name)
 }
 
-/// Gives the local at `at` among those of `frames` the value `value`, which a variable that the local refers to takes in its place.
-pub(super) fn write_local(frames: &mut Frames, heap: &mut Heap, at: usize, value: Value) {
+/// Gives the local at `at` among those of `frames` the value `value`, which a variable that the local refers to takes in its place. Gives the cell of that variable where the local refers to one.
+pub(super) fn write_local(
+    frames: &mut Frames,
+    heap: &mut Heap,
+    at: usize,
+    value: Value,
+) -> Option<CellId> {
     match frames.at(at).map(|local| local.value) {
         Some(Value::VarPtr(cell)) => {
-            heap.set_cell(referred(heap, cell), value);
+            let cell = referred(heap, cell);
+            heap.set_cell(cell, value);
+            return Some(cell);
         }
         Some(_) => frames.set_at(at, value),
         None => {}
     }
+    None
 }
 
 /// The scope that each captured variable of `frames` is declared in and read by its name from, by the cell it lives in.
