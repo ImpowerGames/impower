@@ -73,9 +73,9 @@ export type SelectorRefusal = {
 
 const table = (entries: Record<string, string>): ReadonlyMap<string, string> => new Map(Object.entries(entries));
 
-const presenceSelector = (presence: Presence) => {
+export const presenceSelector = (presence: Presence, within = "*") => {
   const marked = `[${PRESENCE_ATTRIBUTE}="${presence}"]`;
-  return `:is(${marked},${marked} *)`;
+  return `:is(${marked},${marked} ${within})`;
 };
 
 const SELECTOR_STATE_ALIASES: ReadonlyMap<string, string> = table({

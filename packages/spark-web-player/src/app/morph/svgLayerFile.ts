@@ -1,4 +1,5 @@
 import { SVG_PX_PER_UNIT as PX_PER_UNIT } from "../../../../sparkdown/src/attributes/svg";
+import { browserSvgLayerPainter } from "./paintSvgLayer";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -370,6 +371,8 @@ function fitSvgRoot(root: SVGSVGElement, natural: { width: number; height: numbe
 }
 
 export const browserSvgLayerRasterizer: SvgLayerRasterizer = async (source, natural, width, height, doc) => {
+  const painted = browserSvgLayerPainter(source.text, width, height, doc);
+  if (painted) return painted;
   const view = doc.defaultView as (Window & typeof globalThis) | null;
   if (!view?.DOMParser || !view.XMLSerializer || !view.Image) return undefined;
   const root = parse(source.text, new view.DOMParser());

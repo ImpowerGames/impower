@@ -1,4 +1,5 @@
-import type { Binding, ContentPart, PropValue } from "@impower/sparkdown/src/compiler/types";
+import { isPictureValue, stylePictureName } from "@impower/sparkdown/src/compiler/syntax";
+import type { Binding, ContentPart, PictureValue, PropValue } from "@impower/sparkdown/src/compiler/types";
 import { shownText } from "@impower/sparkdown/src/display/storyParts";
 import { richTextWriter, storyTextSegments, type RichTextSegment } from "../utils/parseRichText";
 import {
@@ -17,8 +18,30 @@ export const contentHasBinding = (content: ContentPart[]): boolean => content.so
 export const isReactiveProp = (propValue: PropValue): boolean =>
   propValue.kind === "binding" || propValue.kind === "content";
 
+export type PictureBackground = (name: string) => string;
+
 export class PropResolver {
-  constructor(protected readonly _bindings: VmBindingRuntime) {}
+  constructor(
+    protected readonly _bindings: VmBindingRuntime,
+    protected readonly _pictureBackground: PictureBackground = (name) => name,
+  ) {}
+
+  resolveStyle(prop: string, propValue: PropValue, env: ReactiveEnv): string | null {
+    const property = stylePictureName(prop);
+    const value = this.resolveProp(propValue, env);
+    const picture = property && this.pictureIn(value);
+    if (picture) {
+      return property === "image" ? picture.$name : this._pictureBackground(picture.$name);
+    }
+    const binding = propValue.kind === "binding" ? propValue.binding : undefined;
+    const shown = isStoryRef(value) ? this.textOf(value, binding) : value;
+    return shown == null ? null : String(shown);
+  }
+
+  protected pictureIn(value: unknown): PictureValue | undefined {
+    const named = isStoryRef(value) ? this._bindings.namesOf(value) : value;
+    return isPictureValue(named) ? named : undefined;
+  }
 
   resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {
     const value = this.resolveProp(propValue, env);

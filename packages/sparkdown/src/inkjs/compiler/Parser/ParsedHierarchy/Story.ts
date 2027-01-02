@@ -1010,6 +1010,14 @@ export class Story extends FlowBase {
    */
   public unregisterableConstants: Set<string> = new RecordingSet<string>();
 
+  public IsRegisteredConstant(constDecl: ConstantDeclaration): boolean {
+    const name = constDecl.constantName!;
+    return (
+      this.constants.get(name) === constDecl &&
+      !this.unregisterableConstants.has(name)
+    );
+  }
+
   public readonly NonConstantInitializerRefs = (
     constDecl: ConstantDeclaration,
   ): string[] => [
@@ -1022,6 +1030,7 @@ export class Story extends FlowBase {
   protected readonly RegisterConstantGlobals = (): void => {
     const visited = new Set<string>();
     const onStack = new Set<string>();
+    const reported = new Set<string>();
 
     const visit = (name: string): void => {
       if (visited.has(name)) {
@@ -1032,7 +1041,10 @@ export class Story extends FlowBase {
         return;
       }
       if (onStack.has(name)) {
-        this.Report(report(diagnostics["circular-const"], { name }), constDecl);
+        if (!reported.has(name)) {
+          reported.add(name);
+          this.Report(report(diagnostics["circular-const"], { name }), constDecl.identifier);
+        }
         // Poison EVERY member of the cycle, not just the name we re-entered:
         // registering any of them emits an initializer that reads one of the
         // others before it exists, and the resulting nil arithmetic throws

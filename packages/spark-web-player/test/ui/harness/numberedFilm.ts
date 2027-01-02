@@ -27,10 +27,10 @@ interface Area {
   height: number;
 }
 
-const readPictures = (reader: Page, area: Area, pictures: string[]): Promise<(NumberedSample & { number: number })[]> =>
+const readPictures = (reader: Page, area: Area, pictures: string[]): Promise<(NumberedSample & { number: number | undefined })[]> =>
   reader.evaluate(
     async ({ pictures, area, bits, cell, top, shade }) => {
-      const read: { number: number; opacity: number; wide: number }[] = [];
+      const read: { number: number | undefined; opacity: number; wide: number }[] = [];
       const canvas = document.createElement("canvas");
       const context = canvas.getContext("2d", { willReadFrequently: true })!;
       for (const picture of pictures) {
@@ -40,9 +40,13 @@ const readPictures = (reader: Page, area: Area, pictures: string[]): Promise<(Nu
         canvas.height = image.height;
         context.drawImage(image, 0, 0);
         const red = (x: number, y: number) => context.getImageData(Math.round(x), Math.round(y), 1, 1).data[0]!;
-        let number = 0;
-        for (let bit = 0; bit < bits; bit += 1) {
-          number += red((bit + 0.5) * cell, top + cell / 2) > 127 ? 2 ** bit : 0;
+        const lit = (index: number) => red((index + 0.5) * cell, top + cell / 2) > 127;
+        let number: number | undefined;
+        if (lit(bits) !== lit(0)) {
+          number = 0;
+          for (let bit = 0; bit < bits; bit += 1) {
+            number += lit(bit) ? 2 ** bit : 0;
+          }
         }
         const middle = Math.round(area.top + area.height / 2);
         const row = context.getImageData(Math.round(area.left), middle, Math.round(area.width), 1).data;
@@ -72,8 +76,8 @@ export async function filmNumbered(page: Page, area: Area, work: () => Promise<u
   const drawn = (await samples()).length - 1;
   const reader = await page.context().newPage();
   try {
-    const read: (NumberedSample & { at: number; number: number })[] = [];
-    while (!read.some(({ number }) => number >= drawn)) {
+    const read: (NumberedSample & { at: number; number: number | undefined })[] = [];
+    while (!read.some(({ number }) => number !== undefined && number >= drawn)) {
       if (arrived.length === read.length) {
         await new Promise<void>((resolve) => {
           captured = resolve;
@@ -86,7 +90,13 @@ export async function filmNumbered(page: Page, area: Area, work: () => Promise<u
     await cdp.send("Page.stopScreencast");
     await cdp.detach();
     const own = await samples();
-    const shown = read.sort((a, b) => a.at - b.at).map(({ at: _, ...each }) => each);
+    const pictures = read.sort((a, b) => a.at - b.at);
+    const shown = pictures.slice(pictures.findIndex(({ number }) => number !== undefined)).map(({ at: _, number, ...each }, i, numbered) => {
+      if (number === undefined) {
+        throw new Error(`the screen showed no number after frame ${numbered[i - 1]!.number}`);
+      }
+      return { ...each, number };
+    });
     const back = shown.findIndex(({ number }, i) => i > 0 && number < shown[i - 1]!.number);
     if (back > 0) {
       throw new Error(`the screen went back from frame ${shown[back - 1]!.number} to frame ${shown[back]!.number}`);

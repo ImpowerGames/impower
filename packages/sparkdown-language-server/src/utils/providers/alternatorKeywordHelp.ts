@@ -175,7 +175,10 @@ export const alternatorOptionStartAt = (tree: Tree, offset: number, read: Read) 
   if (!content || stack.some((node) => COMMENT.test(node.name)) || !startsOption(content, offset, read, /^\s*[A-Za-z]*$/)) {
     return undefined;
   }
-  return { typed: /[A-Za-z]*$/.exec(read(content.from, offset))?.[0] ?? "" };
+  return {
+    typed: /[A-Za-z]*$/.exec(read(content.from, offset))?.[0] ?? "",
+    isSingleLine: content.parent!.name.includes("SingleLine"),
+  };
 };
 
 const blockKeywords = (block: SyntaxNode, read: Read) => {
