@@ -146,6 +146,7 @@ describe("one click while a line types ends what its `using` plays on an element
     ["a cut-short leave", (h: Awaited<ReturnType<typeof setup>>) => h.ui.onReceiveNotification(EndLeaveMessage.type.notification({}) as never)],
   ])("%s before the first frame of the effect has been drawn ends it for good", async (_, end) => {
     const h = await setup(["notes"]);
+    Object.assign(h.overlay.ownerDocument.defaultView!, { requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
     const c = await play(h, [{ control: "close", name: "notes", ...using }]);
     const [effect] = pulses(h);
     expect(effect!.playState).toBe("paused");

@@ -172,7 +172,7 @@ export class PreparedStart<Batch> {
         setTimeout(() => host.drain(), 0);
       }
     };
-    this.awaitFrame(armed, fireThenDrain, (time) => time >= host.lag(time) + armed.due);
+    this.awaitFrame(armed, fireThenDrain, (time) => !(time < host.lag(time) + armed.due));
   }
 
   protected awaitOpen(opening: Opening): void {
@@ -182,10 +182,12 @@ export class PreparedStart<Batch> {
       }
     };
     this.awaitFrame(opening, open, () => {
-      const now = this.storyNow();
-      const drawn = opening.drawn;
-      opening.drawn ??= now;
-      return drawn !== undefined && now > drawn;
+      const drawn = opening.drawn !== undefined;
+      if (!drawn) {
+        opening.drawn = this.storyNow();
+        this.limitWait(opening, open);
+      }
+      return drawn;
     });
   }
 
@@ -199,15 +201,17 @@ export class PreparedStart<Batch> {
       if (due(time)) {
         this._host.inFrame(run);
       } else {
-        next();
+        awaited.frame = view.requestAnimationFrame(frame);
       }
     };
-    const next = () => {
-      this.stopWaiting(awaited);
-      awaited.timer = setTimeout(run, FRAME_LIMIT_MS);
-      awaited.frame = view.requestAnimationFrame(frame);
-    };
-    next();
+    this.stopWaiting(awaited);
+    this.limitWait(awaited, run);
+    awaited.frame = view.requestAnimationFrame(frame);
+  }
+
+  protected limitWait(awaited: Awaited, run: () => void): void {
+    clearTimeout(awaited.timer);
+    awaited.timer = setTimeout(run, FRAME_LIMIT_MS);
   }
 
   protected open(): void {

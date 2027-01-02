@@ -503,6 +503,7 @@ describe("everything a line starts counts from the frame that first shows it (I-
         now = time;
         precise = time;
       },
+      runFrames: (time?: number) => frames.run(time as number),
       pause: () => (paused = true),
       hide: () => (overlay.ownerDocument.visibilityState = "hidden"),
       goOn: () => {
@@ -563,6 +564,30 @@ describe("everything a line starts counts from the frame that first shows it (I-
     expect(line.told.fade).toBeCloseTo(1500);
     expect(line.told.words).toBeCloseTo(1500);
     expect(line.told.late).toBeCloseTo(0);
+  });
+
+  test.each([
+    ["moves no box", false],
+    ["moves a box", true],
+  ])("a line that %s starts in the frame after its first on a page whose frames and clock bring no later time", (_, moves) => {
+    const line = started({ moves, behind: 0 });
+    line.runFrames();
+    expect(line.told.fade).toBeNaN();
+    line.runFrames();
+    expect(line.told.fade).not.toBeNaN();
+    expect(line.told.words).toBeCloseTo(line.told.fade);
+  });
+
+  test("a line that waits for a frame of its own time does not wait past the time limit, however many earlier frames come", () => {
+    const line = started({ moves: true });
+    for (let waited = 0; waited < 90; waited += 10) {
+      line.runFrames(999);
+      vi.advanceTimersByTime(10);
+    }
+    expect(line.prepared.pending).toBe(true);
+    line.runFrames(999);
+    vi.advanceTimersByTime(10);
+    expect(line.prepared.pending).toBe(false);
   });
 
   test("a line whose frames stop coming starts after a short time", () => {
