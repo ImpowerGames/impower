@@ -632,6 +632,26 @@ async function ride(text: string, held = false) {
   return samples;
 }
 
+async function skip(text: string) {
+  for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
+    await tick(20);
+  }
+  await finish();
+  const press = () => coordinator().onMessage(EventMessage.type.notification({ type: "pointerdown", button: 0 } as never));
+  const moving = () => entriesOf().flatMap((el) => el.getAnimations().filter(isLayoutMotion)).some((animation) => animation.playState === "running");
+  press();
+  for (let i = 0; i < 500 && !(moving() && shown() === text); i += 1) {
+    await tick(20);
+  }
+  const moved = moving();
+  press();
+  let ticks = 0;
+  for (; ticks < 500 && moving(); ticks += 1) {
+    await tick(0);
+  }
+  return { moved, ticks, rest: await still() };
+}
+
 const OFFSET_GETTERS = ["offsetWidth", "offsetHeight", "offsetLeft", "offsetTop", "offsetParent"];
 
 const CLIENT_GETTERS = ["clientWidth", "clientHeight", "clientLeft", "clientTop", "scrollWidth", "scrollHeight"];
@@ -843,6 +863,7 @@ function originHeld(selector: string) {
   read,
   follow,
   ride,
+  skip,
   hiddenMove,
   evaluate,
   until,

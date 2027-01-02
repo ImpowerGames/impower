@@ -64,6 +64,20 @@ describe("in Chromium, a bottom-stacking thread whose entries shrink to make roo
     }
   }, 120_000);
 
+  test("rests at its end when a click skips the motion", async () => {
+    const page = await browser.open(thread("10px", MOVES));
+    try {
+      await call(page, "follow", "message 9");
+      const { moved, ticks, rest } = await call<{ moved: boolean; ticks: number; rest: ScrollSample }>(page, "skip", "message 10");
+      expect(moved).toBe(true);
+      expect(ticks).toBeLessThan(20);
+      expect(rest.height).toBeGreaterThan(rest.client + 1);
+      expect(rest.top).toBe(rest.height - rest.client);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
   test("stays where a reader has scrolled to once the motion is over", async () => {
     const page = await browser.open(thread("30px", MOVES));
     try {

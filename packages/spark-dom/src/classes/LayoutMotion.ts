@@ -605,6 +605,8 @@ export default class LayoutMotion {
 
   protected _rested?: () => void;
 
+  protected _moved = false;
+
   protected _motions = new Map<HTMLElement, Motion>();
 
   protected _frame?: () => void;
@@ -778,6 +780,7 @@ export default class LayoutMotion {
         begin(el, to, timing, false);
       }
     }
+    this._moved = true;
     this.update();
     for (const [, motion] of started) {
       for (const animation of this.animationsOf(motion)) {
@@ -845,6 +848,14 @@ export default class LayoutMotion {
       this.stop(el);
     }
     this.release();
+    this.rest();
+  }
+
+  protected rest(): void {
+    if (this._moved && this._motions.size === 0) {
+      this._moved = false;
+      this._rested?.();
+    }
   }
 
   protected styled(root: HTMLElement): boolean {
@@ -1137,7 +1148,6 @@ export default class LayoutMotion {
     );
     if (!moving) {
       this.settle();
-      this._rested?.();
       return false;
     }
     const shifted = new Map<Element, Motion>();
@@ -1180,11 +1190,8 @@ export default class LayoutMotion {
     }
     write();
     this.release();
-    if (this._motions.size === 0) {
-      this._rested?.();
-      return false;
-    }
-    return true;
+    this.rest();
+    return this._motions.size > 0;
   }
 
   protected ended(motion: Motion): boolean {
