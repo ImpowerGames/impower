@@ -226,6 +226,8 @@ export const blockFields = (table: ObjectValue, read = unread, source: ObjectVal
 
 export const storeCopies = new WeakMap<ObjectValue, string[]>();
 
+export const writtenOrders = new WeakMap<ObjectValue, readonly string[]>();
+
 const isRecord = (value: unknown): value is ObjectValue =>
   isJoinedTable(value) && (value.metatable === null || isBlock(value) || changedDefinitionOf(value) !== null);
 

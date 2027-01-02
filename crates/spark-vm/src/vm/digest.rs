@@ -736,10 +736,11 @@ mod tests {
         vm.story.heap.table_mut(held).unwrap().notes_mut();
         assert_eq!(digest(&mut vm), digests[0]);
 
-        let changes: [fn(&mut Notes, TableId, StringId); 7] = [
+        let changes: [fn(&mut Notes, TableId, StringId); 8] = [
             |notes, _, _| notes.written = true,
             |notes, _, name| notes.cleared.push(Value::String(name)),
             |notes, _, name| notes.copies = Some(vec![Value::String(name)]),
+            |notes, _, name| notes.order = Some(vec![Value::String(name)]),
             |notes, table, _| notes.children.push(table),
             |notes, table, name| notes.waiting.push((name, table)),
             |notes, holder, name| {

@@ -97,6 +97,25 @@ define layeredimage.duo {
 }
 `;
 
+const LAID = "define look { }\ndefine look.base {\n  c = 1\n  a = 1\n  b = 1\n}\ndefine look.child as base {\n  u = 1\n  d = 1\n  c = 1\n}\n";
+
+const STORED_HELD = `function pick()
+  return 1
+end
+store near = pick()
+${HELD}override look.base {
+  held {
+    reach = near
+    power = 6
+  }
+}
+override look.base {
+  held {
+    reach = 9
+  }
+}
+`;
+
 const SCENE = "scene start\n  Hello.\nend\n";
 
 const LISTED = "define look {\n  first = 1\n}\ndefine look.axe {\n  power = 2\n}\n";
@@ -126,6 +145,9 @@ describe("a property written again keeps its place, and a new one goes after tho
     ["a layer of an `override`", `${DUO}override layeredimage.duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "duo", "assets(coat badge)"],
     ["a layer held by the story, in a picture that starts from another", `${STORED_LAYER}define layeredimage.trio as duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "trio", "assets(coat badge)"],
     ["a layer held by the story, of an `override`", `${STORED_LAYER}override layeredimage.duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "duo", "assets(coat badge)"],
+    ["a property of a block over a reference that the story held first", STORED_HELD, "look", "base", "first held(reach power) last"],
+    ["a definition whose parent is replaced", `${LAID}replace look.base {\n  b = 1\n}\n`, "look", "child", "b u d c"],
+    ["a definition whose parent loses a property", `${LAID}override look.base {\n  c = nil\n}\n`, "look", "child", "a b u d c"],
     ["a property with the name of another definition of the kind", `${LISTED}${HERO}`, "look", "hero", "first second axe"],
     ["and in a definition that starts from that one", `${LISTED}${HERO}define look.child as hero {\n  axe = 4\n  third = 1\n  second = 5\n}\n`, "look", "child", "first second axe third"],
     ["a property of the kind with the name of a definition, in an `override`", `${LISTED}override look {\n  second = 2\n  axe = 3\n}\ndefine look.hero {\n  own = 1\n}\n`, "look", "hero", "first second axe own"],
@@ -209,8 +231,13 @@ describe("`pairs` reads a definition's properties in that order", () => {
     ["a block over a reference", `${HELD}override look.base ${HELD_BLOCK}`, ["look.base", "look.base.held"], ["first held last", "reach power"]],
     ["a property with the name of another definition", `${LISTED}${HERO}`, ["look.hero"], ["second axe"]],
     ["a kind's property with the name of a definition", `${LISTED}${HERO}override look {\n  second = 2\n  axe = 3\n}\n`, ["look.hero"], ["second axe"]],
+    ["a definition whose parent is replaced", `${LAID}replace look.base {\n  b = 1\n}\n`, ["look.child"], ["u d c"]],
+    ["a definition whose parent loses a property", `${LAID}override look.base {\n  c = nil\n}\n`, ["look.child"], ["u d c"]],
+    ["a definition replaced after its places were given", `${LAID}replace look.child {\n  d = 1\n  c = 1\n  u = 1\n}\nreplace look.base {\n  b = 1\n}\n`, ["look.child"], ["d c u"]],
     ["a property cleared and written again", `${BASE}override look.base {\n  word = nil\n  num = 5\n}\noverride look.base {\n  word = 'again'\n  num = 6\n}\n`, ["look.base"], ["num block list ref last word"]],
-    ["the rules of a style", "store tint = 'red'\ndefine style.crate {\n  (@hovered) { color = tint }\n  (@pressed) { color = tint }\n}\noverride style.crate {\n  (@focused) { color = tint }\n  (@hovered) { opacity = tint, color = tint }\n}\n", ["style.crate", "style.crate['@hovered']"], ["@hovered @pressed @focused", "color opacity"]],
+    ["the rules of a style", "store tint = 'red'\nlayout crate {\n  text 'A'\n}\ndefine style.crate {\n  (@hovered) { color = tint }\n  (@pressed) { color = tint }\n}\noverride style.crate {\n  (@focused) { color = tint }\n  (@hovered) { opacity = tint, color = tint }\n}\n", ["style.crate", "style.crate['@hovered']"], ["@hovered @pressed @focused", "color opacity"]],
+    ["the properties and rules that an override writes in a style", "store tint = 'red'\nlayout crate {\n  text 'A'\n}\ndefine style.crate {\n  gap = tint\n}\noverride style.crate {\n  color = tint\n  (@pressed) { color = tint }\n  border = tint\n}\n", ["style.crate"], ["gap color @pressed border"]],
+    ["and in the kind `style`", "store tint = 'red'\nlayout crate {\n  text 'A'\n}\noverride style {\n  color = tint\n  (@pressed) { color = tint }\n  border = tint\n}\ndefine style.crate {\n  border = tint\n  (@pressed) { gap = tint }\n  color = tint\n}\n", ["style.crate"], ["color @pressed border"]],
   ])("%s", ([_name, declarations, reads, expected], context) => {
     expect(readInStory(declarations, reads, context as unknown as RecordingContext)).toEqual(expected);
   });
@@ -243,7 +270,9 @@ define style.panel {
   test.each<[string, string, string, string[]]>([
     ["a rule that names a definition", PANEL, "panel", [">> plain", ">> swaying", "@showing(panel)"]],
     ["an `override` of the first of two rules", "define style.crate {\n  (@hovered) { color = 'red' }\n  (@pressed) { color = 'blue' }\n}\noverride style.crate {\n  (@hovered) { color = 'green' }\n}\n", "crate", ["@hovered", "@pressed"]],
+    ["an `override` of a rule and a new property above it, which the rule is to win over", "define style.crate {\n  (@hovered) { color = 'red' }\n  (@pressed) { color = 'blue' }\n}\noverride style.crate {\n  color = 'white'\n  (@hovered) { color = 'green' }\n}\n", "crate", ["color", "@hovered", "@pressed"]],
     ["an `override` from the story", `${TINT}define style.crate {\n  (@hovered) { color = 'red' }\n  (@pressed) { color = 'blue' }\n}\noverride style.crate {\n  (@hovered) { color = tint }\n}\n`, "crate", ["@hovered", "@pressed"]],
+    ["a property of the kind in the other spelling", `${TINT}override style {\n  border_color = tint\n  border_top_color = 'red'\n}\ndefine style.crate {\n  ['border-color'] = 'blue'\n}\n`, "crate", ["border-color", "border_top_color"]],
     ["a style that starts from another", `${TINT}define style.crate {\n  (@hovered) { color = 'green' }\n  (@pressed) { color = tint }\n  (@focused) { color = 'blue' }\n}\ndefine style.kid as crate {\n  (@checked) { color = tint }\n  (@focused) { color = tint }\n}\n`, "kid", ["@hovered", "@pressed", "@focused", "@checked"]],
   ])("%s", (_name, text, name, expected) => {
     expect(rulesOf(text, name)).toEqual(expected);

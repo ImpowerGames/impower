@@ -1,7 +1,7 @@
 import { setStructField } from "../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { holdsContextVariable } from "../syntax/contextEntries";
-import { inheritDefaults, isStructMap, withoutCleared, writtenKeys } from "../syntax/inheritDefaults";
+import { isStructMap, joinInPlace, withoutCleared, writtenKeys } from "../syntax/inheritDefaults";
 import type { AmendMode, ClearedKeys, OwnValues, WrittenValues } from "../types/definitionTypes";
 import type { Struct } from "./styleFields";
 
@@ -65,7 +65,7 @@ export class WrittenPlaces {
   protected write({ type, name, mode, keys, isRead }: WrittenKeys): void {
     const key = keyOf(type, name);
     const held = mode === "replace" ? {} : withoutCleared(this._own.get(key) ?? {}, clearedIn(keys));
-    this._own.set(key, inheritDefaults(held, givenIn(keys), type === "style"));
+    this._own.set(key, joinInPlace(held, givenIn(keys), type === "style"));
     if (!isRead) this._unread.add(key);
   }
 
@@ -75,7 +75,7 @@ export class WrittenPlaces {
     const isStyle = type === "style";
     if (![KIND_DEFAULTS, ...line].some((each) => this._unread.has(keyOf(type, each)))) return undefined;
     const ownOf = (each: string): Struct => this._own.get(keyOf(type, each)) ?? {};
-    const given = line.map(ownOf).reduce((above, below) => inheritDefaults(above, below, isStyle));
-    return name === KIND_DEFAULTS ? given : inheritDefaults(ownOf(KIND_DEFAULTS), given, false, isStyle);
+    const given = line.map(ownOf).reduce((above, below) => joinInPlace(above, below, isStyle));
+    return name === KIND_DEFAULTS ? given : joinInPlace(ownOf(KIND_DEFAULTS), given, isStyle);
   }
 }

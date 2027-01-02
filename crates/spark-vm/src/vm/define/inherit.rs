@@ -115,9 +115,18 @@ impl Story {
         self.keep_inherited_places(table);
     }
 
-    /// Gives each entry of `definition` that a table above it holds too the place it has there, the farthest table first, before the entries that only `definition` holds.
+    /// Gives each entry of `definition` that a table above it holds too the place it has there, the farthest table first, before the entries that only `definition` holds. Those stand in the order they were written in, which is noted where the places differ from it, so that the entries get their places anew when what is above changes.
     pub(super) fn keep_inherited_places(&mut self, definition: TableId) {
         let own = self.heap.own_entries(definition);
+        let notes = self.heap.table(definition).and_then(Table::notes);
+        let before = notes.and_then(|notes| notes.order.clone());
+        let mut order = before.clone().unwrap_or_default();
+        order.retain(|key| found_in(&own, *key).is_some());
+        for (key, _) in &own {
+            if !order.contains(key) {
+                order.push(*key);
+            }
+        }
         let mut places = Vec::new();
         for level in self.heap.above(definition).into_iter().skip(1).rev() {
             let mut shared: Vec<Value> = own
@@ -135,7 +144,17 @@ impl Story {
                 }
             }
         }
+        for key in &order {
+            if !places.contains(key) {
+                places.push(*key);
+            }
+        }
         self.keep_places(definition, &places);
+        let noted = (places != order).then_some(order);
+        if noted != before {
+            self.writes(definition);
+            self.heap.note(definition, |notes| notes.order = noted);
+        }
     }
 
     /// Puts the entries of `table` that `places` names first, in that order, before the others.
@@ -573,7 +592,10 @@ impl Story {
         unsettled.changes.remove(&table);
         unsettled.made.remove(&table);
         self.note_earlier(table, from);
-        self.heap.note(table, |notes| notes.copies = None);
+        self.heap.note(table, |notes| {
+            notes.copies = None;
+            notes.order = None;
+        });
         self.refill(table, &[]);
         self.set_role(table, None);
         table

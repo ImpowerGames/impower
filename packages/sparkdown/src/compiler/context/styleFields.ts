@@ -31,8 +31,8 @@ export function inPlacesOf(places: Struct, fields: Struct, arrange = inTurn): St
   const order = new Set(arrange(keys, placed, isFieldRule));
   const ordered: Struct = {};
   for (const key of order) {
-    const [rule, place] = [isFieldRule(key) ? blockIn(fields, key) : undefined, blockIn(places, key)];
-    setStructField(ordered, key, rule ? inPlacesOf(place ?? {}, rule, arrange) : fields[key]);
+    const [block, place] = [blockIn(fields, key), blockIn(places, key)];
+    setStructField(ordered, key, block && (place || isFieldRule(key)) ? inPlacesOf(place ?? {}, block, arrange) : fields[key]);
   }
   const isSame = [...order].every((key, i) => key === keys[i] && ordered[key] === fields[key]);
   return isSame ? fields : ordered;

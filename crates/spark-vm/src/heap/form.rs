@@ -107,6 +107,8 @@ pub(crate) struct Notes {
     pub(crate) written: bool,
     /// The keys whose values the table got as copies of what it inherits, or `None` for a table that was given no copies.
     pub(crate) copies: Option<Vec<Value>>,
+    /// The order that the entries were written in, where they stand in the places of what the table inherits instead.
+    pub(crate) order: Option<Vec<Value>>,
     /// The keys that hold nil of their own.
     pub(crate) cleared: Vec<Value>,
     /// The definitions whose first level above is this one.
@@ -121,6 +123,7 @@ impl Digest for Notes {
             role,
             written,
             copies,
+            order,
             cleared,
             children,
             waiting,
@@ -152,9 +155,11 @@ impl Digest for Notes {
             }
         });
         to.flag(*written);
-        to.option(copies.as_ref(), |to, copies| {
-            to.list(copies.iter(), |to, key| to.value(*key));
-        });
+        for keys in [copies, order] {
+            to.option(keys.as_ref(), |to, keys| {
+                to.list(keys.iter(), |to, key| to.value(*key));
+            });
+        }
         to.list(cleared.iter(), |to, key| to.value(*key));
         to.list(children.iter(), |to, child| to.table(*child));
         to.list(waiting.iter(), |to, (name, child)| {
@@ -170,15 +175,16 @@ impl Notes {
         if let Some(Role::Block(place)) = &mut self.role {
             place.field = place.field.renumbered(renumber);
         }
-        let copies = self.copies.iter_mut().flatten();
-        for key in copies.chain(&mut self.cleared) {
+        let noted = self.copies.iter_mut().chain(&mut self.order).flatten();
+        for key in noted.chain(&mut self.cleared) {
             *key = key.renumbered(renumber);
         }
     }
 
     /// Whether they note nothing.
     pub(super) const fn is_blank(&self) -> bool {
-        let is_plain = self.role.is_none() && !self.written && self.copies.is_none();
+        let is_plain =
+            self.role.is_none() && !self.written && self.copies.is_none() && self.order.is_none();
         is_plain && self.cleared.is_empty() && self.children.is_empty() && self.waiting.is_empty()
     }
 
@@ -204,7 +210,7 @@ impl Notes {
         let waiting = self.waiting.iter();
         let waiting =
             waiting.flat_map(|(name, child)| [Value::String(*name), Value::Table(*child)]);
-        let copies = self.copies.iter().flatten().copied();
+        let copies = self.copies.iter().chain(&self.order).flatten().copied();
         let cleared = self.cleared.iter().copied();
         role.into_iter()
             .flatten()

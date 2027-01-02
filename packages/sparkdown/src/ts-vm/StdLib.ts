@@ -40,6 +40,7 @@ import {
   namesDefinition,
   settleWritten,
   storeCopies,
+  writtenOrders,
 } from "./definitionBlocks";
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "./storedFields";
 import { isStdLibMarker, stdLibMarkerMapName } from "./StdLibMarker";
@@ -81,7 +82,7 @@ import {
   VariablePointerValue,
   functionText,
 } from "./Value";
-import { inheritDefaults, styleSpelling } from "../compiler/syntax/inheritDefaults";
+import { joinInPlace, styleSpelling } from "../compiler/syntax/inheritDefaults";
 import { luaPatternToJs, LuaPatternError } from "../program/stdlib/LuaPatterns";
 import { executeLuaPattern, type PatternMatchResult } from "./executeLuaPattern";
 import {
@@ -2052,6 +2053,8 @@ export function copyStructuralLinks(
   if (children) structuralChildren.set(to, children.map(copyOf));
   const copied = storeCopies.get(from);
   if (copied) storeCopies.set(to, [...copied]);
+  const order = writtenOrders.get(from);
+  if (order) writtenOrders.set(to, order);
 }
 
 function chainReaches(start: ObjectValue, target: ObjectValue): boolean {
@@ -2128,6 +2131,7 @@ function emptied(table: ObjectValue, from: Inheritance): ObjectValue {
   from.definitions.release(table);
   noteEarlier(table, from);
   storeCopies.delete(table);
+  writtenOrders.delete(table);
   table.value!.clear();
   table.metatable = null;
   return table;
@@ -2385,8 +2389,20 @@ function keepPlaces(table: ObjectValue, places: Iterable<string>, written: Writt
   for (const [key, value] of entries) fields.set(key, value);
 }
 
-const keepInheritedPlaces = (definition: ObjectValue, written: Written): void =>
-  keepPlaces(definition, inheritedPlaces(definition.value!, defineChain(definition).slice(1)), written);
+const isSameOrder = (a: readonly string[], b: readonly string[] | undefined): boolean => a.length === b?.length && a.every((key, i) => key === b[i]);
+
+function keepInheritedPlaces(definition: ObjectValue, written: Written): void {
+  const fields = definition.value!;
+  const before = writtenOrders.get(definition);
+  const order = [...new Set([...(before ?? []), ...fields.keys()])].filter((key) => fields.has(key));
+  const places = [...new Set([...inheritedPlaces(fields, defineChain(definition).slice(1)), ...order])];
+  keepPlaces(definition, places, written);
+  const noted = isSameOrder(places, order) ? undefined : order;
+  if (noted === before || (noted && isSameOrder(noted, before))) return;
+  written(definition);
+  if (noted) writtenOrders.set(definition, noted);
+  else writtenOrders.delete(definition);
+}
 
 function copyStructuralStoreDefaults(
   block: ObjectValue,
@@ -2974,6 +2990,8 @@ function mergeDefinition(target: ObjectValue, table: ObjectValue, written: Writt
 
 type StyleKeys = { [key: string]: StyleKeys | number | true };
 
+type LiteralKeys = { [key: string]: LiteralKeys | boolean };
+
 function styleKeys(table: ObjectValue | null, values: AbstractValue[]): StyleKeys {
   const keys: StyleKeys = {};
   for (const [key, field] of table?.value ?? []) {
@@ -2997,21 +3015,23 @@ function styleBlock(table: ObjectValue | null, name: string): ObjectValue | null
   return isStyleBlock(value) ? value : null;
 }
 
-function literalStyleKeys(table: AbstractValue | null | undefined): StyleKeys {
-  const keys: StyleKeys = {};
+function literalStyleKeys(table: AbstractValue | null | undefined): LiteralKeys {
+  const keys: LiteralKeys = {};
   if (!(table instanceof ObjectValue)) return keys;
   for (const [key, value] of table.value!) {
-    setStructField(keys, key, isStyleBlock(value) ? literalStyleKeys(value) : true);
+    setStructField(keys, key, isStyleBlock(value) ? literalStyleKeys(value) : !(value instanceof BoolValue && !value.value));
   }
   return keys;
 }
 
-function withLiteralKeys(keys: StyleKeys, literals: StyleKeys): StyleKeys {
-  const all = { ...literals, ...keys };
+function withLiteralKeys(keys: StyleKeys, literals: LiteralKeys): StyleKeys {
+  const all: StyleKeys = {};
   for (const [key, literal] of Object.entries(literals)) {
-    const own = Object.hasOwn(keys, key) ? keys[key] : undefined;
-    if (typeof own === "object" && typeof literal === "object") setStructField(all, key, withLiteralKeys(own, literal));
+    const own = Object.hasOwn(keys, key) ? keys[key]! : undefined;
+    if (typeof literal === "object" && (own === undefined || typeof own === "object")) setStructField(all, key, withLiteralKeys(own ?? {}, literal));
+    else if (own !== undefined || literal) setStructField(all, key, own ?? true);
   }
+  for (const [key, own] of Object.entries(keys)) if (!Object.hasOwn(all, key)) setStructField(all, key, own);
   return all;
 }
 
@@ -3068,7 +3088,7 @@ function mergedStyle(
   const values: AbstractValue[] = [];
   const base = styleKeys(held, values);
   const changed = withLiteralKeys(styleKeys(table, values), literalStyleKeys(literals));
-  return styleTable(inheritDefaults(base, changed, true), values, { held, given: table, literals: literals instanceof ObjectValue ? literals : null, ofKind });
+  return styleTable(joinInPlace(base, changed, true), values, { held, given: table, literals: literals instanceof ObjectValue ? literals : null, ofKind });
 }
 
 function mergeStyleDefaults(
@@ -4844,6 +4864,7 @@ export const STDLIB_IMPLEMENTATIONS: Record<string, StateAwareStdLibFn> = {
     if (cleared && target) clearOwn(target, tableArg, cleared, written, story.namedDefinitions);
     const earlier = story.runAmendment(tableArg);
     if (earlier) keepWrittenTables(target, tableArg, earlier, replaces);
+    if (replaces && target) writtenOrders.delete(target);
     if (!kindName) {
       if (root) {
         keepPropertyLists(tableArg, root);
