@@ -62,7 +62,7 @@ export class InteractiveFictionPresenter implements Presenter {
     const page = this._game.module.ui.page;
     page.record(
       pageKey(this._instructions),
-      Boolean(this._instructions.hold || page.holds()),
+      page.holds(),
       (before) => this.entries(before),
     );
   }

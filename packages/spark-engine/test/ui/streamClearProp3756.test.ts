@@ -221,16 +221,6 @@ describe("a stream marked `#clear` (I-3756)", () => {
     expect(started(h)).toEqual(kept);
   });
 
-  test("keeps its entries at a held beat", async () => {
-    const h = await play(script(phone("#clear"), LINES));
-    await next(h, "doors locked");
-    const cleared = stateOf(h).cleared ?? 0;
-    new Coordinator(h.game, { ...coordinator(h)._instructions, hold: true } as never);
-    await flushMicrotasks(20);
-    expect(started(h)).toEqual(["slight problem", "doors locked"]);
-    expect(stateOf(h).cleared ?? 0).toBe(cleared);
-  });
-
   test("a menu shown by itself leaves it as it leaves an element marked `#clear`, unless the menu is in the stream's own layout", async () => {
     const menu = "MIA: which way?\nThe street is empty.\nMIA: well?\nchoose\n  * [left]\n    MIA: left\n  * [right]\n    MIA: right\nend";
     const texts = async (layouts: string) => {

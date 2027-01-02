@@ -303,12 +303,7 @@ const plannerHost = (
   simulationFailed: () => game.module.ui.forgetReplay(),
   restoreCheckpoint: (index) =>
     game.restoreCheckpoint(index) && !game.module.ui.replayOutdated,
-  restoreScreen: (index, joined) => {
-    parts.saves.restoreScreen(index);
-    if (joined) {
-      game.module.ui.followReplay(joined.layout);
-    }
-  },
+  restoreScreen: (index, opened) => parts.saves.restoreScreen(index, opened),
   checkpoint: () => game.checkpoint(),
   play: () => {
     game.module.ui.followReplay();

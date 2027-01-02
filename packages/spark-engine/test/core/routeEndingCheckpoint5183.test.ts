@@ -37,16 +37,23 @@ const DEFINES = [
 const scene = (...lines: string[]) =>
   [...DEFINES, "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
 
-const gameFor = (text: string) => {
-  const program = compile(text);
+const gameOf = (program: any, mode?: "textstream") => {
   const game = gameUnderTest({
-    program: program as any,
+    program,
     setTimeout: ((fn: Function, _ms?: number, ...a: any[]) => {
       fn(...a);
       return 0;
     }) as any,
-  } as any);
-  return { game: game as any, program: program as any };
+  } as any) as any;
+  if (mode) {
+    game.setStartingDisplayMode(mode);
+  }
+  return game;
+};
+
+const gameFor = (text: string, mode?: "textstream") => {
+  const program = compile(text) as any;
+  return { game: gameOf(program, mode), program };
 };
 
 const lineOf = (text: string, at: string) => text.split("\n").findLastIndex((l) => l.trim() === at);
@@ -61,6 +68,33 @@ const routeTo = ({ game, program }: ReturnType<typeof gameFor>, line: number) =>
   const { hold, ...beat } = game.module.interpreter.nextBeat;
   return { beat, ui: saved.modules.ui, audio: saved.modules.audio, ending: game.routeTargetEnding };
 };
+
+const presented = async (program: any, saved: string, line: number, mode?: "textstream") => {
+  const viewer = gameOf(program, mode);
+  expect(viewer.load(saved)).toBe(true);
+  await viewer.preview(URI, line);
+  return {
+    ui: structuredClone(viewer.module.ui.state),
+    branches: branchesOf(JSON.parse(saved).modules.ui.replayedBranches),
+  };
+};
+
+const branchesOf = (replayed: any) =>
+  Object.entries(replayed?.showings ?? {}).map(([showing, branches]) => [
+    showing,
+    (branches as any[]).map((branch) => branch?.chosen),
+  ]);
+
+const shownAt = async (text: string, at: string, mode?: "textstream") => {
+  const route = gameFor(text, mode);
+  const line = lineOf(text, at);
+  routeTo(route, line);
+  const { game, program } = route;
+  return presented(program, game.checkpointJson(game.newestCheckpoint()), line, mode);
+};
+
+const wordsOf = (held: any) =>
+  held.entries.map((entry: any) => Object.values(entry.text ?? {}).flat().map((event: any) => event.text).join(""));
 
 const SETUP = ["[[show portrait villain]]", "Setup."];
 
@@ -119,5 +153,96 @@ describe("the route to the line that ends a story keeps the screen from before t
       expect(there.beat).toEqual(own.beat);
       expect(there.ui).toEqual(own.ui);
     }
+  });
+});
+
+const CHARACTERS = ["mia", "sam"].flatMap((name) => [
+  `define character.${name} {`,
+  `  name = "${name.toUpperCase()}"`,
+  "}",
+  `define image.${name}_face {`,
+  `  src = "https://example.com/${name}.png"`,
+  "}",
+]);
+
+const streamOf = (props = "", line = "") => [
+  "layout talk {",
+  `  stream${props} {`,
+  `    template.line #kind=dialogue${line} {`,
+  "      text",
+  "    }",
+  "  }",
+  "}",
+];
+
+const CAST = ["replace layout stage {", "  cast {", "    template.actor {", "      portrait #clear { image }", "    }", "  }", "}"];
+
+const BRANCH = [
+  "layout scene_ui {",
+  "  column {",
+  "    if flag then",
+  "      content.own #kind=dialogue { text }",
+  "    end",
+  "    content.said #kind=action { text }",
+  "  }",
+  "}",
+];
+
+const staged = (head: string[], ...lines: string[]) =>
+  [...CHARACTERS, ...head, "scene start", ...lines.map((line) => `  ${line}`), "end", ""].join("\n");
+
+describe("the line that ends a story shows the screen its beat's own line shows (#5183)", () => {
+  test("a page keeps the lines above the beat", async () => {
+    const text = scene("Setup.", "One.", "fin");
+    const own = await shownAt(text, "One.", "textstream");
+    expect(own.ui.page.entries).toHaveLength(2);
+    expect(await shownAt(text, "fin", "textstream")).toEqual(own);
+  });
+
+  test.each([
+    ["", streamOf()],
+    [" that advances by itself", streamOf(" #advance=auto")],
+    [" that adds a line when it ends", streamOf("", " #add=after")],
+  ])("a stream%s keeps the lines above the beat", async (_name, stream) => {
+    const text = staged(stream, "[[open talk]]", "MIA: First.", "SAM: Second.", "fin");
+    const own = await shownAt(text, "SAM: Second.");
+    expect(wordsOf(Object.values(own.ui.streams)[0])[0]).toBe("First.MIA");
+    expect(await shownAt(text, "fin")).toEqual(own);
+  });
+
+  test("a cast shows the beat's speaker", async () => {
+    const text = staged(
+      CAST,
+      "[[show portrait mia_face]]",
+      "MIA: First.",
+      "[[show portrait sam_face]]",
+      "SAM: Second.",
+      "fin",
+    );
+    const own = await shownAt(text, "SAM: Second.");
+    expect((Object.values(own.ui.casts)[0] as any).entries.map((entry: any) => entry.speaker)).toEqual(["sam_face"]);
+    expect(await shownAt(text, "fin")).toEqual(own);
+  });
+
+  test("a page keeps the lines above the beat on a route resumed from its last checkpoint", async () => {
+    const text = scene("Setup.", "One.", "& local x = 1", "fin");
+    const own = await shownAt(text, "One.", "textstream");
+    const { game, program } = gameFor(text, "textstream");
+    const line = lineOf(text, "& local x = 1");
+    routeTo({ game, program }, line);
+    const resumed = game.resumePlannedRoute(game.plannedRoute.steps.length - 1, game.checkpoints.length - 1);
+    expect(await presented(program, resumed, line, "textstream")).toEqual(own);
+  });
+
+  test.each([
+    ["opened on the line above, with the branch on", true, ["Setup.", "[[open scene_ui]]"]],
+    ["opened on the line above, with the branch off", false, ["Setup.", "[[open scene_ui]]"]],
+    ["opened earlier, with the branch on", true, ["[[open scene_ui]]", "Setup."]],
+    ["opened earlier, with the branch off", false, ["[[open scene_ui]]", "Setup."]],
+  ])("a layout %s, keeps it when the value changes after the beat", async (_name, on, above) => {
+    const text = staged([`store flag = ${on}`, ...BRANCH], ...above, "MIA: hello", `& flag = ${!on}`, "fin");
+    const own = await shownAt(text, "MIA: hello");
+    expect(own.branches).toEqual([["scene_ui", [on ? 0 : -1]]]);
+    expect(await shownAt(text, "fin")).toEqual(own);
   });
 });

@@ -81,7 +81,7 @@ export interface PlannerHost {
   replayEnded(): void;
   simulationFailed(): void;
   restoreCheckpoint(index: number): boolean;
-  restoreScreen(index: number, joined?: Instructions): void;
+  restoreScreen(index: number, opened?: number): void;
   checkpoint(): void;
   play(): void;
 }
@@ -810,7 +810,7 @@ export class RoutePlanner {
       above && this._host.beats.joinScreenLine(above, this._shownBeat);
     interpreter.requeue({ ...(joined ?? this._shownBeat), hold: true });
     if (joined) {
-      this._host.restoreScreen(this.checkpointBefore(before, above), above);
+      this._host.restoreScreen(this.checkpointBefore(before, above), before);
     } else {
       this._host.restoreScreen(before);
     }

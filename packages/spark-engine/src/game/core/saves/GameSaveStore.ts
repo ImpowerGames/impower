@@ -549,17 +549,26 @@ export class GameSaveStore {
     return true;
   }
 
-  restoreScreen(index: number): void {
-    const before = index < 0 ? null : this._checkpoints.restorePointAt(index);
-    if (index >= 0 && !before) {
+  restoreScreen(index: number, opened = index): void {
+    const states = this.modulesAt(index);
+    if (!states) {
       return;
     }
-    const states = before ? readCheckpointBody(before.body).modules : {};
+    const replayedBranches = this.modulesAt(opened)?.["ui"]?.replayedBranches;
     for (const [name, module] of this._host.modules()) {
       if (name !== "interpreter") {
-        module.load(states[name] ?? {});
+        const state = states[name] ?? {};
+        module.load(name === "ui" ? { ...state, replayedBranches } : state);
       }
     }
+  }
+
+  protected modulesAt(index: number): SaveData["modules"] | null {
+    if (index < 0) {
+      return {};
+    }
+    const point = this._checkpoints.restorePointAt(index);
+    return point && readCheckpointBody(point.body).modules;
   }
 
   protected checkSaveModules(saveData: SaveData): void {
