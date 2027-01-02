@@ -130,18 +130,13 @@ text.source.sparkdown [0..731]
  │   └─ markup.raw.text.sd [206..210]: "home"
  ├─ Newline [210..211]: "\n"
  ├─ punctuation.whitespace.optional.sd [211..213]: "  "
- ├─ string.display.text.chunk.sd [213..218]
+ ├─ string.display.text.chunk.sd [213..217]
  │   ├─ markup.raw.text.sd [213..215]: "Go"
  │   ├─ markup.raw.space.sd [215..216]: " "
- │   ├─ markup.raw.punctuation.sd [216..217]: "*"
- │   └─ markup.raw.punctuation.sd [217..218]: "/"
- ├─ comment.block.sd [218..223]
- │   ├─ punctuation.definition.comment.begin.sd [218..220]: "/*"
- │   ├─ comment.block.content.sd [220..221]: "n"
- │   └─ punctuation.definition.comment.end.sd [221..223]: "*/"
- ├─ string.display.text.chunk.sd [223..228]
- │   ├─ markup.raw.space.sd [223..224]: " "
- │   └─ markup.raw.text.sd [224..228]: "home"
+ │   └─ markup.raw.punctuation.sd [216..217]: "*"
+ ├─ comment.line.double-slash.sd [217..228]
+ │   ├─ punctuation.definition.comment.sd [217..219]: "//"
+ │   └─ comment.line.double-slash.content.sd [219..228]: "*n*/ home"
  ├─ Newline [228..229]: "\n"
  ├─ punctuation.whitespace.optional.sd [229..231]: "  "
  ├─ string.display.text.chunk.sd [231..242]

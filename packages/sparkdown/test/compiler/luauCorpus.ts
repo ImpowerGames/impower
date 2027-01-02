@@ -110,13 +110,12 @@ const HEADER = "function run()";
 const VARARG_HEADER = "function run(...)";
 
 function placed(name: string, source: CorpusSource, snippet: string, header: string): CorpusInput {
-  const written = toSparkdown(snippet, "divisions").text;
-  const text = wrapConformanceSource(written).replace(HEADER, header);
+  const text = wrapConformanceSource(snippet).replace(HEADER, header);
   const luau = conformanceLuau(snippet).replace(HEADER, header);
   const functionStart = text.indexOf(header);
   const snippetStart = text.indexOf(`${header}\n\n`) + header.length + 2;
   const luauSnippetStart = header.length + 1;
-  if (text.slice(snippetStart, snippetStart + snippet.length) !== written || luau.slice(luauSnippetStart, luauSnippetStart + snippet.length) !== snippet) {
+  if (text.slice(snippetStart, snippetStart + snippet.length) !== snippet || luau.slice(luauSnippetStart, luauSnippetStart + snippet.length) !== snippet) {
     throw new Error(`${name}: the wrapper no longer places the snippet where the corpus expects`);
   }
   const functionEnd = text.lastIndexOf("end") + "end".length;
@@ -124,7 +123,7 @@ function placed(name: string, source: CorpusSource, snippet: string, header: str
 }
 
 export function placeSnippet(name: string, source: CorpusSource, snippet: string): CorpusInput {
-  return placed(name, source, snippet, VARARG_HEADER);
+  return placed(name, source, toSparkdown(snippet).text, VARARG_HEADER);
 }
 
 function namer(): (name: string) => string {

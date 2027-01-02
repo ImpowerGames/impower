@@ -252,9 +252,9 @@ describe("a backtick run is raw only where a run of its own length closes it", (
 describe("a styling mark opens a span only where its closer follows on its line, in both grammar engines", () => {
   test("a mark that no closer follows is text", async () => {
     expect(await readings("Go *far away")).toEqual(both("Go *far away"));
-    expect(await readings("Visit http://example.com today.")).toEqual(both("Visit http://example.com today."));
+    expect(await readings("Visit http:\\//example.com today.")).toEqual(both("Visit http://example.com today."));
     expect(await readings("It is -5 degrees")).toEqual(both("It is -5 degrees"));
-    expect(await readings("http://a.com and http://b.com")).toEqual(both("http://a.com and http://b.com"));
+    expect(await readings("http:\\//a.com and http:\\//b.com")).toEqual(both("http://a.com and http://b.com"));
     expect(await choiceReadings("Go *far")).toEqual(both("Go *far"));
   });
 
@@ -283,10 +283,10 @@ describe("a styling mark opens a span only where its closer follows on its line,
   });
 
   test("a URL's slashes and a minus sign open no span, so a span around them closes where written", async () => {
-    expect(await readings("A //Visit http://example.com today// b")).toEqual(both("A [italic: Visit http://example.com today] b"));
+    expect(await readings("A /Visit http:\\//example.com today/ b")).toEqual(both("A [italic: Visit http://example.com today] b"));
     expect(await readings("A -It is -5 degrees- b")).toEqual(both("A [strike: It is -5 degrees] b"));
     expect(await readings("A --It is -5 degrees-- b")).toEqual(both("A [strike: It is -5 degrees] b"));
-    expect(await choiceReadings("Go /to http://a.com/ now")).toEqual(both("Go [italic: to http://a.com] now"));
+    expect(await choiceReadings("Go /to http:\\//a.com/ now")).toEqual(both("Go [italic: to http://a.com] now"));
     expect(await readings("A -It is -.5 degrees- b")).toEqual(both("A [strike: It is -.5 degrees] b"));
     expect(await readings("A -5- and --5-- b")).toEqual(both("A -5- and --5-- b"));
   });
@@ -519,14 +519,14 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A /* c */ b")).toEqual(both("A b"));
   });
 
-  test("a block display line may begin with a doubled slash that opens a span", async () => {
-    const source = `${VALUES}scene start\n  :\n    //italic// now\n    Next.\nend\n`;
-    expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
+  test("a block display line may begin with a slash that opens a span", async () => {
+    const source = `${VALUES}scene start\n  :\n    /italic/ now\n    Next.\nend\n`;
+    expect(await readingsOf(source, "/italic/ now")).toEqual(both("[italic: italic] now"));
   });
 
-  test("a line at a block's own indent that begins with a doubled slash and text ends the block, as a comment does not", async () => {
-    const source = `${VALUES}scene start\n  NOVA:\n    Hello.\n  //italic// now\nend\n`;
-    expect(await readingsOf(source, "//italic// now")).toEqual(both("[italic: italic] now"));
+  test("a line at a block's own indent that begins with a span ends the block", async () => {
+    const source = `${VALUES}scene start\n  NOVA:\n    Hello.\n  /italic/ now\nend\n`;
+    expect(await readingsOf(source, "/italic/ now")).toEqual(both("[italic: italic] now"));
   });
 
   test("glue that ends a line ends the text a span's closer is looked for in", async () => {

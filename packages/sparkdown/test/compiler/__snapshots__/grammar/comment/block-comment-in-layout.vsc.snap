@@ -9,8 +9,11 @@ text.source.sparkdown [0..33]
  ├─ Newline [13..14]: "\n"
  ├─ meta.layout.luau [14..21]
  │   └─ meta.embedded.block.luau [14..21]
- │       ├─ punctuation.whitespace.sd [14..16]: "  "
- │       └─ invalid.illegal.sparkle-block-entry.sd [16..21]: "/*x*/"
+ │       └─ comment.block.luau [14..21]
+ │           ├─ punctuation.whitespace.sd [14..16]: "  "
+ │           ├─ comment.luau [16..18]: "/*"
+ │           ├─ punctuation.definition.comment.content.sd [18..19]: "x"
+ │           └─ comment.luau [19..21]: "*/"
  ├─ Newline [21..22]: "\n"
  ├─ meta.layout.luau [22..30]
  │   └─ meta.embedded.block.luau [22..30]

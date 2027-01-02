@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { blockCommentOpener, COMMENT, endKeywordOf, flowBlocksAround, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
+import { COMMENT, commentAt, endKeywordOf, flowBlocksAround, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -57,7 +57,7 @@ const STORY_REPEAT_NODE = /^LuauSparkdown(?:Explicit)?RepeatLoop$/;
 const STORY_CONTROL_NODE = /^LuauSparkdown(?:Explicit)?(?:IfBlock|ElseifBlock|ForLoop|WhileLoop|Loop)$/;
 
 const TOKEN =
-  /[\p{L}_][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*|0[xXbB][0-9a-fA-F_]*|\d[\d_]*(?:\.(?!\.)[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*(?:[eE][+-]?\d+)?|\.\.\.|\.\.=|\.\.|::|->|[=~<>!]=|\/\/=|\/\/|[-+*/\\%^]=|[^\s]/gu;
+  /[\p{L}_][\p{L}\p{N}_]*(?:@[\p{L}\p{N}_]+)*|0[xXbB][0-9a-fA-F_]*|\d[\d_]*(?:\.(?!\.)[\d_]*)?(?:[eE][+-]?\d+)?|\.\d[\d_]*(?:[eE][+-]?\d+)?|\.\.\.|\.\.=|\.\.|::|->|[=~<>!]=|[-+*/\\%^]=|[^\s]/gu;
 const WORD = /^[\p{L}_]/u;
 const WORD_PART = /^[\p{L}\p{N}_]/u;
 const NUMBER = /^\.?\d/;
@@ -86,9 +86,8 @@ export const insideComment = (tree: Tree, offset: number, read: Read): boolean =
   const comment = getStack(tree, offset, -1).findLast((node) => isComment(node.name));
   if (!comment || offset <= textStart(comment.node, read)) return false;
   if (COMMENT_CLOSER_NODE.test(comment.name)) return offset < textEnd(comment.node, read);
-  const text = read(comment.from, comment.to).trim();
-  const closer = blockCommentOpener(text)?.closer ?? (text.startsWith("/*") ? "*/" : undefined);
-  return !closer || !text.endsWith(closer) || offset < textEnd(comment.node, read);
+  const written = commentAt(read(comment.from, comment.to).trim());
+  return !written?.isBlock || !written.isClosed || offset < textEnd(comment.node, read);
 };
 
 const groupAround = (node: SyntaxNode, closer: string, offset: number, read: Read): Region | undefined => {

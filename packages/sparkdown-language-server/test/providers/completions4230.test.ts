@@ -24,6 +24,8 @@ test("`new item.` lists the definitions of another file (I-4230)", async () => {
 test("`new` lists no definitions for a name that is no kind, or in a comment (I-4230)", async () => {
   expect(await listed(inScene("local a = new nothing.@1"))).toEqual([]);
   expect(await listed(inScene("local a = 1 -- new item.@1"))).toEqual([]);
+  expect(await listed(inScene("local a = 1 // new item.@1"))).toEqual([]);
+  expect(await listed(inScene("local a = 1 /*/ new item.@1"))).toEqual([]);
 });
 
 test.each(["The blade {sword.@1} shines.", "The blade {sword.@1", "The blade {1 + sword.@1} shines.", "HERO: The blade {sword.sh@1} shines."])(

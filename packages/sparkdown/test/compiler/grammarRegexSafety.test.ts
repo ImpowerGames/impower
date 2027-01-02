@@ -408,11 +408,8 @@ const ruleGrowth = async (search: (line: string) => unknown, line: (n: number) =
 
 describe("a choice text rule that reads a code span whole searches a long line in time linear in its length (#2144)", () => {
   test.each(CHOICE_TEXT_CASES)("%s, %s, as the tree parser runs it, grows less than eightfold from 4,000 characters to 16,000", async (_what, rule, line) => {
-    const re = new RegExp(rulePattern(rule), "muyd");
-    const result = await ruleGrowth((text) => {
-      re.lastIndex = 0;
-      return re.exec(text);
-    }, line);
+    const matcher = new RegExpMatcher(rulePattern(rule));
+    const result = await ruleGrowth((text) => matcher.match(text, 0), line);
     expect(result.ok, result.summary).toBe(true);
   });
 
@@ -456,10 +453,9 @@ describe("a choice line that never meets a close is read at once (#2083)", () =>
   test.each(CHOICE_CLOSE_SEARCHES)("%s", (_what, rule, key, line) => {
     const source = grammar.repository?.[rule]?.[key];
     expect(source, `${rule}.${key} exists`).toBeTruthy();
-    const re = new RegExp(source, "muy");
-    re.lastIndex = 0;
+    const matcher = new RegExpMatcher(source);
     const t0 = performance.now();
-    re.exec(line);
+    matcher.match(line, 0);
     const ms = performance.now() - t0;
     expect(ms, `${rule}.${key} took ${ms.toFixed(1)}ms`).toBeLessThan(5000);
   });

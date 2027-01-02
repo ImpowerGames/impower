@@ -1,6 +1,6 @@
 comments:
-  lineComment: "--"
-  blockComment: ["--[[", "]]"]
+  lineComment: "//"
+  blockComment: ["/*", "*/"]
 
 brackets:
   - ["{", "}"]
@@ -15,6 +15,7 @@ autoClosingPairs:
   - { open: "(", close: ")" }
   - { open: '"', close: '"' }
   - { open: "`", close: "`" }
+  - { open: "/*", close: "*/" }
   - { open: "--[[", close: "]]" }
   - { open: "--[=[", close: "]=]" }
   - { open: "--[==[", close: "]==]" }
@@ -38,6 +39,13 @@ wordPattern:
 
 onEnterRules:
 
+  - beforeText: '^\s*/\*(?!.*\*/).*$'
+    afterText: '\*/'
+    action: { indent: indentOutdent }
+
+  - beforeText: '^\s*/\*(?!.*\*/).*$'
+    action: { indent: indent }
+
   - beforeText: '^\s*--\[(=*)\[(?!.*\]\1\]).*$'
     afterText: '\]=*\]'
     action: { indent: indentOutdent }
@@ -49,7 +57,7 @@ onEnterRules:
     afterText: '^\s*end\b'
     action: { indent: indentOutdent }
 
-  - beforeText: '^{{LUAU_CODE_TOKEN}}*{{ANONYMOUS_FUNCTION_HEADER}}(?:(?!\bend\b){{LUAU_CODE_TOKEN}})*\s*(?:--.*)?$'
+  - beforeText: '^{{CODE_TOKEN}}*{{ANONYMOUS_FUNCTION_HEADER}}(?:(?!\bend\b){{CODE_TOKEN}})*\s*{{COMMENT_TO_LINE_END}}$'
     afterText: '^(?!\s*end\b)'
     action: { indent: indent }
 
@@ -96,16 +104,16 @@ onEnterRules:
       indent: "indent"
 
 indentationRules:
-  increaseIndentPattern: ^{{LUAU_CODE_TOKEN}}*((\b(else|then|do|repeat)\b\s*(--.*)?$)|(\bfunction\b(?:(?!\bend\b).)*$)|((\{|(?<!\()\(|(?<!\[)\[)\s*(--.*)?$))
+  increaseIndentPattern: ^{{CODE_TOKEN}}*((\b(else|then|do|repeat)\b\s*{{COMMENT_TO_LINE_END}}$)|(\bfunction\b(?:(?!\bend\b).)*$)|((\{|(?<!\()\(|(?<!\[)\[)\s*{{COMMENT_TO_LINE_END}}$))
 
   decreaseIndentPattern: '^\s*((\b(elseif|else|end|until)\b)|\}|\)(?!\))|\](?!\]))'
 
-  indentNextLinePattern: ^{{LUAU_CODE_TOKEN}}*(?<![=<>!~])=\s*(--.*)?$
+  indentNextLinePattern: ^{{CODE_TOKEN}}*(?<![=<>!~])=\s*{{COMMENT_TO_LINE_END}}$
 
   unIndentedLinePattern: '^#\!'
 
 folding:
   offSide: false
   markers:
-    start: '^\s*--\s*#?region\b'
-    end: '^\s*--\s*#?endregion\b'
+    start: '^\s*(?:--|//)\s*#?region\b'
+    end: '^\s*(?:--|//)\s*#?endregion\b'

@@ -13,9 +13,9 @@ const inScene = (...body: string[]) => lines("store coins = 9", "", "scene start
 
 const inFunction = (...body: string[]) => lines("store coins = 9", "", "function f(count)", ...body.map((line) => `  ${line}`), "end");
 
-const asSlashes = (source: string) => source.replaceAll("\\=", "//=").replaceAll("\\", "//");
+const asRemainder = (source: string) => source.replaceAll("\\", "%");
 
-describe("completions after a floor division are those after `//` (I-4659)", () => {
+describe("completions after a floor division are those after `%` (I-4659)", () => {
   test.each([
     ["after `& coins \\= `", inScene("& coins \\= @0")],
     ["after `& coins = coins \\ `", inScene("& coins = coins \\ @0")],
@@ -28,11 +28,11 @@ describe("completions after a floor division are those after `//` (I-4659)", () 
   ])("%s", (_, source) => {
     const labels = labelsIn(source);
     expect(labels).toContain("coins");
-    expect(labels).toEqual(labelsIn(asSlashes(source)));
+    expect(labels).toEqual(labelsIn(asRemainder(source)));
   });
 });
 
-describe("Format Document leaves a line that divides with `\\` as it leaves one with `//` (I-4659)", () => {
+describe("Format Document leaves a line that divides with `\\` as it leaves one with `%` (I-4659)", () => {
   test.each([
     ["spaced", inFunction("coins \\= 2", "return coins \\ 2 + count \\ 3")],
     ["tight", inFunction("coins\\=2", "return coins\\2")],
@@ -40,7 +40,7 @@ describe("Format Document leaves a line that divides with `\\` as it leaves one 
     ["in a scene", inScene("& coins \\= 2", "& coins = coins\\2", "You have *{coins \\ 2} coins* and {coins\\3}.", "if coins \\ 2 > 1 then", "  Many.", "end")],
     ["in a layout", lines("layout hud {", "  column #child_gap={coins \\ 2} {", '    text "{coins\\3}"', "  }", "}")],
   ])("%s", (_, source) => {
-    expect(asSlashes(formatSource(source))).toBe(formatSource(asSlashes(source)));
+    expect(asRemainder(formatSource(source))).toBe(formatSource(asRemainder(source)));
   });
 
   test("a spaced line is left as it is written", () => {

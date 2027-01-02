@@ -60,8 +60,8 @@ export function luauInputs(): LuauInput[] {
   }
   if (existsSync(CONFORMANCE_ROOT)) {
     for (const file of readdirSync(CONFORMANCE_ROOT).filter((f) => f.endsWith(".luau")).sort()) {
-      const source = applyUpstreamPatches(file, readFileSync(join(CONFORMANCE_ROOT, file), "utf8"));
-      found.push({ name: `conformance/${file}`, text: wrapConformanceSource(toSparkdown(source, "divisions").text), luau: conformanceLuau(source) });
+      const source = toSparkdown(applyUpstreamPatches(file, readFileSync(join(CONFORMANCE_ROOT, file), "utf8"))).text;
+      found.push({ name: `conformance/${file}`, text: wrapConformanceSource(source), luau: conformanceLuau(source) });
     }
   }
   return found;

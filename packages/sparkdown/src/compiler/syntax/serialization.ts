@@ -1,6 +1,9 @@
 import { setStructField } from "../../program/StructDefinition";
 import type { SyntaxNode, Tree } from "@lezer/common";
+import { startsComment } from "./codeComments";
+import { frontMatterFieldParts } from "./frontMatterSyntax";
 import { topLevelNodes } from "./cstTraversal";
+import { nodeNameSet } from "./ruleNames";
 
 const VALID_FIELD_NAME_REGEX = /^[_\p{L}][_\p{L}0-9]*$/u;
 
@@ -174,7 +177,20 @@ const collect = (node: SyntaxNode, names: ReadonlySet<string>, found: SyntaxNode
 };
 
 const FIELD = new Set(["FrontMatterField"]);
-const PARTS = new Set(["FrontMatterFieldKeyword", "FrontMatterString"]);
+
+const ESCAPE_MARK = "EscapeMark";
+const UNWRITTEN = nodeNameSet(["SparkdownBlockComment", "SparkdownInlineComment", "LuauBlockComment", "LuauLineComment", "LuauDocLineComment", ESCAPE_MARK]);
+
+const valueText = (node: SyntaxNode, read: Read): string => {
+  let text = "";
+  let from = node.from;
+  for (const unwritten of collect(node, UNWRITTEN)) {
+    if (unwritten.name === ESCAPE_MARK && !startsComment(read(unwritten.to, unwritten.to + 2))) continue;
+    text += read(from, unwritten.from);
+    from = unwritten.to;
+  }
+  return text + read(from, node.to);
+};
 
 export const frontMatterFields = (tree: Tree, read: Read): Record<string, string[]> => {
   const fields: Record<string, string[]> = {};
@@ -183,19 +199,10 @@ export const frontMatterFields = (tree: Tree, read: Read): Record<string, string
       continue;
     }
     for (const field of collect(node, FIELD)) {
-      let keyword: string | undefined;
-      const lines: string[] = [];
-      for (const part of collect(field, PARTS)) {
-        const text = read(part.from, part.to).trim();
-        if (part.name === "FrontMatterFieldKeyword") {
-          keyword ??= text.toLowerCase();
-        } else if (text) {
-          lines.push(text);
-        }
-      }
-      if (keyword) {
-        setStructField(fields, keyword, lines);
-      }
+      const { keyword, lines } = frontMatterFieldParts(field, read);
+      if (!keyword) continue;
+      const values = lines.filter(({ isIndented }) => isIndented).map(({ parts }) => parts.reduce((text, part) => text.trimEnd() + valueText(part, read), "").trim());
+      setStructField(fields, read(keyword.from, keyword.to).trim().toLowerCase(), values.filter(Boolean));
     }
   }
   return fields;

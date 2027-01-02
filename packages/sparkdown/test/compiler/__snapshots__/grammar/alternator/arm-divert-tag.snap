@@ -164,7 +164,11 @@ sparkdown [0..143]
  │   │   │   │       │   │   │   │   │       │       │   └─ Whitespace [67..68]: " "
  │   │   │   │       │   │   │   │   │       │       ├─ ArmTag_c2 [68..69]: "#"
  │   │   │   │       │   │   │   │   │       │       └─ ArmTag_c3 [69..73]
- │   │   │   │       │   │   │   │   │       │           └─ ArmTagContent [69..73]: " tag"
+ │   │   │   │       │   │   │   │   │       │           └─ ArmTagContent [69..73]
+ │   │   │   │       │   │   │   │   │       │               ├─ ArmTagContent_begin 69
+ │   │   │   │       │   │   │   │   │       │               ├─ ArmTagContent_content [69..73]
+ │   │   │   │       │   │   │   │   │       │               │   └─ ArmTagText [69..73]: " tag"
+ │   │   │   │       │   │   │   │   │       │               └─ ArmTagContent_end 73
  │   │   │   │       │   │   │   │   │       └─ ArmDivert_end 73
  │   │   │   │       │   │   │   │   └─ LuauSparkdownInlineGluedAlternatorArm_end 73
  │   │   │   │       │   │   │   ├─ LuauAlternatorSeparator [73..74]

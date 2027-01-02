@@ -166,7 +166,6 @@ const TEXT_OUTSIDE_KEY_NAMES: ReadonlySet<string> = nodeNameSet([
   "LuauLineComment",
   "LuauBlockComment",
   "LuauDocLineComment",
-  "LuauSparkleStraySlash",
 ]);
 
 interface ElementSegment {

@@ -1,5 +1,5 @@
 import { type SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { ANNOTATION, nodeNameSet, untypedDefinitionKind, withBlankSpan } from "@impower/sparkdown/src/compiler/syntax";
+import { ANNOTATION, commentAt, nodeNameSet, untypedDefinitionKind, withBlankSpan } from "@impower/sparkdown/src/compiler/syntax";
 import { readLuauTrivia } from "@impower/sparkdown/src/compiler/typecheck";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { type CompletionItem } from "vscode-languageserver";
@@ -18,7 +18,7 @@ const TYPEOF = "typeof";
 
 export function typeBeforeCursor(line: string): { type: string; namesKey: boolean } | undefined {
   const { tokens, comments } = readLuauTrivia(line, 0, line.length);
-  if (comments.some(({ from, to, line: toLineEnd }) => toLineEnd || !/\]=*\]\s*$/.test(line.slice(from, to)))) return undefined;
+  if (comments.some(({ from, line: toLineEnd }) => toLineEnd || !commentAt(line, from)?.isClosed)) return undefined;
   const code = comments.reduce((text, { from, to }) => withBlankSpan(text, from, to), line);
   let entryFrom = 0;
   let typeFrom = -1;

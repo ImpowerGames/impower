@@ -45,7 +45,7 @@ describe("a trailing comment does not change a typed field's value", () => {
     });
   }
 
-  test("`//` is floor division, reported", () => {
+  test("`//` starts a comment", () => {
     const program = compile(
       `define Bird {\n  delay = 0\n}\n` +
         `define Bird.robin {\n  delay = 5 // note\n}\n`,
@@ -53,8 +53,8 @@ describe("a trailing comment does not change a typed field's value", () => {
     const messages = Object.values(program.diagnostics ?? {})
       .flat()
       .map((d: any) => (reportText(d)));
-    expect(messages).toContain(coded("unresolved-variable", { name: "note" }));
-    expect(program.context?.Bird?.robin?.delay).not.toBe(5);
+    expect(messages).toEqual([coded("no-start-scene")]);
+    expect(program.context?.Bird?.robin?.delay).toBe(5);
   });
 
   test("a `://` URL and a `--custom` property survive", () => {

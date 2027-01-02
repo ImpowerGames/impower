@@ -1,13 +1,17 @@
-const COMMENT_SIGN = "--";
-const HOT_COMMENT_SIGN = "--!";
-const BLOCK_OPENER = /--\[(=*)\[/y;
-const ANY_BLOCK_OPENER = /--\[=*\[/g;
+const COMMENT_SIGNS = ["//", "/*", "--"] as const;
+const SLASH_BLOCK_OPENER = "/*";
+const SLASH_BLOCK_CLOSER = "*/";
+const HOT_COMMENT = /^(?:\/\/|--)!/;
+const BLOCK_OPENER = /\/\*|--\[(=*)\[/y;
+const ANY_BLOCK_OPENER = /\/\*|--\[=*\[/g;
 
-const STRING = /"(?:\\[^]|[^"\\])*"?|'(?:\\[^]|[^'\\])*'?|\[(=*)\[[^]*?(?:\]\1\]|$)/y;
+const LITERAL = /"(?:\\[^]|[^"\\])*"?|'(?:\\[^]|[^'\\])*'?|\[(=*)\[[^]*?(?:\]\1\]|$)|@\/(?:\\.|[^/\\\r\n])+\//y;
 const INTERPOLATED_TEXT = /(?:\\[^]|[^`{\\])*([`{])?/y;
 
-const FRONT_MATTER_COMMENT_SIGN = "--";
-const TRAILING_FRONT_MATTER_COMMENT = new RegExp(String.raw`\s+${FRONT_MATTER_COMMENT_SIGN}.*$`);
+const FRONT_MATTER_DASHES = "--";
+const TRAILING_FRONT_MATTER_DASHES = new RegExp(String.raw`\s+${FRONT_MATTER_DASHES}.*$`);
+const FRONT_MATTER_PIECE = /\\.|(?<!`)(`+)(?!`).*?(?<!`)\1(?!`)|\/\*.*?\*\/|\/[/*]/g;
+const CLOSED_FRONT_MATTER_COMMENT = /(?<kept>\\.|(?<!`)(`+)(?!`).*?(?<!`)\2(?!`))|[ \t]*\/\*.*?\*\//g;
 
 export interface CodeComment {
   from: number;
@@ -22,17 +26,22 @@ export interface BlockCommentOpener {
 }
 
 export function startsComment(text: string, at = 0): boolean {
-  return text.startsWith(COMMENT_SIGN, at);
+  return COMMENT_SIGNS.some((sign) => text.startsWith(sign, at));
 }
 
 export function blockCommentOpener(text: string, at = 0): BlockCommentOpener | undefined {
   BLOCK_OPENER.lastIndex = at;
   const opener = BLOCK_OPENER.exec(text);
-  return opener ? { to: at + opener[0].length, closer: `]${opener[1]}]` } : undefined;
+  if (!opener) return undefined;
+  return { to: at + opener[0].length, closer: opener[0] === SLASH_BLOCK_OPENER ? SLASH_BLOCK_CLOSER : `]${opener[1]}]` };
+}
+
+export function opensSlashBlockComment(text: string): boolean {
+  return text.trimStart().startsWith(SLASH_BLOCK_OPENER);
 }
 
 export function commentAt(text: string, at = 0, limit = text.length): CodeComment | undefined {
-  if (!startsComment(text, at) || at + COMMENT_SIGN.length > limit) return undefined;
+  if (!startsComment(text, at) || at + COMMENT_SIGNS[0].length > limit) return undefined;
   const opener = blockCommentOpener(text, at);
   if (opener && opener.to <= limit) {
     const close = text.indexOf(opener.closer, opener.to);
@@ -57,12 +66,18 @@ export function withBlockCommentsBlank(text: string): string {
 }
 
 export function hotCommentContent(text: string): string | undefined {
-  return text.startsWith(HOT_COMMENT_SIGN) ? text.slice(HOT_COMMENT_SIGN.length) : undefined;
+  const sign = HOT_COMMENT.exec(text)?.[0];
+  return sign === undefined ? undefined : text.slice(sign.length);
 }
 
 export function isBlankOrComment(line: string): boolean {
-  const first = line.search(/\S/);
-  return first < 0 || startsComment(line, first);
+  for (let at = 0; ; ) {
+    while (at < line.length && /\s/.test(line[at]!)) at += 1;
+    if (at >= line.length) return true;
+    const comment = commentAt(line, at);
+    if (!comment) return false;
+    at = comment.to;
+  }
 }
 
 function matchEnd(pattern: RegExp, text: string, at: number): number {
@@ -88,23 +103,36 @@ export function textBeforeComment(line: string): string {
     } else {
       if (char === "{" && depth >= 0) openBraces[depth]! += 1;
       if (char === "}" && depth >= 0) openBraces[depth]! -= 1;
-      const stringEnd = matchEnd(STRING, line, at);
-      at = stringEnd > at ? stringEnd : at + 1;
+      const literalEnd = matchEnd(LITERAL, line, at);
+      at = literalEnd > at ? literalEnd : at + 1;
     }
   }
   return line;
 }
 
 export function startsFrontMatterComment(text: string, at = 0): boolean {
-  return text.startsWith(FRONT_MATTER_COMMENT_SIGN, at);
+  return startsComment(text, at);
+}
+
+function withoutFrontMatterSlashes(line: string): string {
+  let text = line;
+  for (const { 0: piece, index } of line.matchAll(FRONT_MATTER_PIECE)) {
+    if (piece === "//" || piece === SLASH_BLOCK_OPENER) return text.slice(0, index).trimEnd();
+    if (piece.startsWith(SLASH_BLOCK_OPENER)) text = text.slice(0, index) + " ".repeat(piece.length) + text.slice(index + piece.length);
+  }
+  return text === line ? line : text.trimEnd();
 }
 
 export function withoutFrontMatterComment(line: string): string {
-  return line.replace(TRAILING_FRONT_MATTER_COMMENT, "");
+  return withoutFrontMatterSlashes(line).replace(TRAILING_FRONT_MATTER_DASHES, "");
+}
+
+export function withoutClosedFrontMatterComments(text: string): string {
+  return text.replace(CLOSED_FRONT_MATTER_COMMENT, "$<kept>").trim();
 }
 
 export function frontMatterValueText(text: string): string {
-  const line = /^[^\r\n]*/.exec(text)![0];
-  const comment = line.indexOf(FRONT_MATTER_COMMENT_SIGN);
+  const line = withoutFrontMatterSlashes(/^[^\r\n]*/.exec(text)![0]);
+  const comment = line.indexOf(FRONT_MATTER_DASHES);
   return (comment < 0 ? line : line.slice(0, comment)).replace(/[ \t]+$/, "");
 }

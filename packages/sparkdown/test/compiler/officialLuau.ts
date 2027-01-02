@@ -127,7 +127,7 @@ export async function loadOfficialLuau(
     return Buffer.from(module.HEAPU8.subarray(pointer, end)).toString("latin1");
   };
   return (source) => {
-    const respelling = toLuau(source, "divisions");
+    const respelling = toLuau(source);
     const pointer = module.ccall("parse_ast", "number", ["string"], [respelling.text]);
     const output = readString(pointer);
     const json = output.replace(/"(?:[^"\\]|\\.)*"|-?Infinity|NaN/g, (token) =>

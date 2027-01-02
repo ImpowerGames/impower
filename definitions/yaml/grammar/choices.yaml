@@ -54,9 +54,12 @@ variables:
   # and only the colon after it tells the two apart.
   CHOICE_LINE_KEYWORD: '{{LUAU_STORY_LINE_KEYWORDS}}(?![:])'
 
-  CHOICE_LINE_ENDS:
-    - '{{WS}}*$'
-    - '{{WS}}*{{LINE_COMMENT_MARK}}'
+  CHOICE_LINE_END:
+    - $
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{BLOCK_COMMENT_RUNS_ON}}'
+
+  CHOICE_LINE_ENDS: '{{BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{CHOICE_LINE_END}}'
 
   CHOICE_BLOCK_WORDS:
     words: [end, then, else]
@@ -92,8 +95,18 @@ variables:
   # lookaround: `ChoiceLabelLine` reads the empty lines and the comment lines
   # under an option's label, and leaves the first line that holds anything else
   # to `Choice` from its first character. An end is tried before the patterns, so
-  # this one refuses a comment's line itself.
-  CHOICE_LINE_UNDER_LABEL: ^(?!{{WS}}*{{LINE_COMMENT_MARK}})(?={{WS}}*\S)
+  # this one refuses a comment's line itself. A comment over lines may close before
+  # that text, on its line.
+  CHOICE_LINE_UNDER_LABEL:
+    - ^(?!{{CHOICE_LINE_ENDS}})
+    - (?<=[*][/])(?!{{CHOICE_LINE_ENDS}})
+
+  # lookaround: `SparkdownBlockComment` reads a comment that runs on past the line, and
+  # the surplus text before it is one match, which only its own characters can stop.
+  CHOICE_LABEL_SURPLUS_PART:
+    - '{{LINE_COMMENT_MARK}}[^\r\n]*'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{WS}}*{{BLOCK_COMMENT_RUNS_ON}})[^\r\n]
 
   CHOICE_ONLY_TEXT_END:
     - \]
@@ -103,7 +116,31 @@ variables:
   # lookaround: as CHOICE_START_REGION_CHARACTER, in ChoiceOnlyText.
   CHOICE_ONLY_REGION_CHARACTER: (?!{{CHOICE_ONLY_TEXT_END}})[^\r\n]
 
-  CHOICE_ONLY_TEXT_TAG: '{{TAG_START}}{{CHOICE_ONLY_REGION_CHARACTER}}*'
+  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_ONLY_TAG_SPAN.
+  CHOICE_ONLY_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_ONLY_REGION_CHARACTER}}
+
+  CHOICE_ONLY_TAG_SPAN:
+    - '{{TAG_RUN_1}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_1}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_1}}'
+    - '{{TAG_RUN_2}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_2}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_2}}'
+    - '{{TAG_RUN_3}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_3}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_3}}'
+    - '{{TAG_RUN_4}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_4}}{{CHOICE_ONLY_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_4}}'
+
+  # lookaround: as TAG_TEXT_UNIT, in ChoiceOnlyText, whose end a tag's text never
+  # passes outside a comment or a value in braces.
+  CHOICE_ONLY_TAG_UNIT:
+    - '[\\]{2}'
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '{{CHOICE_ONLY_TAG_SPAN}}'
+    - '{{SCAN_INTERPOLATION}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_ONLY_REGION_CHARACTER}}
+
+  CHOICE_TAG_UNIT_END:
+    - '{{WS}}*{{TAG_COMMENT_START}}'
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+
+  CHOICE_ONLY_TEXT_TAG: '{{TAG_START}}{{CHOICE_ONLY_TAG_UNIT}}*'
 
   # lookaround: ChoiceOnlyText reads a tag to its end (CHOICE_ONLY_TEXT_TAG), so the
   # scan takes a tag only where it runs to that end and the scan splits a line
@@ -296,9 +333,8 @@ variables:
   # segment's character can refuse the next unit or end.
   CHOICE_START_TEXT_FREE: (?!{{CHOICE_START_TEXT_FREE_PART}})[^\r\n]
 
-  # lookaround: Tag reads a tag to ChoiceStartText's end, as in main's choice
-  # capture, so an interpolation and a comment opener inside a tag are the tag's
-  # text, as on a display line; the tag stops at the same end as the segment. A command past a comment
+  # lookaround: Tag reads a tag to ChoiceStartText's end, so an interpolation
+  # inside a tag is the tag's text; the tag stops at the same end as the segment. A command past a comment
   # opener that no `*/` closes reads the same way.
   CHOICE_START_REGION_CHARACTER: (?!{{CHOICE_START_TEXT_END}})[^\r\n]
 
@@ -459,10 +495,15 @@ variables:
 
   CHOICE_START_IMAGE_COMMAND: \[\[{{CHOICE_START_IMAGE_CHARACTER}}*({{BLOCK_COMMENT_RUNS_ON}}{{CHOICE_START_IMAGE_REST}}*)?{{WS}}*\]\]
 
+  CHOICE_START_GLUED_ARMS_PART:
+    - '{{WS}}*{{BLOCK_COMMENT_CLOSED}}'
+    - '{{CHOICE_START_TAG_SPAN}}'
+    - '{{CHOICE_START_TEXT_RUN}}'
+
   # lookaround: the end of LuauSparkdownInlineGluedSequentialAlternatorBlock and
   # LuauSparkdownInlineGluedConditionalAlternatorBlock; their arms read span
-  # marks, so ChoiceStartTextContent takes the block whole.
-  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_TEXT_RUN}})*'
+  # marks and block comments, so ChoiceStartTextContent takes the block whole.
+  CHOICE_START_GLUED_ALTERNATOR: '{{INLINE_GLUED_ALTERNATOR_START}}((?!{{WS}}+{{ALTERNATOR_GLUE}}){{CHOICE_START_GLUED_ARMS_PART}})*({{WS}}+{{ALTERNATOR_GLUE}})?'
 
   CHOICE_START_PAST_OPEN_BRACE_PART:
     - '{{CHOICE_START_TEXT_END}}'
@@ -487,7 +528,25 @@ variables:
     - '{{CHOICE_START_OPEN_INTERPOLATION}}'
     - '{{CHOICE_START_TEXT_FREE}}'
 
-  CHOICE_START_TEXT_TAG: '{{TAG_START}}{{CHOICE_START_REGION_CHARACTER}}*'
+  # lookaround: the closing backtick of a code span in a tag is read by CHOICE_START_TAG_SPAN.
+  CHOICE_START_TAG_SPAN_CHARACTER: (?![`]){{CHOICE_START_REGION_CHARACTER}}
+
+  CHOICE_START_TAG_SPAN:
+    - '{{TAG_RUN_1}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_1}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_1}}'
+    - '{{TAG_RUN_2}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_2}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_2}}'
+    - '{{TAG_RUN_3}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_3}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_3}}'
+    - '{{TAG_RUN_4}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+({{TAG_OTHER_RUN_4}}{{CHOICE_START_TAG_SPAN_CHARACTER}}+)*{{TAG_RUN_4}}'
+
+  # lookaround: as CHOICE_ONLY_TAG_UNIT, in ChoiceStartText.
+  CHOICE_START_TAG_UNIT:
+    - '[\\]{2}'
+    - '{{TAG_ESCAPED_SLASHES}}'
+    - '{{CHOICE_START_TAG_SPAN}}'
+    - '{{SCAN_INTERPOLATION}}'
+    - '{{BLOCK_COMMENT_CLOSED}}'
+    - (?!{{CHOICE_TAG_UNIT_END}}){{CHOICE_START_REGION_CHARACTER}}
+
+  CHOICE_START_TEXT_TAG: '{{TAG_START}}{{CHOICE_START_TAG_UNIT}}*'
 
   CHOICE_START_TEXT_CHARACTER_END:
     - '{{CHOICE_SPAN_MARK}}'
@@ -541,8 +600,19 @@ repository:
   # after a mark, and only `^` tells the two apart.
   ChoiceLabelLine:
     begin: \G(?!^){{#ChoiceLabelAnchor}}
-    patterns: [SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown]
+    patterns: [
+      SparkdownInlineComment, ChoiceLabelSurplus, SparkdownBlockComment, ExtraWhitespace, Newline
+    ]
     stopBefore: '{{CHOICE_LINE_UNDER_LABEL}}'
+
+  # lookaround: the rivals are `SparkdownBlockComment`, `SparkdownInlineComment` and
+  # `Newline`, which read a label's line that holds only comments. `ChoiceLabelLine`
+  # ends at text after a comment's close, as where a comment over lines closes before
+  # the option's text, so reading the comments first, by order, would leave the text
+  # to the option. An end that told the label's own line apart would have to look back
+  # over the whole line.
+  ChoiceLabelSurplus:
+    match: (?<#SparkdownBlockComment>{{BLOCK_COMMENT_ON_LINE}}+)?(?!{{CHOICE_LINE_ENDS}})(?<#ExtraWhitespace|#Unknown>{{CHOICE_LABEL_SURPLUS_PART}}+)
 
   ChoiceLabelAnchor:
     node: LabelAnchor
@@ -671,7 +741,7 @@ variants:
         - \[
     replace:
       ChoiceOnlyTextContent:
-        match: \G(?<#LuauSparkdownInlineGluedSequentialAlternatorBlock|#LuauSparkdownInlineGluedConditionalAlternatorBlock>{{CHOICE_START_GLUED_ALTERNATOR}}({{WS}}+{{ALTERNATOR_GLUE}})?)
+        match: \G(?<#LuauSparkdownInlineGluedSequentialAlternatorBlock|#LuauSparkdownInlineGluedConditionalAlternatorBlock>{{CHOICE_START_GLUED_ALTERNATOR}})
 
   ChoiceInner:
     from: ChoiceStart

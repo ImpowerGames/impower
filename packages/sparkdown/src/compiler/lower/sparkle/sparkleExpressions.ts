@@ -9,7 +9,7 @@ import { documentTag } from "../../syntax/parser";
 import { pictureReferenceParts } from "../../syntax/luauTreeHelpers";
 import { pictureValue } from "../../syntax/pictureReference";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
-import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
+import { sparkleAttributeName, sparkleAttributeValue, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
 import { locateProp } from "../../syntax/styleSyntax";
 import { closureReadingErrors } from "../../typecheck/bridge/closureReading";
@@ -406,7 +406,7 @@ function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, Prop
     const nameNode = sparkleAttributeName(attr);
     const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!name) continue;
-    const value = readProp(attr, ctx) ?? (VALUE_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
+    const value = readProp(sparkleAttributeValue(attr), ctx) ?? (VALUE_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
       setStructField(props, name, locateProp(value, bindingSpan(attr.from, sparkleClosureAttributeEnd(attr), ctx)));
     }

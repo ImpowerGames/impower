@@ -1,7 +1,7 @@
 import { type SyntaxNode, Tree } from "@lezer/common";
 import GRAMMAR_DEFINITION from "../../../sparkdown/language/sparkdown.language-grammar.json";
 import type { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
-import { cueVariant, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
+import { cueVariant, frontMatterFieldParts, isControlledTextDirective, readSkipping } from "@impower/sparkdown/src/compiler/syntax";
 import {
   isTextPart,
   joinParts,
@@ -37,11 +37,13 @@ const SAME_LINE_TEXT_SEPARATORS = new Set([
   "SparkdownBlockCommentOnLine",
 ]);
 
+const TITLE_COMMENTS = new Set(["SparkdownBlockComment", "SparkdownInlineComment", "LuauBlockComment", "LuauLineComment", "LuauDocLineComment"]);
+
 const TEXT_UNPRINTED = new Set(["Glue", "SparkdownBlockComment", "Divert"]);
 
 const CHOICE_UNPRINTED = new Set(["ChoiceLabelLine", "SparkdownBlockComment", "SparkdownInlineComment", "Divert", "Tags", "Tag"]);
 
-const ARM_UNPRINTED = new Set(["ArmTag", "ArmDivert", "ArmTunnel", "ArmUnknown", "ArmLineComment", "ArmBlockComment", "SparkdownBlockComment"]);
+const ARM_UNPRINTED = new Set(["ArmTag", "ArmDivert", "ArmTunnel", "ArmUnknown", "ArmLineComment", "SparkdownBlockComment", "SparkdownInlineComment"]);
 
 const TOKENS_ON_LEAVE = new Set(["DialogueCharacter", "Choice"]);
 
@@ -138,6 +140,12 @@ const trimReading = (
   return { styled, at: placed.slice(lead, placed.length - trail) };
 };
 
+const trimmedStart = (reading: Reading): Reading =>
+  /^[ \t]/.test(reading.text) ? { text: reading.text.trimStart(), ...trimReading(reading, { end: false }) } : reading;
+
+const trimmedEnd = (reading: Reading): Reading =>
+  /[ \t]$/.test(reading.text) ? { text: reading.text.trimEnd(), ...trimReading(reading, { start: false }) } : reading;
+
 const trimAcrossCodes = (reading: { styled: PrintedPart[]; at?: number[] }): { styled: PrintedPart[]; at?: number[] } =>
   trimReading(reading);
 
@@ -152,6 +160,8 @@ const withoutLastNewline = (runs: readonly PrintedPart[]): PrintedPart[] => {
   }
   return out;
 };
+
+const isTitleComment = (child: SyntaxNode) => TITLE_COMMENTS.has(child.name);
 
 const isTextUnprinted = (child: SyntaxNode) =>
   TEXT_UNPRINTED.has(child.name) || isControlledTextDirective(child);
@@ -195,6 +205,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     let frontMatterKey = "";
     let frontMatterValue = NO_TEXT;
     let frontMatterSource: number[] = [];
+    let titleParts: ReadonlyMap<number, "line" | "rest" | "unread"> = new Map();
     let title = NO_TEXT;
     let heading = NO_TEXT;
     let transitional = NO_TEXT;
@@ -237,6 +248,11 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
     const readLine = (node: SyntaxNode, source?: number[]): Reading => {
       if (source && node.to > node.from) source.push(node.from, node.to);
       return { text: read(node.from, node.to), ...readStyled(node, read, undefined, undefined, positions) };
+    };
+
+    const readTitleLine = (node: SyntaxNode, source: number[]): Reading => {
+      if (node.to > node.from) source.push(node.from, node.to);
+      return { text: readSkipping(node, read, isTitleComment), ...readStyled(node, read, isTitleComment, undefined, positions) };
     };
 
     const textBefore = (node: SyntaxNode) => {
@@ -443,8 +459,22 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           frontMatterValue = NO_TEXT;
           frontMatterSource = [];
         }
-        if (name === "FrontMatterString") {
-          frontMatterValue = join(frontMatterValue, readLine(nodeRef.node, frontMatterSource));
+        if (name === "FrontMatterField") {
+          titleParts = new Map(
+            frontMatterFieldParts(nodeRef.node, read).lines.flatMap(({ parts, isIndented }) =>
+              parts.map((part, at) => [part.from, !isIndented ? "unread" : at === 0 ? "line" : "rest"] as const),
+            ),
+          );
+        }
+        const titlePart = name === "FrontMatterString" ? titleParts.get(from) : undefined;
+        if (titlePart === "line" || titlePart === "rest") {
+          const before = trimmedEnd(frontMatterValue);
+          const startsLine = titlePart === "line" && frontMatterValue.text !== "" && !frontMatterValue.text.endsWith("\n");
+          const line = readTitleLine(nodeRef.node, frontMatterSource);
+          const holdsOnlyComments = line.text.trim() === "" && read(from, to).trim() !== "";
+          if (titlePart === "rest" && before.text !== "" && !holdsOnlyComments) frontMatterValue = join(before, line);
+          else if (startsLine && !holdsOnlyComments) frontMatterValue = join(before, NEWLINE, trimmedStart(line));
+          else if (!holdsOnlyComments) frontMatterValue = join(frontMatterValue, trimmedStart(line));
         }
 
         if (name === "Scene") {
@@ -632,7 +662,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
         if (name === "FrontMatterField" && !COMPILER_FIELDS.has(frontMatterKey)) {
           tokens.push({
             tag: ("meta:" + frontMatterKey) as MetadataTokenType,
-            ...flatReading(frontMatterValue),
+            ...flatReading(trimmedEnd(frontMatterValue)),
             source: frontMatterSource,
           });
         }

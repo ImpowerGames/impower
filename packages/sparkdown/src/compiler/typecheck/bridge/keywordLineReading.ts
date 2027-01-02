@@ -1,10 +1,10 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import { startsComment } from "../../syntax/codeComments";
+import { commentAt, isBlankOrComment } from "../../syntax/codeComments";
 import { findChildByName, findFrom, treeOf } from "../../syntax/cstTraversal";
 import { nodeNameSet } from "../../syntax/ruleNames";
-import { FIRST_KEYWORD, startsStoryComment } from "../../syntax/storyBlocks";
+import { FIRST_KEYWORD } from "../../syntax/storyBlocks";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import { luauPositionOffset, readLuauExpressionAfter } from "./readLuauAst";
 
@@ -101,10 +101,9 @@ const FLOW_BLOCK = /^(?:Scene|Branch)Block$/;
 
 const DELIMITER = /_(?:begin|end)(?:_c\d+)*$/;
 
-const STORY_COMMENT = /\/\/(?=\s|$)/g;
+const COMMENT_TO_LINE_END = /\/\/|\/\*(?!.*\*\/)/g;
 const COMMENTS_BEFORE_TEXT = /^(?:\s*(?:\/\*.*?\*\/|--\[(=*)\[.*?\]\1\])(?=\s*\S))+/;
 const COMMENTS_AFTER_TEXT = /(?<=\S)(?:\s*\/\*(?:(?!\*\/).)*\*\/)+$/;
-const NAMES = /^[\p{L}_][\p{L}\p{N}_.]*(?:\s+(?:and|or|not)\s+[\p{L}_][\p{L}\p{N}_.]*)*$/u;
 const SENTENCE_END = /(?:[!?…]|(?<!\.)\.)["'”’)\]]*$/u;
 const endsAsSentence = (text: string): boolean => SENTENCE_END.test(text) && !/[([{]/.test(text);
 
@@ -117,7 +116,7 @@ const CLOSED_STRING = /^(?:(["'`])[^]*\1|\[(=*)\[[^]*\]\2\])$/;
 const ALTERNATOR = /AlternatorBlock$/;
 const TARGET = /->\s*[\p{L}_][\p{L}\p{N}_.]*/gu;
 const PIECES =
-  /(?<comment>--\[(?<dashes>=*)\[[^]*?\]\k<dashes>\]|\/\*[^]*?\*\/)|(?<unclosed>--\[=*\[|\/\*)|--[^\r\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|\[(?<equals>=*)\[[^]*?\]\k<equals>\]|(?<bracket>[()[\]{}`])/g;
+  /(?<comment>--\[(?<dashes>=*)\[[^]*?\]\k<dashes>\]|\/\*[^]*?\*\/)|(?<unclosed>--\[=*\[|\/\*)|(?<slashes>\/\/)[^\r\n]*|--[^\r\n]*|@\/(?:\\.|[^/\\\r\n])+\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|\[(?<equals>=*)\[[^]*?\]\k<equals>\]|(?<bracket>[()[\]{}`])/g;
 const FLOW_WORDS: ReadonlySet<string> = new Set(["scene", "branch"]);
 const ELSE_IF = /^if(?![\p{L}\p{N}_]).*(?<![\p{L}\p{N}_])then(?![\p{L}\p{N}_])/u;
 const CODE_AFTER = new RegExp(
@@ -127,7 +126,7 @@ const CODE_AFTER = new RegExp(
     String.raw`(?:local|store|const)\s+\w+\s*[:=]`,
     String.raw`if\b.*\bthen\b`,
     String.raw`(?:for|while)\b.*\bdo\b`,
-    String.raw`[\w.]+(?:\[[^\]]*\])?\s*(?:[-+*/\\%^]|//|\.\.)?=(?!=)`,
+    String.raw`[\w.]+(?:\[[^\]]*\])?\s*(?:[-+*/\\%^]|\.\.)?=(?!=)`,
     String.raw`[\w.:]+\(`,
   ].map((form) => `^${form}`).join("|"),
   "u",
@@ -203,22 +202,19 @@ function followsLineStart(at: number, node: SyntaxNodeLike, read: ReadText): boo
   return before === "" || lineMarkOf(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1)) !== null;
 }
 
-const SHOWN_AS_WRITTEN = /^(?:Luau\w*String|TextChunk|SparkdownBlockComment(?:OnLine)?|Luau(?:Block|Line|DocLine)Comment)$/;
-const LINE_COMMENT = /^Sparkdown(?:Line|Inline)Comment/;
+const HOLDS_SLASHES = /^(?:Luau\w*String|LuauRegexLiteral|TextChunk|Sparkdown(?:Block|Line|Inline)Comment(?:OnLine)?|Luau(?:Block|Line|DocLine)Comment)$/;
 
 function withoutCommentsAfter(text: string): string {
   const written = text.trimEnd();
   return withoutClosedComments(written).trim() === "" ? written : written.replace(COMMENTS_AFTER_TEXT, "");
 }
 
-function withoutComment(from: number, node: SyntaxNodeLike, read: ReadText, isSentence: boolean): string {
+function withoutComment(from: number, node: SyntaxNodeLike, read: ReadText): string {
   const text = read(from, lineEndOf(from, read));
-  if (startsComment(withoutClosedComments(text).trimStart())) return text.trimEnd();
-  for (const { index } of text.matchAll(STORY_COMMENT)) {
-    const inner = treeOf(node as SyntaxNode).resolveInner(from + index, 1);
-    if (enclosing(inner, (name) => SHOWN_AS_WRITTEN.test(name))) continue;
-    const before = withoutCommentsAfter(text.slice(0, index));
-    if (isSentence || endsAsSentence(before) || enclosing(inner, (name) => LINE_COMMENT.test(name))) return before;
+  if (withoutClosedComments(text).trimStart().startsWith("--")) return text.trimEnd();
+  for (const { index } of text.matchAll(COMMENT_TO_LINE_END)) {
+    const holder = enclosing(treeOf(node as SyntaxNode).resolveInner(from + index, 1), (name) => HOLDS_SLASHES.test(name));
+    if (!holder || read(holder.from, from + index).trim() === "") return withoutCommentsAfter(text.slice(0, index));
   }
   return withoutCommentsAfter(text);
 }
@@ -305,41 +301,37 @@ function readValue(from: number, limit: number, read: ReadText): Value {
   return { to: from + end, broken: first < end || (errors.length > 0 && first === end && /\bgot <eof>$/.test(errors[0]!.message)) };
 }
 
-const isBlank = (from: number, to: number, read: ReadText): boolean => {
-  const rest = read(from, Math.max(from, to));
-  return rest.trim() === "" || startsStoryComment(rest) || startsComment(rest.trimStart());
-};
+const isBlank = (from: number, to: number, read: ReadText): boolean => isBlankOrComment(read(from, Math.max(from, to)));
 
-function isDivisor(text: string): boolean {
-  const { expr, errors } = readLuauExpressionAfter(0, text, text.length);
-  const divisor = text.slice(0, luauPositionOffset(expr.location.end, text)).trim();
-  return divisor !== "" && !NAMES.test(divisor) && !(errors[0] && luauPositionOffset(errors[0].location.begin, text) <= text.search(/\S/));
-}
-
-function withoutStoryComment(written: string, holdsArms = false): string {
-  for (const { index } of written.matchAll(STORY_COMMENT)) {
-    const after = written.slice(index + 2);
-    if (!isUnbalanced(written.slice(0, index)) && !(holdsArms && after.includes("|")) && !isDivisor(after)) return written.slice(0, index);
+function withoutSlashComment(written: string): string {
+  for (const { 0: piece, groups, index } of written.matchAll(PIECES)) {
+    if (piece === "/*" || (groups!["slashes"] && index + piece.length === written.length)) return written.slice(0, index);
   }
   return written;
 }
 
-function valueLineEnd(from: number, read: ReadText, holdsArms: boolean): number {
+function valueLineEnd(from: number, read: ReadText): number {
   const first = lineEndOf(from, read);
-  if (!isUnbalanced(withoutStoryComment(read(from, first), holdsArms))) return first;
-  let end = first;
-  for (let lines = 1; lines < MOST_VALUE_LINES && isUnbalanced(read(from, end)); lines++) {
+  let whole: { to: number; end: number } | undefined;
+  for (let end = first, lines = 0; lines < MOST_VALUE_LINES; lines++) {
+    const written = read(from, end);
+    const code = withoutSlashComment(written);
+    if (!isUnbalanced(code)) {
+      const to = from + code.length;
+      if (!whole || !isBlank(whole.to, to, read)) whole = { to, end };
+      if (!isUnbalanced(written)) return whole.end;
+    }
     const next = lineEndOf(end + 1, read);
     if (next <= end) break;
     end = next;
   }
-  return isUnbalanced(read(from, end)) ? first : end;
+  return whole?.end ?? first;
 }
 
-function readHeldValue(node: SyntaxNodeLike, from: number, read: ReadText, holdsArms: boolean): Header | null {
-  const lineTo = valueLineEnd(from, read, holdsArms);
+function readHeldValue(node: SyntaxNodeLike, from: number, read: ReadText): Header | null {
+  const lineTo = valueLineEnd(from, read);
   if (lineTo > lineEndOf(Math.max(from, node.to), read)) return null;
-  const written = withoutStoryComment(read(from, lineTo), holdsArms);
+  const written = withoutSlashComment(read(from, lineTo));
   const limit = from + written.length;
   const value = readValue(from, limit, read);
   if (isUnbalanced(written) || isUnbalanced(read(from, value.to)) || leavesBracket(value.to, limit, read)) return null;
@@ -352,7 +344,7 @@ function readHeldValue(node: SyntaxNodeLike, from: number, read: ReadText, holds
 
 function conditionHeader(node: SyntaxNodeLike, from: number, closer: SyntaxNodeLike | null, read: ReadText): Header | null {
   const part = closer ? read(closer.from, closer.to) : undefined;
-  const limit = closer?.from ?? from + withoutStoryComment(read(from, lineEndOf(from, read))).length;
+  const limit = closer?.from ?? from + withoutSlashComment(read(from, lineEndOf(from, read))).length;
   const value = readValue(from, limit, read);
   const whole = isBlank(value.to, limit, read) && !value.broken;
   if (closer) return { part, to: closer.to, complete: whole };
@@ -374,7 +366,7 @@ function holdsLoopValues(from: number, limit: number, read: ReadText): boolean {
 }
 
 function forHeader(from: number, closer: SyntaxNodeLike | null, read: ReadText): Header | null {
-  const limit = closer?.from ?? from + withoutStoryComment(read(from, lineEndOf(from, read))).length;
+  const limit = closer?.from ?? from + withoutSlashComment(read(from, lineEndOf(from, read))).length;
   const written = read(from, limit);
   const isLoop = LOOP_VARIABLES.test(written);
   if (closer) return { part: "do", to: closer.to, complete: isLoop && holdsLoopValues(from + LOOP_VARIABLES.exec(written)![0].length, limit, read) };
@@ -422,7 +414,7 @@ function headerOf(node: SyntaxNodeLike, keyword: SyntaxNodeLike, name: string, r
     case "until":
     case "match":
     case "plural":
-      return readHeldValue(node, keyword.to, readNamed, name !== "until");
+      return readHeldValue(node, keyword.to, readNamed);
     case "queue":
     case "cycle":
     case "chain":
@@ -513,7 +505,7 @@ function readText(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): Key
   if (!word || !line) return null;
   const keyword = word[1]!;
   const from = node.from + word[0].length - keyword.length;
-  const written = withoutComment(from, node, read, true);
+  const written = withoutComment(from, node, read);
   const to = from + written.length;
   const text = written.slice(keyword.length).trimStart();
   const is = FLOW_WORDS.has(keyword) && line.markWidth !== undefined ? "flow" : "prose";
@@ -550,11 +542,19 @@ function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): Fi
   return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : { keyword, line };
 }
 
-function textAfter(from: number, node: SyntaxNodeLike, read: ReadText, isSentence: boolean): { text: string; to: number } {
-  const written = withoutComment(from, node, read, isSentence);
+function textAfter(from: number, node: SyntaxNodeLike, read: ReadText): { text: string; to: number } {
+  const written = withoutComment(from, node, read);
   const holdsText = withoutClosedComments(written).trim() !== "";
   const comments = holdsText ? (COMMENTS_BEFORE_TEXT.exec(written)?.[0].length ?? 0) : 0;
   return { text: written.slice(comments).trimStart(), to: from + written.length };
+}
+
+function pastSlashComments(text: string): string {
+  for (let at = 0; ; ) {
+    while (/\s/.test(text.charAt(at))) at += 1;
+    if (!text.startsWith("/*", at)) return text.slice(at);
+    at = commentAt(text, at)!.to;
+  }
 }
 
 export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead = () => {}): KeywordLine | null {
@@ -567,11 +567,12 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
   if (!header) return null;
   const lineTo = lineEndOf(header.to, read);
   const rest = read(header.to, lineTo);
-  if (rest.trim() === "" || startsStoryComment(rest)) return null;
+  if (rest.trim() === "") return null;
   const isWhole = BLOCK_OPENERS.has(node.name) && closesOnLine(node, lineTo);
-  const sentence = textAfter(header.to, node, read, true);
-  const isSentence = lineEndOf(keyword.to, read) === lineTo && readsAsProse(name, header, rest, sentence.text, isWhole);
-  const { text, to } = isSentence ? sentence : textAfter(header.to, node, read, false);
+  const { text, to } = textAfter(header.to, node, read);
+  const uncommented = pastSlashComments(text);
+  if (uncommented === "") return null;
+  const isSentence = lineEndOf(keyword.to, read) === lineTo && readsAsProse(name, header, rest, text, isWhole);
   const line = {
     keyword: name,
     ...(header.part !== undefined ? { part: header.part } : {}),
@@ -581,8 +582,7 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
     ...first.line,
   };
   if (name === "else" && ELSE_IF.test(text)) return { ...line, is: "elseif", opensBlock: !isIndented(node, read) || !closesOwnBlock(node, read) };
-  if (startsComment(text) && closesFunction(keyword)) return null;
-  if (startsComment(text) || text.startsWith("/*")) return { ...line, is: "comment", opensBlock: false };
+  if (uncommented.startsWith("--")) return closesFunction(keyword) ? null : { ...line, is: "comment", opensBlock: false };
   if (isSentence) return { ...line, is: "prose", opensBlock: opensStoryBlock(lineStartOf(keyword.from, read), to, node) };
   const isBlock = BLOCK_OPENERS.has(node.name);
   return {

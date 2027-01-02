@@ -165,9 +165,9 @@ export function braceBodyKey(
   return null;
 }
 
-const CLOSURE_VALUES: Readonly<Record<string, string>> = {
-  LuauSparkleEventClosureAttribute: "LuauSparkleHandlerClosure",
-  LuauSparklePropClosureAttribute: "LuauSparklePropClosure",
+const CLOSURE_VALUES: Readonly<Record<string, readonly string[]>> = {
+  LuauSparkleEventClosureAttribute: ["LuauSparkleHandlerClosure"],
+  LuauSparklePropClosureAttribute: ["LuauSparklePropClosure", "LuauSparklePropLineCall"],
 };
 
 export const isSparkleClosureAttribute = (name: string): boolean => Object.hasOwn(CLOSURE_VALUES, name);
@@ -178,12 +178,15 @@ export function sparkleAttributeName<N extends SyntaxNodeLike>(attribute: N): No
   return (name ?? null) as NodeOf<N> | null;
 }
 
-export function sparkleClosureAttributeEnd(attribute: SyntaxNode): number {
+export function sparkleAttributeValue(attribute: SyntaxNode): SyntaxNode {
   const inner = findChildByName(attribute, `${attribute.name}_content`);
-  const value = CLOSURE_VALUES[attribute.name];
-  const closure = inner && value ? findChildByName(inner, value) : null;
-  return closure?.to ?? attribute.to;
+  for (let part = inner?.firstChild; part; part = part.nextSibling) {
+    if (CLOSURE_VALUES[attribute.name]?.includes(part.name)) return part;
+  }
+  return attribute;
 }
+
+export const sparkleClosureAttributeEnd = (attribute: SyntaxNode): number => sparkleAttributeValue(attribute).to;
 
 const LAYOUT_CODE = /Closure(?!Attribute)|Interpolat|CallArguments/;
 

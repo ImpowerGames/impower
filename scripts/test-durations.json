@@ -1390,7 +1390,6 @@
     "test/compiler/severalWithClauses2853.test.ts": 5.1,
     "test/compiler/shiftEquivalence.test.ts": 10.1,
     "test/compiler/skippedAnnotators3500.test.ts": 5.6,
-    "test/compiler/slashCommentDiagnostics3153.test.ts": 5.8,
     "test/compiler/slotKinds3866.test.ts": 4.9,
     "test/compiler/slotListTables3865.test.ts": 5.1,
     "test/compiler/slotLists3865.test.ts": 7.9,

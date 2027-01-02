@@ -11,7 +11,6 @@ a-chain-mark-after-a-comment-before-a-tag-chains-the-line-into-1764cdef
 a-chain-mark-after-a-comment-that-ran-onto-its-line-chains-the-line
 a-chain-mark-after-a-comment-that-ran-onto-its-line-chains-the-line-2
 a-chain-mark-after-a-dialogue-line-s-tag-chains-the-line-into-o-c45ff82c
-a-chain-mark-after-a-line-comment-opener-inside-a-tag-chains-th-a2399fd1
 a-chain-mark-followed-by-comments-still-chains-the-line
 a-chain-mark-followed-by-comments-still-chains-the-line-2
 a-chain-mark-followed-by-comments-still-chains-the-line-3
@@ -30,11 +29,13 @@ a-comment-inside-a-string-in-an-interpolation-is-the-string-s-t-a410b36b-2
 a-comment-left-open-after-a-mark-leaves-the-mark-as-text-and-op-7cf0ae3e
 a-comment-that-closes-on-a-chain-line-is-left-out-and-the-line-edcf3763
 a-comment-that-closes-on-a-chain-line-is-left-out-and-the-line-edcf3763-2
-a-glued-to-a-word-inside-a-span-is-the-span-s-text
+a-glued-to-a-word-starts-a-comment-so-the-mark-before-it-stays-text
 a-in-a-string-a-long-string-or-a-backtick-string-inside-an-inte-012bb9b0
 a-inside-a-comment-that-runs-onto-a-later-line-does-not-chain-the-line
 a-inside-a-line-comment-does-not-chain-the-line
 a-inside-a-line-comment-does-not-chain-the-line-2
+a-inside-a-line-comment-does-not-chain-the-line-3
+a-inside-a-line-comment-does-not-chain-the-line-4
 a-line-of-many-interpolations-and-no-chain-mark-is-read-at-once-894c2a37
 a-line-of-many-tags-and-no-chain-mark-is-read-at-once-as-one-beat
 a-lone-before-a-comment-stays-text-and-the-comment-is-not-shown

@@ -146,7 +146,7 @@ Either label counts how often the option was picked. An option can have both, an
 
 ### The text of an option with a label
 
-Only a `//` comment may follow the label's name on its line, as after every [keyword](./Keywords.md). The option's text is the first line of text below, and empty lines and `//` lines before it are skipped. Brackets, tags and a cue work there as they do after the mark:
+Only a comment may follow the label's name on its line, as after every [keyword](./Keywords.md). The option's text is the first line of text below, and empty lines and comments before it are skipped. Brackets, tags and a cue work there as they do after the mark:
 
 ```sparkdown
 define character.bunny {

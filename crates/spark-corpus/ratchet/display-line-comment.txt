@@ -1,3 +1,3 @@
+a-backslash-before-keeps-a-url-s-slashes
 end-of-line-comment-is-stripped-but-the-newline-is-preserved
-not-followed-by-whitespace-a-url-is-not-a-comment
 whole-line-comments-are-removed-scene-dialogue-newline-swallowed

@@ -125,7 +125,14 @@ describe("a keyword's line in a scene ends after what belongs to the keyword (I-
     expect(shownBy(escaped, context)).toEqual(["Before.", prose, "After."]);
   });
 
-  test.each(["/* note */", "-- note"])("`%s` after a keyword is an error that shows the `//` form", (comment) => {
+  test.each(["//note", "/* note */", "/* note */ // note", "/* note */ /* note"])("`%s` after a keyword has no error of this rule", (comment) => {
+    for (const name of NAMES) {
+      const { program } = compileScript(inScene(...KEYWORDS[name]!.lines((line) => `${line} ${comment}`)));
+      expect(allOf(program).filter(({ code }) => KEYWORD_LINE_CODES.has(code)), name).toEqual([]);
+    }
+  });
+
+  test.each(["-- note", "--[[ note ]]"])("`%s` after a keyword is an error that shows the `//` form", (comment) => {
     for (const name of OTHERS) {
       const lines = KEYWORDS[name]!.lines((line) => `${line} ${comment}`);
       expect(errorsIn(inScene(...lines)), name).toEqual([expect.objectContaining({ text: comment, message: afterKeyword("comment-after-keyword", name, { comment: "`// note`" }) })]);
@@ -352,12 +359,10 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["an empty string in the condition", ['if n == "" then Hello.', ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
     ["a division in the text", ["if x then n = n \\ 2", ...YES], "n = n \\ 2", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`n = n \\ 2`" })],
     ["a division in a block on one line", ["do n = 10 \\ 3 end"], "n = 10 \\ 3 end", coded("block-after-keyword", { header: "do" })],
-    ["a `//` in a comment", ["if x then /* a // b */", ...YES], "/* a // b */", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a // b`" })],
     ["a `//` in a Luau comment", ["if x then -- a. // b", ...YES], "-- a. // b", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a. // b`" })],
     ["a comment in a Luau comment", ["if x then -- a /* b */ c", ...YES], "-- a /* b */ c", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a /* b */ c`" })],
     ["a set in braces in the text", ['if x then Hello {cycle | "a" | "b" end}.', ...YES], 'Hello {cycle | "a" | "b" end}.', coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello {cycle | \"a\" | \"b\" end}.`" })],
     ["two Luau comments", ["if x then --[[ a ]] --[[ b ]]", ...YES], "--[[ a ]] --[[ b ]]", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
-    ["a comment over lines", ["if x then /*", "  note", "*/", ...YES], "/*", coded("comment-over-lines-after-keyword-part", { part: "then", keyword: "if" })],
     ["a Luau comment over lines", ["if x then --[[", "  note", "]]", ...YES], "--[[", coded("comment-over-lines-after-keyword-part", { part: "then", keyword: "if" })],
     ["a sentence with `until` after `do`", ["do Wait until dawn.", "end"], "Wait until dawn.", coded("text-after-keyword", { header: "do", text: "`Wait until dawn.`" })],
     ["a sentence with `end` after `then`", ["if x then In the end.", ...YES], "In the end.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`In the end.`" })],
@@ -370,6 +375,12 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a comment before the text after an `until`", ["repeat", "  Once.", "until x --[[ note ]] Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment after the text of a `match`", ["match n Hello. // note", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
     ["a comment after an arm on the line of a `match`", ["match n | 0 => One. // note", "  | other => Two.", "end"], "| 0 => One.", coded("block-after-keyword-value", { keyword: "match" })],
+    ["the text after a `match` whose value holds a comment", ["match math.max(1, // note", "    n) is great.", "  | 0 => One.", "end"], "is great.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["the text after an `until` whose value holds a comment", ["repeat", "  Once.", "until math.max(1, // note", "    n) > 0 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a comment over lines after the text of a `then`", ["if x then Hello. /* note", "  note */", ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],
+    ["a comment over lines after the text of a `match`", ["match n Hello. /* note", "  note */", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a comment over lines after a line that starts with `match`", ["match x is great. /* note", "  note */", "  | 0 => One.", "end"], "match x is great.", coded("text-starts-with-value-keyword", { keyword: "match", escaped: "`\\match x is great.`" })],
+    ["a comment over lines after the text of an `until`", ["repeat", "  Once.", "until x Hello. /* note", "  note */"], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment after the text of an `until`", ["repeat", "  Once.", "until x Hello. // note"], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a division by a name", ["repeat", "  Once.", "until n \\ n == 3 Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a division by brackets", ["repeat", "  Once.", "until n \\ (n) Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
@@ -377,8 +388,11 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a division by a negative name", ["repeat", "  Once.", "until n \\ -n Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment over lines before the text", ["repeat", "  Once.", "until x --[[", "  note", "]] Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment over lines before the text of a `match`", ["match n --[[", "  note", "]] Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a `/* */` over lines before the text", ["repeat", "  Once.", "until x /*", "  note", "*/ Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a `/* */` over lines before the text of a `match`", ["match n /*", "  note", "*/ Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["two comments over lines around the text", ["match n /*", "  note */ Hello. /* more", "  note */", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
     ["an open bracket in a comment after the text", ["repeat", "  Once.", "until x Hello. -- (note"], "Hello. -- (note", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello. -- (note`" })],
-    ["two comments and no text", ["if x then /* a */ /* b */", ...YES], "/* a */ /* b */", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
+    ["a comment of each sign and no text", ["if x then /* a */ --[[ b ]]", ...YES], "/* a */ --[[ b ]]", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
     ["a name in brackets after a `then`", ["choose", "  * One", "then (spot)", "  Hello.", "end"], "(spot)", coded("text-after-keyword", { header: "then", text: "`(spot)`" })],
     ["a value over two lines before a sentence", ["match math.max(1,", "  n) is great.", "  | 0 => One.", "end"], "is great.", coded("text-after-alternator-value", { keyword: "match" })],
     ["a `break` after `else`", ["repeat", "  if x then", "    Yes.", "  else break", "  end", "until x"], "break", coded("text-after-keyword", { header: "else", text: "`break`" })],
@@ -569,5 +583,17 @@ describe("the guide's chapter on keywords (I-4534)", () => {
     expect([first, inArms, escaped, cue].map((code) => errorsIn(code!))).toEqual([[], [], [], []]);
     expect(shownBy(escaped!, context)).toEqual(["do not go.", "if you dare, come in.", "This is the end.", "Done."]);
     expect(shownBy(cue!, context)).toEqual(["do not go."]);
+  });
+});
+
+describe("a comment left open after the text of a keyword line", () => {
+  test.each([
+    ["then", ["if x then Hello. /* open", "  Yes.", "end"]],
+    ["match", ["match n Hello. /* open", "  | 0 => One.", "end"]],
+    ["until", ["repeat", "  Once.", "until x Hello. /* open"]],
+    ["match past a comment", ["match n /* note", "  more */ Hello. /* open", "  | 0 => One.", "end"]],
+    ["until past a comment", ["repeat", "  Once.", "until x /* note", "  more */ Hello. /* open"]],
+  ])("is reported beside the text after `%s`", (_keyword, lines) => {
+    expect(errorsIn(inScene(...lines)).map(({ message }) => message)).toEqual(expect.arrayContaining([expect.stringMatching(/^text-after-/), expect.stringMatching(/^unclosed-block-comment/)]));
   });
 });

@@ -151,7 +151,7 @@ export function closeOfficialSession(): void {
 }
 
 function checkerText(source: string): string {
-  const { text, moves } = toLuau(source, "divisions");
+  const { text, moves } = toLuau(source);
   if (moves.length)
     throw new FixtureFailure(
       "request",

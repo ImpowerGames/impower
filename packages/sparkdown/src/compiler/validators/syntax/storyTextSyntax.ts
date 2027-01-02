@@ -5,10 +5,12 @@ import {
   storyTagLevel,
 } from "../../../display/storyTags";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { opensSlashBlockComment } from "../../syntax/codeComments";
 import { findWithin } from "../../syntax/declarations";
 import { isLuauDocument } from "../../syntax/parser";
 import { findExplicitChild, nodeNameSet } from "../../syntax/ruleNames";
 import { inPlainDefineKey } from "../../syntax/styleSyntax";
+import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import storyTagDiagnostics from "../statement/storyTags.diagnostics.ts";
 import { statementReader } from "../viewReader";
@@ -43,13 +45,21 @@ export const STORY_TAG_SYNTAX: LocalSyntaxRule = {
   },
 };
 
+const CODE_BLOCK_COMMENTS: readonly SparkdownNodeName[] = [
+  "LuauBlockComment",
+  "LuauTypeTrailingBlockComment",
+  "LuauUncallableValueTrailingBlockComment",
+  "LuauCallableValueTrailingBlockComment",
+];
+
 export const UNCLOSED_BLOCK_COMMENT: LocalSyntaxRule = {
   name: "unclosedBlockComment",
-  nodes: ["SparkdownBlockComment"],
+  nodes: ["SparkdownBlockComment", ...CODE_BLOCK_COMMENTS],
   check(node) {
     if (inPlainDefineKey(node, statementReader(node))) return [];
-    if (findExplicitChild(node, "SparkdownBlockComment_end")) return [];
-    const opener = findWithin(node, "BlockCommentOpen");
+    if (findExplicitChild(node, `${node.name}_end`)) return [];
+    if (!opensSlashBlockComment(node.text())) return [];
+    const opener = findWithin(node, "BlockCommentOpen") ?? findWithin(node, "LuauCommentMark");
     return [
       validationDiagnostic(
         report(diagnostics["unclosed-block-comment"]),

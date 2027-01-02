@@ -47,12 +47,12 @@ end
     expect(choiceTexts(context, "+ Go left //")).toEqual(["Go left"]);
   });
 
-  test("leaves `//` with no surrounding space as text", (context) => {
-    expect(choiceTexts(context, "+ Go this//that")).toEqual(["Go this//that"]);
+  test("is dropped with no surrounding space", (context) => {
+    expect(choiceTexts(context, "+ Go this//that")).toEqual(["Go this"]);
   });
 
   test("leaves floor division inside an interpolation as code", (context) => {
-    expect(choiceTexts(context, "+ Take {7 // 2} apples")).toEqual(["Take 3 apples"]);
+    expect(choiceTexts(context, "+ Take {7 \\ 2} apples")).toEqual(["Take 3 apples"]);
   });
 
   test("leaves `//` inside an interpolated string as text", (context) => {

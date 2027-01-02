@@ -31,7 +31,7 @@ const COMMENTS: [string, string][] = [
   ["Hello /* a note */ there.", "Hello there."],
   ["Hello /*a note*/ there.", "Hello there."],
   ["queue | -> a -- a note | b end", "queue | -> a| b end"],
-  ["queue | -> a // a note | b end", "queue | -> a| b end"],
+  ["queue | -> a // a note | b end", "queue | -> a"],
   ["queue | -> a /* a note */ | b end", "queue | -> a| b end"],
   [
     "replace layout main {\n  if ok then -- a note\n  end\n}",

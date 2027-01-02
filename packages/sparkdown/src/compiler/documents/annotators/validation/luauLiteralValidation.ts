@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import { opensSlashBlockComment } from "../../../syntax/codeComments";
 import { ancestorMatching } from "../../../syntax/cstTraversal";
 import { report } from "../../../diagnostics/defineDiagnostics.ts";
 import { MALFORMED_NUMBER } from "../../../syntax/literals";
@@ -46,7 +47,6 @@ const LINE_BREAK_BINARY_OPERATORS = new Set(
 const MALFORMED_STRING = "Malformed string; did you forget to finish it?";
 const MALFORMED_ESCAPE = "String literal contains malformed escape sequence";
 const UNFINISHED_COMMENT = "Expected identifier when parsing expression, got unfinished comment";
-const STRAY_CLOSING_BRACKET = "Expected identifier when parsing expression, got ']'";
 const MAX_UNICODE_ESCAPE = 0x7fffffff;
 
 function isMalformedEscape(node: SyntaxNode, esc: string): boolean {
@@ -139,14 +139,15 @@ export function validateLuauLiteral(
   }
   if (LUAU_BLOCK_COMMENT_OPENING.has(name)) {
     if (!findExplicitChild(nodeRef.node, `${name}_end`)) {
-      host.luauError(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
+      if (!opensSlashBlockComment(host.read(nodeRef.from, nodeRef.to))) host.luauError(UNFINISHED_COMMENT, nodeRef.from, nodeRef.to);
       return true;
     }
     return false;
   }
   if (name === "LuauTypeTrailingBlockCommentClose") {
     if (!endsTrailingTypeComment(host, nodeRef.from)) {
-      host.luauError(STRAY_CLOSING_BRACKET, nodeRef.from, nodeRef.from + 1);
+      const at = host.read(nodeRef.to - 1, nodeRef.to) === "/" ? nodeRef.to - 1 : nodeRef.from;
+      host.luauError(`${MISSING_EXPRESSION}, got '${host.read(at, at + 1)}'`, at, at + 1);
       return true;
     }
     return false;

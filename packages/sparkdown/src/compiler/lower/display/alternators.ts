@@ -113,6 +113,7 @@ import { DISPLAY_LINE_TYPES } from "./displayCalls";
 import { appendExprSegment, isBlankPieces, isInterpolation } from "./displaySegments";
 import { appendPiece, collectStoryParts, writePartRange, type PartCursor, type PartPiece } from "./displaySpans";
 import { pieceObjects } from "./partObjects";
+import { plainTagText } from "./tagContent";
 
 const BARE_NUMBERS = nodeNameSet([
   "LuauNumericDecimal",
@@ -878,7 +879,7 @@ function lowerArmContent(
   };
   const pushTag = (tag: SyntaxNode): void => {
     const tagContent = getDescendent("ArmTagContent", tag);
-    const raw = tagContent ? ctx.read(tagContent.from, tagContent.to).trim() : "";
+    const raw = tagContent ? plainTagText(tagContent, ctx) : "";
     if (raw.length > 0 && inString) {
       line.push(new LegacyTag(raw));
     } else if (raw.length > 0) {
@@ -890,6 +891,9 @@ function lowerArmContent(
     if (child.name === "ArmTag") {
       flushText(true);
       pushTag(child);
+    } else if (child.name === "SparkdownInlineComment" || child.name === "SparkdownBlockComment") {
+      child = child.nextSibling;
+      continue;
     } else if (child.name === "ArmDivert") {
       const mark = getDescendent(["DivertMark", "TunnelMark"], child);
       if (mark) appendPiece(textBuf, ctx.read(child.from, mark.from));

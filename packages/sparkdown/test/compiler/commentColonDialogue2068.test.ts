@@ -21,9 +21,7 @@ const COMMENTED = [
 
 const DIALOGUE = [
   { line: "A/B: Hi.", name: "A/B" },
-  { line: "A//B: Hi.", name: "A//B" },
-  { line: "HERO //x: Hi.", name: "HERO //x" },
-  { line: "Hello. //TODO: tidy", name: "Hello. //TODO" },
+  { line: "A\\//B: Hi.", name: "A\\//B" },
   { line: "Hello. \\// TODO: tidy", name: "Hello. \\// TODO" },
   { line: "A\\\\B: Hi.", name: "A\\\\B" },
   { line: "HERO: Hi.", name: "HERO" },

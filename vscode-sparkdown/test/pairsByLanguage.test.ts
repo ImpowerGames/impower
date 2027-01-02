@@ -427,8 +427,8 @@ describe("auto-closing pairs in a .sd document follow the language at the cursor
   it("leaves a Luau block comment open when comment closing is off", async () => {
     state.settings.autoClosingComments = "never";
     try {
-      const editor = open(FUNCTION("--[|"));
-      expect(await type(editor, "[")).toBe(FUNCTION("--[[|"));
+      const editor = open(FUNCTION("/|"));
+      expect(await type(editor, "*")).toBe(FUNCTION("/*|"));
     } finally {
       state.settings.autoClosingComments = "languageDefined";
     }
@@ -437,8 +437,8 @@ describe("auto-closing pairs in a .sd document follow the language at the cursor
   it("closes a Luau block comment when only bracket closing is off", async () => {
     state.settings.autoClosingBrackets = "never";
     try {
-      const editor = open(FUNCTION("--[|"));
-      expect(await type(editor, "[")).toBe(FUNCTION("--[[|]]"));
+      const editor = open(FUNCTION("/|"));
+      expect(await type(editor, "*")).toBe(FUNCTION("/*|*/"));
     } finally {
       state.settings.autoClosingBrackets = "languageDefined";
     }
@@ -460,11 +460,11 @@ describe("auto-closing pairs in a .sd document follow the language at the cursor
 });
 
 describe("a .sdm document with comment closing off", () => {
-  it("leaves `--[[` open", async () => {
+  it("leaves `/*` open", async () => {
     state.settings.autoClosingComments = "never";
     try {
-      const editor = open("--[|\n", "sparkdown-luau");
-      expect(await type(editor, "[")).toBe("--[[|\n");
+      const editor = open("/|\n", "sparkdown-luau");
+      expect(await type(editor, "*")).toBe("/*|\n");
     } finally {
       state.settings.autoClosingComments = "languageDefined";
     }

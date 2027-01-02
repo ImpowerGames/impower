@@ -104,7 +104,7 @@ export const upstreamSource = (luau: string): string =>
     "end",
     "",
     "function conformance_file()",
-    toSparkdown(luau, "divisions").text,
+    toSparkdown(luau).text,
     "end",
     "",
   ].join("\n");

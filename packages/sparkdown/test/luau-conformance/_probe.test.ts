@@ -13,7 +13,7 @@ const PROBE_FILE = "strconv.luau";
 
 
 const sparkdownText = (name: string): string =>
-  toSparkdown(applyUpstreamPatches(name, readFileSync(join(UPSTREAM_ROOT, name), "utf8")), "divisions").text;
+  toSparkdown(applyUpstreamPatches(name, readFileSync(join(UPSTREAM_ROOT, name), "utf8"))).text;
 
 test(`survey: first blocker per failing fixture`, () => {
   const fixtures = [

@@ -40,7 +40,7 @@ describe("closed narrative expression family", () => {
       if (repository[twin]!["begin"]) expect(String(repository[twin]!["end"])).toContain("$");
     }
     const barriers = new Set([
-      "LuauComment", "LuauLineComment", "LuauDocLineComment", "LuauBlockComment",
+      "LuauComment", "LuauLineComment", "LuauDocLineComment", "LuauBlockComment", "SparkdownBlockComment",
       "LuauTypeTrailingBlockComment", "LuauValueTrailingBlockComment",
       "LuauUncallableValueTrailingBlockComment", "LuauCallableValueTrailingBlockComment",
       "LuauString", "LuauDoubleQuotedString", "LuauSingleQuotedString",

@@ -186,7 +186,7 @@ describe("one rule reads every `{…}` value (I-4056)", () => {
   });
 
   test.each(["{gap}", "{ { 1 } }"])("the checks on the parts after `#gap=%s` are the ones they get after `#gap=8`", (value) => {
-    const parts = ['"a <bogus> b"', '"{missing}"', "#clear=no", "#advance=auto", "#bogus=1", "#image_slice=x", "@click=missing", "@bogus=go", "// don't"];
+    const parts = ['"a <bogus> b"', '"{missing}"', "#clear=no", "#advance=auto", "#bogus=1", "#image_slice=x", "@click=missing", "@bogus=go", "#bogus=1 // don't"];
     for (const part of parts) {
       const after = compile(`text #gap=${value} ${part}`);
       const plain = compile(`text #gap=8 ${part}`);
@@ -353,9 +353,7 @@ describe("a value that is still being typed (I-4056)", () => {
     expect(messages.filter((message) => message.startsWith("Expected the end of the expression"))).toHaveLength(1);
   });
 
-  test("a note after a value is reported once, also when it holds an apostrophe", () => {
-    const messages = compile("row #gap={gap} // don't").messages;
-    expect(messages).toHaveLength(1);
-    expect(messages[0]).toBe(coded("stray-slashes"));
+  test("a comment after a value may hold an apostrophe", () => {
+    expect(compile("row #gap={gap} // don't").messages).toEqual([]);
   });
 });

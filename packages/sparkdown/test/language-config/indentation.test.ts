@@ -156,7 +156,7 @@ describe.each([
 interface LanguageConfig {
   autoClosingPairs: { open: string; close: string }[];
   surroundingPairs: string[][];
-  indentationRules: { increaseIndentPattern: string };
+  indentationRules: { increaseIndentPattern: string; indentNextLinePattern?: string };
   onEnterRules: {
     beforeText: string;
     afterText?: string;
@@ -188,9 +188,9 @@ describe("the division of entries between the two files", () => {
 
   it("gives the Luau file the Luau comment pairs and no story pairs", () => {
     expect(opens(LUAU)).toEqual(
-      expect.arrayContaining(["{", "[", "(", '"', "`", "--[[", "--[=[", "--[==["]),
+      expect.arrayContaining(["{", "[", "(", '"', "`", "/*", "--[[", "--[=[", "--[==["]),
     );
-    for (const open of ["~~", "::", "/*"]) {
+    for (const open of ["~~", "::"]) {
       expect(opens(LUAU), open).not.toContain(open);
     }
     expect(LUAU.surroundingPairs).toContainEqual(["--[[", "]]"]);
@@ -204,7 +204,7 @@ describe("the division of entries between the two files", () => {
   });
 
   it("keeps the Luau Enter rules out of the story file", () => {
-    for (const before of ["  --[[ note", "  --- doc", "  if a then", "  for i = 1, 3 do", "  else", "  repeat"]) {
+    for (const before of ["  /* note", "  --[[ note", "  --- doc", "  if a then", "  for i = 1, 3 do", "  else", "  repeat"]) {
       expect(enterRuleMatching(LUAU, before), before).toBeDefined();
       expect(enterRuleMatching(STORY, before), before).toBeUndefined();
     }
@@ -374,6 +374,28 @@ describe("the stated reach of the indent patterns' comment scanner (GRAMMAR.md 8
       "  while busy // do",
     ]) {
       expect(storyIncrease.test(line), line).toBe(true);
+    }
+  });
+});
+
+describe("a `/* */` comment on a line of code", () => {
+  const indents = (config: LanguageConfig, line: string) =>
+    [config.indentationRules.increaseIndentPattern, config.indentationRules.indentNextLinePattern].some((pattern) => new RegExp(pattern!).test(line)) ||
+    config.onEnterRules.some((rule) => rule.action.indent === "indent" && new RegExp(rule.beforeText, "u").test(line));
+
+  it("goes on with the line's code where it closes", () => {
+    for (const line of ["local x = /* note */ 1", "local t = { /* note */ 1 }", "if x then /* note */ return 1 end", "local f = function() /* note */ return 1 end"]) {
+      expect(indents(LUAU, line), line).toBe(false);
+    }
+    for (const line of ["store coins = /* note */ 9", "local t = { /* note */ 1 }"]) {
+      expect(new RegExp(STORY.indentationRules.indentNextLinePattern!).test(line), line).toBe(false);
+      expect(new RegExp(STORY.indentationRules.increaseIndentPattern).test(line), line).toBe(false);
+    }
+  });
+
+  it("ends the line where nothing follows it", () => {
+    for (const line of ["local x = /* note */", "if x then /* note */ // note", "if x then /* note */ /* note", "local t = { // /* note */"]) {
+      expect(indents(LUAU, line), line).toBe(true);
     }
   });
 });

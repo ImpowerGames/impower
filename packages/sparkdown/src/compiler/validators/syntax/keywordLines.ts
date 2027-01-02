@@ -46,13 +46,13 @@ function quote(text: string): string {
   return longest > 0 ? `${fence} ${short} ${fence}` : `${fence}${short}${fence}`;
 }
 
-const CLOSED_COMMENT = /--\[(=*)\[(?<luau>.*?)\]\1\]|\/\*(?<story>.*?)\*\//g;
+const CLOSED_COMMENT = /--\[(=*)\[(?<dashed>.*?)\]\1\]|\/\*(?<slashed>.*?)\*\//g;
 
 function commentWithSlashes(text: string): string | undefined {
   if (commentAt(text)?.isBlock === false) return quote(`// ${text.replace(/^-+/, "").trim()}`.trimEnd());
-  const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["luau"] ?? groups!["story"] ?? "").trim());
+  const notes = [...text.matchAll(CLOSED_COMMENT)].map(({ groups }) => (groups!["dashed"] ?? groups!["slashed"] ?? "").trim());
   const after = text.replace(CLOSED_COMMENT, "").trim();
-  if (blockCommentOpener(after) || after.startsWith("/*")) return undefined;
+  if (blockCommentOpener(after)) return undefined;
   return quote(`// ${[...notes, after.replace(/^-+/, "").trim()].filter(Boolean).join(" ")}`.trimEnd());
 }
 

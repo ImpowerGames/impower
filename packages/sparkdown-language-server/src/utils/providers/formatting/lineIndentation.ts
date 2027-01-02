@@ -1,5 +1,5 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { KEYWORD_BRACE_BODY_NAMES, startsComment } from "@impower/sparkdown/src/compiler/syntax";
+import { isBlankOrComment, KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
@@ -48,7 +48,7 @@ function continuationAfterComments(
     const first = text.search(/\S/);
     if (first < 0) continue;
     const rest = text.slice(first);
-    if (startsComment(rest) || rest.startsWith("//")) continue;
+    if (isBlankOrComment(rest)) continue;
     const lineStart = document.offsetAt({ line: l, character: 0 });
     const pos = lineStart + first;
     const continues = getStack<SparkdownNodeName>(tree, pos, 1).some(
@@ -201,7 +201,7 @@ export class LineIndentation {
       this.lastElementLevel = undefined;
     }
     const lineText = text.trimStart();
-    const isComment = startsComment(lineText) || lineText.startsWith("//");
+    const isComment = isBlankOrComment(lineText);
     const continues = isComment && this.continuesAfterComments(tree, line);
     const keywordBody = stack.findIndex((n) => !!n && KEYWORD_BRACE_BODY_NAMES.has(n.name));
     if (keywordBody >= 0) {

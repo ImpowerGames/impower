@@ -6,7 +6,7 @@ import { isExplicitRuleName } from "./ruleNames";
 const FUNCTIONS: ReadonlySet<string> = new Set(["LuauFunctionDefinition", "LuauMethodDefinition"]);
 
 const NAME_WITH_OPTIONS =
-  /(\w+(?:@\w+)*)(?::[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*(?:[.][a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*)?)+(?=[ \t]*(?:$|[\r\n,;)}\]]|--))/y;
+  /(\w+(?:@\w+)*)(?::[a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*(?:[.][a-zA-Z0-9]+(?:_[a-zA-Z0-9]+)*)?)+(?=[ \t]*(?:$|[\r\n,;)}\]]|--|\/[/*]))/y;
 
 const OPENING = /\[=*\[?|<<?|[^]?/y;
 

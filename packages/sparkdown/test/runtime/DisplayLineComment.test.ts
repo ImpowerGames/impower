@@ -76,9 +76,9 @@ end
     expect(out).not.toContain("Action before. Action after.");
   });
 
-  test("`//` not followed by whitespace (a URL) is NOT a comment", (context) => {
+  test("a backslash before `//` keeps a URL's slashes", (context) => {
     const SRC = `scene start
-  Visit http://example.com today.
+  Visit http:\\//example.com today.
   done
 end
 `;

@@ -446,7 +446,10 @@ sparkdown [0..549]
  │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 [333..334]
  │   │   │   │   │   │   │   │               └─ ExtraWhitespace [333..334]: " "
  │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [334..345]
- │   │   │   │   │   │   │   │   ├─ Unknown [334..344]: "Text after"
+ │   │   │   │   │   │   │   │   ├─ ChoiceLabelSurplus [334..344]
+ │   │   │   │   │   │   │   │   │   ├─ ChoiceLabelSurplus_c1 334
+ │   │   │   │   │   │   │   │   │   └─ ChoiceLabelSurplus_c2 [334..344]
+ │   │   │   │   │   │   │   │   │       └─ Unknown [334..344]: "Text after"
  │   │   │   │   │   │   │   │   └─ Newline [344..345]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 345
  │   │   │   │   │   │   └─ ChoiceStartText [345..355]

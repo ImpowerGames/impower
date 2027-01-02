@@ -1,5 +1,5 @@
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
-import { startsComment } from "@impower/sparkdown/src/compiler/syntax";
+import { isBlankOrComment } from "@impower/sparkdown/src/compiler/syntax";
 import { type SyntaxNode, Tree } from "@lezer/common";
 import { type FormattingOptions, type Position } from "vscode-languageserver";
 import { endsFlowBody } from "./flowBodies";
@@ -32,7 +32,7 @@ export class BlankLines {
   separateScene(from: number): void {
     const { line } = this.document.positionAt(from);
     if (line <= 0 || this.isBlank(line - 1)) return;
-    if (startsComment(this.document.getLineText(line - 1).trim())) return;
+    if (isBlankOrComment(this.document.getLineText(line - 1))) return;
     const lineStart: Position = { line, character: 0 };
     this.edits.pushRange({ start: lineStart, end: lineStart }, "\n", "blankline_insert");
   }

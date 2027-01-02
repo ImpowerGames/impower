@@ -24,8 +24,19 @@ sparkdown [0..33]
  │   │       │       └─ LuauStructBlockOpen [12..13]: "{"
  │   │       ├─ LuauSparkleBraceBody_content [13..31]
  │   │       │   ├─ Newline [13..14]: "\n"
- │   │       │   ├─ Whitespace [14..16]: "  "
- │   │       │   ├─ LuauSparkleBlockUnknown [16..21]: "/*x*/"
+ │   │       │   ├─ LuauBlockComment [14..21]
+ │   │       │   │   ├─ LuauBlockComment_begin [14..18]
+ │   │       │   │   │   ├─ LuauBlockComment_begin_c1 [14..16]
+ │   │       │   │   │   │   └─ Whitespace [14..16]: "  "
+ │   │       │   │   │   └─ LuauBlockComment_begin_c2 [16..18]
+ │   │       │   │   │       └─ LuauCommentMark [16..18]: "/*"
+ │   │       │   │   ├─ LuauBlockComment_content [18..19]
+ │   │       │   │   │   └─ LuauBlockCommentContent [18..19]: "x"
+ │   │       │   │   └─ LuauBlockComment_end [19..21]
+ │   │       │   │       ├─ LuauBlockComment_end_c1 [19..21]
+ │   │       │   │       │   └─ LuauCommentMark [19..21]: "*/"
+ │   │       │   │       └─ LuauBlockComment_end_c2 21
+ │   │       │   │           └─ OptionalWhitespace 21
  │   │       │   ├─ Newline [21..22]: "\n"
  │   │       │   ├─ Whitespace [22..24]: "  "
  │   │       │   ├─ LuauSparkleElement [24..30]

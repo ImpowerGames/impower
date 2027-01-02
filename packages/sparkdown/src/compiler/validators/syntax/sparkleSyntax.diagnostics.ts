@@ -5,10 +5,6 @@ export default defineDiagnostics({
     severity: "error",
     text: "A line in a layout or component is an element or a control block: write the element's content after its name (`image \"black\"`), a prop on its head (`stage #color=white`) and its children in a block (`stage { … }`).",
   },
-  "stray-slashes": {
-    severity: "error",
-    text: "`//` is not read here. Start a comment with `--`, or put a value to compute in `{ }`, such as `#child_gap={n // 2}`.",
-  },
   "clear-beside-element": {
     severity: "warning",
     text: "`clear` here starts a second element named `clear`, so `{{element}}` keeps its content after its line\n> Write `{{element}} #clear` to empty `{{element}}` after its line, or put a `;` between two elements on one line",

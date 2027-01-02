@@ -3,19 +3,19 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "comment-after-keyword": {
     severity: "error",
-    text: "Only a `//` comment can follow `{{header}}` on its line. Write it as {{comment}}.",
+    text: "`--` starts no comment after `{{header}}`. Write it as {{comment}}.",
   },
   "comment-over-lines-after-keyword": {
     severity: "error",
-    text: "Only a `//` comment can follow `{{header}}` on its line. Write it on a line of its own.",
+    text: "`--` starts no comment after `{{header}}`. Write it between `/*` and `*/`.",
   },
   "comment-after-keyword-part": {
     severity: "error",
-    text: "Only a `//` comment can follow the `{{part}}` of this `{{keyword}}` on its line. Write it as {{comment}}.",
+    text: "`--` starts no comment after the `{{part}}` of this `{{keyword}}`. Write it as {{comment}}.",
   },
   "comment-over-lines-after-keyword-part": {
     severity: "error",
-    text: "Only a `//` comment can follow the `{{part}}` of this `{{keyword}}` on its line. Write it on a line of its own.",
+    text: "`--` starts no comment after the `{{part}}` of this `{{keyword}}`. Write it between `/*` and `*/`.",
   },
   "block-after-keyword": {
     severity: "error",

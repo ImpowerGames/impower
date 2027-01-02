@@ -120,7 +120,7 @@ test.each(Object.keys(SNIPPETS))("a unit checks as upstream checks its text: %s"
   const update = await project.update(
     {
       projectVersion: version,
-      documents: [{ module: FILE, version, source: toLuau(text, "divisions").text }],
+      documents: [{ module: FILE, version, source: toLuau(text).text }],
       units: [{ name: "unit", version, source: FILE, mode: "strict", root: unit.root }],
     },
     DEADLINE,

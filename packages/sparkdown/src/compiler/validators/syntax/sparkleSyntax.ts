@@ -187,7 +187,6 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     "LuauSparkleBlockAssign",
     "LuauSparkleElementEqual",
     "LuauStructInvalidColon",
-    "LuauSparkleStraySlash",
     ...INVALID_SPARKLE_BLOCK_TOKENS,
     ...INVALID_STRUCT_BLOCK_TOKENS,
   ],
@@ -203,9 +202,6 @@ export const SPARKLE_TREE_SYNTAX: LocalSyntaxRule = {
     }
     if (INVALID_SPARKLE_BLOCK_TOKENS.has(node.name) || INVALID_STRUCT_BLOCK_TOKENS.has(node.name)) {
       return [invalidSyntax(node.from, node.to)];
-    }
-    if (node.name === "LuauSparkleStraySlash") {
-      return [validationDiagnostic(report(diagnostics["stray-slashes"]), node.from, node.to)];
     }
     if (node.name === "LuauSparkleBlockAssign") {
       const name = firstDescendant(node, TREE_LINE_NAME);

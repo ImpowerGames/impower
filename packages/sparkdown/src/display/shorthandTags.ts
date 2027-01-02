@@ -9,7 +9,7 @@ interface Shorthand {
 
 const SHORTHANDS: readonly Shorthand[] = [
   { mark: "*", tag: "b", leastMarks: 1 },
-  { mark: "/", tag: "i", leastMarks: 1 },
+  { mark: "/", tag: "i", leastMarks: 1, mostMarks: 1 },
   { mark: "_", tag: "u", leastMarks: 1 },
   { mark: "-", tag: "s", leastMarks: 1, mostMarks: 2, bareLeast: true },
   { mark: "^", tag: "align", leastMarks: 1, fixedArgument: "center" },

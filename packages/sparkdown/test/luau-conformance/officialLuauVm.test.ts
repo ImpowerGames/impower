@@ -82,7 +82,7 @@ describe("the official Luau VM oracle", () => {
   test("prints Luau's own formatting of numbers, tables and sorting", () => {
     const run = vm(
       [
-        "print(0.1 + 0.2, 100 // 7, -0.0, 2^53, 1/0, -(0/0) ~= -(0/0))",
+        "print(0.1 + 0.2, 100 \\ 7, -0.0, 2^53, 1/0, -(0/0) ~= -(0/0))",
         'print(string.format("%5.2f|%q|%x", math.pi, "a\\nb", 255))',
         "local t = {3, 1, 2} table.sort(t, function(a, b) return a > b end) print(table.concat(t, ','))",
         "print(tostring(nil), tostring(true), #\"\\xff\\xfe\")",

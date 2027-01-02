@@ -55,24 +55,17 @@ describe("the web editor's language data matches the extension manifest", () => 
 });
 
 describe("the story and Luau configs", () => {
-  it("comment story text with // and /* */ and Luau code with -- and --[[ ]]", () => {
-    expect(SPARKDOWN_LANGUAGE_CONFIGS.sparkdown.comments).toEqual({
-      lineComment: "//",
-      blockComment: ["/*", "*/"],
-    });
-    expect(SPARKDOWN_LANGUAGE_CONFIGS["sparkdown-luau"].comments).toEqual({
-      lineComment: "--",
-      blockComment: ["--[[", "]]"],
-    });
+  it("comment story text and Luau code with // and /* */", () => {
+    for (const { comments } of Object.values(SPARKDOWN_LANGUAGE_CONFIGS)) {
+      expect(comments).toEqual({ lineComment: "//", blockComment: ["/*", "*/"] });
+    }
   });
 
-  it("close /* with */ in story text, with no string condition", () => {
-    expect(SPARKDOWN_LANGUAGE_CONFIGS.sparkdown.autoClosingPairs).toContainEqual({
-      open: "/*",
-      close: "*/",
-    });
+  it("close /* with */, with no string condition", () => {
+    for (const { autoClosingPairs } of Object.values(SPARKDOWN_LANGUAGE_CONFIGS)) {
+      expect(autoClosingPairs).toContainEqual({ open: "/*", close: "*/" });
+    }
   });
-
 });
 
 interface DividedConfig {
@@ -92,10 +85,9 @@ const holds = (owner: Owner, file: "story" | "luau") =>
   owner === "both" || owner === file;
 
 describe("the story and Luau configs divide their entries by the syntax each serves (#2019)", () => {
-  it("hold the same entries apart from comments, pairs, Enter rules and indentation", () => {
+  it("hold the same entries apart from pairs, Enter rules and indentation", () => {
     const shared = (config: DividedConfig) => {
       const {
-        comments,
         autoClosingPairs,
         surroundingPairs,
         onEnterRules,
@@ -118,7 +110,7 @@ describe("the story and Luau configs divide their entries by the syntax each ser
     ["`", "`", "both"],
     ["~~", "~~", "story"],
     ["::", "::", "story"],
-    ["/*", "*/", "story"],
+    ["/*", "*/", "both"],
     ["--[[", "]]", "luau"],
     ["--[=[", "]=]", "luau"],
     ["--[==[", "]==]", "luau"],
@@ -172,8 +164,10 @@ describe("the story and Luau configs divide their entries by the syntax each ser
     ["divert", "  -> next", "", "story"],
     ["label", "  RAFFLES:", "", "story"],
     ["function header at its line's end", "local function f(a)", "", "story"],
-    ["block comment before its close", "  --[[ note", "]]", "luau"],
-    ["block comment", "  --[[ note", "", "luau"],
+    ["block comment before its close", "  /* note", "*/", "luau"],
+    ["block comment", "  /* note", "", "luau"],
+    ["long block comment before its close", "  --[[ note", "]]", "luau"],
+    ["long block comment", "  --[[ note", "", "luau"],
     ["function", "  function f()", "end", "luau"],
     ["anonymous function header at its line's end", "greet = function()", "", "luau"],
     ["then", "  if a then", "end", "luau"],

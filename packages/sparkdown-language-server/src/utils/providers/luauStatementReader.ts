@@ -47,7 +47,7 @@ type Slot =
   | "type"
   | "divert";
 
-const ASSIGNMENT = new Set(["=", "+=", "-=", "*=", "/=", "//=", "\\=", "%=", "^=", "..="]);
+const ASSIGNMENT = new Set(["=", "+=", "-=", "*=", "/=", "\\=", "%=", "^=", "..="]);
 const STATEMENT_WORDS = new Set(["local", "for", "while", "repeat", "return", "break"]);
 const CLOSING_WORDS = new Set(["end", "until", "else", "elseif", "then", "do"]);
 const DECLARATION_MODIFIERS = new Set(["local", "const", "store"]);

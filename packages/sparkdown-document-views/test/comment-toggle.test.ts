@@ -162,7 +162,7 @@ describe("toggleComment over a selection", () => {
     );
   });
 
-  it("comments every line with -- when the selection starts inside a function body", () => {
+  it("comments every line with // when the selection starts inside a function body", () => {
     expect(toggleLines(SCRIPT, 7, 10)).toBe(
       [
         "scene start()",
@@ -171,26 +171,32 @@ describe("toggleComment over a selection", () => {
         "end",
         "",
         "function greet(name)",
-        '--   local greeting = "Hello, "',
-        "--   return greeting .. name",
-        "-- end",
-        "-- Goodbye",
+        '//   local greeting = "Hello, "',
+        "//   return greeting .. name",
+        "// end",
+        "// Goodbye",
       ].join("\n"),
     );
   });
 
-  it("comments a dialogue line with // and a function body line with --", () => {
+  it("comments a dialogue line and a function body line with //", () => {
     expect(toggleLines(SCRIPT, 2, 2).split("\n")[1]).toBe("  // Hello there");
     expect(toggleLines(SCRIPT, 8, 8).split("\n")[7]).toBe(
-      "  -- return greeting .. name",
+      "  // return greeting .. name",
     );
   });
 });
 
 describe("a .sdm document", () => {
-  it("toggles its first line with --", () => {
+  it("toggles its first line with //", () => {
     expect(toggleLines("local x = 1\nreturn x\n", 1, 1, LUAU_URI)).toBe(
-      "-- local x = 1\nreturn x\n",
+      "// local x = 1\nreturn x\n",
+    );
+  });
+
+  it("adds // in front of a line commented with --", () => {
+    expect(toggleLines("-- local x = 1\nreturn x\n", 1, 1, LUAU_URI)).toBe(
+      "// -- local x = 1\nreturn x\n",
     );
   });
 });
@@ -214,7 +220,7 @@ describe("toggleBlockComment", () => {
     expect(run(toggleBlockComment, wrapped).doc.toString()).toBe(SCRIPT);
   });
 
-  it("wraps a selection inside a function body in --[[ ]]", () => {
+  it("wraps a selection inside a function body in /* */", () => {
     const text = EditorState.create({ doc: SCRIPT }).doc;
     const line = text.line(8);
     const state = parsedState(
@@ -223,7 +229,7 @@ describe("toggleBlockComment", () => {
       EditorSelection.create([EditorSelection.range(line.from + 2, line.to)]),
     );
     expect(run(toggleBlockComment, state).doc.line(8).text).toBe(
-      "  --[[ return greeting .. name ]]",
+      "  /* return greeting .. name */",
     );
   });
 });
@@ -231,7 +237,7 @@ describe("toggleBlockComment", () => {
 describe("a position the tree has not reached", () => {
   it.each([
     [SD_URI, "  // local x = 1"],
-    [LUAU_URI, "  -- local x = 1"],
+    [LUAU_URI, "  // local x = 1"],
   ])("takes the document's language in %s", (uri, expected) => {
     const grammar = (
       EXTENSIONS.get(uri)!.language.parser as TextmateGrammarParser
@@ -275,7 +281,7 @@ describe("a line the state's tree stops short of, after the parse budget ran out
   ].join("\n");
   const LUAU_LINE = STORY_LINES.length + 5;
 
-  it("comments a Luau line with --", () => {
+  it("comments a Luau line with //", () => {
     const state = withParseBudgetSpent(() =>
       EditorState.create({ doc: DOC, extensions: EXTENSIONS.get(SD_URI)! }),
     );
@@ -285,11 +291,11 @@ describe("a line the state's tree stops short of, after the parse budget ran out
       toggleComment,
       state.update({ selection: EditorSelection.cursor(line.from) }).state,
     );
-    expect(next.doc.line(LUAU_LINE).text).toBe("  -- local x = 1");
+    expect(next.doc.line(LUAU_LINE).text).toBe("  // local x = 1");
   });
 
-  it("uncomments a commented Luau line instead of adding //", () => {
-    const commentedDoc = DOC.replace("  local x = 1", "  -- local x = 1");
+  it("uncomments a commented Luau line", () => {
+    const commentedDoc = DOC.replace("  local x = 1", "  // local x = 1");
     const state = withParseBudgetSpent(() =>
       EditorState.create({ doc: commentedDoc, extensions: EXTENSIONS.get(SD_URI)! }),
     );
