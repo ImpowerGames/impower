@@ -876,10 +876,10 @@ export class Coordinator<G extends Game> {
         assets.trigger(loadTriggerId);
       }
       if (cutscene) {
-        cutsceneTriggerId = game.module.ui.runCutscene(cutscene);
-        this._cutscenePlaying = true;
+        cutsceneTriggerId = this.presentWithCutscene(presenter, cutscene, time);
+      } else {
+        presenter.present(time);
       }
-      presenter.present(time);
       game.module.ui.closeBeat();
       if (beat) {
         this._beatStartedMS = null;
@@ -934,5 +934,21 @@ export class Coordinator<G extends Game> {
       }
     };
     return handleTick;
+  }
+
+  protected presentWithCutscene(
+    presenter: Presenter,
+    cutscene: Parameters<Game["module"]["ui"]["runCutscene"]>[0],
+    time: number,
+  ): number {
+    const ui = this._game.module.ui;
+    const composed = ui.beginCompose("beat", this._beatNumber);
+    const triggerId = ui.runCutscene(cutscene);
+    this._cutscenePlaying = true;
+    presenter.present(time);
+    if (composed) {
+      void ui.endCompose({ time });
+    }
+    return triggerId;
   }
 }

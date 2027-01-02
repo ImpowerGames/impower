@@ -229,6 +229,15 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
     );
   }, 60_000);
 
+  test("bends with the frame when a click plays a cutscene (I-5001)", async () => {
+    await played(`${BESIDE_CUTSCENE}${LINES.replace("They leave.", "[[play intro]]")}`, async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expect(await probe("sent")).toContain("ui/play-cutscene");
+      expectBendsWithSize(frames);
+      await expectEnds(probe, frames, "action");
+    });
+  }, 60_000);
+
   test.each([
     ["on a click", 12, true],
     ["on a click", 30, true],
