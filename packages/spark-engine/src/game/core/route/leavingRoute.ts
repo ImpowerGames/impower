@@ -1,4 +1,5 @@
 import type { SimulationError } from "@impower/sparkdown/src/route";
+import type { SnapshotId } from "@impower/sparkdown/src/vm";
 import type {
   KeptCheckpoints,
   LeavingCheckpoints,
@@ -24,26 +25,28 @@ export interface RouteCheckpointMark {
 
 interface ReplayedRoute {
   readonly route: KeptRoute;
-  readonly length: number;
+  holds(checkpoint: number | null | undefined): checkpoint is number;
   takenAt(checkpoint: number): number;
 }
 
 const reaches = (outer: ReplayedRoute, inner: ReplayedRoute): boolean => {
   const { steps } = inner.route;
-  const at = steps.findLastIndex(
-    ({ checkpoint }) => checkpoint != null && checkpoint < inner.length,
-  );
+  const at = steps.findLastIndex(({ checkpoint }) => inner.holds(checkpoint));
   if (at < 0) {
     return true;
   }
   const { checkpoint, decision } = steps[at]!;
   return (
-    checkpoint! < outer.length &&
     followsKeptRoute(
       outer.route,
       inner.route,
       at,
       Math.max(decision + 1, inner.takenAt(checkpoint!)),
+    ) &&
+    steps.every(
+      (step, i) =>
+        !inner.holds(step.checkpoint) ||
+        outer.holds(outer.route.steps[i]?.checkpoint),
     )
   );
 };
@@ -52,19 +55,21 @@ const replayedOf = (
   kept: KeptCheckpoints<RouteCheckpointMark, KeptRoute>,
 ): ReplayedRoute => ({
   route: kept.route,
-  length: kept.length,
+  holds: (checkpoint): checkpoint is number =>
+    checkpoint != null && kept.snapshotOf(checkpoint) !== undefined,
   takenAt: (checkpoint) => kept.markOf(checkpoint)?.meta?.taken ?? 0,
 });
 
 export const leavingRoute = (
   route: KeptRoute,
-  length: number,
+  snapshotOf: (checkpoint: number) => SnapshotId | undefined,
   metas: ReadonlyMap<number, RouteCheckpointMeta>,
   errors: readonly RouteError[],
 ): LeavingCheckpoints<RouteCheckpointMark, KeptRoute> => {
   const leaving: ReplayedRoute = {
     route,
-    length,
+    holds: (checkpoint): checkpoint is number =>
+      checkpoint != null && snapshotOf(checkpoint) !== undefined,
     takenAt: (checkpoint) => metas.get(checkpoint)?.taken ?? 0,
   };
   const errorsAt = new Map<number, RouteError[]>();

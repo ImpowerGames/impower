@@ -697,7 +697,7 @@ export class RoutePlanner {
   protected leaving(planned: RoutePlan) {
     return leavingRoute(
       planned,
-      this._host.checkpoints.length,
+      (index) => this._host.checkpoints.snapshotOf(index),
       this._routeCheckpoints,
       this._routeErrors,
     );

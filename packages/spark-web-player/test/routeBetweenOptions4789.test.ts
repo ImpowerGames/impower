@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { Game } from "@impower/spark-engine/src/game/core/classes/Game";
 import {
   Preview,
+  URI,
   fromTheTop,
+  lineOf,
+  quiet,
   watchReplays,
 } from "./harness/previewClicks";
 
@@ -80,8 +84,52 @@ describe("clicking back and forth between lines that need different options of e
         }
       }
       expect(long).toEqual([]);
+      expect(preview.game!.checkpoints.kept.length).toBeLessThanOrEqual(
+        lines.length,
+      );
     }, 120_000);
   }
+
+  for (const [change, configure] of [
+    [
+      "a pin",
+      (game: Game) =>
+        game.setRoutePins([
+          { uri: URI, line: lineOf(OPTIONS, "+ [Calm]"), offer: 1 },
+        ]),
+    ],
+    [
+      "the starting values",
+      (game: Game) =>
+        game.setStartingValues({ start: { "store:mood": "1" } }),
+    ],
+    [
+      "the starting display mode",
+      (game: Game) => game.setStartingDisplayMode("textstream"),
+    ],
+  ] as const) {
+    test(`drops every option's checkpoints when ${change} changes`, () => {
+      const preview = new Preview(OPTIONS);
+      for (const label of [LEFT, RIGHT, "Opening beat."]) {
+        preview.click(label);
+      }
+      expect(preview.game!.checkpoints.kept).toHaveLength(2);
+      configure(preview.game!);
+      const returned = preview.click(LEFT);
+      expect(preview.game!.checkpoints.kept).toEqual([]);
+      expect(returned).toEqual(fromTheTop(preview, LEFT, configure));
+    }, 120_000);
+  }
+
+  test("drops every option's checkpoints when PLAY starts", () => {
+    const preview = new Preview(OPTIONS);
+    for (const label of [LEFT, RIGHT, "Opening beat."]) {
+      preview.click(label);
+    }
+    expect(preview.game!.checkpoints.kept).toHaveLength(2);
+    quiet(() => preview.game!.start());
+    expect(preview.game!.checkpoints.kept).toEqual([]);
+  }, 120_000);
 
   test("answers as a route from the top does after an edit before the menus", () => {
     const preview = new Preview(OPTIONS);

@@ -64,6 +64,11 @@ interface CheckpointEntry<Mark = unknown> extends KeepableEntry<Mark> {
   pinnedBy: number;
 }
 
+interface FollowingEntry<Mark> {
+  readonly entries: readonly CheckpointEntry<Mark>[];
+  readonly next: number;
+}
+
 interface RuntimeChain {
   pe: Set<RecencyEntry>;
   ce: RuntimeCollections["ce"];
@@ -212,7 +217,9 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       return;
     }
     for (const [index, entry] of this._entries.entries()) {
-      entry.mark = leaving.markAt(index);
+      if (entry.keptBy === 0) {
+        entry.mark = leaving.markAt(index);
+      }
     }
     this._kept.setAside(this._entries, leaving);
     this.cut(from);
@@ -312,10 +319,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     entry.bytes += bytes;
     this._bytes += bytes;
     this._bytes += this.chargeAdded(entry, this.liveBefore(index));
-    this._bytes += this.chargeAdded(
-      this._entries.slice(index + 1).find(isLive),
-      entry,
-    );
+    this.chargeFollowing(this.followingIn(index), entry);
   }
 
   charge(index: number, bytes: number): void {
@@ -360,12 +364,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       this.stopHolding(entry);
       this.free(entry);
       Object.assign(entry, FOLDED);
-      for (const { entries, next } of following) {
-        const change = this.chargeAdded(entries[next], this.liveBefore(i));
-        if (entries[next]!.inRun) {
-          this._bytes += change;
-        }
-      }
+      this.chargeFollowing(following, this.liveBefore(i));
       folded.push(i);
       return true;
     };
@@ -401,9 +400,20 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     return folded;
   }
 
-  protected followingIn(
-    index: number,
-  ): { entries: readonly CheckpointEntry<Mark>[]; next: number }[] {
+  protected chargeFollowing(
+    following: readonly FollowingEntry<Mark>[],
+    before: CheckpointEntry | undefined,
+  ): void {
+    for (const { entries, next } of following) {
+      const entry = entries[next]!;
+      const change = this.chargeAdded(entry, before);
+      if (entry.inRun) {
+        this._bytes += change;
+      }
+    }
+  }
+
+  protected followingIn(index: number): FollowingEntry<Mark>[] {
     const entry = this._entries[index];
     return [this._entries, ...this._kept.runs.map(({ entries }) => entries)]
       .filter((entries) => entries[index] === entry)
@@ -426,12 +436,9 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
   }
 
   protected chargeAdded(
-    entry: CheckpointEntry | undefined,
+    entry: CheckpointEntry,
     before: CheckpointEntry | undefined,
   ): number {
-    if (!entry) {
-      return 0;
-    }
     const addedBytes = this.addedBytes(before, entry.body);
     const change = addedBytes - entry.addedBytes;
     entry.addedBytes = addedBytes;
@@ -689,8 +696,6 @@ const bodyBytes = ({ json, parts }: CheckpointBody): number =>
     (bytes, part) => bytes + SLOT_BYTES * itemCount(part),
     json.length * 2,
   );
-
-const isLive = ({ folded }: CheckpointEntry): boolean => !folded;
 
 const runtimeBytes = (rt: RuntimeCollections): number => {
   let bytes = SLOT_BYTES * rt.pe.length + SLOT_BYTES * 2 * rt.cde.length;

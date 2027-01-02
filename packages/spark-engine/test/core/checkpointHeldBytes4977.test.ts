@@ -143,6 +143,21 @@ describe("the lines a store's checkpoints share (I-4977)", () => {
     expect(store.snapshotAt(2)!.save["modules"].ui).toEqual({ lines: [first, second] });
   });
 
+  test("are counted in a run that comes back after the state of a checkpoint it shares was replaced", () => {
+    for (const kept of [0, 1]) {
+      const { store, screen, line, add, linesCounted, linesHeld } = linesStore();
+      add(6);
+      const shown = screen.lines;
+      store.keep(4, leavingRun("first"));
+      const lines = [shown.slice(0, 3), [...shown.slice(0, 4), line()]][kept]!;
+      store.replaceModuleState(3, "ui", { state: { lines: [] }, parts: [{ path: ["lines"], items: lines }] });
+      store.restoreKept(store.kept[0]!, 5, leavingRun("second"));
+      expect(store.length).toBe(6);
+      expect(linesHeld()).toBe(6 + kept);
+      expect(linesCounted()).toBe(6 + kept);
+    }
+  });
+
   test("are counted when one is replaced before a line that stays", () => {
     const { store, line, show, linesCounted, linesHeld } = linesStore();
     const waiting = line();

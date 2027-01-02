@@ -147,6 +147,18 @@ describe("the checkpoints a store keeps aside", () => {
     expect(sorted()).toEqual([4, 5, 6]);
   });
 
+  test("keep the marks they were set aside with when another run that shares them is set aside", () => {
+    const { store, captureAll, keptRun } = keptStore(100);
+    captureAll(0, 8);
+    store.keep(4, leavingRun("first"));
+    captureAll(100, 104);
+    store.keep(4, leavingRun("second", { markAt: (index) => index * 7 }));
+    const marks = (route: string) =>
+      range(0, 8).map((i) => keptRun(route).markOf(i));
+    expect(marks("first")).toEqual([0, 10, 20, 30, 40, 50, 60, 70]);
+    expect(marks("second")).toEqual([0, 10, 20, 30, 28, 35, 42, 49]);
+  });
+
   test("leave every run able to rebuild its collections after the checkpoints they share fold", () => {
     const { store, live, captureAll, runtimes, keptRun } = keptStore(100);
     captureAll(0, 6);
