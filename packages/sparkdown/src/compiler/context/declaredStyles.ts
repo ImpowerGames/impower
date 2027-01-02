@@ -104,10 +104,10 @@ function kindBeneath(fixed: Struct, held: Struct, style: DeclaredStyle | undefin
 
 function kindReaching(name: string, kind: Struct, { styles, styleOrigins: { builtin, authored, hiddenParents = {} } }: CompiledStyles, declared: DeclaredStyles): Struct {
   let left = kind;
-  const seen = new Set([name]);
-  for (let parent = parentNameOf(styles[name]); parent !== undefined && !seen.has(parent); parent = parentNameOf(own(styles, parent) ?? own(hiddenParents, parent))) {
-    seen.add(parent);
-    for (const above of [blockIn(builtin, parent), blockIn(authored, parent) ?? blockIn(hiddenParents, parent), own(declared, parent)?.own]) {
+  const seen = new Set<string>();
+  for (let style: string | undefined = name; style !== undefined && !seen.has(style); style = parentNameOf(own(styles, style) ?? own(hiddenParents, style))) {
+    seen.add(style);
+    for (const above of [blockIn(builtin, style), blockIn(authored, style) ?? blockIn(hiddenParents, style), own(declared, style)?.own]) {
       if (above) left = withoutReplacedBy(left, above);
     }
   }

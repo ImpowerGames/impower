@@ -83,10 +83,11 @@ export function withoutReplacedBy(kind: Struct, style: Struct): Struct {
     const [block, over] = [blockIn(kind, key), blockIn(style, key)];
     if (!block) continue;
     const rest = over && !namesDefinition(over) ? withoutReplacedBy(block, over) : undefined;
-    if (rest === block) continue;
+    const emptied = !rest || Object.keys(rest).length === 0;
+    if (rest === block && !emptied) continue;
     if (left === kind) left = { ...kind };
-    if (rest) setStructField(left, key, rest);
-    else delete left[key];
+    if (emptied) delete left[key];
+    else setStructField(left, key, rest);
   }
   return left;
 }

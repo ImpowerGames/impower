@@ -191,4 +191,23 @@ describe("a default that `override style { … }` sets for every style (#5067)",
       for (const read of [style.looked, style.drawn]) expect(read()).toEqual({ image: { color: "red" } });
     },
   );
+
+  test.each(["opacity = 0.5", "opacity = half"].flatMap((ofKind) => ["image.framed", "pic", "'framed'"].flatMap((picture) => ["image { … }", "(> text) { image { … } }"].map((place) => [ofKind, picture, place] as const))))(
+    "the kind's block { %s } gives way to the picture %s of a built-in style and leaves no empty rule, in %s",
+    async (ofKind, picture, place) => {
+      const inner = place.startsWith("(");
+      const placed = (field: string) => (inner ? `(> text) { ${field} }` : field);
+      const imageOf = (fields: Struct): unknown => (inner ? fields["> text"] : fields)?.["image"];
+      const plain = await gameWith();
+      const style = await gameWith(
+        ...PICTURE,
+        "store half = '0.5'",
+        `override style { ${placed(`image { ${ofKind} }`)} }`,
+        `override style.button { ${placed(`image = ${picture}`)} }`,
+      );
+      expect(style.drawnBuiltin("button")).toEqual(plain.drawnBuiltin("button"));
+      for (const read of [style.looked, style.drawn]) expect(imageOf(read("button"))).toEqual(picture === "'framed'" ? "framed" : { $type: "image", $name: "framed" });
+      expect(imageOf(style.drawnBuiltin("card"))).toEqual({ opacity: "0.5" });
+    },
+  );
 });
