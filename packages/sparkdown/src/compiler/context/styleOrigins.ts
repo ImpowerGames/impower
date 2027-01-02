@@ -1,8 +1,10 @@
 import { setStructField } from "../../program/StructDefinition";
+import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { inheritDefaults, isStructMap, styleSpelling } from "../syntax/inheritDefaults";
+import { namesDefinition } from "../types/mergedBlock";
 import type { StyleOrigins, StyleTable } from "../types/programTypes";
 import { amendedByAll, inheritParent, withoutGivenLists, withoutGivenTables, type TargetAmendments } from "./contextAmendments";
-import { without, type Struct } from "./styleFields";
+import { blockIn, plainFields, without, type Struct } from "./styleFields";
 
 export interface StyleSources {
   builtin: StyleTable | undefined;
@@ -75,10 +77,57 @@ function withParents(styles: StyleTable, merged: StyleTable, inherit: (parent: S
   return inheriting;
 }
 
+function rulesIn(fields: Struct, key: string): Struct | undefined {
+  const block = blockIn(fields, key);
+  return block && !namesDefinition(block) ? block : undefined;
+}
+
+export function withoutReplacedBy(kind: Struct, style: Struct): Struct {
+  let left = kind;
+  for (const key of Object.keys(style)) {
+    const [rules, over] = [rulesIn(kind, key), rulesIn(style, key)];
+    if (!Object.hasOwn(kind, key) || (!rules && !over)) continue;
+    const rest = rules && over ? withoutReplacedBy(rules, over) : {};
+    const emptied = Object.keys(rest).length === 0;
+    if (rest === rules && !emptied) continue;
+    if (left === kind) left = { ...kind };
+    if (emptied) delete left[key];
+    else setStructField(left, key, rest);
+  }
+  return left;
+}
+
+function kindValuesOf(merged: StyleTable, unread: StyleTable): StyleTable | undefined {
+  const kind = plainFields(blockIn(merged, KIND_DEFAULTS) ?? {});
+  if (Object.keys(kind).length === 0) return undefined;
+  const kinds: StyleTable = { [KIND_DEFAULTS]: kind };
+  const found = new Map<string, Struct>();
+  const valuesFor = (name: string): Struct => {
+    const known = found.get(name);
+    if (known) return known;
+    found.set(name, kind);
+    const parent = Object.hasOwn(merged, name) ? parentNameOf(merged[name]) : undefined;
+    const above = parent === undefined ? kind : valuesFor(parent);
+    const given = blockIn(unread, name);
+    const values = withoutReplacedBy(given ? withoutGivenTables(above, given) : above, blockIn(merged, name) ?? {});
+    found.set(name, values);
+    return values;
+  };
+  for (const name of Object.keys(merged)) {
+    const values = valuesFor(name);
+    if (name !== KIND_DEFAULTS && values !== kind) setStructField(kinds, name, values);
+  }
+  return kinds;
+}
+
+export const kindValuesFor = (kinds: StyleTable | undefined, name: string): Struct =>
+  (kinds && (blockIn(kinds, name) ?? blockIn(kinds, KIND_DEFAULTS))) ?? {};
+
 export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf, unread }: StyleSources): StyleOrigins {
   const authored: StyleTable = {};
   let kept = builtin;
   for (const name of Object.keys(merged)) {
+    if (name === KIND_DEFAULTS) continue;
     let own: Record<string, any> | undefined;
     for (const table of contributed) {
       if (!table || !Object.hasOwn(table, name)) continue;
@@ -103,5 +152,6 @@ export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf
     inheritParent(without(withoutGivenLists(parent, unreadIn(parentName)), ownIn(kept, name), true), ownIn(authored, name), unreadIn(name), true),
   );
   const beneath = withParents(kept, merged, (parent, name) => inheritDefaults(withoutGivenTables(parent, unreadIn(name)), ownIn(kept, name), true));
-  return { builtin: builtinBeneath(beneath, shown), authored: shown };
+  const kinds = kindValuesOf(merged, unread);
+  return { builtin: builtinBeneath(beneath, shown), authored: shown, ...(kinds ? { kinds } : {}) };
 }
