@@ -428,8 +428,6 @@ variables:
     - '{{LUAU_LINE_REST_END}}'
     - '{{LUAU_ARM_IF_LINE_CLOSE}}'
 
-  # Between two targets of an assignment in the `if` statement. In a table, a
-  # field after the `if` expression reads the same up to the table's `}`.
   LUAU_ARM_IF_STATEMENT_TARGET: '{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_START}}{{LUAU_LINE_REST_PIECE}}*{{LUAU_ARM_IF_STATEMENT_CLOSE}}'
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`. An `end` right after the closer is
@@ -522,10 +520,6 @@ variables:
     - (?={{LUAU_LINE_REST_STATEMENT_START}}){{LUAU_LINE_REST_TEXT}}*{{LUAU_ARM_IF_LINE_CLOSE}}
     - ;{{LUAU_LINE_REST_PIECE}}*{{LUAU_ARM_IF_LINE_CLOSE}}
 
-  LUAU_ARM_IF_LAST_CLOSE:
-    - '{{END}}{{LUAU_ARM_IF_SPACE}}*{{LUAU_ARM_IF_AFTER_LAST_END}}'
-    - '{{LUAU_COMMA_BEFORE_LINE_END}}'
-
   LUAU_ALTERNATOR_AND_ARMS_BEHIND: '{{LUAU_ALTERNATOR_WORDS_BEHIND}}[^a-zA-Z0-9_\n][^\n]*'
 
   LUAU_END_BEHIND: '{{LUAU_NAME_START_BEHIND}}end([^a-zA-Z0-9_\n][^\n]*)?'
@@ -543,6 +537,70 @@ variables:
   # alternator that begins its line is a statement, whose arms go on over the
   # lines after it and hold statements, so there the `end` is the `if`'s.
   LUAU_ARM_IF_LAST_ON_LINE: (?<!^{{WS}}*{{LUAU_ALTERNATOR_AND_ARMS_BEHIND}})(?<={{LUAU_NAME_START_BEHIND}}{{LUAU_ALTERNATOR_AND_ARMS_BEHIND}}){{LUAU_ARM_IF_OF_ALTERNATOR_ON_LINE}}
+
+  LUAU_INDEX_FIRST_TEXT_BEHIND:
+    - '[^()\[\]{}"''`=\n]'
+    - '{{LUAU_REASSIGNMENT_STRING}}'
+
+  LUAU_BRACKET_OPENER_BEHIND:
+    - '[({]'
+    - \[{{LUAU_INDEX_FIRST_TEXT_BEHIND}}
+
+  LUAU_TEXT_IN_INNER_BRACKETS_BEHIND:
+    - '{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}'
+    - '{{LUAU_BRACKET_OPENER_BEHIND}}{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}*[)\]}]'
+
+  LUAU_TEXT_IN_OUTER_BRACKETS_BEHIND:
+    - '{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}'
+    - '{{LUAU_BRACKET_OPENER_BEHIND}}{{LUAU_TEXT_IN_INNER_BRACKETS_BEHIND}}*[)\]}]'
+
+  LUAU_CLOSED_BRACKETS_BEHIND: '{{LUAU_BRACKET_OPENER_BEHIND}}{{LUAU_TEXT_IN_OUTER_BRACKETS_BEHIND}}*[)\]}]'
+
+  LUAU_TEXT_WITH_CLOSED_BRACKETS_BEHIND:
+    - '{{LUAU_ARM_IF_TEXT_IN_BRACKETS}}'
+    - '{{LUAU_CLOSED_BRACKETS_BEHIND}}'
+
+  LUAU_DECLARE_OR_RETURN_BEHIND:
+    - local
+    - return
+
+  LUAU_WORD_BEFORE_VALUE_BEHIND:
+    - '{{LUAU_LINE_REST_VALUE_WORD_BEFORE}}'
+    - else
+
+  LUAU_ALTERNATOR_VALUE_PLACE_BEHIND:
+    - ^
+    - '[-+*/%^<>=~#.:;,|(\[{]'
+    - '{{LUAU_NAME_START_BEHIND}}{{LUAU_WORD_BEFORE_VALUE_BEHIND}}'
+
+  LUAU_TARGET_NOT_KEY_BEHIND:
+    - '[.]{{WS}}*[a-zA-Z0-9_]+{{WS}}*'
+    - '[a-zA-Z0-9_]{{LUAU_CLOSED_BRACKETS_BEHIND}}{{WS}}*'
+    - '[-+*/%^.]'
+    - \\
+
+  # lookaround: as for `LUAU_ARM_IF_PIECE`. An alternator's word right after a
+  # complete value begins a statement.
+  LUAU_STATEMENT_ALTERNATOR_BEHIND: (?<!{{LUAU_ALTERNATOR_VALUE_PLACE_BEHIND}}{{LUAU_TRIVIA_ON_LINE_BEHIND}}){{LUAU_ALTERNATOR_WORDS_BEHIND}}
+
+  LUAU_EQUALS_BEHIND: '=[^=()\[\]{}"''`\n]'
+
+  LUAU_STATEMENT_ON_LINE_BEHIND:
+    - '{{LUAU_NAME_START_BEHIND}}{{LUAU_DECLARE_OR_RETURN_BEHIND}}{{WS}}'
+    - '{{LUAU_STATEMENT_ALTERNATOR_BEHIND}}'
+    - '{{LUAU_TARGET_NOT_KEY_BEHIND}}{{LUAU_EQUALS_BEHIND}}'
+
+  LUAU_STATEMENT_LINE_BEHIND:
+    - '[^|\n]*{{LUAU_STATEMENT_ON_LINE_BEHIND}}'
+    - '{{LUAU_TEXT_WITH_CLOSED_BRACKETS_BEHIND}}*;{{LUAU_TRIVIA_ON_LINE_BEHIND}}{{LUAU_ALTERNATOR_WORDS_BEHIND}}'
+
+  # lookaround: as for `LUAU_ARM_IF_PIECE`. A comma that ends the line ends an
+  # alternator that has no `end` only inside a bracket. No bracket is open
+  # before the `if` where a statement begins on the line ahead of the
+  # alternator's first `|` and every bracket after that start has closed.
+  # Where the line shows neither a bracket nor a statement, as in `x = cycle`,
+  # the bracket may stand on an earlier line.
+  LUAU_ARM_IF_MAYBE_IN_BRACKET: (?<!^{{LUAU_STATEMENT_LINE_BEHIND}}{{LUAU_TEXT_WITH_CLOSED_BRACKETS_BEHIND}}*)
 
   # lookaround: as for `LUAU_ARM_IF_PIECE`. After a comma that ends the line,
   # an assignment's next target may follow. `LUAU_ARM_VALUE_IF_AHEAD` tells
@@ -565,7 +623,8 @@ variables:
   # an `if` that has no `end` of its own. Any other `if` is the statement's.
   LUAU_ARM_VALUE_IF_AHEAD:
     - (?={{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_VALUE_IF_THEN_TEXT}})
-    - '{{LUAU_ARM_IF_LAST_ON_LINE}}(?={{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_BODY_WITH_ELSE}}{{LUAU_ARM_IF_LAST_CLOSE}})'
+    - '{{LUAU_ARM_IF_LAST_ON_LINE}}(?={{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_BODY_WITH_ELSE}}{{END}}{{LUAU_ARM_IF_SPACE}}*{{LUAU_ARM_IF_AFTER_LAST_END}})'
+    - '{{LUAU_ARM_IF_LAST_ON_LINE}}{{LUAU_ARM_IF_MAYBE_IN_BRACKET}}(?={{LUAU_ARM_IF_HEADER}}{{LUAU_ARM_IF_BODY_WITH_ELSE}}{{LUAU_COMMA_BEFORE_LINE_END}})'
 
   LUAU_STORY_ALTERNATOR_END: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
 

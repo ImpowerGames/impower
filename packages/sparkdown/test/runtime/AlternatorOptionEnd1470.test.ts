@@ -162,6 +162,34 @@ describe("an `if` with its own `end` stays a statement of an alternator that beg
   });
 });
 
+describe("an `if` in an option of an alternator that stands after other text on its line, with a comma at that line's end (I-5202)", () => {
+  const before = ["function f()", "  local n = 1", "  local function add() n += 1 end"];
+  const after = ["end", "scene start", "  Value {f()} {f()}.", "end"];
+
+  test.for<[statement: string, first: string, second: string]>([
+    ["local v = cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+    ["n = 1 cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+    ["return cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end", "nil", "3"],
+    ["local v = cycle | 3 | if n == 2 then add() else n, -- {\n    add = 6, add end end\n  return n", "1", "6"],
+    ["local v = #{ 1, '{' } + cycle | 3 | if n == 2 then add() else n,\n    add = 6, add end 2 end\n  return n", "1", "6"],
+    ["n = 1; cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+    ["if n then cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end end\n  return n", "6", "1"],
+    ["local v = {}\n  v.x = cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+  ])("with its own `end`, assigns to the list of targets: %s", ([statement, first, second], context) => {
+    expect(run([...before, `  ${statement}`, ...after], context)).toEqual(shows(`Value ${first} ${second}.\n`));
+  });
+
+  test.for<[statement: string, first: string, second: string]>([
+    ["return #({ n and cycle | if n == 2 then type(n) else n,\n    3 })", "2", "2"],
+    ["return #({ 1; cycle | local a = 1; if n == 2 then type(n) else a,\n    3 })", "3", "3"],
+    ["return ({ x = cycle | if n == 2 then type(n) else n,\n    y = 3 }).y", "3", "3"],
+    ["local t = {\n    x = cycle | if n == 2 then type(n) else n,\n    y = 3,\n  }\n  return t.y", "3", "3"],
+    ["return select('#',\n    1, cycle | if n == 2 then type(n) else n,\n    3)", "3", "3"],
+  ])("with no `end`, is a value in the bracket around the alternator: %s", ([statement, first, second], context) => {
+    expect(run([...before, `  ${statement}`, ...after], context)).toEqual(shows(`Value ${first} ${second}.\n`));
+  });
+});
+
 describe("a `;` separates the statements of an option and ends neither the option nor the alternator (I-4301)", () => {
   everyPlace([
     ["cycle | local a = 1; a | 2 end", "1", "2"],
