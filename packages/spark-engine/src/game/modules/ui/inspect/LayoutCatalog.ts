@@ -21,7 +21,7 @@ import type { BodyNode, ComponentNode, ElementNode, SlotNode, SparkProgram } fro
 import { readSparkleSelector, SHOWING_STATE } from "../../../../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { pathKey } from "../navigation/layoutPaths";
 import { ALWAYS_OPEN_LAYOUTS, layoutTreeOf, MANAGED_LAYOUTS } from "../navigation/layoutTree";
-import type { OpenLayout } from "../state/UIStateStore";
+import type { LineLabels, OpenLayout } from "../state/UIStateStore";
 import { isPagePlace } from "../types/PageState";
 import { bodyChildLists } from "../utils/bodyChildren";
 import { FontReferences, LayoutFontSources, type FontTable } from "./layoutFonts";
@@ -48,6 +48,9 @@ export interface ElementPlace {
   written?: string;
   path?: string;
   pass?: string;
+  node?: ElementNode;
+  limits?: LineLabels;
+  layout?: string;
   certain: boolean;
   lists?: true;
   children: ElementPlace[];
@@ -305,17 +308,6 @@ export class LayoutCatalog {
     return this._nodePaths.get(node);
   }
 
-  pathAt(place: string, node: ElementNode, calls: readonly ElementNode[]): string | undefined {
-    const components = this.sparkle?.components ?? {};
-    const root = this.rootOf(place);
-    const path = this.nodePath(node);
-    if (root === undefined || path === undefined) {
-      return undefined;
-    }
-    const base = calls.reduce((at, call) => callBase(at, this.nodePath(call) ?? "", ownEntry(components, call.tag)?.name ?? call.tag), root);
-    return `${base}${path}`;
-  }
-
   isSlotPath(path: string): boolean {
     return this._slotPaths.has(path);
   }
@@ -569,7 +561,7 @@ export class LayoutCatalog {
       const name = this.layoutRootLineName(layout);
       for (const root of roots) {
         if (!wanted || wanted.has(root)) {
-          trees.set(root, [{ name, certain: true, children: placesIn(nodes, this._roots.get(root), layout) }]);
+          trees.set(root, [{ name, layout, certain: true, children: placesIn(nodes, this._roots.get(root), layout) }]);
         }
       }
     };
@@ -669,10 +661,13 @@ export class LayoutCatalog {
     return place ? place.path : null;
   }
 
-  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
+  drawnTree(layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
     const open = layouts.flatMap(({ path }) => this.tree.showings(path).map(({ root }) => root));
-    const trees = this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open]));
-    return this.numberedPlaces(target, this.openPlaces(layouts, trees), "all").places;
+    return this.openPlaces(layouts, this.treesOf(placesIn, new Set([...ALWAYS_OPEN_ROOTS, ...open])));
+  }
+
+  drawnPlaces(target: string, layouts: readonly OpenLayout[], placesIn: PlacesIn): ElementPlace[] {
+    return this.numberedPlaces(target, this.drawnTree(layouts, placesIn), "all").places;
   }
 
   protected numberedPlaces(

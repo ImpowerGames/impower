@@ -38,6 +38,7 @@ export interface AssetCatalogPort {
   layoutsShownWith(layoutName: string): string[];
   clearedPictureNames(
     instructions: Pick<Instructions, "image" | "extended">,
+    playing?: boolean,
   ): string[];
   resolveAudioLoadParams(
     channel: string,
@@ -254,8 +255,8 @@ export class AssetItemResolver {
     });
   }
 
-  imageNamesOf(instructions: Instructions, timed: boolean): string[] {
-    const names: string[] = [...this._port.clearedPictureNames(instructions)];
+  imageNamesOf(instructions: Instructions, timed: boolean, playing = false): string[] {
+    const names: string[] = [...this._port.clearedPictureNames(instructions, playing)];
     for (const events of Object.values(instructions.image ?? {})) {
       for (const event of events) {
         if (event.control !== "hide" && event.assets?.length) {

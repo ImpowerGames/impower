@@ -415,7 +415,9 @@ export class GamePreviewController {
     const host = this._host;
     this.showPreviewEnding();
     host.reporter.executed(executed);
-    host.previewShown();
+    if (!this._beatPlay) {
+      host.previewShown();
+    }
     host.coordinator = this._beatPlay?.coordinator ?? null;
     host.reporter.previewed(previewAddress);
     if (this._beatPlay && host.clock) {
@@ -475,6 +477,7 @@ export class GamePreviewController {
       host.coordinator = null;
     }
     play.coordinator.release();
+    host.previewShown();
     if (host.clock && !host.running) {
       host.clock.remove(this._tickBeatPlay);
       host.clock.stop();

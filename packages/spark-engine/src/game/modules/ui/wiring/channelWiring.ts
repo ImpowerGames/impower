@@ -72,6 +72,7 @@ export const wireWords = (host: UIHost, ui: UICollaborators): void => {
     updateElement: (element, state) => ui.elements.updateElement(element, state),
     destroyElement: (element) => ui.elements.destroyElement(element),
     markHandler: (element) => ui.events.markHandler(element),
+    noteWords: (element) => ui.showing.noteContent(element, true),
   });
 };
 
@@ -112,7 +113,7 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       holdsRoom: (element) => ui.heldRooms.holds(element),
       keptHidden: (element) => ui.showing.keptHidden(element),
       noteHidden: (element, hidden) => ui.showing.noteHidden(element, hidden),
-      holdsOwnPicture: (target) => ui.showing.holdsOwnPicture(target),
+      showsPicture: (target) => ui.showing.showsPicture(target),
       noteTaken: (elements) => ui.showing.noteTaken(elements),
       updateElementUncounted: (element, state) => ui.elements.updateElementUncounted(element, state),
       namesWriteElements: (target, elements) => ui.writeTargets.namesElements(target, elements),

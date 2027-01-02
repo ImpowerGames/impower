@@ -30,6 +30,7 @@ export interface DefineOfRead extends Done {
 
 export type DefineOfFailure =
   | { readonly kind: "unknownGlobal" }
+  | { readonly kind: "staleTable" }
   | { readonly kind: "notTable"; readonly depth: number }
   | { readonly kind: "notDefined" };
 
@@ -53,7 +54,7 @@ export interface VmValues {
     value: Value,
   ): Done | Failed<SetHostFieldFailure>;
   defines(): readonly Define[];
-  defineOf(path: GlobalPath): DefineOfRead | Failed<DefineOfFailure>;
+  defineOf(table: GlobalPath | TableId): DefineOfRead | Failed<DefineOfFailure>;
   entries(table: TableId): readonly TableEntry[] | null;
   holdRef(ref: ValueRef): boolean;
   releaseRef(ref: ValueRef): void;

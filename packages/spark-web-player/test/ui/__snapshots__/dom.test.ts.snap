@@ -2234,14 +2234,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -2426,11 +2426,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -2531,10 +2531,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -5308,14 +5308,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -5500,11 +5500,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -5605,10 +5605,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -8346,14 +8346,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -8538,11 +8538,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -8643,10 +8643,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -11504,14 +11504,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -11696,11 +11696,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -11801,10 +11801,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -14523,14 +14523,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -14715,11 +14715,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -14820,10 +14820,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -17639,14 +17639,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -17831,11 +17831,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -17936,10 +17936,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -20652,14 +20652,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -20844,11 +20844,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -20949,10 +20949,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -23917,14 +23917,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -24109,11 +24109,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -24214,10 +24214,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -27182,14 +27182,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -27374,11 +27374,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -27479,10 +27479,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -30447,14 +30447,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -30639,11 +30639,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -30744,10 +30744,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -33712,14 +33712,14 @@ spark-web-player #game .textbox {
     bottom: 24px;
     font-size: 24px;
     animation: 0.5s infinite bounce;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
-    &:is([data-presence="show"],[data-presence="show"] *) {
+    &:is([data-presence="show"],[data-presence="show"] :where(&)) {
       transition: opacity 0.25s linear;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       animation-play-state: paused;
     }
@@ -33904,11 +33904,11 @@ spark-web-player #game .chat {
     opacity: 1;
     transition-property: opacity, translate, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
       translate: 0px 18px;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }
@@ -34009,10 +34009,10 @@ spark-web-player #game .chat {
     opacity: 0.7;
     transition-property: opacity, layout;
     transition-duration: 0.38s;
-    &:is([data-presence="initial"],[data-presence="initial"] *) {
+    &:is([data-presence="initial"],[data-presence="initial"] :where(&)) {
       opacity: 0;
     }
-    &:is([data-presence="hide"],[data-presence="hide"] *) {
+    &:is([data-presence="hide"],[data-presence="hide"] :where(&)) {
       opacity: 0;
       transition-duration: 0.22s;
     }

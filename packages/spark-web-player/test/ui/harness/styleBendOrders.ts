@@ -223,7 +223,7 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
   const styles: StyleImageController<BeatWait> = new StyleImageController<BeatWait>(
     store,
     tree,
-    { refilledElement: (cleared) => [...cleared] },
+    { drawnTree: () => [], placeKeys: () => new Map(), waits: () => false, refilledElement: (cleared) => [...cleared] },
     {
       program: () => program,
       context: () => context,
@@ -238,7 +238,6 @@ export async function playOrder(seed: number, count: (event: OrderEvent) => void
       moves: (element, presence) => timeline.moves(element, presence),
       ownsPresence: (bend, element) => timeline.ownsPresence(bend, element),
       pictureEmptied: () => false,
-      holderPaths: { pathAt: () => undefined, reached: () => [] },
       showingClaims: () => new Map(),
       own: (beat, motion) => motions.own(beat, motion),
       noteBending: (elements) => composer.noteBending(elements),

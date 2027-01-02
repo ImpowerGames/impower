@@ -10,10 +10,10 @@ import { LAYOUTS_LISTING, LAYOUTS_REACHED, LAYOUTS_SHOWN_WITH } from "./slotList
 
 
 const holderKey = (
-  { words, parent, index, holds, inline, branch, kind, written, waits }: ImageHolderEntry,
+  { words, parent, index, holds, inline, branch, kind }: ImageHolderEntry,
   at: ReadonlyMap<ImageHolderEntry, number>,
 ): string =>
-  JSON.stringify([words, parent ? (at.get(parent) ?? holderKey(parent, at)) : null, index, holds, inline ?? null, branch, kind ?? null, written, waits]);
+  JSON.stringify([words, parent ? (at.get(parent) ?? holderKey(parent, at)) : null, index, holds, inline ?? null, branch, kind ?? null]);
 
 const sameHolders = (a: readonly ImageHolderEntry[], b: readonly ImageHolderEntry[]): boolean => {
   if (a.length !== b.length) return false;
