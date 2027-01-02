@@ -135,7 +135,7 @@ import {
 } from "../startingValues";
 import { framesOf, setVariableIn, threadsOf, variablesOf } from "./debugView";
 import { DecisionScript } from "./DecisionScript";
-import { snapshotsSize } from "./snapshotSize";
+import { SnapshotTally } from "./snapshotSize";
 import { defineOfValue, definesOf } from "./storyDefines";
 import { StoryRefs, type TableMap } from "./StoryRefs";
 import {
@@ -612,6 +612,7 @@ export class StoryVm implements Vm {
       }
       const map = table.value!;
       const field = path[path.length - 1]!;
+      this._story.snapshots.contentWatch?.changing(table);
       const written = value === null ? null : copyIn(value, this._context);
       this.hostWriteTo(map, tablePath).fields.set(field, written);
       writeHostField(map, field, written);
@@ -748,25 +749,46 @@ export class StoryVm implements Vm {
   }
 
   releaseSnapshot(snapshot: SnapshotId): void {
-    this.operate(() => this._snapshots.release(snapshot), false);
+    this.operate(() => {
+      this._snapshots.release(snapshot);
+      this._story.snapshots.contentWatch = null;
+    }, false);
   }
 
   snapshotNeeds(snapshot: SnapshotId): readonly SnapshotId[] | null {
     return this.operate(() => this._snapshots.needs(snapshot));
   }
 
-  snapshotsSize(snapshots: readonly SnapshotId[]): number | null {
+  snapshotsSize(snapshots: readonly SnapshotId[], within?: number): number | null {
     return this.operate(() => {
-      const programSnapshots: ProgramSnapshot[] = [];
-      for (const id of snapshots) {
-        const programSnapshot = this._snapshots.programSnapshot(id);
-        if (!programSnapshot) {
-          return null;
-        }
-        programSnapshots.push(programSnapshot);
+      if (within === undefined) {
+        return this.tallied(new SnapshotTally(this._story.snapshots), snapshots);
       }
-      return snapshotsSize(this._story.snapshots, programSnapshots);
+      const watched = this._story.snapshots;
+      const last = watched.contentWatch;
+      if (last instanceof SnapshotTally && last.isStartOf(snapshots)) {
+        const atMost = this.tallied(last, snapshots);
+        if (atMost !== null && atMost <= within) {
+          return atMost;
+        }
+      }
+      const tally = new SnapshotTally(watched);
+      const size = this.tallied(tally, snapshots);
+      watched.contentWatch = size !== null && this._story.reportsWrites ? tally : null;
+      return size;
     });
+  }
+
+  protected tallied(tally: SnapshotTally, snapshots: readonly SnapshotId[]): number | null {
+    tally.settle();
+    for (const id of snapshots.slice(tally.count)) {
+      const programSnapshot = this._snapshots.programSnapshot(id);
+      if (!programSnapshot) {
+        return null;
+      }
+      tally.add(id, programSnapshot);
+    }
+    return tally.bytes;
   }
 
   history(): readonly BeatRecord[] {
