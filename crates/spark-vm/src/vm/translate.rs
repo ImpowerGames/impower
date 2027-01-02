@@ -635,6 +635,60 @@ mod tests {
         assert_eq!(shown(&mut vm), text("Two."));
     }
 
+    #[test]
+    fn a_function_that_binds_its_arguments_in_a_scene_whose_parameters_changed_goes_on_there() {
+        let story = |parameters: &[&str]| {
+            let entry = 4;
+            let code = [
+                Code::sym("\0f"),
+                Code::MakeClosure {
+                    captures: 0,
+                    arity: 1,
+                },
+                Code::set("f"),
+                Code::Jump { to: entry + 4 },
+                Code::local("a"),
+                Code::EnterBlock(0),
+                Code::Void,
+                Code::Return,
+            ];
+            let returning = Statement::new(&[Code::Nil, Code::Return]);
+            let body = Body::new(BodyKind::Function, &[], entry + 2).of(&[line("In."), returning]);
+            let defining = Statement::new(&code).export("\0f", entry).block(body);
+            let call = [Code::get("f"), Code::Int(5), Code::call_value(1), Code::Pop];
+            let inside = [defining, Statement::new(&[Code::jump_sym("caller")])];
+            let mut story = Packed::new();
+            story.scene(&[Statement::new(&[Code::Int(7), Code::jump_sym("s")])]);
+            story.add_scene(Scene::named("s", &inside).parameters(parameters));
+            story.add_scene(Scene::named(
+                "caller",
+                &[Statement::new(&call), line("After.")],
+            ));
+            story.declare(Statement::new(&[Code::Nil, Code::global("f")]));
+            story
+        };
+        let mut vm = vm(&story(&["a"]));
+        let options = RunOptions {
+            steps: Some(1),
+            ..RunOptions::default()
+        };
+        while vm.story.frames.depth() == 1 {
+            vm.run(&options);
+        }
+        vm.run(&options);
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        let now = story(&["a", "b"]).pack_anew(&story(&["a"]));
+        vm.set_program(&now).unwrap();
+        vm.restore(snapshot, Placement::Translated).unwrap();
+
+        assert_eq!(vm.story.frames.depth(), 2);
+        let position = vm.story.position.unwrap();
+        assert_eq!((position.entry(), position.instruction()), (1, 5));
+        assert_eq!(shown(&mut vm), text("In."));
+        assert_eq!(shown(&mut vm), text("After."));
+    }
+
     /// A story whose one statement writes two texts into a capture, shows them after `shown` and is followed by another line.
     fn capturing(shown: &str) -> Packed {
         let code = [

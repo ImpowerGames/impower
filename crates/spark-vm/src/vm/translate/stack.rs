@@ -98,10 +98,11 @@ fn awaited_at(program: &Program, position: Position) -> usize {
     parameters_of(program, flow).len().saturating_sub(bound)
 }
 
-/// Whether `position` is where the function `symbol` of `program` binds its arguments, as a function that is written inside a statement does in the code of that statement. A frame that stands there is the function's, and the blocks and the flow around the statement are not its own.
-pub(crate) fn binds_at(program: &Program, symbol: Option<SymbolId>, position: Position) -> bool {
+/// Whether `position` is in the statement of `program` that the function `symbol` is written in, where a frame of the function stands while it binds its arguments and once its body has run out. The blocks and the flow around the statement are not that frame's.
+fn is_written_at(program: &Program, symbol: Option<SymbolId>, position: Position) -> bool {
     let definition = symbol.and_then(|symbol| program.definition(symbol));
-    let function = definition.filter(|held| held.kind == Some(SymbolKind::Function));
+    let function = definition
+        .filter(|held| held.kind == Some(SymbolKind::Function) && held.sequence.is_none());
     let entry = function.and_then(|function| function.entry);
     let holder = entry.and_then(|entry| program.holder(entry.chunk()));
     holder
@@ -295,7 +296,11 @@ pub(crate) fn steps(
             }
             Stand::At(placed) => placed,
         };
-        let was = stack.surroundings(frame);
+        let was = if is_written_at(program, step.symbol, placed.position) {
+            Surroundings::default()
+        } else {
+            stack.surroundings(frame)
+        };
         let placed = match lost_loop(program, placed, &was) {
             Some(statement) => {
                 stack.leaves_loop(statement);
@@ -541,7 +546,7 @@ fn settle(
     kept: &dyn Fn(CellId) -> Option<Value>,
 ) {
     let is_function = part.frame.kind == FrameKind::Function;
-    if is_function && binds_at(program, step.symbol, position) {
+    if is_function && is_written_at(program, step.symbol, position) {
         part.blocks.clear();
         return;
     }
