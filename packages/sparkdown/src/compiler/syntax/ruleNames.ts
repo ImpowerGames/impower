@@ -176,6 +176,13 @@ export const isLuauName = (text: string): boolean => LUAU_NAME_WHOLE.test(text);
 export const luauKeyText = (key: string): string =>
   isLuauName(key) && !RESERVED.has(key) ? key : `[${quoteScriptString(key)}]`;
 
+const PLAIN_NUMBER = /^(?:0|-?(?:[1-9]\d*|(?:0|[1-9]\d*)\.\d*[1-9]))$/;
+
+export function luauKeyInPath(key: string): string {
+  const text = PLAIN_NUMBER.test(key) ? `[${key}]` : luauKeyText(key);
+  return text.startsWith("[") ? text : `.${text}`;
+}
+
 export const quoteScriptString = (s: string) =>
   quoteLuauString(s).replace(/[{\p{Zl}\p{Zp}]/gu, (c) => (c === "{" ? "\\{" : `\\u{${c.charCodeAt(0).toString(16)}}`));
 

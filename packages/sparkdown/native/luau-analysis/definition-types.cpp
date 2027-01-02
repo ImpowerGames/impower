@@ -2,6 +2,7 @@
 #include "unit-ast.h"
 #include "Luau/Ast.h"
 #include "Luau/Error.h"
+#include "Luau/Lexer.h"
 #include "Luau/ToString.h"
 #include "Luau/TypePack.h"
 #include "Luau/TypeUtils.h"
@@ -38,6 +39,7 @@ const std::string kLevelMark = "\x01level ";
 const std::string kDeclaredMark = "\x01new";
 const std::string kElsewhereMark = "\x01other ";
 const std::string kPlaceMark = "\x01place ";
+const std::string kItemMark = "\x01item";
 const std::set<std::string> kTableMethods = {"at", "clone", "concat", "difference", "every", "find", "insert", "intersection", "ipairs", "keys", "len", "max", "min", "pairs", "random", "remove", "reverse", "some", "sort", "sortby", "sub", "union", "values"};
 
 std::vector<std::string> split(const std::string& text, char separator) {
@@ -51,6 +53,60 @@ std::vector<std::string> keysOf(const std::string& path) {
     std::vector<std::string> keys = split(path, kNextPart);
     if (path.empty() || path.back() == kNextPart) keys.emplace_back();
     return keys;
+}
+
+bool isNumberKey(const std::string& key) {
+    if (key == "0") return true;
+    const std::size_t start = key[0] == '-' ? 1 : 0;
+    const std::size_t point = key.find('.');
+    const std::string whole = key.substr(start, point == std::string::npos ? point : point - start);
+    const std::string rest = point == std::string::npos ? "" : key.substr(point + 1);
+    auto areDigits = [](const std::string& text) { return !text.empty() && text.find_first_not_of("0123456789") == std::string::npos; };
+    if (!areDigits(whole) || (whole.size() > 1 && whole[0] == '0')) return false;
+    return point == std::string::npos ? whole != "0" : areDigits(rest) && rest.back() != '0';
+}
+
+bool isNameKey(const std::string& key) {
+    bool startsPart = true;
+    bool isFirstPart = true;
+    for (const char c : key) {
+        if (c == '@') {
+            if (startsPart) return false;
+            startsPart = true;
+            isFirstPart = false;
+            continue;
+        }
+        const bool isDigit = c >= '0' && c <= '9';
+        if (!isDigit && c != '_' && !(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z')) return false;
+        if (isDigit && startsPart && isFirstPart) return false;
+        startsPart = false;
+    }
+    return !startsPart && !Lexer::isReserved(key);
+}
+
+std::string quoted(const std::string& key) {
+    static const std::map<char, std::string> escapes = {{'\\', "\\\\"}, {'"', "\\\""}, {'\n', "\\n"}, {'\r', "\\r"}, {'\t', "\\t"}, {'{', "\\{"}};
+    static const std::map<std::string, std::string> separators = {{"\xE2\x80\xA8", "\\u{2028}"}, {"\xE2\x80\xA9", "\\u{2029}"}};
+    std::string text = "\"";
+    for (std::size_t i = 0; i < key.size(); ++i) {
+        const char c = key[i];
+        auto escape = escapes.find(c);
+        auto separator = separators.find(key.substr(i, 3));
+        if (escape != escapes.end()) text += escape->second;
+        else if (separator != separators.end()) {
+            text += separator->second;
+            i += 2;
+        } else if (static_cast<unsigned char>(c) < ' ') {
+            const std::string code = std::to_string(static_cast<int>(c));
+            text += "\\" + std::string(3 - code.size(), '0') + code;
+        } else text += c;
+    }
+    return text + "\"";
+}
+
+std::string keyInPath(const std::string& key) {
+    if (isNameKey(key)) return "." + key;
+    return "[" + (isNumberKey(key) ? key : quoted(key)) + "]";
 }
 
 std::vector<std::string> keysInside(const std::string& inside) {
@@ -278,6 +334,16 @@ Property addedProperty(TypeId type) {
     return property;
 }
 
+bool isMarkedItem(const Property& property) {
+    return std::find(property.tags.begin(), property.tags.end(), kItemMark) != property.tags.end();
+}
+
+Property readOnlyLike(const Property& property, TypeId type) {
+    Property copy = Property::readonly(type);
+    if (isMarkedItem(property)) copy.tags.push_back(kItemMark);
+    return copy;
+}
+
 struct TableBuilder {
     using Annotation = std::function<std::optional<TypeId>(const std::string&, const std::string&)>;
     using PathTypes = std::map<std::string, TypeId>;
@@ -301,11 +367,19 @@ struct TableBuilder {
     bool isKindMarked = false;
     std::size_t writtenKeysLeft = 0;
     std::deque<PendingNames> pending = {};
+    std::set<std::size_t> itemSegments = {};
 
     template<class Build> auto within(const std::string& segment, Build build) {
         at.path.push_back(segment);
         auto type = build();
         at.path.pop_back();
+        return type;
+    }
+    template<class Build> auto withinItem(Build build) {
+        const std::size_t depth = at.path.size();
+        itemSegments.insert(depth);
+        auto type = within(kItem, build);
+        itemSegments.erase(depth);
         return type;
     }
     std::string pathInside() const {
@@ -315,7 +389,7 @@ struct TableBuilder {
     }
     std::string name() const {
         std::string text = at.type;
-        for (std::size_t i = 1; i < at.path.size(); ++i) text += at.path[i] == kItem ? "[1]" : "." + at.path[i];
+        for (std::size_t i = 1; i < at.path.size(); ++i) text += itemSegments.count(i) ? "[1]" : keyInPath(at.path[i]);
         return text;
     }
 
@@ -401,9 +475,19 @@ struct TableBuilder {
         TableType table;
         for (const auto& [key, type] : level.leaves) table.props[key] = optional(typed(type, Use::Value));
         for (const auto& [key, inner] : level.inner) table.props[key] = optional(within(key, [&, &inner = inner] { return given(inner); }));
-        if (level.items && !level.open)
-            table.indexer = TableIndexer{level.keyed ? builtins.anyType : builtins.numberType, within(kItem, [&] { return given(*level.items); }), true};
+        if (level.items && !level.open) table.indexer = itemsOf(level, {withinItem([&] { return given(*level.items); })});
         return add(std::move(table), name());
+    }
+    TableIndexer itemsOf(const ShapeLevel& level, std::vector<TypeId> items) {
+        if (level.keyed) return TableIndexer{builtins.anyType, items[0], true};
+        for (const auto& [key, type] : level.leaves)
+            if (isNumberKey(key)) items.push_back(typed(type, Use::Value));
+        return TableIndexer{builtins.numberType, unionOf(items), true};
+    }
+    static bool hasItems(const ShapeLevel& level) {
+        auto isItem = [](const auto& entry) { return entry.first != kItem && isNumberKey(entry.first); };
+        const bool isNumbered = std::any_of(level.leaves.begin(), level.leaves.end(), isItem) || std::any_of(level.inner.begin(), level.inner.end(), isItem);
+        return level.open ? isNumbered && !level.keyed && level.openType.empty() : isNumbered || level.items;
     }
     TypeId optional(TypeId type) { return type == tables.notNil ? builtins.anyType : unionOf({type, builtins.nilType}); }
     TypeId valued(const std::string& written) {
@@ -427,7 +511,7 @@ struct TableBuilder {
         found->second = copy;
         TableType next = *get<TableType>(definition);
         for (auto& [name, property] : next.props) {
-            if (property.readTy) property = Property::readonly(name == kMakeName ? *property.readTy : loosened(*property.readTy));
+            if (property.readTy) property = readOnlyLike(property, name == kMakeName ? *property.readTy : loosened(*property.readTy));
         }
         if (next.indexer) next.indexer = TableIndexer{next.indexer->indexType, loosened(next.indexer->indexResultType), true};
         *getMutable<TableType>(copy) = std::move(next);
@@ -462,7 +546,7 @@ struct TableBuilder {
             const HeldFields* inner = held ? held->at(name) : nullptr;
             TypeId read = loosened(*property.readTy, inner, use);
             const bool mayLack = held && (held->inPlace || (inner && (inner->all || takesEmpty(read))));
-            property = Property::readonly(mayLack ? optional(read) : read);
+            property = readOnlyLike(property, mayLack ? optional(read) : read);
         }
         if (next.indexer && use != Use::Write) next.indexer = TableIndexer{next.indexer->indexType, loosened(next.indexer->indexResultType), true};
         *getMutable<TableType>(copy) = std::move(next);
@@ -478,12 +562,19 @@ struct TableBuilder {
             const HeldFields* inner = held ? held->at(key) : nullptr;
             TypeId type = within(key, [&] { return build(inner); });
             const bool mayLack = level.absent.count(key) || (held && held->inPlace) || (inner && (inner->all || takesEmpty(type)));
-            table.props[key] = Property::readonly(mayLack ? optional(type) : type);
+            Property& property = table.props[key] = Property::readonly(mayLack ? optional(type) : type);
+            if (!level.keyed && isNumberKey(key)) property.tags.push_back(kItemMark);
         };
         for (const auto& [key, type] : level.leaves) put(key, [&, &type = type](const HeldFields* inner) { return inner ? loosened(valued(type), inner) : valued(type); });
         for (const auto& [key, inside] : level.inner) put(key, [&, &inside = inside](const HeldFields* inner) { return whole(inside, inner); });
-        if (level.items && !level.open)
-            table.indexer = TableIndexer{level.keyed ? builtins.anyType : builtins.numberType, within(kItem, [&] { return level.keyed ? given(*level.items) : whole(*level.items); }), true};
+        if (hasItems(level)) {
+            std::vector<TypeId> items;
+            if (level.items) items.push_back(withinItem([&] { return level.keyed ? given(*level.items) : whole(*level.items); }));
+            for (const auto& [key, inside] : level.inner)
+                if (!level.keyed && (level.items ? key == kItem : isNumberKey(key))) items.push_back(within(key, [&, &inside = inside] { return whole(inside); }));
+            table.indexer = itemsOf(level, std::move(items));
+            if (!level.keyed) table.tags.push_back(kItemMark);
+        }
         TypeId type = add(std::move(table), "");
         tables.wholes.push_back(type);
         return type;
@@ -495,7 +586,8 @@ struct TableBuilder {
             TableType shown = *table;
             for (auto& [key, property] : shown.props)
                 if (property.readTy) property = Property::rw(*property.readTy == tables.notNil ? builtins.anyType : *property.readTy);
-            if (shown.indexer) shown.indexer->isReadOnly = false;
+            if (std::any_of(shown.props.begin(), shown.props.end(), [](const auto& entry) { return isNumberKey(entry.first); })) shown.indexer = std::nullopt;
+            else if (shown.indexer) shown.indexer->isReadOnly = false;
             TypeArena arena;
             table->name = toString(arena.addType(std::move(shown)));
         }
@@ -508,9 +600,9 @@ struct TableBuilder {
         if (depth == path.size()) return named(whole(level, &held), given(level));
         const std::string& key = path[depth];
         if (key == kOpen) return named(loosened(valued(level.openType), &held), valued(level.openType));
+        if (key == kItem && level.items && !level.inner.count(key)) return withinItem([&] { return withHeld(*level.items, path, depth + 1, held); });
         return within(key, [&] {
             if (auto inner = level.inner.find(key); inner != level.inner.end()) return withHeld(inner->second, path, depth + 1, held);
-            if (key == kItem && level.items) return withHeld(*level.items, path, depth + 1, held);
             auto leaf = level.leaves.find(key);
             return leaf == level.leaves.end() ? builtins.anyType : named(loosened(valued(leaf->second), &held), valued(leaf->second));
         });
@@ -583,8 +675,8 @@ struct TableBuilder {
         auto addGiven = [&](const std::string& type, TypeId value) {
             if (!type.empty() && type[0] == 'a') found.emplace(pathInside() + kNextPart + kTableGiven, tableGiven({value}));
         };
-        auto addLevel = [&](const std::string& key, const ShapeLevel& inner) {
-            within(key, [&] {
+        auto addLevel = [&](const ShapeLevel& inner) {
+            return [&] {
                 TypeId value = given(inner);
                 if (inner.type.empty()) {
                     addValues(inner, found);
@@ -594,7 +686,7 @@ struct TableBuilder {
                 }
                 addGiven(inner.type, value);
                 return found.emplace(pathInside(), value).second;
-            });
+            };
         };
         auto addType = [&](const std::string& key, const std::string& type) {
             within(key, [&] {
@@ -605,8 +697,8 @@ struct TableBuilder {
         };
         for (const auto& [key, type] : level.leaves) addType(key, type);
         if (!level.openType.empty()) addType(kOpen, level.openType);
-        for (const auto& [key, inner] : level.inner) addLevel(key, inner);
-        if (level.items) addLevel(kItem, *level.items);
+        for (const auto& [key, inner] : level.inner) within(key, addLevel(inner));
+        if (level.items) withinItem(addLevel(*level.items));
     }
     TypeId lookup(const PathTypes& types) {
         TableType table;
@@ -876,7 +968,7 @@ struct TableBuilder {
             else table.props[key] = Property::rw(within(key, [&, &inner = inner] { return tableOf(inner, true); }), writeOf(key));
         }
         std::optional<TypeId> item;
-        if (level.items) item = within(kItem, [&] { return isTyped ? tableOf(*level.items, true) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
+        if (level.items) item = withinItem([&] { return isTyped ? tableOf(*level.items, true) : withNames(*level.items, names ? names->items : std::vector<TypeId>{}); });
         else if (names && !names->items.empty()) item = namesAlone(kItem, names->items);
         DefinitionLevel place = at;
         if (!place.kinds.empty()) {
@@ -905,6 +997,11 @@ struct TableBuilder {
             table.indexer->indexResultType = marked(type, [&](const ShapeLevel& others) { return withEntries(type, others, isOpen); });
         }
         if (isTyped) {
+            if (at.path.size() > 1 && item && table.indexer && isOfItems(*table.indexer)) {
+                table.tags.push_back(kItemMark);
+                for (auto& [key, property] : table.props)
+                    if (isNumberKey(key)) property.tags.push_back(kItemMark);
+            }
             table.name = name();
             table.tags.push_back(kPlaceMark + at.type + (at.path.size() > 1 ? kNextPart + pathInside() : ""));
         }
@@ -1188,6 +1285,15 @@ std::optional<FieldOwner> ownerWritten(AstExpr* holder) {
     }
 }
 
+bool hasInferredItems(const TableType& given, const TableType* wanted) {
+    return wanted && std::count(wanted->tags.begin(), wanted->tags.end(), kItemMark) != 0 && wanted->indexer && given.indexer && given.indexer->isReadOnly && follow(given.indexer->indexResultType) == follow(wanted->indexer->indexResultType);
+}
+
+TypeId withoutItems(TableType table, Module& module) {
+    table.indexer = std::nullopt;
+    return module.internalTypes->addType(std::move(table));
+}
+
 std::optional<MissedKey> missedKey(const TypeError& error) {
     if (auto unknown = get<UnknownProperty>(error)) return MissedKey{unknown->table, unknown->key};
     if (auto unknown = get<UnknownPropButFoundLikeProp>(error)) return MissedKey{unknown->table, unknown->key};
@@ -1448,11 +1554,36 @@ std::map<const TypeError*, MissedField> DefinitionTypes::missedFields(const Modu
     return fields;
 }
 
+void DefinitionTypes::leaveOutGivenItems(Module& module) {
+    auto lacksNothing = [&](TypeError& error) {
+        auto missing = get_if<MissingProperties>(&error.data);
+        auto wanted = missing ? get<TableType>(follow(missing->superType)) : nullptr;
+        auto given = missing ? get<TableType>(follow(missing->subType)) : nullptr;
+        if (!wanted || !given || !given->indexer || !TableBuilder::isOfItems(*given->indexer)) return false;
+        if (hasInferredItems(*given, wanted)) {
+            missing->subType = withoutItems(*given, module);
+            return false;
+        }
+        auto isGiven = [&](const std::string& name) {
+            auto property = wanted->props.find(name);
+            return property != wanted->props.end() && isMarkedItem(property->second);
+        };
+        std::vector<Name>& names = missing->properties;
+        names.erase(std::remove_if(names.begin(), names.end(), isGiven), names.end());
+        return names.empty();
+    };
+    module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), lacksNothing), module.errors.end());
+}
+
 void DefinitionTypes::nameBlocks(Module& module) const {
+    leaveOutGivenItems(module);
     for (TypeError& error : module.errors) {
         auto mismatch = get_if<TypeMismatch>(&error.data);
         if (!mismatch) continue;
         TypeId wanted = follow(mismatch->wantedType);
+        if (auto given = get<TableType>(follow(mismatch->givenType)); given && hasInferredItems(*given, get<TableType>(wanted))) {
+            mismatch->givenType = withoutItems(*given, module);
+        }
         auto owner = std::find_if(made.begin(), made.end(), [&](const auto& entry) {
             auto tables = entry.second.lock();
             return tables && &tables->arena == wanted->owningArena;

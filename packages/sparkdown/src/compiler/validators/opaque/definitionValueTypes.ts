@@ -9,6 +9,7 @@ import { timeValue } from "../../../display/storyParts";
 import { typeNameNode } from "../../lower/luau/fileDeclarations";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { isStatement, statementHolding } from "../../syntax/cstTraversal";
+import { luauKeyInPath } from "../../syntax/ruleNames";
 import { globalsIn, typeNamesIn } from "../../typecheck/bridge/definitionShapes";
 import { HIDDEN_LINES, readDocumentUnits, type LuauUnit, type TableGiven } from "../../typecheck/bridge/LuauDocumentChecker";
 import { isInferredKind, kindsNamedIn } from "../../typecheck/bridge/inferredKinds";
@@ -213,11 +214,12 @@ function namedTableType(fields: readonly ConfigField[]): AstTypeTable {
   return new AstTypeTable(HIDDEN, props);
 }
 
+const listOf = (resultType: AstType): AstTypeTable => new AstTypeTable(HIDDEN, [], { indexType: typeNamed("number"), resultType, location: HIDDEN, access: AstTableAccess.ReadWrite });
+
 function listType(fields: readonly ConfigField[]): AstTypeTable {
   const names = new Set(fields.filter((field) => field.kind !== "pending" && !givesNil(field)).map((field) => (field.kind === "item" && field.value.kind === "scalar" && SCALAR_NAMES[literalType(field.value.expr) ?? ""]) || "any"));
   const types = names.has("any") ? [typeNamed("any")] : [...names].sort().map(typeNamed);
-  const resultType = types.length === 1 ? types[0]! : new AstTypeUnion(HIDDEN, types);
-  return new AstTypeTable(HIDDEN, [], { indexType: typeNamed("number"), resultType, location: HIDDEN, access: AstTableAccess.ReadWrite });
+  return listOf(types.length === 1 ? types[0]! : new AstTypeUnion(HIDDEN, types));
 }
 
 function keysOf(fields: readonly ConfigField[], location: Location): AstExprTable {
@@ -555,7 +557,7 @@ class DefinitionValues {
       return this.add(expr, typeNamed("number"), report(diagnostics["text-as-time"], { property: key, time: "0.5" }));
     }
     if (expected.written === "" && this.isString(expr, path, written)) {
-      const block = expected.path.reduce((name, key) => (key === ITEM ? `${name}[1]` : `${name}.${key}`), this.target.type);
+      const block = expected.path.reduce((name, key, depth) => name + (key === ITEM && !this.zeros[depth] ? "[1]" : luauKeyInPath(key)), this.target.type);
       return this.add(valueOfType(expr.location, typeNamed("string")), typeNamed("number"), reportUpstream("TypeMismatch", "warning", `Expected this to be '${block}', but got 'string'`));
     }
     this.valueFits(expr, expected, path, clears);
@@ -698,9 +700,10 @@ class DefinitionValues {
     if (!expected) return false;
     const { fields } = value;
     if (expected.written === "" && isList(value) && this.hasNamedFields(path)) {
-      if (this.hasItemsBesideNames(path)) return false;
-      if (!this.isReplaced(path)) this.add(valueOfType(this.places.locationOf(value), listType(fields)), this.wholeType(expected));
-      return true;
+      const checksItems = this.hasItemsBesideNames(path);
+      const given = checksItems ? listOf(typeNamed("any")) : listType(fields);
+      if (!this.isReplaced(path)) this.add(valueOfType(this.places.locationOf(value), given), this.wholeType(expected));
+      return !checksItems;
     }
     const isWrong = takesNoTable(expected) || (isListOfScalars(expected) && hasOnlyNames(fields));
     const isAnnotated = writtenType(expected.written) !== undefined;

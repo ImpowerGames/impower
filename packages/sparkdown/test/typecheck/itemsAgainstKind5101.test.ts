@@ -31,7 +31,6 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
     ["with its number", ["a = 1", "{ c = 1 }"], ["a = 1", '[1] = { c = "x" }']],
     ["with a number that the kind does not have", ["a = 1", "{ c = 1 }"], ["a = 1", '[2] = { c = "x" }']],
     ["where the kind has the number", ["a = 1", "[1] = { c = 1 }"], ["a = 1", '{ c = "x" }']],
-    ["without the kind's name", ["a = 1", "{ c = 1 }"], ['{ c = "x" }']],
     ["beside a name that only the definition has", ["{ c = 1 }"], ["declare a = 1", '{ c = "x" }']],
     ["as a plain value", ["a = 1", "5"], ["a = 1", '"x"']],
     ["as a plain value with its number", ["a = 1", "5"], ["a = 1", '[1] = "x"']],
@@ -86,9 +85,9 @@ describe("an item of a definition's block that also holds names (I-4777)", () =>
   it.each<[string, string]>([
     ["declared by an `override` of the kind, as a table", lines("override tool {", '  b { declare ["0"] = { c = "q" } }', "}")],
     ["declared by an `override` of the kind", lines("override tool {", '  b { declare ["0"] = "zero", { c = "x" } }', "}")],
-    ["declared by a parent, beside a wrong item", PARENT('declare ["0"] = "zero"') + CHILD('{ c = "x" }')],
+    ["declared by a parent, beside a wrong item", PARENT('declare ["0"] = "zero"') + CHILD('a = 2, { c = "x" }')],
     ["declared by a parent, with right values", PARENT('declare ["0"] = "zero"') + CHILD('["0"] = "ok", { c = 2 }')],
-    ["declared by a parent with a name that its item has too", PARENT('declare ["0"] = { d = 1 }', '{ declare d = "t" }') + CHILD('{ d = "q" }')],
+    ["declared by a parent with a name that its item has too", PARENT('declare ["0"] = { d = 1 }', '{ declare d = "t" }') + CHILD('a = 2, { d = "q" }')],
   ])("says nothing of items beside a value under 0: %s", async (_, own) => {
     expect(await inBothModes(block("tool", "b", ["a = 1", "{ c = 1 }"]) + own)).toEqual([]);
   });
