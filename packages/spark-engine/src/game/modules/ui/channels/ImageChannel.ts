@@ -124,6 +124,8 @@ type StyleWriteOptions = [departing?: boolean, beat?: number];
 const presenceAttributes = (mark: Record<string, string | null>) =>
   Object.keys(mark).length > 0 ? { attributes: mark } : {};
 
+const targetName = (target: string): string => target.split("#")[0]!;
+
 export class ImageChannel {
   readonly overwritten = new WeakSet<Element>();
 
@@ -199,25 +201,31 @@ export class ImageChannel {
       return [];
     }
     const image = beat.image ?? {};
+    const written = new Set(Object.keys(image).map(targetName));
+    const replaces = (target: string) =>
+      ownEntry(image, target)?.some((event) => event.control === "show" && event.assets?.length);
     const targets = new Set([...Object.keys(cleared), ...Object.keys(this._clearedStyleShows ?? {})]);
     return [...targets].filter(
       (target) =>
-        (beat.extended || ownEntry(image, target)) &&
-        (playing ||
-          !ownEntry(image, target)?.some(
-            (event) => event.control === "show" && event.assets?.length,
-          )),
+        (beat.extended || written.has(targetName(target))) &&
+        (playing || !(replaces(target) || replaces(targetName(target)))),
     );
+  }
+
+  protected savedTargets(names: readonly string[]): string[] {
+    return Object.keys(this._state.image ?? {}).filter((target) => names.includes(targetName(target)));
   }
 
   clearTransient(targets: string[]): Promise<void> {
     const cleared: Record<string, ImageState[]> = {};
     const shows: Record<string, Record<string, ImageState[]>> = {};
-    for (const target of targets) {
+    for (const target of this.savedTargets(targets)) {
       const state = ownEntry(this._state.image, target);
       if (state?.length) {
         setOwnEntry(cleared, target, state);
       }
+    }
+    for (const target of targets) {
       for (const element of this._parts.styleImages.styleImageReach(target)) {
         const held = this._state.styleImage?.[element.id]?.shows;
         if (held) {
@@ -340,9 +348,11 @@ export class ImageChannel {
         const keptPaths = new Set([...kept].flatMap((element) => this._parts.clears.keysOf(element)));
         const fully = this._parts.clears.fully(target);
         if (fully) {
-          this._sent.takeBack(target, undefined, (element) => kept.has(element));
-          this._sent.forget(target);
-          delete this._state.image?.[target];
+          for (const saved of new Set([...this.savedTargets([target]), target])) {
+            this._sent.takeBack(saved, undefined, (element) => kept.has(element));
+            this._sent.forget(saved);
+            delete this._state.image?.[saved];
+          }
           this._parts.styleImages.forgetStyleImageShows(target, kept);
         }
         const marked = fully ? this._parts.clears.livePaths("image", target) : this._parts.clears.paths("image", target);
@@ -381,7 +391,10 @@ export class ImageChannel {
     await Promise.all(
       targets.map(async (target) => {
         const state = ownEntry(cleared, target);
-        this._parts.styleImages.restoreStyleImageShows(target, ownEntry(holders, target) ?? {});
+        const named = target === targetName(target);
+        if (named) {
+          this._parts.styleImages.restoreStyleImageShows(target, ownEntry(holders, target) ?? {});
+        }
         let drawn: Promise<void> | undefined;
         if (state) {
           this._state.image ??= {};
@@ -389,7 +402,9 @@ export class ImageChannel {
           this._sent.restart(target);
           drawn = this.applyChanges(target, state, true, { elements: this._port.withoutEmptiedLive(target) });
         }
-        this._parts.styleImages.redrawStyleImageHolders(target, ownEntry(holders, target) ?? {});
+        if (named) {
+          this._parts.styleImages.redrawStyleImageHolders(target, ownEntry(holders, target) ?? {});
+        }
         await drawn;
       }),
     );
