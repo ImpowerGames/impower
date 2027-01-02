@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ESLint } from "eslint";
+import { LUAU_WORDING_FILES } from "../scripts/diagnostic-lint-rules.mjs";
 import {
   baselineErrors,
   baselineWarnings,
@@ -3183,4 +3184,56 @@ test("only the files that bridge Luau and ink import reportUpstream", async () =
     assert.equal(messages.length, 1, `${file}: ${messages.join("; ")}`);
     assert.match(messages[0], /^diagnostics\/upstream: reportUpstream passes on Luau's and ink's own wording/);
   }
+});
+
+const MESSAGE_READS = [
+  'export const probe = (d) => d.message === "Stray mark.";',
+  'export const probe = (d) => "Stray mark." !== d.message.value;',
+  'export const probe = (d) => d.report.message.value.startsWith("Stray");',
+  "export const probe = (d) => /stray/.test(d.message);",
+  'export const probe = (d) => (typeof d.message === "string" ? d.message : d.message.value).includes("Stray");',
+  'export const probe = (d) => d!.message!.value.replace(/Stray/, "");',
+  'export const probe = (d) => { const text = d.message; return text.endsWith("mark."); };',
+  'export const probe = ({ message: text }) => text === "Stray mark.";',
+  'export const probe = ({ message: { value } }) => value === "Stray mark.";',
+  'export const probe = (d) => { const { message } = d; return message == "Stray mark."; };',
+  'export const probe = (message: string) => message.startsWith("Stray");',
+  "const messageOf = ({ message }) => message.value;\nexport const probe = (a, b) => messageOf(a) === messageOf(b);",
+  "function messageOf(d) { return d.message; }\nexport const probe = (d, known) => known.has(messageOf(d));",
+  'export const probe = (d) => { switch (d.message) { case "Stray mark.": return true; } return false; };',
+];
+
+test("only the files that read Luau's wording compare or match a diagnostic's message", async () => {
+  for (const code of MESSAGE_READS) {
+    for (const file of [CHECK_FILE, "packages/sparkdown/src/morph/probe.ts", "packages/sparkdown-language-server/src/utils/providers/probe.ts"]) {
+      const messages = await lint(file, `${code}\n`);
+      assert.equal(messages.length, 1, `${file} (${code}): ${messages.join("; ")}`);
+      assert.match(messages[0], /^diagnostics\/message: Choose by a diagnostic's code and data\.values/);
+    }
+    assert.deepEqual(await lint("packages/sparkdown/test/compiler/probe.test.ts", `${code}\n`), [], code);
+  }
+  for (const file of LUAU_WORDING_FILES) assert.deepEqual(await lint(file, `${MESSAGE_READS[0]}\n`), [], file);
+});
+
+test("a compiler file may publish a message, ask whether there is one, and compare codes", async () => {
+  for (const code of [
+    'export const probe = (d) => (typeof d.message === "string" ? d.message : d.message.value);',
+    "export const probe = (d) => d.message === undefined || d.message != null;",
+    'export const probe = (d) => d.code === "stray-mark" && d.data.values.mark === "shwo";',
+    'export const probe = (message) => message.type === "bake" && message.kind.startsWith("b");',
+    "export const probe = (d) => ({ ...d, message: `On line 4: ${d.message.value}` });",
+  ]) {
+    assert.deepEqual(await lint(CHECK_FILE, `${code}\n`), [], code);
+  }
+});
+
+test("every file listed as reading Luau's wording reads it", async () => {
+  const unlisted = new ESLint({
+    cwd: ROOT,
+    allowInlineConfig: false,
+    overrideConfig: [{ files: LUAU_WORDING_FILES, rules: { "diagnostics/message": "error" } }],
+  });
+  const results = await unlisted.lintFiles(LUAU_WORDING_FILES);
+  assert.equal(results.length, LUAU_WORDING_FILES.length);
+  for (const { filePath, messages } of results) assert.ok(messages.some(({ ruleId }) => ruleId === "diagnostics/message"), filePath);
 });

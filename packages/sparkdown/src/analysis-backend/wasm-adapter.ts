@@ -152,7 +152,7 @@ class WasmProject implements AnalysisProject {
         this.forgetChecks();
         pending.resolve({ status: "error", message: String(error), timings: emptyTiming() });
       }
-    }, message => { if (this.transport === transport) void this.stop(/ERR_WORKER_OUT_OF_MEMORY|Aborted\(OOM\)/i.test(message) ? "memory-limit" : "error", message); });
+    }, failure => { if (this.transport === transport) void this.stop(/ERR_WORKER_OUT_OF_MEMORY|Aborted\(OOM\)/i.test(failure) ? "memory-limit" : "error", failure); });
     let r: NativeResult;
     try { r = await this.request("initialize", { mode: MODE_NUMBERS[this.configuration.mode], heap: this.configuration.typeFunctionHeapBytes ?? DEFAULT_HEAP }, options); }
     catch (error) { await this.stop("error", String(error)); throw error; }

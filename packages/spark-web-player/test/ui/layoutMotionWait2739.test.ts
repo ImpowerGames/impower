@@ -291,3 +291,50 @@ describe("the layout-motion answer a line waits for (#2739)", () => {
     root.remove();
   });
 });
+
+describe("the layout motion's word that it has come to rest (I-5088)", () => {
+  const growing = () => {
+    useLayout();
+    const { root, at } = mount(`<div class="slow top"></div><div class="box under"></div>`);
+    const [top, under] = [at(".top"), at(".under")];
+    let target = 40;
+    const height = () => sizeNow(top, "height", target);
+    geometry.set(top, () => box(0, 0, 200, height()));
+    geometry.set(under, () => box(0, height(), 200, 40));
+    const heights: number[] = [];
+    const motion = new LayoutMotion(new AnimationHold(), () => heights.push(height()));
+    const boxes = motion.measure(root);
+    target = 120;
+    motion.play(boxes);
+    return { root, top, under, motion, heights };
+  };
+
+  test.each<[string, (held: ReturnType<typeof growing>) => unknown]>([
+    ["its longest move has played out", async () => {
+      await advance(900);
+      await advance(16);
+    }],
+    ["it is settled at once", ({ motion }) => motion.settle()],
+    ["a beat leaves nothing to move", ({ root, top, under, motion }) => {
+      const boxes = motion.measure(root);
+      top.className = "";
+      under.className = "";
+      motion.play(boxes);
+    }],
+    ["its moving elements leave before a beat that moves nothing", ({ top, under, motion }) => {
+      motion.leave(top);
+      motion.leave(under);
+      motion.play(undefined);
+    }],
+  ])("comes once, with every size released, when %s", async (_, end) => {
+    const held = growing();
+    await advance(300);
+    expect(held.heights).toEqual([]);
+    await end(held);
+    expect(held.heights).toEqual([120]);
+    await advance(2_000);
+    held.motion.settle();
+    expect(held.heights).toEqual([120]);
+    held.root.remove();
+  });
+});

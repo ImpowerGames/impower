@@ -182,6 +182,7 @@ async function setup(recipes: Record<string, MorphRecipe> = RECIPES, natural = N
   await h.ready;
   await h.rerender(SOURCE, 0);
   await untilShown(h.overlay);
+  h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
   const win = h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
   const effect = (win as unknown as { KeyframeEffect: { prototype: Record<string, unknown> } }).KeyframeEffect.prototype;
   effect["getTiming"] ??= () => ({ delay: 0, duration: 0 });

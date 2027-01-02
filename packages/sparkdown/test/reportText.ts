@@ -11,8 +11,8 @@ export const messageText = (message: SparkDiagnostic["message"] | undefined): st
 export const reportText = ({ code, message, data }: Partial<Pick<SparkDiagnostic, "code" | "message" | "data">>): string =>
   typeof code === "string" && isTableCode(code) ? coded(code, data?.values) : messageText(message);
 
-export const wordedReportText = ({ report, message }: { report?: Reported; message?: string }): string =>
-  report ? reportText({ code: report.code, message: report.message, data: { values: report.values } }) : (message ?? "");
+export const wordedReportText = ({ report }: { report: Reported }): string =>
+  reportText({ code: report.code, message: report.message, data: { values: report.values } });
 
 export const isCoded = (text: string, ...codes: string[]): boolean => codes.some((code) => text === code || text.startsWith(`${code} {`));
 
