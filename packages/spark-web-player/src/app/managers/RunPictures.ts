@@ -13,6 +13,24 @@ export type ImageWriteRequest = RequestMessage<string, WriteImageParams>;
 
 export type StagedWrite = Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">;
 
+export interface StagedSlot {
+  property: "background_image" | "mask_image";
+  base: string;
+}
+
+export function kindsOf(slots: readonly StagedSlot[][], prefix: string, fallback?: string): StagedSlot[] {
+  if (slots.length === 0 && fallback !== undefined) {
+    return [{ property: "background_image", base: `${prefix}:${fallback}:background_image:0` }];
+  }
+  const first = new Map<string, StagedSlot>();
+  for (const slot of slots.flat()) {
+    if (!first.has(slot.property)) {
+      first.set(slot.property, { property: slot.property, base: `${prefix}:${slot.base}` });
+    }
+  }
+  return [...first.values()];
+}
+
 export const writeOf = (op: IMessage): ImageWriteRequest | undefined =>
   WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as ImageWriteRequest) : undefined;
 
@@ -24,22 +42,24 @@ export interface RunStage {
   bends: StyleBends;
   settled: (batch: BatchElementsParams) => readonly ImageWriteRequest[];
   stage: (write: StagedWrite) => void;
+  wait: (write: StagedWrite) => void;
 }
 
-export function stageRun(run: readonly BatchElementsParams[], { page, bends, settled, stage }: RunStage): WriteImageInstruction[] {
-  const staged: WriteImageInstruction[] = [];
-  const stageAll = (writes: readonly StagedWrite[]) => {
+export function stageRun(run: readonly BatchElementsParams[], { page, bends, settled, stage, wait }: RunStage): WriteImageInstruction[] {
+  const staged = new Set<WriteImageInstruction>();
+  const parked = new Set<WriteImageInstruction>();
+  const stageAll = (writes: readonly StagedWrite[], by = stage) => {
     for (const write of writes) {
-      stage(write);
-      staged.push(...write.instructions);
+      by(write);
+      write.instructions.forEach((instruction) => staged.add(instruction));
     }
   };
-  const stageOps = (ops: readonly IMessage[] = []) => {
+  const stageOps = (ops: readonly IMessage[] = [], by = stage) => {
     for (const op of ops) {
       page?.apply(op);
       const write = writeOf(op);
       if (write) {
-        stageAll([write.params]);
+        stageAll([write.params], by);
       }
     }
   };
@@ -49,11 +69,16 @@ export function stageRun(run: readonly BatchElementsParams[], { page, bends, set
       page?.sweep();
     }
     if (carriesStyleBends(batch.messages)) {
-      stageAll(bends.drawnAhead(page, batch.messages).map(({ write }) => write));
+      for (const { write, later } of bends.drawnAhead(page, batch.messages)) {
+        stageAll([write]);
+        if (later) {
+          write.instructions.forEach((instruction) => parked.add(instruction));
+        }
+      }
     }
     stageAll(bends.chooseSettled(page, batch.openingPictures ?? []).map(({ params }) => params));
-    stageOps(batch.waitsForPictures);
-    stageAll(settled(batch).map(({ params }) => params));
+    stageOps(batch.waitsForPictures, wait);
+    stageAll(settled(batch).map(({ params }) => params), batch.settled ? stage : wait);
   }
-  return staged;
+  return [...staged].filter((instruction) => !parked.has(instruction));
 }

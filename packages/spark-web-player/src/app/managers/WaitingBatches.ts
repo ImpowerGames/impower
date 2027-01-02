@@ -16,7 +16,7 @@ export interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-export type Waiting = BatchElementsParams & { run?: readonly Waiting[]; released?: boolean; staged?: readonly WriteImageInstruction[]; direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
+export type Waiting = BatchElementsParams & { run?: readonly Waiting[]; released?: boolean; staged?: readonly WriteImageInstruction[]; notes?: Set<string>; direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
 
 export interface WaitingBatchesHost extends PausableClock {
   pending(): Waiting | undefined;

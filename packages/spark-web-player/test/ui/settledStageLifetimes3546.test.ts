@@ -312,6 +312,47 @@ describe("what a batch draws for its settled style pictures lives until the beat
     expect((t.ui as unknown as { _prepared: Map<unknown, unknown> })._prepared.size).toBe(0);
   });
 
+  test("a passed line waits for a picture the last line only waits for, on an element not made yet, and the picture is drawn once (I-5179)", async () => {
+    const t = await setup();
+    const src = "/src/late-box.svg";
+    const write = { id: "art-late", method: "ui/write-image", params: { ...show("not_made_yet", "box:late", src), elements: ["not-made-yet"] } };
+    t.send(400, [boxChange(t)], undefined, 2, { settles: true, passes: true });
+    t.send(402, [boxChange(t)], [write], 3);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the waited picture");
+    await flushMicrotasks(20);
+    expect(t.events).toEqual([]);
+    expect(t.rasters.map((asked) => asked.src)).toEqual([src]);
+    t.rasters[0]!.resolve(raster(src, DRAWN.width, DRAWN.height));
+    await until(() => t.events.length === 2, "both lines");
+    expect(t.events).toEqual(["applied 400", "applied 402"]);
+    expect(t.rasters).toHaveLength(1);
+    expect(t.laterLayers()).toHaveLength(0);
+    expect((t.ui as unknown as { _prepared: Map<unknown, unknown> })._prepared.size).toBe(0);
+  });
+
+  test("a style picture that starts at a later arrival stays prepared after the exchange that carries it has shown (I-5179)", async () => {
+    const t = await setup();
+    styledImage(t, (el) => (el.classList.contains("other") ? '"box:next"' : ""));
+    const src = "/src/box-next.svg";
+    const other = t.idOf(".other");
+    const instructions = show("other", "box:next", src).instructions;
+    const arrives = {
+      method: "ui/presence",
+      params: {
+        effects: [{ element: other, presence: "show", arrival: 7 }],
+        bend: { bend: 1, choices: [{ element: other, target: "other", writes: [{ picture: "box:next", instructions, instant: false }] }] },
+      },
+    };
+    t.send(410, [boxChange(t)], undefined, 2, { settles: true, passes: true });
+    t.send(412, [shownIn(t, ".other"), arrives], undefined, 3);
+    await until(() => t.rasters.length === 1 || t.events.length > 0, "the arriving picture");
+    t.rasters[0]?.resolve(raster(src, DRAWN.width, DRAWN.height));
+    await until(() => t.events.length === 2, "both lines");
+    expect(t.events).toEqual(["applied 410", "applied 412"]);
+    const ui = t.ui as unknown as { _prepared: Map<unknown, unknown[]> };
+    expect(instructions.map((each) => ui._prepared.get(each)?.length)).toEqual([1]);
+  });
+
   test("an unwritten style-picture holder carrying inline display none from initial hiding still draws when its settled style names a picture", async () => {
     const t = await setup();
     styledImage(t, (el) =>

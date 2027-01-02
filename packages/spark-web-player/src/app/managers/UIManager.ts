@@ -140,7 +140,7 @@ import { BoxForecast } from "./BoxForecast";
 import { DrawAhead } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
-import { showsStyledPictures, type StagedWrite, stageRun, writeOf } from "./RunPictures";
+import { kindsOf, showsStyledPictures, type StagedSlot, type StagedWrite, stageRun, writeOf } from "./RunPictures";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
@@ -524,11 +524,6 @@ interface StagedPicture {
   pictures?: LayeredPicture[];
 }
 
-interface StagedSlot {
-  property: "background_image" | "mask_image";
-  base: string;
-}
-
 interface PreparedSpan {
   span: HTMLElement;
   layer: MorphLayer;
@@ -881,7 +876,7 @@ export default class UIManager extends Manager {
       return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0}`;
     },
     kinds: (picture) =>
-      this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
+      kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
         .map(({ property }) => property)
         .join(","),
     mount: (picture) => this.mountAhead(picture),
@@ -2871,19 +2866,6 @@ export default class UIManager extends Manager {
     });
   }
 
-  protected kindsOf(slots: StagedSlot[][], prefix: string, fallback?: string): StagedSlot[] {
-    if (slots.length === 0 && fallback !== undefined) {
-      return [{ property: "background_image", base: `${prefix}:${fallback}:background_image:0` }];
-    }
-    const first = new Map<string, StagedSlot>();
-    for (const slot of slots.flat()) {
-      if (!first.has(slot.property)) {
-        first.set(slot.property, { property: slot.property, base: `${prefix}:${slot.base}` });
-      }
-    }
-    return [...first.values()];
-  }
-
   protected _prepared = new Map<WriteImageInstruction, PreparedSpan[]>();
 
   protected _adopted: MorphLayer[] = [];
@@ -3036,7 +3018,7 @@ export default class UIManager extends Manager {
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
-    const notes = new Set<string>();
+    const notes = params.notes ?? new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
@@ -3082,8 +3064,7 @@ export default class UIManager extends Manager {
       stagePrepared(write.params);
     }
     const staged = new Set<string>();
-    const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
-      const { target, elements, instructions, travels } = write.params;
+    const stageWaiting = ({ target, elements, instructions, travels }: StagedWrite, ahead = false) => {
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
@@ -3098,10 +3079,20 @@ export default class UIManager extends Manager {
             srcs.add(src);
           }
         }
-        const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later", target);
-        for (const { layer } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
+        const takes = !ahead && !!params.staged?.includes(instruction) && !prepared.includes(instruction);
+        const kept = ahead || takes ? this.stagedFor(instruction) : [];
+        const entries = kept.length > 0 ? kept : this.stageLayers(content, kindsOf(this.stagedSlots(target, elements, page), "later", target), reach, { notes, quiet: true });
+        if (ahead) {
+          this._prepared.set(instruction, entries);
+        } else if (takes) {
+          this._prepared.delete(instruction);
+        }
+        for (const { layer } of entries) {
           pictures.set(layer, picture);
           waits.add(layer);
+          if (ahead) {
+            later.add(layer);
+          }
         }
       }
     };
@@ -3109,7 +3100,7 @@ export default class UIManager extends Manager {
       page?.apply(op);
       const write = writeOf(op);
       if (write) {
-        stageWaiting(write);
+        stageWaiting(write.params);
       }
     }
     if (settled.length > 0) {
@@ -3118,13 +3109,20 @@ export default class UIManager extends Manager {
           ops.push(write);
           stagePrepared(write.params);
         } else {
-          stageWaiting(write);
+          stageWaiting(write.params);
         }
       }
     }
     const last = run.at(-1);
     if (last) {
-      last.staged = stageRun(run, { page, bends: this._styleBends, settled: (each) => this.settledWritesFor(page, each), stage: (write) => stagePrepared(write, true) });
+      last.notes = notes;
+      last.staged = stageRun(run, {
+        page,
+        bends: this._styleBends,
+        settled: (each) => this.settledWritesFor(page, each),
+        stage: (write) => stagePrepared(write, true),
+        wait: (write) => stageWaiting(write, true),
+      });
     }
     const layers = [...pictures.keys(), ...this.stageRedraws()];
     if (layers.length === 0) {
@@ -3317,7 +3315,7 @@ export default class UIManager extends Manager {
   }
 
   protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
-    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
+    const slots = kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
     return this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true }).map(({ layer }) => layer);
   }
 
