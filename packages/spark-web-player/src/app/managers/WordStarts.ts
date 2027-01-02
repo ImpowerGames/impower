@@ -29,7 +29,6 @@ export interface WordStartsHost {
   clockTime(shown: number): number;
   waits(animation: globalThis.Animation): boolean;
   restartsAt(animation: globalThis.Animation): number | undefined;
-  firesAt(): number | undefined;
   bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
   reveal(element: HTMLElement, startTime: number): void;
@@ -92,7 +91,7 @@ export class WordStarts {
     return this._foreseen.has(batch);
   }
 
-  start(batch: { time?: number }, fired: boolean): number | undefined {
+  start(batch: { time?: number }): void {
     const foreseen = this._foreseen.get(batch);
     if (foreseen) {
       this._foreseen.delete(batch);
@@ -103,26 +102,32 @@ export class WordStarts {
         }
       }
     }
-    return this.answerAsked(fired);
   }
 
-  resume(): number | undefined {
-    return this.answerAsked(false, this._host.firesAt());
+  get asked(): boolean {
+    return this._asked.length > 0;
   }
 
-  protected answerAsked(fired: boolean, firesAt?: number): number | undefined {
-    if (this._asked.length === 0 || this._host.paused()) {
-      return undefined;
+  resume(): void {
+    const now = this._host.now();
+    const fires = nextFire(now, this._host.preciseNow(now));
+    this.opened(fires, fires - FRAME_MS);
+  }
+
+  opened(fires = this.lastFrame(), bends = fires, late = 0): void {
+    if (!this.asked || this._host.paused()) {
+      return;
     }
     const now = this._host.now();
-    const precise = this._host.preciseNow(now);
-    const fires = fired ? now + FRAME_MS * Math.floor((precise - now) / FRAME_MS) : (firesAt ?? nextFire(now, precise));
-    const bends = fired ? fires : fires - FRAME_MS;
     for (const { params, lag, answer } of this._asked.splice(0)) {
       const { texts, line } = params;
-      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag }) }, now, fires, bends));
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag + late }) }, now, fires, bends));
     }
-    return fires;
+  }
+
+  protected lastFrame(): number {
+    const now = this._host.now();
+    return now + FRAME_MS * Math.floor((this._host.preciseNow(now) - now) / FRAME_MS);
   }
 
   protected standsStill({ until }: WaitingText): boolean {

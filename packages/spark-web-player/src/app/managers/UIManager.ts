@@ -796,7 +796,6 @@ export default class UIManager extends Manager {
     clockTime: (shown) => this.app.audioClock.toClockTime(shown) - this.app.audioClock.reading.outputLatency * 1000,
     waits: (animation) => this._hold.waits(animation),
     restartsAt: (animation) => this._hold.restartsAt(animation),
-    firesAt: () => this._unfired.firesAt(),
     bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
@@ -871,7 +870,7 @@ export default class UIManager extends Manager {
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
-    busy: () => this.busy() || this._hold.restarting,
+    busy: () => this.busy() || this._hold.restarting || this._hold.gated,
     seconds: () => this.drawSeconds(),
     box: () => {
       const view = this.app.overlay?.ownerDocument.defaultView;
@@ -1370,7 +1369,9 @@ export default class UIManager extends Manager {
     this.morphs?.setPaused(false, now);
     this._speech?.clips?.retime();
     this.resumeMovies();
-    this._unfired.tell(this._wordStarts.resume());
+    if (!this._unfired.gated) {
+      this._wordStarts.resume();
+    }
     this.scheduleCommit();
     this.drainWaiting();
   }
@@ -2602,7 +2603,7 @@ export default class UIManager extends Manager {
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       shiftBatch(params, ops, this.lag(now) - lag);
-      this.applyBatch(params, ops, plan, veil, force || params.swap === true);
+      this.applyBatch(params, ops, plan, veil, force || params.swap === true, force);
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
       if (force) {
@@ -3462,7 +3463,7 @@ export default class UIManager extends Manager {
 
   protected flushPendingBatch(force = false) {
     if (force) {
-      this._unfired.fire();
+      this._unfired.fire(true);
     }
     this.applyPendingBatch(force);
     if (!force || this._applying > 0) {
@@ -3499,7 +3500,7 @@ export default class UIManager extends Manager {
       this._leaveCheck = undefined;
     }
     shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
-    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true, force);
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
     if (pending.late) {
@@ -3732,8 +3733,9 @@ export default class UIManager extends Manager {
     plan: Map<IMessage, WriteDecision>,
     veil = false,
     now = false,
+    atOnce = false,
   ) {
-    this._unfired.fire();
+    this._unfired.fire(atOnce);
     const overlay = this.app.overlay;
     const staged = this.stagedSwap?.params === params;
     const before =
@@ -3742,9 +3744,9 @@ export default class UIManager extends Manager {
         : undefined;
     const gated = !before;
     if (gated) {
-      this._hold.gate();
-      this.morphs?.gate();
+      this._unfired.gate();
     }
+    const told = this._wordStarts.foresaw(params);
     let moves = false;
     this._applying += 1;
     try {
@@ -3755,18 +3757,17 @@ export default class UIManager extends Manager {
         this._presence.settleAll();
         moves = false;
       }
+      this._wordStarts.start(params);
     } finally {
       this._applying -= 1;
       if (gated) {
-        this._unfired.arm(params, now || !moves);
-      } else if (!before) {
-        this._batchMarks.fired(params);
+        this._unfired.arm(params, now || told || !moves, atOnce);
       }
     }
     if (before) {
       this.veilMade(params, before);
+      this._wordStarts.opened();
     }
-    this._unfired.tell(this._wordStarts.start(params, !this._unfired.pending));
   }
 
   protected _unfired = new PreparedStart<BatchElementsParams>({
@@ -3781,6 +3782,8 @@ export default class UIManager extends Manager {
     framed: () => this._inFrame,
     inFrame: (run) => this.inFrame(run),
     posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
+    asked: () => this._wordStarts.asked,
+    opened: (start, late) => this._wordStarts.opened(start, start, late),
     marks: this._batchMarks,
     drain: () => this.drainWaiting(),
   });
@@ -4931,7 +4934,7 @@ export default class UIManager extends Manager {
     const view = this.app.overlay?.ownerDocument.defaultView ?? globalThis;
     return untilMotionEnds(
       () => this._motion !== motion,
-      () => this._heldAt != null || this._hold.restarting || this.busy() || this._presenceRequests.playing,
+      () => this._heldAt != null || this._hold.restarting || this._hold.gated || this.busy() || this._presenceRequests.playing,
       () => playedAnimations(this.app.overlay).filter((animation) => !motion.before.has(animation)),
       () => new Promise((resolve) => view.requestAnimationFrame(resolve)),
     );

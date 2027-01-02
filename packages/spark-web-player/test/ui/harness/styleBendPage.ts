@@ -64,10 +64,16 @@ const requests: Sent[] = [];
 
 let answersAfter = 0;
 
+const wordStarts: { line: number; resize?: number; motion?: number }[] = [];
+
 function delayAnswers(game: BootedPlayer["game"]) {
   const { connection } = game;
   const receive = connection.receive.bind(connection);
   connection.receive = (message: unknown) => {
+    const { result } = message as { result?: { line?: number } };
+    if (typeof result?.line === "number") {
+      wordStarts.push(result as (typeof wordStarts)[number]);
+    }
     if (answersAfter > 0) {
       setTimeout(() => receive(message), answersAfter);
     } else {
@@ -152,6 +158,25 @@ function holdStartingFrames() {
 }
 
 holdStartingFrames();
+
+const spin = (ms: number) => {
+  const until = performance.now() + ms;
+  while (performance.now() < until);
+};
+
+function slowNextLine(ms: number, when: "as it starts" | "as it is first drawn") {
+  const marks = booted.ui._batchMarks;
+  const { fired } = marks;
+  marks.fired = (params: unknown) => {
+    marks.fired = fired;
+    fired.call(marks, params);
+    if (when === "as it starts") {
+      queueMicrotask(() => spin(ms));
+    } else {
+      requestAnimationFrame(() => spin(ms));
+    }
+  };
+}
 
 const ACTS = {
   click: () => click(),
@@ -508,6 +533,8 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  slowNextLine,
+  wordStarts: () => wordStarts.splice(0),
   makeSamplesMiss: (frames: number) => {
     missing = frames;
   },

@@ -17,7 +17,7 @@ const pictureIn = (attribute?: string) => {
   return { side, span };
 };
 
-const startsBeside = async (attribute: string | undefined, waits: "resize" | "motion", behind = 0, drawn = false, fired = true) => {
+const startsBeside = async (attribute: string | undefined, waits: "resize" | "motion", behind = 0, drawn = false, open: (starts: WordStarts) => void = (starts) => starts.opened()) => {
   const screen = document.createElement("div");
   const text = document.createElement("div");
   const { side, span } = pictureIn(attribute);
@@ -33,7 +33,6 @@ const startsBeside = async (attribute: string | undefined, waits: "resize" | "mo
     paused: () => false,
     lag: () => 0,
     restartsAt: () => undefined,
-    firesAt: () => undefined,
     bendsFrom: () => undefined,
     displayTime: (time) => time,
     clockTime: (shown) => shown,
@@ -44,7 +43,7 @@ const startsBeside = async (attribute: string | undefined, waits: "resize" | "mo
     answer: () => {},
   });
   const answered = starts.ask({ texts: [{ elements: ["text"], waits, until: ["screen"] }], line: 1000 });
-  starts.start({ time: 1000 }, fired);
+  open(starts);
   const { line, ...waited } = await answered;
   expect(revealed).toEqual([waited[waits]]);
   return waited[waits]! - line;
@@ -67,8 +66,7 @@ describe("words asked for with their entry, ahead of the sound (I-4855)", () => 
       paused: () => false,
       lag: () => 0,
       restartsAt: () => undefined,
-      firesAt: () => undefined,
-      bendsFrom: () => undefined,
+        bendsFrom: () => undefined,
       displayTime: (time) => time + 250,
       clockTime: (shown) => shown - 250,
       waits: () => false,
@@ -83,7 +81,7 @@ describe("words asked for with their entry, ahead of the sound (I-4855)", () => 
     words.foresee(batch, [ask], plan, 0);
     expect(answers).toEqual([{ line: 550, resize: 1040 }]);
     expect(plan.get(ask)).toBe("skip");
-    words.start(batch, true);
+    words.start(batch);
     expect(revealed).toEqual([starts - hold]);
   });
 });
@@ -113,8 +111,8 @@ describe("a style's picture that changes beside a text (I-3801)", () => {
     [8, 600],
     [16, 600],
     [400, 600 + 400 - 1000 / 60],
-  ])("a bend that stands at its first step until its line starts, %i ms after the last painted frame", async (behind, waited) => {
-    expect(await startsBeside(undefined, "resize", behind, false, false)).toBeCloseTo(waited);
+  ])("a bend that stands at its first step until the game goes on, %i ms after the last painted frame", async (behind, waited) => {
+    expect(await startsBeside(undefined, "resize", behind, false, (starts) => starts.resume())).toBeCloseTo(waited);
   });
 
   test.each([8, 16, 400])("a bend the last painted frame already draws, %i ms after that frame", async (behind) => {
