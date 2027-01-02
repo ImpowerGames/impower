@@ -19,7 +19,7 @@ interface PassingBatch {
 
 export interface PassingPort {
   composing(): boolean;
-  groupsWait(): boolean;
+  groupsWait(besides: readonly (number | undefined)[]): boolean;
   pinned(element: string): boolean;
   cancel(id: string | number): void;
   startsNow(): number;
@@ -173,12 +173,13 @@ export class PassingLines {
   }
 
   sendLine(params: BatchElementsParams, beat: BeatWait | undefined, asks: boolean): void {
-    if (this._port.groupsWait() || (this._passing && (startsLate(params) || liftsMade(this._passing.params, params)))) {
+    const earlierWait = this._port.groupsWait([...(this._passing?.beats ?? []).map(({ number }) => number), params.beat]);
+    if (earlierWait || (this._passing && (startsLate(params) || liftsMade(this._passing.params, params)))) {
       this.release(params.time);
     }
     const before = this._passing;
     const beats = [...(before?.beats ?? []), ...(beat ? [beat] : [])];
-    if (beat?.passes && !asks && this.passes(params, beat)) {
+    if (beat?.passes && !asks && !earlierWait && this.passes(params, beat)) {
       this._passedInStep += 1;
       this._passing = { params: before ? this.join(before, params, beats) : params, beats, claimed: false, waits: false };
       this._wentAlone = false;
@@ -286,7 +287,7 @@ export class PassingLines {
   }
 
   protected passes(params: BatchElementsParams, beat: BeatWait): boolean {
-    return joins(params) && startsAtOnce(beat) && !this._port.groupsWait() && this._passedInStep < LINE_LIMIT;
+    return joins(params) && startsAtOnce(beat) && this._passedInStep < LINE_LIMIT;
   }
 
   protected join({ params }: PassingBatch, next: BatchElementsParams, beats: readonly BeatWait[]): BatchElementsParams {

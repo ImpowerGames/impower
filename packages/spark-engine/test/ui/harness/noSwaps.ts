@@ -1,6 +1,7 @@
 import type { SwapGroups } from "../../../src/game/modules/ui/compose/SwapGroups";
 
 export const NO_SWAPS = {
+  earlierWait: () => false,
   known: false,
   entered: 0,
   waiting: [],

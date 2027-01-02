@@ -127,6 +127,50 @@ afterEach(() => {
 
 const LONG = "Many words that take their time.";
 
+const CAST_STORY = `override config.ui {
+  layouts_initial = { "main", "stage" }
+}
+
+define character.mia {
+  name = "MIA"
+}
+
+define character.sam {
+  name = "SAM"
+}
+
+override style.stage {
+  (>> actor) {
+    opacity = 1
+    transition = "opacity 0.3s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+  }
+}
+
+replace layout main {
+  backdrop { image }
+}
+
+replace layout stage {
+  cast #swap=wait {
+    template.actor { content #kind=dialogue #clear { text } }
+  }
+}
+
+layout phone {
+  handset { text "Phone" }
+}
+
+scene start
+  MIA:
+    First.
+  ${PHONE}
+  SAM:
+    Words.
+end
+`;
+
 class LinePage {
   protected constructor(
     readonly page: TimedPage,
@@ -513,15 +557,146 @@ describe("what keeps its own start (#5177)", () => {
     expect(line.sent("fadein")).toBe(true);
     expect(line.sent("Words.")).toBe(false);
   });
+});
 
-  test("a page that waits for the one before it to leave does not share its batch with the words", async () => {
-    const line = await LinePage.open("[[open menu to settings using fade over 1s]]\nWords.", { before: "[[open menu to home]]", swap: "#swap=wait" });
-    await line.click();
-    expect(line.sent("fadeout")).toBe(true);
-    await line.page.run(3000);
-    expect(line.page.line).toBe("Words.");
-    expect(line.batchWith("fadeout")).not.toBe(line.batchWith("Words."));
+describe("a line with only directives that turns a page with `#swap=wait` (#5206)", () => {
+  const TURN = "[[open menu to settings using fade over 1s]]";
+  const WAITS = { before: "[[open menu to home]]", swap: "#swap=wait" };
+
+  const timed = (line: LinePage) => line.batches.filter(({ params }) => params.time !== undefined);
+
+  const turnsAndEnters = async (line: LinePage) => {
+    const { start, end } = line.motion("fadeout");
+    expect(line.page.moving("fadein")).toEqual([]);
+    await line.page.run(1500);
+    const arrival = line.motion("fadein");
+    expect(arrival.start).toBeGreaterThanOrEqual(end);
+    await line.page.run(1500);
+    expect(arrival.cut).toBeUndefined();
     expect(line.layouts).toEqual(["menu", "settings"]);
+    return start;
+  };
+
+  test("the page that leaves and the words start together in one batch, and the new page comes in once the old one is gone", async () => {
+    const line = await LinePage.open(`${TURN}\nWords.`, WAITS);
+    await line.click();
+    const batch = line.batchWith("fadeout");
+    expect(batch).toBe(line.batchWith("Words."));
+    expect(timed(line)).toEqual([batch]);
+    const start = await turnsAndEnters(line);
+    expect(line.page.typedAt("Words.")).toBe(start);
+  });
+
+  test("nothing more goes to the page while the old page leaves", async () => {
+    const line = await LinePage.open(`${TURN}\n[[show backdrop dusk]] Words.`, WAITS);
+    await line.click();
+    await line.page.run(20);
+    const { end } = line.motion("fadeout");
+    const sent = line.batches.length;
+    await line.page.run(end - line.page.now - 50);
+    expect(line.page.moving("fadeout")).toHaveLength(1);
+    expect(line.batches.slice(sent)).toEqual([]);
+  });
+
+  test("a turn on the line with the words starts together with the directives before it", async () => {
+    const line = await LinePage.open(`${PHONE}\n${TURN} Words.`, WAITS);
+    await line.click();
+    expect(timed(line)).toEqual([line.batchWith("fadeout")]);
+    expect(line.motion("fadein").start).toBe(line.motion("fadeout").start);
+    expect(line.page.typedAt("Words.")).toBe(line.motion("fadeout").start);
+    await line.page.run(3000);
+    expect(line.layouts).toEqual(["menu", "settings", "phone"]);
+  });
+
+  test("words inside what waits start once it comes in, on a line that starts together with the directives before it", async () => {
+    const line = await LinePage.play(CAST_STORY, { holdPresence: true });
+    line.page.h.releasePresence();
+    await line.page.run(500);
+    await line.click();
+    const batch = line.batchWith("fadein");
+    expect(timed(line)).toEqual([batch]);
+    expect(JSON.stringify(batch.params.messages)).toContain('"presence":"hide"');
+    const shown = () => wire(line.messages).filter(({ method, params }) => method === "ui/presence" && params.effects.some(({ presence }: any) => presence === "show"));
+    await line.page.run(300);
+    expect(shown()).toEqual([]);
+    const gone = line.page.now;
+    line.page.h.releasePresence();
+    await line.page.run(20);
+    expect(shown().length).toBeGreaterThan(0);
+    for (let left = 20; left > 0 && !line.page.finished; left -= 1) {
+      line.page.h.releasePresence();
+      await line.page.run(100);
+    }
+    expect(line.page.typedAt("Words.")).toBeGreaterThanOrEqual(gone);
+    expect(line.page.line).toBe("Words.");
+    expect(line.page.finished).toBe(true);
+  });
+
+  test("a turn there and back before the words leaves the first page on screen", async () => {
+    const line = await LinePage.open(`${TURN}\n[[open menu to home using fade over 1s]]\nWords.`, WAITS);
+    await line.click();
+    expect(timed(line)).toEqual([line.batchWith("Words.")]);
+    await line.page.run(4000);
+    expect(line.layouts).toEqual(["menu", "home"]);
+    expect(line.page.finished).toBe(true);
+  });
+
+  test("the turn waits for the files of the next line", async () => {
+    const line = await LinePage.open(`${TURN}\n[[show backdrop dusk]] Words.`, { ...WAITS, holdAssets: true });
+    await line.click();
+    await line.page.run(500);
+    expect(line.page.h.heldAssetLoadCount()).toBeGreaterThan(0);
+    expect(line.sent("fadeout")).toBe(false);
+    const from = line.page.now;
+    line.page.h.releaseAssets();
+    await flushMicrotasks(30);
+    await line.page.run(100);
+    expect(line.batchWith("fadeout")).toBe(line.batchWith("Words."));
+    expect(await turnsAndEnters(line)).toBeGreaterThanOrEqual(from);
+  });
+
+  test("one click finishes the turn and the words", async () => {
+    const line = await LinePage.open(`${TURN}\n${LONG}\nNext.`, WAITS);
+    await line.click();
+    await line.page.run(200);
+    expect(line.page.moving("fadeout")).toHaveLength(1);
+    await line.page.click();
+    await line.page.run(20);
+    expect([...line.page.moving("fadeout"), ...line.page.moving("fadein")]).toEqual([]);
+    expect(line.layouts).toEqual(["menu", "settings"]);
+    expect(line.page.line).toBe(LONG);
+    expect(line.page.finished).toBe(true);
+  });
+
+  test("a step back during the turn shows each line with its own page", async () => {
+    const line = await LinePage.open(`${TURN}\nWords.`, WAITS);
+    await line.click();
+    await line.page.run(200);
+    const reached: [string, string[]][] = [];
+    for (let back = 0; back < 2; back += 1) {
+      await line.page.h.game.rollBack("beat");
+      await line.page.run(50);
+      reached.push([line.page.line, line.layouts]);
+    }
+    expect(reached).toEqual([
+      ["open menu settings", ["menu", "settings"]],
+      ["First.", ["menu", "home"]],
+    ]);
+  });
+
+  test("directives reached while the page of an earlier line is leaving do not wait for the files of the next line", async () => {
+    const line = await LinePage.open(`${TURN} <wait=0.1>\n${PHONE}\n[[show backdrop dusk]] Words.`, { ...WAITS, holdAssets: true });
+    await line.click();
+    await line.page.run(200);
+    expect(line.page.h.heldAssetLoadCount()).toBeGreaterThan(0);
+    expect(line.page.moving("fadeout")).toHaveLength(1);
+    expect(line.page.moving("fadein")).toHaveLength(1);
+    expect(line.batchWith("fadeout")).not.toBe(line.batchWith("fadein"));
+    expect(line.sent("Words.")).toBe(false);
+    line.page.h.releaseAssets();
+    await line.page.run(3000);
+    expect(line.layouts).toEqual(["menu", "settings", "phone"]);
+    expect(line.page.line).toBe("Words.");
   });
 });
 

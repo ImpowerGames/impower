@@ -92,7 +92,7 @@ export class BeatComposer {
     this._marks = new ShowingMarks(_store, catalog, _port);
     this.lines = new PassingLines((message) => _port.wire.send(message), {
       composing: () => this._compose !== undefined,
-      groupsWait: () => _port.swaps().waiting.length > 0,
+      groupsWait: (besides) => _port.swaps().earlierWait(besides),
       pinned: (element) => Boolean(_store.state.styleImage?.[element]?.held),
       cancel: (id) => this.cancel(id),
       startsNow: () => (_port.context()?.system?.now() ?? 0) + BEAT_LEAD_MS,

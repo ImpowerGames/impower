@@ -20,7 +20,7 @@ export interface SettlingElements {
   hidden: Element[];
 }
 
-export type SwapGate = Pick<SwapGroups, "hold" | "holdsWords" | "keep" | "keeps" | "keptPictures" | "sent" | "waiting" | "waits">;
+export type SwapGate = Pick<SwapGroups, "earlierWait" | "hold" | "holdsWords" | "keep" | "keeps" | "keptPictures" | "sent" | "waiting" | "waits">;
 
 export interface ComposePort {
   readonly wire: MessageWire;
