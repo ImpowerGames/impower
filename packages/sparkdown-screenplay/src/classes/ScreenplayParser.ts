@@ -662,7 +662,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
         if (name === "FrontMatterField" && !COMPILER_FIELDS.has(frontMatterKey)) {
           tokens.push({
             tag: ("meta:" + frontMatterKey) as MetadataTokenType,
-            ...flatReading(frontMatterValue),
+            ...flatReading(trimmedEnd(frontMatterValue)),
             source: frontMatterSource,
           });
         }

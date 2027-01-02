@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import ScreenplayParser from "../../../sparkdown-screenplay/src/classes/ScreenplayParser";
 import { createSparkdownParser } from "../../src/compiler/syntax/parser";
 import { markTags, tagMarks } from "../../src/display/shorthandTags";
+import { plainText } from "../../src/display/storyParts";
 import { testCompiler, testStory } from "../engineUnderTest";
 import { reportText } from "../reportText";
 
@@ -338,8 +339,10 @@ describe("a comment after a tag", () => {
 
 describe("the title page", () => {
   const PAGE = (title: string) => `---\ntitle: ${title}\n---\n${scene("Hi.")}`;
-  const printed = (title: string) =>
-    new ScreenplayParser().parse(PAGE(title)).find(({ tag }) => tag === "meta:title")!.text!.trim();
+  const printed = (title: string) => {
+    const { text, styled } = new ScreenplayParser().parse(PAGE(title)).find(({ tag }) => tag === "meta:title")!;
+    return { text: text!.replace(/\n$/, ""), shown: plainText(styled!).replace(/\n$/, "") };
+  };
 
   test.each([
     ["The Fare // working title", "The Fare", "The Fare"],
@@ -353,7 +356,7 @@ describe("the title page", () => {
     const { program, diagnostics } = compile(PAGE(title));
     expect(diagnostics).toEqual([]);
     expect(program.frontMatter).toEqual({ title: [value] });
-    expect(printed(title)).toBe(text);
+    expect(printed(title).text).toBe(text);
   });
 
   test("a comment over several lines holds no field", () => {
@@ -373,11 +376,13 @@ describe("the title page", () => {
     ["The Fare\n  /* note */ Subtitle", ["The Fare", "Subtitle"]],
     ["The Fare\n// note\n/* note */\n  Subtitle", ["The Fare", "Subtitle"]],
     ["// note\n  The Fare\n  Subtitle", ["The Fare", "Subtitle"]],
+    ["The Fare /* note\n  more */", ["The Fare"]],
+    ["The Fare /* note\n  more */ // note", ["The Fare"]],
   ])("a value goes on where a comment over lines closes: %j", (title, lines) => {
     const { program, diagnostics } = compile(PAGE(title));
     expect(diagnostics).toEqual([]);
     expect(program.frontMatter).toEqual({ title: lines });
-    expect(printed(title)).toBe(lines.join("\n"));
+    expect(printed(title)).toEqual({ text: lines.join("\n"), shown: lines.join("\n") });
   });
 
   test("a type-checking mode goes on where a comment over lines closes", () => {
@@ -390,7 +395,15 @@ describe("the title page", () => {
     const { program, diagnostics } = compile(PAGE(`The Fare\n${line}`));
     expect(diagnostics).toEqual([expect.stringContaining('unread-front-matter-line {"line":"Bad"}')]);
     expect(program.frontMatter).toEqual({ title: ["The Fare"] });
-    expect(printed(`The Fare\n${line}`)).toBe("The Fare");
+    expect(printed(`The Fare\n${line}`)).toEqual({ text: "The Fare", shown: "The Fare" });
+  });
+
+  test.each(["/* open", "--[[ open", "// note", "/* note */"])("a line no field reads, with `%s`, leaves the line below to the field", (comment) => {
+    const title = `The Fare\n{bad} ${comment}\n  Subtitle`;
+    const { program, diagnostics } = compile(PAGE(title));
+    expect(diagnostics.filter((d) => d.includes("unread-front-matter-line"))).toEqual(['3:0 unread-front-matter-line {"line":"{bad}"}']);
+    expect(program.frontMatter).toEqual({ title: ["The Fare", "Subtitle"] });
+    expect(printed(title)).toEqual({ text: "The Fare\nSubtitle", shown: "The Fare\nSubtitle" });
   });
 
   test("a type-checking mode may have a comment beside it", () => {
@@ -513,9 +526,28 @@ describe("a layout attribute's value", () => {
 });
 
 describe("a comment in the target of an assignment", () => {
-  test.each(["t[1 /* ] */] = 2", "t[value(1 /* ) */)] = 2", "t /* = */ [1] = 2", "t[4 / 2 /* ] */] = 2"])("`%s` assigns", (line) => {
-    const code = `store t: any = {}\nfunction value(n)\n  return n\nend\nfunction fill()\n  ${line}\nend\n`;
-    expect(compile(`${code}${scene("& fill()", `& ${line}`, "Hi {value(1)}.")}`).diagnostics).toEqual([]);
+  const reassignments = (text: string) => {
+    const found: string[] = [];
+    createSparkdownParser(MODULE).parse(text).iterate({
+      enter: ({ name, from, to }) => {
+        if (name === "LuauReassignment") found.push(text.slice(from, to).trim());
+      },
+    });
+    return found;
+  };
+
+  test.each(["t[1 /* ] */] = 2", "t[4 / 2 /* ] */] = 2", "value(1 /* ) */).a = 2", "t[value(1 /* ) */)] = 2", "t /* = */ [1] = 2"])("`%s` is one assignment in a function's body", (line) => {
+    expect(reassignments(`function fill()\n  ${line}\nend\n`)).toEqual([line]);
+    expect(reassignments(`function fill()\n  a = 1 ${line}\nend\n`)).toEqual(["a = 1", line]);
+  });
+
+  test("a `//` before a long bracket in a call's arguments opens no assignment", () => {
+    expect(reassignments("function fill()\n  value(1 //[[ ) ]]).a = 2\nend\n")).toEqual([]);
+  });
+
+  test("a line of a scene assigns, and is not shown", () => {
+    const script = `store t: any = { 0, 0, { a = 0 } }\nfunction at(n)\n  return t[n]\nend\n${scene("t[1 /* ] */] = 5", "t[4 / 2 /* ] */] = 6", "at(3 /* ) */).a = 7", "Now {t[1]} {t[2]} {t[3].a}.")}`;
+    expect(play(script).shown).toEqual(["Now 5 6 7."]);
   });
 });
 
