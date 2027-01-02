@@ -427,6 +427,8 @@ const SLICE_POSE_SETTLE_MS = 120;
 
 const LOOK_SECONDS = 0.1;
 
+const LOOK_FRAMES = 6;
+
 const LATEST_POSE_FRAMES = 1.5;
 
 const LONGEST_FRAME_SECONDS = 0.05;
@@ -1299,22 +1301,18 @@ export class MorphPlayback {
     if (this.watching !== undefined || ![...this.layers].some((layer) => layer.watched)) return;
     this.watching = this.requestFrame(() => {
       this.watching = undefined;
-      const rendered = this.rendered;
-      this.rendered = false;
       for (const layer of [...this.layers]) {
         if (!layer.watched) continue;
         if (!layer.span.isConnected) {
           layer.dispose();
           continue;
         }
-        if (!rendered) layer.catchUp();
+        layer.catchUp();
         if (layer.restyled()) layer.layout();
       }
       this.watchShown();
     });
   }
-
-  protected rendered = false;
 
   protected relayoutQueued = false;
 
@@ -1753,7 +1751,6 @@ export class MorphPlayback {
   }
 
   render() {
-    this.rendered = true;
     for (const layer of [...this.layers]) {
       if (!layer.span.isConnected) {
         layer.dispose();
@@ -3008,6 +3005,8 @@ export class MorphLayer {
 
   protected lookAt = -Infinity;
 
+  protected catchUps = 0;
+
   look(anew = false) {
     if (this.frozen || this.disposed || this.kind !== "background") return;
     if (this.holdsChange()) {
@@ -3022,7 +3021,7 @@ export class MorphLayer {
 
   catchUp() {
     if (!this.hider) return;
-    this.look(true);
+    this.look(++this.catchUps % LOOK_FRAMES === 0);
     this.paintOwed();
   }
 

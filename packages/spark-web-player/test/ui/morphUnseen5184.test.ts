@@ -6,7 +6,7 @@ import type { MorphArtifact, MorphRef, MorphTiming } from "@impower/sparkdown/sr
 import type { LayeredPicture } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import { MorphGroup, MorphPlayback, type MorphImageContent } from "../../src/app/morph/MorphPlayback";
-import { clipsAway } from "../../src/app/morph/pictureHider";
+import { clipsAway, shrunkAway } from "../../src/app/morph/pictureHider";
 import { drawPosesOnCanvases, layOutPictures, showsPose, untilDrawn } from "./canvasPoses";
 import { flushMicrotasks, installJSDOM } from "./domTestHarness";
 
@@ -213,9 +213,20 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     await t.lineChanges();
     t.play(1);
     t.playback.setPaused(true);
-    t.watch();
     t.span.style.opacity = "1";
     t.watch();
+    expect(t.shows(0.5)).toBe(true);
+  });
+
+  test("a picture that a new filter spreads past its clip while the game is paused is drawn within six frames", async () => {
+    const t = await setup();
+    clip(t.holder);
+    layOut(t.holder, { ...PLACE, left: 500 });
+    await t.lineChanges();
+    t.play(1);
+    t.playback.setPaused(true);
+    t.span.style.filter = "blur(4px)";
+    for (let i = 0; i < 6; i++) t.watch();
     expect(t.shows(0.5)).toBe(true);
   });
 
@@ -265,5 +276,17 @@ describe("an endless morph on a picture that cannot be seen is not redrawn (#518
     ["none", false],
   ])("`clip_path = %s` cuts the whole picture away: %s", (path, away) => {
     expect(clipsAway(path)).toBe(away);
+  });
+
+  test.each([
+    ["0", true],
+    ["0 1", true],
+    ["1 0", true],
+    ["1 1 0", false],
+    ["0.01", false],
+    ["none", false],
+    ["", false],
+  ])("`scale = %s` shrinks the whole picture away: %s", (scale, away) => {
+    expect(shrunkAway({ scale })).toBe(away);
   });
 });

@@ -75,7 +75,7 @@
     "max-params": 9
   },
   "packages/spark-web-player/src/app/morph/MorphPlayback.ts": {
-    "max-lines": 5003,
+    "max-lines": 5001,
     "max-lines-per-function": 149,
     "complexity": 66,
     "max-params": 11

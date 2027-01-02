@@ -25,7 +25,7 @@ const set = (value: string | undefined): boolean => !!value && value !== "none";
 
 const transparent = ({ opacity }: CSSStyleDeclaration): boolean => Number(opacity || 1) === 0;
 
-const shrunkAway = ({ scale }: CSSStyleDeclaration): boolean =>
+export const shrunkAway = ({ scale }: Pick<CSSStyleDeclaration, "scale">): boolean =>
   set(scale) &&
   scale
     .split(" ")
