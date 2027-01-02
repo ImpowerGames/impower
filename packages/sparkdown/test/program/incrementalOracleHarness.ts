@@ -341,7 +341,7 @@ export const EDITS: Edit[] = [
   {
     name: "insert a loop and a choose block into the then clause",
     find: "    The way opens.\n",
-    replace: "    The way opens.\n    while trust < 1 do\n      & trust = trust + 1\n    end\n    choose\n      * (inner_pick) [Inner]\n        Inner.\n    then (inner_after)\n      After the inner block.\n    end\n",
+    replace: "    The way opens.\n    while trust < 1 do\n      & trust = trust + 1\n    end\n    choose\n      * label inner_pick\n        [Inner]\n        Inner.\n    then\n      label inner_after\n      After the inner block.\n    end\n",
   },
   { name: "delete a line of the then clause", find: "    & t.a += 1\n", replace: "" },
   { name: "insert a line into a loop inside a function", find: "    t.b = t.b + 1\n", replace: "    local y = 1\n    t.b = t.b + y\n" },

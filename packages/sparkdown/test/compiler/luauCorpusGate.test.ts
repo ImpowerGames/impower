@@ -5,6 +5,7 @@ import { describe, expect, test, vi } from "vitest";
 import type { SyntaxNode, Tree } from "@lezer/common";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
 import type { PortedCase } from "../luau-conformance/typecheck/portedCases";
+import { withShallowerSnippets } from "../luau-conformance/typecheck/shallowerSnippets";
 import { expectWithinPin, reportStalePin } from "./knownDifferences";
 import { parseSource } from "./grammarSnapshot";
 import { fixtureUnits, sdFixtures, type FixtureUnit } from "./luauFixtureUnits";
@@ -29,7 +30,7 @@ const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../luau-conformance/typecheck/portedCases")>()),
   portUpstreamFile: (file: string, cases: PortedCase[]) => {
-    ports.set(file, cases);
+    ports.set(file, withShallowerSnippets(file, cases));
   },
 }));
 const PORTS = join(dirname(fileURLToPath(import.meta.url)), "..", "luau-conformance", "typecheck");

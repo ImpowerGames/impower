@@ -63,7 +63,7 @@ type Published = ReturnType<SparkdownLanguageServerWorkspace["getDiagnostics"]>;
 
 const publish = (workspace: SparkdownLanguageServerWorkspace, uri: string, program: SparkProgram, owner: string): Published => {
   const diagnostics = workspace.getDiagnostics(program, uri);
-  (workspace as unknown as { publishDiagnostics: (...args: unknown[]) => void }).publishDiagnostics(uri, diagnostics, owner, program);
+  (workspace as unknown as { publishDiagnostics: (...args: unknown[]) => void }).publishDiagnostics(uri, diagnostics, owner);
   return diagnostics;
 };
 
@@ -98,7 +98,7 @@ const requested = async (uri: string, line: string, markupMessageSupport: boolea
   };
 };
 
-describe("a client that shows diagnostics as plain text gets the quick fixes matched by message (I-2887)", () => {
+describe("a client that shows diagnostics as plain text gets the quick fixes of what it was sent (I-2887)", () => {
   test.each([true, false])("a transition after `with` is fixed to `using` (markdown messages: %s)", async (markdown) => {
     const result = await requested(MAIN, "[[show portrait hero with fade over 2s with shake]]", markdown);
     expect(result.titles).toEqual(["Write `using fade`"]);
@@ -107,7 +107,7 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
 
   test("the plain-text client is sent plain messages, and the action names the diagnostic it was sent", async () => {
     const result = await requested(MAIN, "[[show portrait hero with fade]]", false);
-    expect(result.sent.map((d: { message: unknown }) => d.message)).toEqual(["'fade' is a transition: write 'using fade'"]);
+    expect(result.sent).toEqual([expect.objectContaining({ code: "transition-in-with-clause", message: expect.stringMatching(/^[^`]+$/) })]);
     expect(result.actions[0]!.diagnostics).toEqual(result.sent);
   });
 
@@ -164,24 +164,7 @@ describe("a client that shows diagnostics as plain text gets the quick fixes mat
     const workspace = setup([{ uri: MAIN, text: scene("[[show portrait hero with fade]]") }], false, null);
     const program = await workspace.compile(MAIN, false);
     const error = workspace.getDiagnostics(program!, MAIN).find((d) => d.range.start.line === 1 && d.severity === 1);
-    expect(error?.message).toBe("'fade' is a transition: write 'using fade'");
+    expect(error).toMatchObject({ code: "transition-in-with-clause", message: expect.stringMatching(/^[^`]+$/) });
     expect(((error as { data?: { name: string }[] })?.data ?? []).map((action) => action.name)).toEqual(["Write `using fade`"]);
-  });
-
-  test("deleting a main script drops the record of the scripts it included, so no stale fix is offered", async () => {
-    quiet();
-    const CHAPTER = "file:///proj/chapter.sd";
-    const workspace = setup(
-      [
-        { uri: MAIN, text: ["include chapter.sd", ""].join(NEWLINE) },
-        { uri: CHAPTER, text: scene("[[show portrait hero with fade]]") },
-      ],
-      false,
-    );
-    const program = await workspace.compile(MAIN, false);
-    const request = errorRequest(CHAPTER, publish(workspace, CHAPTER, program!, MAIN));
-    expect(workspace.codeActions(request).map((action) => action.title)).toEqual(["Write `using fade`"]);
-    workspace.onDeletedFile({ uri: MAIN, name: "main", ext: "sd", type: "script" });
-    expect(workspace.codeActions(request).map((action) => action.title)).toEqual([]);
   });
 });

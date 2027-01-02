@@ -182,7 +182,7 @@ describe("an empty divert as the last arm of a braced inline alternator", () => 
 
   test.for(["then", "end"])("a divert-target value may name a label called %s", (label, context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  choose\n    + (${label}) Pick\n  then\n    {count.turns(-> ${label})} turns\n    fin\n  end\nend\n`, context,
+      `scene start\n  choose\n    + label ${label}\n      Pick\n  then\n    {count.turns(-> ${label})} turns\n    fin\n  end\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.ContinueMaximally();
@@ -192,7 +192,7 @@ describe("an empty divert as the last arm of a braced inline alternator", () => 
 
   test("a table value may hold a divert target to a label called end", (context) => {
     const ctx = makeRuntimeStoryFromSource(
-      `scene start\n  choose\n    + (end) Pick\n  then\n    local targets = { -> end }\n    if targets[1] == -> end then\n      Same.\n    end\n    fin\n  end\nend\n`, context,
+      `scene start\n  choose\n    + label end\n      Pick\n  then\n    local targets = { -> end }\n    if targets[1] == -> end then\n      Same.\n    end\n    fin\n  end\nend\n`, context,
     );
     expect(ctx.errorMessages).toEqual([]);
     ctx.story.ContinueMaximally();

@@ -281,7 +281,7 @@ const hoistChoiceBody = (
         headEnd: statement.to,
         nextStart: statements[next]?.from ?? body.nextStart,
       };
-      owner.bodies.push(choiceBody);
+      owner.bodies.push(...statement.bodies, choiceBody);
       recordChoiceBody(choice, choiceBody);
       absorbStatementReads(owner, statement);
       return;

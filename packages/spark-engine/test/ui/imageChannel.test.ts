@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { ImageInstruction } from "../../src/game/core/types/Instruction";
 import { ImageChannel } from "../../src/game/modules/ui/channels/ImageChannel";
+import { pictureShown } from "../../src/game/modules/ui/utils/pictureSequence";
 import { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import { PictureResolver, type UIContext } from "../../src/game/modules/ui/media/PictureResolver";
 import { UIStateStore } from "../../src/game/modules/ui/state/UIStateStore";
 import type { ImageState } from "../../src/game/modules/ui/types/ImageState";
+import { withTravels } from "./harness/pictureTravels";
 
 const image = (name: string) => ({ $type: "image", $name: name, src: `/${name}.png` });
 
@@ -153,7 +155,7 @@ function channelOf(places: Record<string, string[]>) {
       pictureEmptied: (el, emptied) => (emptied ? emptied.includes(el.id) : now.emptied.has(el.id)),
       withoutEmptiedLive: (target) => reach(target).filter((el) => !now.emptied.has(el.id)),
       holdsRoom: (el) => now.room.has(el.id),
-      holdsOwnPicture: () => false,
+      showsPicture: (target) => pictureShown(store.state.image?.[target]),
       keptHidden: () => false,
       noteHidden: (el, hidden) => log.push(`${hidden ? "hidden" : "seen"} ${el.id}`),
       noteTaken: () => {},
@@ -292,7 +294,7 @@ describe("pictures written to the screen", () => {
     expect(t.log).toEqual([]);
     await t.images.write("backdrop", [show("sky")], true);
     await t.images.write("backdrop", [{ control: "animate", to: "left", over: 2 }]);
-    expect(t.requests.at(-1).instructions[0].travel).toMatchObject({ framing: { x: 0.25, y: 0.5, zoom: 2 }, timing: { duration: "2s" } });
+    expect(withTravels(t.requests.at(-1)).instructions[0]!.travel).toMatchObject({ framing: { x: 0.25, y: 0.5, zoom: 2 }, timing: { duration: "2s" } });
     expect(t.images.shown("backdrop")).toEqual({ assets: ["sky"], at: "left" });
     expect(t.log).toContain("follow backdrop");
   });
@@ -367,6 +369,20 @@ describe("pictures cleared from the screen", () => {
     expect(Object.keys(t.store.state.image!)).toEqual(["backdrop"]);
     expect(t.images.clearedNames(beat)).toEqual([]);
     expect(t.images.clearedStyleShows).toBeUndefined();
+  });
+
+  test("a played beat brings back the picture it replaces, and no picture it leaves alone", async () => {
+    const t = channelOf({ backdrop: ["a"], portrait: ["b"] });
+    await t.images.write("backdrop", [show("sky")], true);
+    await t.images.write("portrait", [show("sea")], true);
+    await t.images.clearTransient(["backdrop", "portrait"]);
+    const beat = { image: { portrait: [show("sky")] } };
+    expect(t.images.clearedNames(beat)).toEqual([]);
+    expect(t.images.clearedNames(beat, true)).toEqual(["sea"]);
+    t.requests.length = 0;
+    await t.images.restoreCleared(beat, true);
+    expect(drawn(t.requests)).toEqual([["portrait", ["show sea"], undefined]]);
+    expect(Object.keys(t.store.state.image!)).toEqual(["portrait"]);
   });
 
   test("a forgotten clear brings nothing back", async () => {

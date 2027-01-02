@@ -53,24 +53,29 @@ spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {
 }
 
 spark-web-player [data-held-room],
+spark-web-player [data-presence="waiting"],
+spark-web-player [data-swap-state="gone"] {
+  --spark-unseen: 1;
+}
+
+spark-web-player [data-held-room],
 spark-web-player [data-held-room]::before,
 spark-web-player [data-held-room]::after,
-spark-web-player [data-held-room] *,
-spark-web-player [data-held-room] *::before,
-spark-web-player [data-held-room] *::after,
 spark-web-player [data-presence="waiting"],
 spark-web-player [data-presence="waiting"]::before,
 spark-web-player [data-presence="waiting"]::after,
-spark-web-player [data-presence="waiting"] *,
-spark-web-player [data-presence="waiting"] *::before,
-spark-web-player [data-presence="waiting"] *::after,
 spark-web-player [data-swap-state="gone"],
 spark-web-player [data-swap-state="gone"]::before,
-spark-web-player [data-swap-state="gone"]::after,
-spark-web-player [data-swap-state="gone"] *,
-spark-web-player [data-swap-state="gone"] *::before,
-spark-web-player [data-swap-state="gone"] *::after {
+spark-web-player [data-swap-state="gone"]::after {
   visibility: hidden !important;
+}
+
+@container style(--spark-unseen: 1) {
+  spark-web-player *,
+  spark-web-player *::before,
+  spark-web-player *::after {
+    visibility: hidden !important;
+  }
 }
 
 spark-web-player [data-swap-state="waiting"] {

@@ -7,7 +7,7 @@ import type { ImageInstruction, LayoutInstruction, WithInstruction } from "../..
 import { getTimeValue } from "../../../core/utils/getTimeValue";
 import type { PresenceLooks } from "../../../core/utils/presenceStyleBlocks";
 import type { Element } from "../classes/helpers/Element";
-import type { LineAnimation, MorphPlay, WriteImageInstruction } from "../classes/messages/WriteImageMessage";
+import type { LineAnimation, MorphPlay, WriteImageParams } from "../classes/messages/WriteImageMessage";
 import type { Animation } from "../types/Animation";
 import type { Ease } from "../types/Ease";
 import { opensInside } from "./openPath";
@@ -492,8 +492,9 @@ const morphEnd = (timing: MorphTiming): number => {
 
 const morphsEnd = (plays: readonly Pick<MorphPlay, "timing">[]): number => Math.max(0, ...plays.map(({ timing }) => morphEnd(timing)));
 
-export const pictureWriteLength = (instructions: readonly WriteImageInstruction[]): number =>
-  instructions.reduce((length, { targetAnimations = [], travel, content }) => {
+export const pictureWriteLength = ({ instructions, travels = [] }: Pick<WriteImageParams, "instructions" | "travels">): number =>
+  instructions.reduce((length, { targetAnimations = [], content }, i) => {
+    const travel = travels.find(({ instruction }) => instruction === i);
     const { enterAnimations = [], exitAnimations = [], previousHideAnimations = [], morph, pictures = [] } = content ?? {};
     const plays = [...(morph?.plays ?? []), ...pictures.flatMap(({ files }) => files.flatMap((file) => file.plays ?? []))];
     const moves = Math.max(

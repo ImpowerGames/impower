@@ -705,6 +705,7 @@ export const definitionTypeShape = (types: PropertyTypes, type: string): string 
     lines.push("D");
     writeMaker(lines, types, type, KIND_DEFAULTS);
     lines.push(...types.heldLines(type, KIND_DEFAULTS));
+    if (isFileAssetType(type)) lines.push(...Object.keys(fileKeysOf(type)).map((key) => `F${key}`));
     writeShape(lines, types, made, type, KIND_DEFAULTS, []);
   }
   for (const name of read.names(type)) {
