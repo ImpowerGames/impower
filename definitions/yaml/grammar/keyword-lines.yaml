@@ -21,6 +21,12 @@ variables:
 
   KEYWORD_LINE_COMMENTS_BEFORE: '{{#OptionalWhitespace}}((?<#SparkdownBlockComment|#LuauComment>{{KEYWORD_LINE_CLOSED_COMMENTS}}){{#OptionalWhitespace}})?'
 
+  # lookaround: as for KEYWORD_LINE_TO_TAIL. `LuauBlockComment` reads a `--[[` that closes.
+  KEYWORD_LINE_REST:
+    - '{{#OptionalWhitespace}}(?<#TextAfterKeyword>{{KEYWORD_LINE_CLOSED_COMMENTS}}(?={{KEYWORD_LINE_TAIL}}))'
+    - '{{#OptionalWhitespace}}(?<#TextAfterKeyword>({{KEYWORD_LINE_CLOSED_COMMENTS}}{{WS}}*)?{{LUAU_COMMENT_START}}(?!\[{{LUAU_BLOCK_COMMENT_REST}})[^\r\n]*?(?={{WS}}*$))'
+    - '{{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>{{KEYWORD_LINE_TEXT}})'
+
   STORY_HEADER_END:
     - then
     - do
@@ -50,13 +56,10 @@ variables:
   AFTER_STORY_KEYWORD: (?!(?<=[\p{L}\p{N}_])[\p{L}\p{N}_])(?<={{KEYWORD_ALONE}}{{WS}}{0,40})(?<={{KEYWORD_BEHIND}}{{WS}}{0,40})
 
   # lookaround: `TextAfterKeyword` reads an `until`, an `end` or an `else` that follows a keyword on its line. The word is looked for before the text behind it.
-  NOT_AFTER_KEYWORD: (?<!{{KEYWORD_BEHIND}}{{WS}}{0,40})
+  LINE_END: (?={{END}})(?!{{AFTER_STORY_KEYWORD}})
 
-  # lookaround: as for NOT_AFTER_KEYWORD.
-  LINE_END: (?={{END}}){{NOT_AFTER_KEYWORD}}
-
-  # lookaround: as for NOT_AFTER_KEYWORD.
-  LINE_UNTIL: (?={{WS}}*{{LUAU_UNTIL}}){{NOT_AFTER_KEYWORD}}
+  # lookaround: as for LINE_END.
+  LINE_UNTIL: (?={{WS}}*{{LUAU_UNTIL}})(?!{{AFTER_STORY_KEYWORD}})
 
   STORY_HEADER:
     - if{{LUAU_NAME_END}}[^\r\n]*?{{LUAU_NAME_START}}then{{LUAU_NAME_END}}
@@ -137,12 +140,8 @@ repository:
       - '{{BEAT}}'
       - '{{LINE_UNTIL}}'
 
-  # lookaround: as for KEYWORD_LINE_TO_TAIL. `LuauBlockComment` reads a `--[[` that closes.
   KeywordLineRest:
-    match:
-      - '{{AFTER_STORY_KEYWORD}}{{#OptionalWhitespace}}(?<#TextAfterKeyword>{{KEYWORD_LINE_CLOSED_COMMENTS}}(?={{KEYWORD_LINE_TAIL}}))'
-      - '{{AFTER_STORY_KEYWORD}}{{#OptionalWhitespace}}(?<#TextAfterKeyword>({{KEYWORD_LINE_CLOSED_COMMENTS}}{{WS}}*)?{{LUAU_COMMENT_START}}(?!\[{{LUAU_BLOCK_COMMENT_REST}})[^\r\n]*?(?={{WS}}*$))'
-      - '{{AFTER_STORY_KEYWORD}}{{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>{{KEYWORD_LINE_TEXT}})'
+    match: '{{AFTER_STORY_KEYWORD}}{{KEYWORD_LINE_REST}}'
 
   # lookaround: `SparkdownBlockComment` reads a comment that runs on to a later line, and this rule holds it. It ends after the comment, never where it began.
   CommentAfterKeyword:
