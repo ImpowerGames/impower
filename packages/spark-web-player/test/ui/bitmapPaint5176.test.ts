@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
-import { BitmapPaint, framePaint, type BitmapFiles } from "../../src/app/managers/BitmapPaint";
+import { BitmapPaint, bitmapFiles, framePaint, type BitmapFiles } from "../../src/app/managers/BitmapPaint";
 import { DrawAhead, type AheadDrawing } from "../../src/app/managers/DrawAhead";
 
 const BOX = { width: 320, height: 180, fit: "cover" };
@@ -132,6 +132,27 @@ describe("painting a bitmap before its beat (I-5176)", () => {
     expect(unseen.drawn).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(unseen.drawn).toBe(true);
+  });
+
+  test("holds nothing for a file the cache has given up on, which may still be loading", async () => {
+    let givenUp = true;
+    const files = bitmapFiles({ isResident: () => false, hasGivenUp: () => givenUp, whenLoaded: () => new Promise<void>(() => {}) });
+    const abandoned = new BitmapPaint(document, "/slow.png", BOX, files);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(abandoned.drawn).toBe(true);
+    givenUp = false;
+    const awaited = new BitmapPaint(document, "/slow.png", BOX, files);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(awaited.drawn).toBe(false);
+    awaited.dispose();
+  });
+
+  test.each([
+    ["no width", 0, 180],
+    ["no height", 320, 0],
+  ])("holds nothing for a picture with %s, whose paint the browser never reports", (_, width, height) => {
+    const paint = new BitmapPaint(document, "/a.png", { width, height, fit: "cover" }, RESIDENT);
+    expect([paint.drawn, painted().length]).toEqual([true, 0]);
   });
 
   test("counts frames where the browser reports no paints", () => {

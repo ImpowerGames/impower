@@ -139,7 +139,7 @@ import { drawsOnCanvas } from "../../../../spark-engine/src/game/modules/assets/
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { BoxForecast } from "./BoxForecast";
 import { isSvgFile } from "../assets/AssetCache";
-import { BitmapPaint, FAINTEST_PAINTED_OPACITY, framePaint, type BitmapBox, type PictureDrawing } from "./BitmapPaint";
+import { BitmapPaint, bitmapFiles, FAINTEST_PAINTED_OPACITY, framePaint, type BitmapBox, type PictureDrawing } from "./BitmapPaint";
 import { DrawAhead, type AheadDrawing } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
@@ -576,14 +576,16 @@ function drawsPicture(instruction: WriteImageInstruction): boolean {
   return instruction.control !== "hide" && !!content && drawsOnCanvas(content);
 }
 
+function canvasFiles({ pictures, morph }: Pick<StagedPicture, "pictures" | "morph">): string[] {
+  return [...(pictures ?? []), ...(morph?.plays ?? []).flatMap(({ picture }) => picture ?? [])].flatMap(({ files }) => files.map(({ src }) => src));
+}
+
 function bitmapsIn(content: DrawAheadPicture["content"]): string[] {
   if (content.video) {
     return [];
   }
   const canvas = drawsOnCanvas(content);
-  const drawn = new Set(
-    [...(content.pictures ?? []), ...(content.morph?.plays ?? []).flatMap(({ picture }) => picture ?? [])].flatMap(({ files }) => files.map(({ src }) => src)),
-  );
+  const drawn = new Set(canvasFiles(content));
   return content.srcs.filter((src) => !drawn.has(src) && !(canvas && isSvgFile(src)));
 }
 
@@ -2811,7 +2813,7 @@ export default class UIManager extends Manager {
       return [];
     }
     const group = new MorphGroup();
-    const painted = (picture.pictures ?? []).some(({ files }) => files.some(({ src }) => !isSvgFile(src)));
+    const painted = canvasFiles(picture).some((src) => !isSvgFile(src));
     return slots.map(({ property, base }) => {
       const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
       for (const [name, value] of STAGED_SPAN_STYLE) {
@@ -3357,11 +3359,7 @@ export default class UIManager extends Manager {
   }
 
   protected paintBitmap(src: string, box: BitmapBox): BitmapPaint {
-    const cache = this.app.assets?.cache ?? this.app.assetCache;
-    return new BitmapPaint(this.app.overlay!.ownerDocument, src, box, {
-      isResident: (key) => cache?.isResident(key) === true,
-      whenLoaded: (key) => cache?.whenLoaded(key) ?? Promise.resolve(),
-    });
+    return new BitmapPaint(this.app.overlay!.ownerDocument, src, box, bitmapFiles(this.app.assets?.cache ?? this.app.assetCache));
   }
 
   protected bitmapBox(targets: readonly HTMLElement[], reach: { zoom: number; scale: number }): BitmapBox {
@@ -3382,6 +3380,9 @@ export default class UIManager extends Manager {
   }
 
   protected mountAhead(picture: DrawAheadPicture): AheadDrawing[] {
+    if (!this.app.overlay) {
+      return [];
+    }
     const srcs = bitmapsIn(picture.content);
     const box = srcs.length > 0 ? this.bitmapBox(this.batchPage()?.targets(picture.target) ?? [], picture) : undefined;
     const bitmaps = box ? srcs.map((src) => this.paintBitmap(src, box)) : [];

@@ -1,3 +1,4 @@
+import type { AssetCache } from "../assets/AssetCache";
 import { cssUrl } from "../assets/domAssetCacheDeps";
 import { pageHidden } from "../utils/pageFrame";
 
@@ -29,6 +30,11 @@ const NO_FRAMES_MS = 500;
 const BLANK_PICTURE = "data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=";
 
 let paints = 0;
+
+export const bitmapFiles = (cache: Pick<AssetCache, "isResident" | "hasGivenUp" | "whenLoaded"> | undefined): BitmapFiles => ({
+  isResident: (src) => cache?.isResident(src) === true,
+  whenLoaded: (src) => (cache && !cache.hasGivenUp(src) ? cache.whenLoaded(src) : Promise.resolve()),
+});
 
 export const framePaint = (page: Document, drawings: readonly PictureDrawing[]): BitmapPaint =>
   new BitmapPaint(page, BLANK_PICTURE, { width: 1, height: 1, fit: "auto" }, {
@@ -84,7 +90,8 @@ export class BitmapPaint implements PictureDrawing {
 
   protected paint(): void {
     const view = this._page.defaultView as (Window & typeof globalThis) | null;
-    if (!view?.PerformanceObserver || !view.requestAnimationFrame || pageHidden(this._page)) {
+    const shows = this._box.width > 0 && this._box.height > 0;
+    if (!shows || !view?.PerformanceObserver || !view.requestAnimationFrame || pageHidden(this._page)) {
       this.finish();
       return;
     }
