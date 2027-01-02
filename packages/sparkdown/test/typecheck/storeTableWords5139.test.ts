@@ -165,6 +165,17 @@ describe("the words of a table that a definition takes from a store of its own f
     expect(await fullMessages(text)).not.toMatch(/but got\s+'\{+ mood: "angry"/);
   });
 
+  test.each([
+    ["its own table", "mine", (word: string, grown: string) => `store mine = { mood = ${word}, grow = function()\n  ${grown}\nend }`],
+    ["the table that hands it on", "other.part", (word: string, grown: string) => `store mine = { mood = ${word} }\nstore other = { part = mine, grow = function()\n  ${grown}\nend }`],
+  ])("a function in %s that adds a field counts as any other", async (_case, value, store) => {
+    const text = (word: string, types: string, grown: string, luck: string) =>
+      `${store(word, grown)}\n${kind(`{ mood: ${types}, luck: ${luck} }`, "nil :: any")}${lines("define item.axe {", `  stats = ${value}`, "}")}${SCENE}`;
+    expect(await places(text("true", "boolean", 'mine.luck = "x"', "number?"))).toEqual([value]);
+    expect(await places(text('"angry"', '"calm" | "angry"', 'mine.luck = "x"', "number?"))).toEqual([value]);
+    expect(await fullMessages(text('"angry"', '"calm" | "angry"', "mine.luck = 1", "number"))).toMatch(/luck: number, mood: string/);
+  });
+
   test("stores that choose between each other again and again end, and the last one goes by its name", async () => {
     const ladder = Array.from({ length: 40 }, (_, at) => `store word_${at + 1} = flag and word_${at} or word_${at}`);
     const text = (at: number) => lines("store flag = true", 'store word_0 = "angry"', ...ladder, `store mine = { mood = word_${at} }`) + MOOD + AXE + SCENE;

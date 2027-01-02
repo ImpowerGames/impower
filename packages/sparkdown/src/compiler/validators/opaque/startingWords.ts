@@ -1,4 +1,5 @@
 import { constantNumber } from "../../lower/define/configDefineEval";
+import { branchesOf } from "../../typecheck/bridge/logicalValues";
 import { AstStatStoreAssign } from "../../typecheck/bridge/SparkdownReading";
 import {
   AstExprBinary,
@@ -16,6 +17,7 @@ import {
   AstExprLocal,
   AstExprSparkdownNew,
   AstExprTable,
+  AstExprTypeAssertion,
   AstExprUnary,
   AstStatAssign,
   AstStatLocal,
@@ -98,15 +100,20 @@ function listsUsedIn(node: AstNode, targets: ReadonlySet<AstNode>): readonly Ast
   return node instanceof AstExprCall && LIST_CALLS.has(calledName(node.func) ?? "") ? node.args.slice(0, 1) : [];
 }
 
+function valuesIn(expr: AstExpr): readonly AstExpr[] {
+  const inner = expr instanceof AstExprTypeAssertion || expr instanceof AstExprIndexExpr ? [expr.expr] : branchesOf(expr);
+  return [expr, ...inner.flatMap(valuesIn)];
+}
+
 export function mentionsIn({ body }: AstStatBlock): ReadonlyMap<string, readonly Mention[]> {
   const found = new Map<string, Mention[]>();
-  const read = (root: AstNode, by: string | undefined) => {
+  const read = (root: AstNode, owner?: string, values?: ReadonlySet<AstNode>) => {
     const taken = new Set<AstNode>();
     const lists = new Set<AstNode>();
     const targets = new Set<AstNode>();
-    const mention = (expr: AstExpr, path: FieldPath, use: Mention["use"]): void => {
+    const mention = (expr: AstExpr, path: FieldPath, use: Mention["use"], by: string | undefined): void => {
       taken.add(expr);
-      if (expr instanceof AstExprIndexName) return mention(expr.expr, [expr.index, ...path], use);
+      if (expr instanceof AstExprIndexName) return mention(expr.expr, [expr.index, ...path], use, by);
       const name = expr instanceof AstExprGlobal ? expr.name : expr instanceof AstExprLocal && expr.local.isConst ? expr.local.name : undefined;
       if (name !== undefined) found.set(name, [...(found.get(name) ?? []), { path, use, by }]);
       else taken.delete(expr);
@@ -115,15 +122,15 @@ export function mentionsIn({ body }: AstStatBlock): ReadonlyMap<string, readonly
       visit(node) {
         if (node instanceof AstStatAssign) for (const target of node.vars) targets.add(target);
         for (const list of listsUsedIn(node, targets)) lists.add(list);
-        if (!taken.has(node) && (node instanceof AstExprIndexName || node instanceof AstExprGlobal || node instanceof AstExprLocal)) mention(node, [], lists.has(node) ? "items" : targets.has(node) ? "replaced" : "any");
+        if (!taken.has(node) && (node instanceof AstExprIndexName || node instanceof AstExprGlobal || node instanceof AstExprLocal)) mention(node, [], lists.has(node) ? "items" : targets.has(node) ? "replaced" : "any", values?.has(node) ? owner : undefined);
         return true;
       },
     });
   };
+  const readStart = (owner: string, value: AstExpr | undefined) => value && read(value, owner, new Set(valuesIn(value)));
   for (const stat of body) {
-    if (stat instanceof AstStatStoreAssign) stat.vars.forEach(({ name }, at) => stat.values[at] && read(stat.values[at]!, name));
-    else if (stat instanceof AstStatLocal && stat.isConst) stat.vars.forEach(({ name }, at) => stat.values[at] && read(stat.values[at]!, name));
-    else read(stat, undefined);
+    if (stat instanceof AstStatStoreAssign || (stat instanceof AstStatLocal && stat.isConst)) stat.vars.forEach(({ name }, at) => readStart(name, stat.values[at]));
+    else read(stat);
   }
   return found;
 }
