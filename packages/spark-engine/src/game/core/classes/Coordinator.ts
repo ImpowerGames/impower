@@ -707,7 +707,6 @@ export class Coordinator<G extends Game> {
       present: (time?: number) => {
         this._lineWritten = true;
         game.module.ui.takeImageRecordsBeforeWrite();
-        game.module.ui.noteSearchedConditions();
         if (!options?.textOnly) {
           const events = layoutEvents(instructions);
           if (events.length > 0) {
@@ -729,6 +728,7 @@ export class Coordinator<G extends Game> {
             game.module.ui.untrackStyleReports();
           }
         }
+        game.module.ui.noteSearchedConditions();
       },
       finish: () => {
         game.module.ui.streams.typed();

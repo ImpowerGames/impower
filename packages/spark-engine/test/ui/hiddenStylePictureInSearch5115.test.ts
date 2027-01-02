@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { connected, type Harness, next, scene, start, ui } from "./harness/showings";
-import { flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
+import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
 vi.setConfig({ testTimeout: 60_000 });
 
@@ -72,7 +72,7 @@ const searched = async (source: string, lines: readonly string[]): Promise<strin
   const h = await connected(source);
   const first = source.split("\n").indexOf(`  ${lines[0]}`);
   return lines.map((_, beat) => {
-    h.game.setStartFrom({ file: MAIN_URI, line: first + beat + 2 });
+    h.game.setStartFrom({ file: MAIN_URI, line: first + beat + 1 });
     h.game.simulate();
     expect(h.game.simulation).toBe("success");
     return showing(ui(h).parts.stateStore.state.styleConditions);
@@ -80,7 +80,7 @@ const searched = async (source: string, lines: readonly string[]): Promise<strin
 };
 
 const read = async (declared: string, lines: readonly string[], styled: Styled) => {
-  const source = story(declared, [...lines, "Next.", "Last."]);
+  const source = story(declared, [...lines, "Last."]);
   return { play: await played(source, lines, styled), search: await searched(source, lines) };
 };
 
@@ -159,6 +159,41 @@ describe("`@showing` of an element whose style sets its picture answers while a 
     const { play, search } = await read(declared, lines, styled);
     expect(play).toEqual(names);
     expect(search).toEqual(names);
+  });
+
+  test("a condition that stops and starts again on the previewed line ends what an earlier line did", async () => {
+    const declared = `${style(DAY, `(>> crest) { image = "NIGHT" }`, `(@showing(emblem)) { (>> crest) { image = "DUSK" } }`)}${EMBLEM}`;
+    const lines = [OPEN, "[[show crest DAY]] Two.", "[[hide emblem]] Three.", "[[show emblem DAY]] Four."];
+    const source = story(declared, lines);
+    const styled: Styled = (path, holds) => (path.endsWith("/crest") ? (holds("showing:emblem") ? "DUSK" : "NIGHT") : day(path, holds));
+    const crest = (h: Harness): string[] => {
+      const [id] = ui(h).findIds("crest");
+      return ui(h).image.shownIn(ui(h).state.styleImage?.[id]?.shows ?? [])?.assets ?? [];
+    };
+    const play = await start(source);
+    const told = new Map<string, string>();
+    await reportPictures(play, styled, told);
+    for (let beat = 1; beat < lines.length; beat += 1) {
+      await next(play);
+      await reportPictures(play, styled, told);
+    }
+    const line = source.split("\n").indexOf(`  ${lines[3]}`);
+    const preview = createHarness(source, line, {
+      reactive: true,
+      autoOpenAll: false,
+      connect: false,
+      beforeConnect: (game) => {
+        game.context.system.composeBeats = true;
+      },
+    });
+    preview.game.setStartFrom({ file: MAIN_URI, line });
+    preview.game.simulate();
+    expect(preview.game.simulation).toBe("success");
+    await preview.reconnect();
+    await preview.preview(line);
+    await flushMicrotasks(25);
+    await reportPictures(preview, styled, new Map());
+    expect({ play: crest(play), preview: crest(preview) }).toEqual({ play: ["DUSK"], preview: ["DUSK"] });
   });
 
   test("a hidden picture does not count on the line that closes its layout", async () => {
