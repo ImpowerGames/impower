@@ -3,7 +3,7 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
-import { type Position, type Range } from "vscode-languageserver";
+import { type Position, type Range, type TextEdit } from "vscode-languageserver";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
 import { applyTextEdits } from "../../src/utils/providers/getFormatDirtyRange";
 
@@ -28,13 +28,10 @@ export interface FormatOptions {
 
 export const formatTyped = (source: string, position: Position): string => formatSource(source, { typedAt: position });
 
-export function formatSource(
-  source: string,
-  options: FormatOptions = {},
-): string {
+export function readSource(source: string) {
   const normalized = source.replace(/\r\n|\r/g, "\n");
   const tree = getParser().parse(normalized);
-  const doc = new SparkdownDocument(
+  const document = new SparkdownDocument(
     "test://format.sd",
     "sparkdown",
     1,
@@ -42,16 +39,27 @@ export function formatSource(
   );
   const annotators = new SparkdownCombinedAnnotator();
   annotators.create(tree, Text.of(normalized.split("\n")));
-  const annotations = annotators.get();
+  return { document, tree, annotations: annotators.get() };
+}
 
-  const edits = getDocumentFormattingEdits(doc, tree, annotations, {
+export function editsOf(
+  { document, tree, annotations }: ReturnType<typeof readSource>,
+  options: FormatOptions = {},
+): TextEdit[] {
+  return getDocumentFormattingEdits(document, tree, annotations, {
     tabSize: options.tabSize ?? 2,
     insertSpaces: options.insertSpaces ?? true,
     trimTrailingWhitespace: options.trimTrailingWhitespace ?? true,
     insertFinalNewline: options.insertFinalNewline ?? true,
     trimFinalNewlines: options.trimFinalNewlines ?? true,
-  }, options.range, options.typedAt);
+  }, options.range, options.typedAt)!;
+}
 
-  if (!edits || edits.length === 0) return source;
-  return applyTextEdits(doc, edits);
+export function formatSource(
+  source: string,
+  options: FormatOptions = {},
+): string {
+  const script = readSource(source);
+  const edits = editsOf(script, options);
+  return edits.length === 0 ? source : applyTextEdits(script.document, edits);
 }

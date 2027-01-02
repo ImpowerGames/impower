@@ -248,6 +248,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     const canvas = picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas");
     expect(canvas).not.toBeNull();
     const paintsOf = () => t.paints.filter((paint) => paint.canvas === canvas).length;
+    t.h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
     const painted = paintsOf();
     const drawn = t.rasterized.length;
 
@@ -295,6 +296,7 @@ describe("the stopped preview shows a drawn picture from the same drawing as pla
     const picture = t.pictureOf("image")!;
     const canvas = picture.querySelector(":scope > .morph")!.shadowRoot!.querySelector("canvas");
     const paintsOf = () => t.paints.filter((paint) => paint.canvas === canvas).length;
+    t.h.overlay.querySelector<HTMLElement>(".portrait")!.style.removeProperty("display");
     const painted = paintsOf();
     await t.fresh();
     await t.ui().onReceiveRequest({ jsonrpc: "2.0", id: "clear-5", method: "ui/write-image", params: { target: "portrait", instant: false, instructions: [] } } as never);

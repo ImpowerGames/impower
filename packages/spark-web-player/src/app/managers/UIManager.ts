@@ -77,11 +77,7 @@ import {
   type PlayCutsceneParams,
   PlayCutsceneMessage,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/PlayCutsceneMessage";
-import {
-  SetThemeMessage,
-  type ScreenMatchMode,
-  type UIReferenceResolution,
-} from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
+import { SetThemeMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SetThemeMessage";
 import {
   type ShowingParams,
   ShowingMessage,
@@ -118,6 +114,7 @@ import { parseImageSlice } from "../../../../sparkle-style-transformer/src/utils
 import { cssList } from "@impower/sparkdown/src/morph/cssList";
 import { addAnimationEffects, type ImageEffect } from "../utils/imageEffects";
 import { answeredInBatch } from "../utils/answeredInBatch";
+import { applyAttribute, applyAttributes } from "../utils/applyAttributes";
 import { endLayerSteps, layerSteps, playLayerStep } from "../utils/layerSteps";
 import { leftoverPictures } from "../utils/leftoverPictures";
 import { setShown, shownOf, shownPicture, type ShownPicture } from "../utils/shownPictures";
@@ -125,6 +122,7 @@ import { onPageFrame, pageHidden } from "../utils/pageFrame";
 import { remainingMs } from "../utils/remainingMs";
 import { shiftBatch } from "../utils/shiftBatch";
 import { showingMarks } from "../utils/showingMarks";
+import { computeUIScale, scalingConfigOf, type UIScalingConfig } from "../utils/uiScale";
 import { getCssPropertyNames } from "../../../../sparkle-style-transformer/src/utils/getCssPropertyNames";
 import type { Clock } from "../../../../spark-engine/src/game/core/classes/Clock";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
@@ -135,11 +133,16 @@ import { WaitingBatches, type Answer, type DirectOp, type Waiting } from "./Wait
 import { MorphGroup, MorphPlayback, readElementImageSlice, type MorphLayer, type PictureBitmap } from "../morph/MorphPlayback";
 import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
+import { drawsOnCanvas } from "../../../../spark-engine/src/game/modules/assets/utils/drawsOnCanvas";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { BoxForecast } from "./BoxForecast";
-import { DrawAhead } from "./DrawAhead";
+import { bitmapFiles, type BitmapPaint, type PictureDrawing } from "./BitmapPaint";
+import { drawsBitmaps, PicturePaints } from "./PicturePaints";
+import { STAGE_STYLE, styleStaged, unstage } from "./stagedSpans";
+import { DrawAhead, type AheadDrawing } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
+import { kindsOf, showsStyledPictures, type StagedSlot, type StagedWrite, stageRun, writeOf } from "./RunPictures";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
 import { WordsPainted } from "./WordsPainted";
 import { WordStarts } from "./WordStarts";
@@ -210,14 +213,14 @@ interface HeldState {
 }
 
 interface PendingBatch {
-  params: BatchElementsParams;
+  params: Waiting;
   ops: IMessage[];
   plan: Map<IMessage, WriteDecision>;
   at: number;
   lag: number;
   timer?: ReturnType<typeof setTimeout>;
   owner: UIManager;
-  drawing?: MorphLayer[];
+  drawing?: PictureDrawing[];
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
   leaving?: boolean;
@@ -228,6 +231,7 @@ interface PendingBatch {
 
 interface LaterDrawing {
   layers: MorphLayer[];
+  paints: BitmapPaint[];
   pictures: Map<MorphLayer, string>;
   waits: Set<MorphLayer>;
   srcs: string[];
@@ -507,18 +511,6 @@ interface LeftOut {
   redraws: Map<MorphLayer, { group: MorphGroup; staged?: MorphLayer }>;
 }
 
-const STAGE_STYLE = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict";
-
-const STAGED_SPAN_STYLE: readonly [string, string][] = [
-  ["position", "absolute"],
-  ["left", "0px"],
-  ["top", "0px"],
-  ["width", "64px"],
-  ["height", "64px"],
-  ["display", "block"],
-  ["background-repeat", "no-repeat"],
-];
-
 interface StagedPicture {
   morph?: MorphImageContent;
   background: string;
@@ -526,24 +518,16 @@ interface StagedPicture {
   pictures?: LayeredPicture[];
 }
 
-interface StagedSlot {
-  property: "background_image" | "mask_image";
-  base: string;
-}
-
 interface PreparedSpan {
   span: HTMLElement;
   layer: MorphLayer;
+  painted: boolean;
   group: MorphGroup;
   property: string;
   base: string;
 }
 
-function unstage(span: HTMLElement): void {
-  for (const [name] of STAGED_SPAN_STYLE) {
-    span.style.removeProperty(name);
-  }
-}
+const startsAtOnce = ({ swap, passes }: BatchElementsParams): boolean => swap === true || passes === true;
 
 type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
 
@@ -570,7 +554,7 @@ function renewMorph(span: Element, epoch = 0): void {
 
 function drawsPicture(instruction: WriteImageInstruction): boolean {
   const content = instruction.content;
-  return instruction.control !== "hide" && !!content && !content.video && (!!content.morph || (content.pictures?.length ?? 0) > 0);
+  return instruction.control !== "hide" && !!content && drawsOnCanvas(content);
 }
 
 function standsStill({ control, content, targetAnimations }: WriteImageInstruction): boolean {
@@ -656,91 +640,6 @@ export function pendingBatchImageSrcs(
   ];
 }
 
-function applyAttribute(element: Element, k: string, v: string | null): void {
-  const tag = element.tagName;
-  if (k === "checked" && tag === "INPUT") {
-    (element as HTMLInputElement).checked = v != null;
-    return;
-  }
-  if (k === "value" && (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA")) {
-    if (element.ownerDocument.activeElement !== element) {
-      (element as HTMLInputElement).value = v ?? "";
-    }
-    return;
-  }
-  if (v == null) {
-    element.removeAttribute(k);
-  } else {
-    element.setAttribute(k, v);
-  }
-}
-
-function applyAttributes(
-  element: Element,
-  attributes: Record<string, string | null>,
-): void {
-  const deferred: [string, string | null][] = [];
-  Object.entries(attributes).forEach(([k, v]) => {
-    if (k === "value" || k === "checked") {
-      deferred.push([k, v]);
-    } else {
-      applyAttribute(element, k, v);
-    }
-  });
-  deferred.forEach(([k, v]) => applyAttribute(element, k, v));
-}
-
-export interface UIScalingConfig {
-  scale_with_screen_size: boolean;
-  reference_resolution: UIReferenceResolution;
-  screen_match_mode: ScreenMatchMode;
-  match: number;
-}
-
-const DEFAULT_REFERENCE_RESOLUTION: UIReferenceResolution = { width: 1920, height: 1080 };
-
-export function computeUIScale(
-  viewportWidth: number,
-  viewportHeight: number,
-  config: Partial<UIScalingConfig>,
-): number {
-  if (config.scale_with_screen_size === false) {
-    return 1;
-  }
-  if (!(viewportWidth > 0) || !(viewportHeight > 0)) {
-    return 1;
-  }
-  const rawWidth = config.reference_resolution?.width;
-  const rawHeight = config.reference_resolution?.height;
-  const refWidth =
-    typeof rawWidth === "number" && Number.isFinite(rawWidth) && rawWidth > 0
-      ? rawWidth
-      : DEFAULT_REFERENCE_RESOLUTION.width;
-  const refHeight =
-    typeof rawHeight === "number" && Number.isFinite(rawHeight) && rawHeight > 0
-      ? rawHeight
-      : DEFAULT_REFERENCE_RESOLUTION.height;
-  const rx = viewportWidth / refWidth;
-  const ry = viewportHeight / refHeight;
-  const mode = config.screen_match_mode ?? "match";
-  if (mode === "expand") {
-    return Math.min(rx, ry);
-  }
-  if (mode === "shrink") {
-    return Math.max(rx, ry);
-  }
-  const rawMatch =
-    typeof config.match === "number" && Number.isFinite(config.match) ? config.match : 1;
-  const m = Math.min(1, Math.max(0, rawMatch));
-  if (m === 0) {
-    return rx;
-  }
-  if (m === 1) {
-    return ry;
-  }
-  return Math.pow(rx, 1 - m) * Math.pow(ry, m);
-}
-
 export default class UIManager extends Manager {
   protected _breakpoints: Record<string, number> = {};
 
@@ -756,7 +655,7 @@ export default class UIManager extends Manager {
 
   protected _hold = new AnimationHold();
 
-  protected _layoutMotion = new LayoutMotion(this._hold);
+  protected _layoutMotion = new LayoutMotion(this._hold, () => this.holdFollowedPlaces());
 
   protected _originBoxes = new WeakMap<HTMLElement, LayoutBox | null>();
 
@@ -871,6 +770,12 @@ export default class UIManager extends Manager {
     return leftOut;
   }
 
+  protected _paints = new PicturePaints({
+    overlay: () => this.app.overlay!,
+    files: () => bitmapFiles(this.app.assets?.cache ?? this.app.assetCache),
+    holders: (target) => this.pictureTargets(this.peekElement((target as HTMLElement & { __sdId?: string }).__sdId ?? "") ?? target).flatMap(({ els }) => els),
+  });
+
   protected _drawAhead = new DrawAhead({
     overlay: () => this.app.overlay ?? undefined,
     morphs: () => this.morphs,
@@ -881,7 +786,7 @@ export default class UIManager extends Manager {
       return `${view?.devicePixelRatio ?? 1} ${view?.screen?.width ?? 0}x${view?.screen?.height ?? 0}`;
     },
     kinds: (picture) =>
-      this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
+      kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target)
         .map(({ property }) => property)
         .join(","),
     mount: (picture) => this.mountAhead(picture),
@@ -889,7 +794,7 @@ export default class UIManager extends Manager {
       for (const layer of layers) {
         const span = layer.span;
         layer.dispose();
-        span.remove();
+        span?.remove();
       }
     },
   });
@@ -1413,6 +1318,7 @@ export default class UIManager extends Manager {
     (this.app.assets?.cache ?? this.app.assetCache)?.forgetDrawings(this.morphs);
     this._drawAhead.dispose();
     this.endSpeech();
+    this._followed.clear();
     this._layoutMotion.settle();
     this._presence.endAll();
     this._styleBends.dispose();
@@ -1431,7 +1337,6 @@ export default class UIManager extends Manager {
     }
     this._listeners = {};
     this._elements.clear();
-    this._followed.clear();
     this._unslicedPictures.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
@@ -1846,6 +1751,10 @@ export default class UIManager extends Manager {
         if (next.direct) {
           this.runDirect(next.direct);
           continue;
+        }
+        if (next.passes && this._queue.awaitsRun(next)) {
+          this._waitingBatches.unshift(next);
+          break;
         }
         if (next.waitsForSwap) {
           const follower = this._waitingBatches.find(({ follows }) => follows === undefined);
@@ -2503,9 +2412,7 @@ export default class UIManager extends Manager {
       }
       const [old, morph, background, kind, base, , pictures, , ahead] = args;
       const span = this.redrawSpan(old, kind === "mask" ? "mask_image" : "background_image", background, stage);
-      for (const [name, value] of STAGED_SPAN_STYLE) {
-        span.style.setProperty(name, value);
-      }
+      styleStaged(span, false);
       const group = groups.get(redraw.group) ?? new MorphGroup();
       groups.set(redraw.group, group);
       redraw.staged = mountPicture(morphs, span, morph, background, kind, base, group, pictures, true, ahead?.reach ? { reach: ahead.reach } : {});
@@ -2596,18 +2503,19 @@ export default class UIManager extends Manager {
         later = this.drawBatch(params, ops, plan);
       }
     }
-    const drawing = (later?.layers ?? []).filter((layer) => !layer.drawn);
+    const drawing = [...(later?.layers ?? []), ...(later?.paints ?? [])].filter((each) => !each.drawn);
     const late = this.latePicturesIn(params.beat, ops, plan);
-    const lateLayers = drawing.filter((layer) => late.has(later?.pictures.get(layer) ?? ""));
+    const lateLayers = (later?.layers ?? []).filter((layer) => !layer.drawn && late.has(later?.pictures.get(layer) ?? ""));
     const veil = !!overlay && !force && this.veilsBatch(ops, plan);
     if (drawing.length === 0 && !veil) {
       this._batchMarks.ready(params);
     }
     if (!overlay || force || (wait <= 0 && drawing.length === 0 && !leaving)) {
       shiftBatch(params, ops, this.lag(now) - lag);
-      this.applyBatch(params, ops, plan, veil, force || params.swap === true);
+      this.applyBatch(params, ops, plan, veil, force || startsAtOnce(params));
       this.pinLater(later, params.beat);
       this.releasePinsOutside(params.beat);
+      this.discardPrepared(params.staged ?? []);
       if (force) {
         this._veil?.overdue();
       } else if (late.size > 0) {
@@ -2797,11 +2705,10 @@ export default class UIManager extends Manager {
       return [];
     }
     const group = new MorphGroup();
+    const painted = drawsBitmaps(picture);
     return slots.map(({ property, base }) => {
       const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
-      for (const [name, value] of STAGED_SPAN_STYLE) {
-        span.style.setProperty(name, value);
-      }
+      styleStaged(span, painted);
       const layer = mountPicture(
         morphs,
         span,
@@ -2814,7 +2721,7 @@ export default class UIManager extends Manager {
         true,
         { reach, ...options },
       );
-      return { span, layer, group, property, base };
+      return { span, layer, group, property, base, painted };
     });
   }
 
@@ -2842,7 +2749,7 @@ export default class UIManager extends Manager {
               markShowing: (root, params) => this.markShowing(root as OverlayWithShowing, params),
               schemeOf: (setting) => ColorSchemeHost.for(overlay).schemeOf(setting),
               applyScale: (root, params) =>
-                this.applyScaleStyles(root, overlay.parentElement, this.scalingConfigOf(params)),
+                this.applyScaleStyles(root, overlay.parentElement, scalingConfigOf(params)),
               writeContent: (el, content, breakpoints) => this.writeContent(el, content, breakpoints),
             }
           : {}),
@@ -2866,27 +2773,17 @@ export default class UIManager extends Manager {
     });
   }
 
-  protected kindsOf(slots: StagedSlot[][], prefix: string, fallback?: string): StagedSlot[] {
-    if (slots.length === 0 && fallback !== undefined) {
-      return [{ property: "background_image", base: `${prefix}:${fallback}:background_image:0` }];
-    }
-    const first = new Map<string, StagedSlot>();
-    for (const slot of slots.flat()) {
-      if (!first.has(slot.property)) {
-        first.set(slot.property, { property: slot.property, base: `${prefix}:${slot.base}` });
-      }
-    }
-    return [...first.values()];
-  }
-
   protected _prepared = new Map<WriteImageInstruction, PreparedSpan[]>();
 
   protected _adopted: MorphLayer[] = [];
 
-  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+  protected stagedFor(instruction: WriteImageInstruction): PreparedSpan[] {
     const stage = this._stage;
-    const staged = this._prepared.get(instruction)?.filter((entry) => entry.layer.active && !!stage && entry.span.parentElement === stage) ?? [];
-    return staged.find((entry) => entry.base.startsWith(`${id}:`))?.group;
+    return this._prepared.get(instruction)?.filter(({ layer, span }) => layer.active && !!stage && span.parentElement === stage) ?? [];
+  }
+
+  protected preparedGroup(instruction: WriteImageInstruction, id: string): MorphGroup | undefined {
+    return this.stagedFor(instruction).find((entry) => entry.base.startsWith(`${id}:`))?.group;
   }
 
   protected discardPrepared(instructions: readonly WriteImageInstruction[]): void {
@@ -3013,31 +2910,39 @@ export default class UIManager extends Manager {
     return reach;
   }
 
-  protected drawBatch(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
+  protected drawBatch(params: Waiting, ops: IMessage[], plan: Map<IMessage, WriteDecision>): LaterDrawing | undefined {
     const stage = this.stageSlot();
     if (!this.morphs || !stage) {
       this.appendSettledPictures(params, ops, plan);
       return undefined;
     }
-    const writeOf = (op: IMessage): RequestMessage<string, WriteImageParams> | undefined =>
-      WriteImageMessage.type.isRequest(op as RequestMessage) ? (op as RequestMessage<string, WriteImageParams>) : undefined;
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
-    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
-    const all = [...ops, ...waiting];
+    const run = params.run ?? [];
+    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0 || run.some(showsStyledPictures);
+    const all = [...ops, ...waiting, ...run.flatMap((each) => [...each.messages, ...(each.waitsForPictures ?? [])])];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
     const waits = new Set<MorphLayer>();
-    const notes = new Set<string>();
+    const notes = params.notes ?? new Set<string>();
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
-    const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">, waits = false) => {
+    const linePaints = this._paints.line(!params.released && [params, ...run].some(({ time, settled }) => time != null && !settled) && !this.passesUnseen());
+    const paintBitmaps = ({ target, elements, instructions, travels }: StagedWrite) =>
+      linePaints.write(
+        instructions,
+        () => page?.targets(target, elements) ?? [],
+        (instruction) => this.pictureReach(target, instruction, instructions, page, all, elements, travels),
+      );
+    const stagePrepared = ({ target, elements, instructions, travels }: StagedWrite, waits = false) => {
+      paintBitmaps({ target, elements, instructions, travels });
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
-        const entries = this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
+        const staged = this.stagedFor(instruction);
+        const entries = staged.length > 0 ? staged : this.stagedSlots(target, elements, page).flatMap((slots) => this.stageLayers(content, slots, reach));
         if (entries.length === 0) {
           continue;
         }
@@ -3045,6 +2950,7 @@ export default class UIManager extends Manager {
         if (!waits) {
           prepared.push(instruction);
         }
+        linePaints.stage(entries);
         for (const { layer } of entries) {
           pictures.set(layer, pictureKey(target, content));
           if (waits) {
@@ -3074,8 +2980,8 @@ export default class UIManager extends Manager {
       stagePrepared(write.params);
     }
     const staged = new Set<string>();
-    const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
-      const { target, elements, instructions, travels } = write.params;
+    const stageWaiting = ({ target, elements, instructions, travels }: StagedWrite, ahead = false) => {
+      paintBitmaps({ target, elements, instructions, travels });
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
@@ -3090,10 +2996,21 @@ export default class UIManager extends Manager {
             srcs.add(src);
           }
         }
-        const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later", target);
-        for (const { layer } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
+        const takes = !ahead && !!params.staged?.includes(instruction) && !prepared.includes(instruction);
+        const kept = ahead || takes ? this.stagedFor(instruction) : [];
+        const entries = kept.length > 0 ? kept : this.stageLayers(content, kindsOf(this.stagedSlots(target, elements, page), "later", target), reach, { notes, quiet: true });
+        if (ahead) {
+          this._prepared.set(instruction, entries);
+        } else if (takes) {
+          this._prepared.delete(instruction);
+        }
+        linePaints.stage(entries);
+        for (const { layer } of entries) {
           pictures.set(layer, picture);
           waits.add(layer);
+          if (ahead) {
+            later.add(layer);
+          }
         }
       }
     };
@@ -3101,7 +3018,7 @@ export default class UIManager extends Manager {
       page?.apply(op);
       const write = writeOf(op);
       if (write) {
-        stageWaiting(write);
+        stageWaiting(write.params);
       }
     }
     if (settled.length > 0) {
@@ -3110,17 +3027,30 @@ export default class UIManager extends Manager {
           ops.push(write);
           stagePrepared(write.params);
         } else {
-          stageWaiting(write);
+          stageWaiting(write.params);
         }
       }
     }
+    const last = run.at(-1);
+    if (last) {
+      last.notes = notes;
+      last.staged = stageRun(run, {
+        page,
+        bends: this._styleBends,
+        settled: (each) => this.settledWritesFor(page, each),
+        stage: (write) => stagePrepared(write, true),
+        wait: (write) => stageWaiting(write, true),
+      });
+    }
+    const paints = linePaints.finish();
     const layers = [...pictures.keys(), ...this.stageRedraws()];
-    if (layers.length === 0) {
+    if (layers.length === 0 && paints.length === 0) {
       return undefined;
     }
     let released = false;
     return {
       layers,
+      paints,
       pictures,
       waits,
       srcs: [...srcs],
@@ -3132,6 +3062,9 @@ export default class UIManager extends Manager {
           return;
         }
         released = true;
+        for (const paint of paints) {
+          paint.dispose();
+        }
         for (const instruction of prepared) {
           this._prepared.delete(instruction);
         }
@@ -3195,12 +3128,12 @@ export default class UIManager extends Manager {
     return this._styleBends.chooseSettled(page, settled, settledHidden);
   }
 
-  protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
+  protected overdueLater(later: LaterDrawing | undefined, layers: readonly PictureDrawing[]): void {
     for (const layer of layers) {
       if (layer.drawn) {
         continue;
       }
-      const picture = later?.pictures.get(layer);
+      const picture = later?.pictures.get(layer as MorphLayer);
       if (picture !== undefined) {
         later!.overdue.add(picture);
       }
@@ -3304,9 +3237,14 @@ export default class UIManager extends Manager {
     return late;
   }
 
-  protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
-    const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
-    return this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true }).map(({ layer }) => layer);
+  protected mountAhead(picture: DrawAheadPicture): AheadDrawing[] {
+    if (!this.app.overlay) {
+      return [];
+    }
+    const bitmaps = this._paints.bitmaps(picture.content, () => this.batchPage()?.targets(picture.target) ?? [], () => picture);
+    const slots = kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
+    const staged = this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true });
+    return [...staged.map(({ layer }) => layer), ...bitmaps, ...this._paints.canvases(staged)];
   }
 
   protected _veil?: { lift: () => void; overdue: () => void; late: (pictures: ReadonlySet<string>) => void; drop: () => void };
@@ -3502,9 +3440,10 @@ export default class UIManager extends Manager {
       this._leaveCheck = undefined;
     }
     shiftBatch(pending.params, pending.ops, this.lag() - pending.lag);
-    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || pending.params.swap === true);
+    this.applyBatch(pending.params, pending.ops, pending.plan, pending.veil, force || startsAtOnce(pending.params));
     this.pinLater(pending.later, pending.params.beat);
     this.releasePinsOutside(pending.params.beat);
+    this.discardPrepared(pending.params.staged ?? []);
     if (pending.late) {
       this._veil?.late(pending.late);
     }
@@ -3532,15 +3471,16 @@ export default class UIManager extends Manager {
   }
 
   protected waitToCommit(
-    params: BatchElementsParams,
+    params: Waiting,
     ops: IMessage[],
     plan: Map<IMessage, WriteDecision>,
     now: number,
   ): number {
-    if (params.time == null) {
+    const time = params.time ?? params.run?.at(-1)?.time;
+    if (time == null) {
       return 0;
     }
-    const shown = this.getDisplayTime(params.time);
+    const shown = this.getDisplayTime(time);
     const painted = this.documentNow();
     const missed = this._heldAt != null ? 0 : this.preciseNow(painted) - painted;
     if (!Number.isFinite(now) || shown == null || this.passesUnseen() || shown - now - missed > COMMIT_WAIT_LIMIT_MS) {
@@ -3873,6 +3813,7 @@ export default class UIManager extends Manager {
       this._leaving.take(ops);
       this._leaving.pin();
       const applied = apply();
+      this._layoutMotion.rest();
       this._leaving.follow();
       return applied;
     } finally {
@@ -3965,20 +3906,6 @@ export default class UIManager extends Manager {
       });
       this._scaleObserver.observe(host);
     }
-  }
-
-  protected scalingConfigOf(params: {
-    scale_with_screen_size?: boolean;
-    reference_resolution?: UIReferenceResolution;
-    screen_match_mode?: ScreenMatchMode;
-    match?: number;
-  }): UIScalingConfig {
-    return {
-      scale_with_screen_size: params.scale_with_screen_size ?? true,
-      reference_resolution: params.reference_resolution ?? DEFAULT_REFERENCE_RESOLUTION,
-      screen_match_mode: params.screen_match_mode ?? "match",
-      match: params.match ?? 1,
-    };
   }
 
   protected resolveUIScale(
@@ -4633,7 +4560,7 @@ export default class UIManager extends Manager {
       this._breakpoints = params.breakpoints;
       this._theme = new Set(params.variables);
       this._themeKey = getThemeKey(params.variables);
-      this._scaling = this.scalingConfigOf(params);
+      this._scaling = scalingConfigOf(params);
       this.applyDocumentTheme(params.color_scheme ?? "system");
       this.observeScaleHost();
       this.applyUIScale();
