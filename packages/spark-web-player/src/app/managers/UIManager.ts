@@ -753,7 +753,7 @@ export default class UIManager extends Manager {
 
   protected _hold = new AnimationHold();
 
-  protected _layoutMotion = new LayoutMotion(this._hold);
+  protected _layoutMotion = new LayoutMotion(this._hold, () => this.holdFollowedPlaces());
 
   protected _originBoxes = new WeakMap<HTMLElement, LayoutBox | null>();
 

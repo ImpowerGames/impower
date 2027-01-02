@@ -603,6 +603,8 @@ const depthOf = (el: Element) => {
 export default class LayoutMotion {
   protected _hold?: AnimationHold;
 
+  protected _rested?: () => void;
+
   protected _motions = new Map<HTMLElement, Motion>();
 
   protected _frame?: () => void;
@@ -613,8 +615,9 @@ export default class LayoutMotion {
 
   protected _timed = new WeakMap<Element, Timed>();
 
-  constructor(hold?: AnimationHold) {
+  constructor(hold?: AnimationHold, rested?: () => void) {
     this._hold = hold;
+    this._rested = rested;
   }
 
   measure(
@@ -1134,6 +1137,7 @@ export default class LayoutMotion {
     );
     if (!moving) {
       this.settle();
+      this._rested?.();
       return false;
     }
     const shifted = new Map<Element, Motion>();
@@ -1176,7 +1180,11 @@ export default class LayoutMotion {
     }
     write();
     this.release();
-    return this._motions.size > 0;
+    if (this._motions.size === 0) {
+      this._rested?.();
+      return false;
+    }
+    return true;
   }
 
   protected ended(motion: Motion): boolean {
