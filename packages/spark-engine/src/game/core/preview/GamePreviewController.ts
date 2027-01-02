@@ -322,6 +322,7 @@ export class GamePreviewController {
       this._host.play(true);
       return;
     }
+    this.module.ui.forgetCleared();
     this.module.interpreter.clearQueuedBeats();
     this._planner.startAddress = runFrom;
     this._host.jumpTo(runFrom);
@@ -494,7 +495,7 @@ export class GamePreviewController {
     if (playId != null) {
       audio.settlePreview();
       if (instructions) {
-        this.module.ui.holdForPlay();
+        this.module.ui.holdForPlay(instructions);
       }
     }
     host.dropCoordinator();

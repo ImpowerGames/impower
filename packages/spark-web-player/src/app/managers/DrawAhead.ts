@@ -3,10 +3,17 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
 import { BatchElementsMessage, isPlainBatch } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { drawsOnCanvas } from "../../../../spark-engine/src/game/modules/assets/utils/drawsOnCanvas";
 import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
-import type { MorphArtifact } from "../../../../sparkdown/src/morph/types";
-import type { AskedDrawing, MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
+import type { AskedDrawing, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
 import { standsStill } from "../utils/remainingMs";
+
+export interface AheadDrawing {
+  readonly drawn: boolean;
+  readonly span?: HTMLElement;
+  whenDrawn(): Promise<void>;
+  dispose(): void;
+}
 
 export interface DrawAheadHost {
   overlay(): HTMLElement | undefined;
@@ -15,8 +22,8 @@ export interface DrawAheadHost {
   seconds(): number;
   box(picture: DrawAheadPicture): string;
   kinds(picture: DrawAheadPicture): string;
-  mount(picture: DrawAheadPicture): MorphLayer[];
-  unmount(layers: MorphLayer[]): void;
+  mount(picture: DrawAheadPicture): AheadDrawing[];
+  unmount(layers: AheadDrawing[]): void;
 }
 
 export interface DrawAheadReach {
@@ -51,6 +58,8 @@ const reachKey = (target: string, background: string) => `${target}\n${backgroun
 
 const drawnKey = (picture: DrawAheadPicture) => `${reachKey(picture.target, picture.content.background)}\n${morphPlaysKey(picture.content)}\n${picture.zoom}\n${picture.scale}`;
 
+const paintsAgain = ({ distance, content }: DrawAheadPicture) => distance <= 1 && !drawsOnCanvas(content);
+
 const heldBack = (animation: Animation): boolean => {
   let el: Element | null | undefined = (animation.effect as KeyframeEffect | null)?.target;
   while (el && !(el as Element & { __sdHeldReveal?: unknown }).__sdHeldReveal) el = el.parentElement;
@@ -71,7 +80,7 @@ export class DrawAhead {
   protected unfinished?: DrawAheadWork;
   protected changed = false;
   protected run = 0;
-  protected current?: { picture: DrawAheadPicture; layers: MorphLayer[]; work: DrawAheadWork };
+  protected current?: { picture: DrawAheadPicture; layers: AheadDrawing[]; work: DrawAheadWork };
   protected abort?: { run: number; stopped: Promise<void>; stop: () => void };
   protected unlisten?: () => void;
   protected holds = 0;
@@ -94,13 +103,13 @@ export class DrawAhead {
     }
     const pictures = received.map((picture) => ({ ...picture, ...this.reachOf(picture.target, picture.content.background) }));
     const listed = new Map(pictures.map((picture) => [drawnKey(picture), picture]));
-    for (const key of [...this.drawn.keys()]) if (!listed.has(key)) this.drawn.delete(key);
-    if (this.unfinished && !listed.has(this.unfinished.key)) this.unfinished = undefined;
     const changed = listed.size !== this.listed.size || [...listed.keys()].some((key) => !this.listed.has(key));
     this.listed = listed;
     this.changed ||= changed;
+    const applied = !this.host.busy();
+    if (applied) this.forgetUnlisted();
     const queue = [...pictures].sort((a, b) => a.distance - b.distance);
-    if (queue.length === 0) {
+    if (queue.length === 0 && applied) {
       this.held = undefined;
       this.claimDrawings();
       this.host.morphs()?.endForecast();
@@ -119,8 +128,8 @@ export class DrawAhead {
     const batch = BatchElementsMessage.type.isNotification(msg);
     const startsLine = batch && !isPlainBatch(msg.params);
     const { epoch } = msg as StreamMessage;
-    const sameLine = this.previewing ? epoch !== undefined && epoch === this.epoch : batch;
-    if (halts && !received && (startsLine || !sameLine)) this.halt();
+    const sameDisplay = epoch === this.epoch && (this.previewing ? epoch !== undefined : batch || msg.method === "ui/write-image");
+    if (halts && !received && (startsLine || !sameDisplay)) this.halt();
     else this.interrupt();
   }
 
@@ -141,6 +150,11 @@ export class DrawAhead {
     if (queue) this.start(queue);
   }
 
+  protected forgetUnlisted() {
+    for (const key of [...this.drawn.keys()]) if (!this.listed.has(key)) this.drawn.delete(key);
+    if (this.unfinished && !this.listed.has(this.unfinished.key)) this.unfinished = undefined;
+  }
+
   protected claimDrawings() {
     const claims: { drawings: Map<string, AskedDrawing>; distance: number }[] = [];
     for (const [key, picture] of this.listed) {
@@ -154,13 +168,13 @@ export class DrawAhead {
       morphs.keptPoseText = this.keptText;
       morphs.listedAfter = this.listedAfter;
     }
-    morphs?.beginForecast(claims, this.changed, [...this.listed.values()].map(({ distance }) => distance));
+    morphs?.beginForecast(claims, this.changed, [...this.listed.values()].filter(({ content }) => drawsOnCanvas(content)).map(({ distance }) => distance));
     this.changed = false;
   }
 
-  protected keptText = (artifact: MorphArtifact, key: string): string | undefined => {
+  protected keptText = (key: string): string | undefined => {
     for (const work of [this.current?.work, this.unfinished, ...this.drawn.values()]) {
-      const text = work?.texts.get(artifact)?.get(key);
+      const text = work?.texts.get(key);
       if (text !== undefined) return text;
     }
     return undefined;
@@ -273,9 +287,19 @@ export class DrawAhead {
     await this.wait(0, run);
   }
 
-  protected async drawAll(run: number) {
+  protected keeps(picture: DrawAheadPicture, known: { drawings: Map<string, AskedDrawing>; finished: boolean }, morphs: MorphPlayback | undefined): boolean {
+    return !paintsAgain(picture) && known.finished && morphs?.retain(known.drawings, picture.distance) === true;
+  }
+
+  protected async applied(run: number): Promise<boolean> {
     await this.painted(run);
-    if (run !== this.run) return;
+    while (run === this.run && this.host.busy()) await this.wait(BUSY_RETRY_MS, run);
+    return run === this.run;
+  }
+
+  protected async drawAll(run: number) {
+    if (!(await this.applied(run))) return;
+    this.forgetUnlisted();
     this.claimDrawings();
     while (this.queue.length > 0) {
       if (!(await this.settled(run)) || run !== this.run) return;
@@ -288,8 +312,8 @@ export class DrawAhead {
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
-      if (known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
-      const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
+      if (known?.box === box && known.kinds === kinds && this.keeps(picture, known, morphs)) continue;
+      const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new Map() };
       const recording = new Map<string, AskedDrawing>();
       if (morphs) {
         morphs.recording = recording;

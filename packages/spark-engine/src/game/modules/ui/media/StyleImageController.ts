@@ -327,9 +327,13 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   protected styleShowingNames(settled = false): Set<string> {
-    return this._port.context()?.system?.simulating
+    return this.simulating()
       ? savedShowingNames(this._store.state, this.styleSubjects(), this._clears)
       : new Set(this._port.showingClaims(settled).keys());
+  }
+
+  protected simulating(): boolean {
+    return Boolean(this._port.context()?.system?.simulating);
   }
 
   noteStyleConditions(): Element[] {
@@ -365,7 +369,7 @@ export class StyleImageController<B extends LineBeat> {
     if (affected.length > 0) {
       this._port.noteBending(affected);
     }
-    return affected;
+    return this.simulating() ? [...new Set([...affected, ...this.noteStyleConditions()])] : affected;
   }
 
   styleImageReach(target: string): Element[] {
@@ -486,7 +490,7 @@ export class StyleImageController<B extends LineBeat> {
 
   protected pruneStyleImageRecords(): void {
     const records = this._store.state.styleImage;
-    if ((!records && !this._store.passing) || !this._tree.root || this._port.replaying() || this._port.context()?.system?.simulating) {
+    if ((!records && !this._store.passing) || !this._tree.root || this._port.replaying() || this.simulating()) {
       return;
     }
     const live = new Map(
@@ -571,7 +575,19 @@ export class StyleImageController<B extends LineBeat> {
     return tasks;
   }
 
+  protected dropHoldsWithoutPictures(targets: readonly string[]): void {
+    const { image, styleImageNames } = this._store.state;
+    const pictured = new Set(Object.keys(image ?? {}).map((target) => target.split("#")[0]!));
+    for (const target of targets) {
+      const name = target.split("#")[0]!;
+      if (!pictured.has(name) && ownEntry(styleImageNames, name)) {
+        delete styleImageNames![name];
+      }
+    }
+  }
+
   redrawStylePictures(targets: readonly string[]): void {
+    this.dropHoldsWithoutPictures(targets);
     if (!this._store.state.styleImage) {
       return;
     }

@@ -85,11 +85,13 @@ const createGame = (previewing?: boolean) => {
     line: () => {},
     noteImageRecordsBeforeWrite: () => {},
     takeImageRecordsBeforeWrite: () => undefined,
+    noteSearchedConditions: () => undefined,
     afterCompose: (work: () => void) => work(),
     getTransientTargets: () => {
       uiWrites.push("getTransientTargets");
       return [];
     },
+    restoreClearedText: () => {},
   };
   for (const name of UI_TARGET_WRITES) {
     ui[name] = () => {
