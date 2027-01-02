@@ -86,7 +86,7 @@ export class ScreenLayouts {
       : undefined;
   }
 
-  refresh(): void {
+  refresh(rereadAll = false): void {
     if (this._port.replaying()) {
       this._parts.replayed.follow();
       return;
@@ -97,12 +97,12 @@ export class ScreenLayouts {
     const { reconciler, mounts, composer } = this._parts;
     reconciler.refresh((refreshScope) => {
       mounts.refresh(refreshScope);
-    });
+    }, rereadAll);
     this._port.holdRooms();
     composer.flush();
   }
 
-  async restore(): Promise<void> {
+  async restore(storyReplaced = false): Promise<void> {
     const { store, showings, mounts, navigator, build, bindings } = this._parts;
     if (store.state.layout && this._port.reactive()) {
       let remounted = false;
@@ -125,6 +125,9 @@ export class ScreenLayouts {
         bindings.takeChanges();
         this._port.reveal();
       }
+    }
+    if (storyReplaced) {
+      this.refresh(true);
     }
     navigator.releaseClosed();
     await Promise.all(this._port.restoreContent());

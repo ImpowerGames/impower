@@ -95,7 +95,7 @@ impl<H: Host> Vm<H> {
         Some(story.refs.listed(&story.heap, entries))
     }
 
-    /// Writes `value` under `key` of the table `table` as the script could have, or removes the entry where `value` is nil.
+    /// Writes `value` under `key` of the table `table` as the script could have, or removes the entry where `value` is nil. A table that names a definition by its `$type` and `$name` is that definition.
     ///
     /// # Errors
     ///
@@ -115,11 +115,13 @@ impl<H: Host> Vm<H> {
             }
             let name = story.heap.try_intern(name);
             let name = name.map_err(|_| SetEntryError::OutOfMemory)?;
-            let value = story.heap.value_of_literal(value);
+            let value = story.value_of_literal(value);
             let written = story.raw_set(globals, Value::String(name), value);
             written.map_err(|_| SetEntryError::TooLarge)?;
         } else {
-            story.refs.set_entry(&mut story.heap, table, key, value)?;
+            let value = story.value_of_literal(value);
+            let heap = &mut story.heap;
+            story.refs.set_entry_to(heap, table, key, value)?;
         }
         story.note_changed_by_caller();
         Ok(())

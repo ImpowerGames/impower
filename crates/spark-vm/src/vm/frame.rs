@@ -261,6 +261,23 @@ impl Frames {
         &self.frames
     }
 
+    /// The locals that the scope `scope` of the frame at `place` among them holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
+    pub(crate) fn locals_in(&self, place: usize, scope: usize) -> &[LocalSlot] {
+        let range = self.range_in(place, scope);
+        self.locals.get(range).unwrap_or_default()
+    }
+
+    /// The places, among the call stack's locals, of those that [`Frames::locals_in`] gives.
+    pub(crate) fn range_in(&self, place: usize, scope: usize) -> Range<usize> {
+        let at = self.scopes_of(place).nth(scope);
+        at.map_or(0..0, |at| self.places_at(at))
+    }
+
+    /// How many scopes the frame at `place` among them has open.
+    pub(crate) fn scopes_in(&self, place: usize) -> usize {
+        self.scopes_of(place).len()
+    }
+
     /// The places in the list of scopes of those that the frame at `place` among them has, its own first.
     fn scopes_of(&self, place: usize) -> Range<usize> {
         let first = |place: usize| self.frames.get(place).map(|frame| frame.scopes);
@@ -273,13 +290,6 @@ impl Frames {
         let end = self.scopes.get(at.saturating_add(1)).copied();
         let end = end.unwrap_or(self.locals.len());
         self.scopes.get(at).map_or(0..0, |start| *start..end)
-    }
-
-    /// The locals that the scope `scope` of the frame at `place` among them holds, where 0 is the frame's own scope. It is empty where the frame has no such scope.
-    pub(crate) fn locals_in(&self, place: usize, scope: usize) -> &[LocalSlot] {
-        let at = self.scopes_of(place).nth(scope);
-        let places = at.map_or(0..0, |at| self.places_at(at));
-        self.locals.get(places).unwrap_or_default()
     }
 
     /// The place, among the call stack's locals, of the local `name` of the frame at `frame` among them that hides every other of the name: the newest declaration in the innermost scope that holds one.

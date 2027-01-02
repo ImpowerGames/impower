@@ -217,6 +217,7 @@ impl<H: Host> Vm<H> {
         let carries = story.carries_declarations(&program);
         story.abandon();
         story.watches.leave_story();
+        story.loaded = None;
         story.ended = None;
         story.take_up(&was, program, Arc::new(linked));
         story.track_writes(Tracking::Off);

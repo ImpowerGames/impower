@@ -12,6 +12,8 @@
 //! | variable's value | the variables' scope, the variable's name as bytes, which are UTF-8, and the value as a literal |
 //! | verdicts | a list, each kind 0 for one on a condition, then its site as an address and its value as a flag; or kind 1 for one on a menu, then its site as an optional address and the address of the choice |
 //! | start target | kind 0 for the beginning, with nothing after; kind 1 for a flow, then its name as bytes, which are UTF-8, and its arguments as a list of literals; or kind 2 for an address, then the address and its arguments as an optional list of literals |
+//! | start preset | the seed as an `i64`, save values, the last draw as an optional `u32`, the turn as an optional `i64`, and a list of the counts with a turn of their own, each its key as bytes and the index of the turn as an `i64` |
+//! | save values | a list, each its key as bytes, which are UTF-8, and its value as a literal |
 //! | values | a list of values |
 //! | arguments | a list of arguments |
 //! | argument | kind 0 for a value, then the value; kind 1 for story text, then its parts as a list of values, each the map that a part is as plain data; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
@@ -30,8 +32,8 @@ use spark_program::Address;
 use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
 use spark_vm::{
     Beats, Decisions, Deps, History, Literal, LiteralEntry, LiteralTable, RunOptions, SaveHistory,
-    SnapshotId, StartTarget, StoryPart, SurfaceValue, TunnelAtBase, VariableScope, Verdict,
-    VmOptions, Watch, WatchCheck, WatchedCapture,
+    SaveValue, SnapshotId, StartPreset, StartTarget, StoryPart, SurfaceValue, TunnelAtBase,
+    VariableScope, Verdict, VmOptions, Watch, WatchCheck, WatchedCapture,
 };
 
 /// How many lists, maps and tables inside each other a value is read from. The VM copies one in no deeper than 64, so it leaves out what stands past that depth in a value read here.
@@ -415,6 +417,43 @@ pub fn start_target(bytes: &[u8]) -> Result<StartInput, InputError> {
     Ok(target)
 }
 
+/// What the start that `bytes` write gives a story before it places it.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, when a key is not UTF-8, and when a value nests more than 128 tables inside each other.
+pub fn start_preset(bytes: &[u8]) -> Result<StartPreset, InputError> {
+    let mut preset = StartPreset::default();
+    read(bytes, |reader| {
+        preset = StartPreset {
+            seed: reader.i64()?,
+            values: reader.list(Reader::save_value)?,
+            draw: reader.option(Reader::u32)?,
+            turn: reader.option(Reader::i64)?,
+            visited_at: reader
+                .list(|reader| Some((reader.text()?, reader.i64()?)))?
+                .into_iter()
+                .collect(),
+        };
+        Some(())
+    })?;
+    Ok(preset)
+}
+
+/// The changes of a story's values that `bytes` write.
+///
+/// # Errors
+///
+/// [`InputError`] when the bytes are not in the wire form, when a key is not UTF-8, and when a value nests more than 128 tables inside each other.
+pub fn save_values(bytes: &[u8]) -> Result<Vec<SaveValue>, InputError> {
+    let mut values = Vec::new();
+    read(bytes, |reader| {
+        values = reader.list(Reader::save_value)?;
+        Some(())
+    })?;
+    Ok(values)
+}
+
 /// The values that `bytes` write, as a call from outside the VM takes its arguments.
 ///
 /// # Errors
@@ -475,8 +514,19 @@ impl Reader<'_> {
         self.take().map(u64::from_le_bytes)
     }
 
+    fn i64(&mut self) -> Option<i64> {
+        self.take().map(i64::from_le_bytes)
+    }
+
     fn address(&mut self) -> Option<Address> {
-        Address::from_number(self.u64()?.cast_signed())
+        Address::from_number(self.i64()?)
+    }
+
+    fn save_value(&mut self) -> Option<SaveValue> {
+        Some(SaveValue {
+            key: self.text()?,
+            value: self.literal(MOST_NESTED)?,
+        })
     }
 
     fn bytes(&mut self) -> Option<Box<[u8]>> {
@@ -588,20 +638,21 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::borrow::ToOwned;
     use alloc::vec;
 
     use spark_program::{Address, ChunkId};
     use spark_vm::refs::{Argument, EntryKey, FunctionId, TableRefId};
     use spark_vm::{
-        Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, RunOptions, StoryPart,
-        SurfaceValue, TunnelAtBase, VariableScope, Verdict, VmOptions, Watch, WatchCheck,
-        WatchedCapture,
+        Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, RunOptions, SaveValue,
+        StartPreset, StoryPart, SurfaceValue, TunnelAtBase, VariableScope, Verdict, VmOptions,
+        Watch, WatchCheck, WatchedCapture,
     };
 
     use super::{
         InputError, MOST_NESTED, NEVER_GIVEN, RunInput, StartInput, arguments, changes, entry,
-        function, run_options, start_target, table, values, variable, variable_scope, verdicts,
-        vm_options, watched_captures, watches,
+        function, run_options, save_values, start_preset, start_target, table, values, variable,
+        variable_scope, verdicts, vm_options, watched_captures, watches,
     };
 
     #[test]
@@ -731,6 +782,43 @@ mod tests {
         assert_eq!(vm_options(&[0, 1, 1, 2, 0, 0, 0, 1, 0, 0, 0, 0]), Ok(kept));
         assert_eq!(vm_options(&[1, 1, 0, 0]), Ok(VmOptions::default()));
         assert_eq!(vm_options(&[]), Ok(VmOptions::default()));
+    }
+
+    #[test]
+    fn a_start_preset_is_its_seed_its_values_and_how_far_the_run_had_come() {
+        let value = [&[4, 0, 0, 0][..], b"seed", &[2]].concat();
+        let five = [5, 0, 0, 0, 0, 0, 0, 0];
+        let bytes = [
+            &[0xff; 8][..],
+            &[1, 0, 0, 0],
+            &value,
+            &[1, 9, 0, 0, 0, 1],
+            &five,
+            &[1, 0, 0, 0, 2, 0, 0, 0, b'h', b'i'],
+            &five,
+        ]
+        .concat();
+        let changed = || {
+            vec![SaveValue {
+                key: "seed".to_owned(),
+                value: Literal::Bool(true),
+            }]
+        };
+        let preset = StartPreset {
+            seed: -1,
+            values: changed(),
+            draw: Some(9),
+            turn: Some(5),
+            visited_at: [("hi".to_owned(), 5)].into(),
+        };
+
+        assert_eq!(start_preset(&bytes), Ok(preset));
+        assert_eq!(start_preset(&bytes[1..]), Err(InputError));
+        assert_eq!(start_preset(&[]), Ok(StartPreset::default()));
+        let changes = [&[1, 0, 0, 0][..], &value].concat();
+        assert_eq!(save_values(&changes), Ok(changed()));
+        let no_text = [1, 0, 0, 0, 1, 0, 0, 0, 0xff, 2];
+        assert_eq!(save_values(&no_text), Err(InputError));
     }
 
     #[test]

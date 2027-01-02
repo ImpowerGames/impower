@@ -6,6 +6,7 @@
 
 use alloc::vec::Vec;
 
+use super::anchors::Anchors;
 use crate::heap::{
     Defined, HoldsTables, MOST_ABOVE, MOST_LEVELS, Role, Table, TableId, TableVersionId,
 };
@@ -130,6 +131,30 @@ fn stored_names(tables: &impl HoldsTables, table: TableId, kind: Option<TableId>
     let own = tables.stored_fields(table, MOST_ABOVE);
     let kinds = kind.map(|kind| tables.stored_fields(kind, MOST_ABOVE));
     own.into_iter().chain(kinds.unwrap_or_default()).collect()
+}
+
+/// The names of the fields that `table`, a kind, a definition or an instance, stores, where `anchors` are what the declarations of its story left.
+pub(crate) fn stored_names_of(
+    tables: &impl HoldsTables,
+    anchors: &Anchors,
+    table: TableId,
+) -> Vec<Value> {
+    stored_names(tables, table, kind_of(tables, anchors, table))
+}
+
+/// The kind that the definition `table` belongs to, as the declarations that left `anchors` made it, where `table` no longer reads from one.
+pub(super) fn kind_of(
+    tables: &impl HoldsTables,
+    anchors: &Anchors,
+    table: TableId,
+) -> Option<TableId> {
+    let kind = tables.string(tables.defined(table)?.kind?)?;
+    let is_kind = |level: TableId| tables.defined(level).is_some_and(|own| own.kind.is_none());
+    let above = core::iter::successors(tables.index_of(table), |level| tables.index_of(*level));
+    if above.take(MOST_ABOVE).any(is_kind) {
+        return None;
+    }
+    anchors.global(kind)?.value().as_table()
 }
 
 /// The fields that a definition of the kind `kind`, a kind or an instance stores, each with what an instance takes of it: the field itself, where a kind lists a definition of the same name.

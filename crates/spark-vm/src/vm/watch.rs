@@ -744,7 +744,7 @@ mod tests {
             address,
             arguments: None,
         };
-        vm.start(&start).unwrap();
+        vm.start(&start, None).unwrap();
         let scope = vm.frames(0).unwrap().remove(0).scope;
         vm.set_watches(vec![watch(Some(&scope), "x")]);
 

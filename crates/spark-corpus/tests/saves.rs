@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 use spark_corpus::{Body, BodyKind, Code, CorpusHost, Function, Packed, Statement, program};
 use spark_program::{IntrinsicOp, Program};
 use spark_vm::{
-    HostField, LoadError, OnError, Placement, RunOptions, Save, SaveHistory, SnapshotKind, Status,
-    Stop, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
+    HostField, Literal, LoadError, OnError, Placement, RunOptions, Save, SaveHistory, SaveValue,
+    SnapshotKind, Status, Stop, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
 };
 
 fn vm_of(packed: &[u8]) -> Vm<CorpusHost> {
@@ -253,6 +253,64 @@ fn a_stored_field_that_the_story_cleared_is_cleared_after_a_load_of_one_beat() {
     other.load_save(&Save::parse(&text).unwrap(), &[]).unwrap();
 
     assert_eq!(other.global("foe"), vm.global("foe"));
+}
+
+#[test]
+fn a_caller_hears_of_a_changed_field_that_shares_a_definition_s_name_though_the_metatable_is_frozen()
+ {
+    let told = |is_frozen: bool| {
+        let mut packed = Packed::new();
+        packed.declare(Statement::new(&[
+            Code::str("hp"),
+            Code::Int(5),
+            Code::str("__storeProps"),
+            Code::Int(1),
+            Code::str("hp"),
+            Code::MakeTable { pairs: 1 },
+            Code::MakeTable { pairs: 2 },
+            Code::str("foe"),
+            Code::str(""),
+            Code::str(""),
+            Code::call_std("__def", 4),
+            Code::global("foe"),
+        ]));
+        packed.declare(Statement::new(&[
+            Code::MakeTable { pairs: 0 },
+            Code::str("hp"),
+            Code::str("foe"),
+            Code::str(""),
+            Code::call_std("__def", 4),
+            Code::Pop,
+        ]));
+        let metatable = [Code::get("foe"), Code::call_std("getmetatable", 1)];
+        let freezes: &[Code] = if is_frozen {
+            &[Code::call_std("table.freeze", 1)]
+        } else {
+            &[]
+        };
+        let shows = [Code::Pop, Code::text("one"), Code::Newline];
+        let first = Statement::new(&[&metatable, freezes, &shows].concat());
+        packed.scene(&[first, line("two")]);
+        let mut vm = vm_of(&packed.pack());
+        vm.run(&RunOptions::default());
+        vm.track_writes(Tracking::On);
+        vm.track_changes(Tracking::On);
+        let change = |hp| SaveValue {
+            key: "store:foe.hp".into(),
+            value: Literal::Number(hp),
+        };
+
+        assert_eq!(vm.apply_save_values(&[change(9.0)]), []);
+
+        let values = vm.save_values().values;
+        assert!(values.contains(&change(9.0)));
+        (vm.take_write_summary().tables, vm.take_changes().tables)
+    };
+
+    let (written, changed) = told(true);
+
+    assert_eq!((written.len(), changed.len()), (1, 1));
+    assert_eq!((written, changed), told(false));
 }
 
 #[test]

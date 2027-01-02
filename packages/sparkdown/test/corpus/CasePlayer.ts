@@ -87,6 +87,7 @@ const LOGGING_STEPS: ReadonlySet<Step["op"]> = new Set(["run", "call", "callTrac
 
 export class CasePlayer {
   protected _vm: Vm | null = null;
+  protected _host: Host | null = null;
   protected _played = 0;
   protected _logged: LoggedLine[] = [];
   protected readonly _saveNames = new Set<string>();
@@ -127,6 +128,8 @@ export class CasePlayer {
         return this.createVm(step);
       case "setProgram":
         return this.setProgram(step);
+      case "sibling":
+        return this.sibling();
       case "reset":
         return { op: "reset", diagnostics: this.declared(this.vm.reset(step.seed).diagnostics) };
       case "reseed": {
@@ -152,6 +155,8 @@ export class CasePlayer {
         return this.global(step);
       case "setGlobal":
         return this.setGlobal(step);
+      case "defineOf":
+        return this.defineOf(step);
       case "toSave":
         return this.toSave(step);
       case "toSaveAt":
@@ -678,7 +683,18 @@ export class CasePlayer {
       throw new Error(`The VM declined the case's packed program as ${created.failure.kind}: ${created.failure.message}`);
     }
     this._vm = created.vm;
+    this._host = host;
     return { op: "createVm", ok: true, diagnostics: this.declared(created.diagnostics) };
+  }
+
+  protected sibling(): RecordOf<"sibling"> {
+    const { vm, diagnostics } = this.vm.sibling(this._host!);
+    this._vm = vm;
+    this._threads = null;
+    for (const named of [this._snapshots, this._snapshotNames, this._decisions, this._refNames, this._refs, this._digests, this._changes]) {
+      named.clear();
+    }
+    return { op: "sibling", ok: true, diagnostics: this.declared(diagnostics) };
   }
 
   protected setProgram(step: StepOf<"setProgram">): RecordOf<"setProgram"> {
@@ -790,6 +806,13 @@ export class CasePlayer {
   protected setGlobal(step: StepOf<"setGlobal">): RecordOf<"setGlobal"> {
     const set = this.vm.setGlobal(step.name, fromPlain(step.value));
     return set.ok ? { op: "setGlobal", ok: true } : { op: "setGlobal", ok: false, failure: set.failure };
+  }
+
+  protected defineOf(step: StepOf<"defineOf">): RecordOf<"defineOf"> {
+    const read = this.vm.defineOf("path" in step ? step.path : this.refNamed("table", step.table));
+    return read.ok
+      ? { op: "defineOf", ok: true, type: read.type, name: read.name }
+      : { op: "defineOf", ok: false, failure: read.failure };
   }
 
   protected toSave(step: StepOf<"toSave">): RecordOf<"toSave"> {

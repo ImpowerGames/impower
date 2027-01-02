@@ -2324,7 +2324,7 @@ mod tests {
         assert_eq!(vm.run(&one_step).stop, Stop::StepLimit);
         assert_eq!(vm.call("two", &[]), Err(CallError::Paused));
         assert!(matches!(run(&mut vm), Stop::Ended { .. }));
-        vm.start(&StartTarget::Beginning).unwrap();
+        vm.start(&StartTarget::Beginning, None).unwrap();
 
         let raised = vm.call("fails", &[]).unwrap_err();
         assert!(matches!(raised, CallError::Raised { .. }));

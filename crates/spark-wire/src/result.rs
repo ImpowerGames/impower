@@ -36,7 +36,15 @@
 //! | function's name | optional bytes, which are none for a function with no name and for a stale id |
 //! | assigned variable | a flag: 1 with nothing after, or 0 and then kind 0 for a frame the story does not have, 1 for an unknown variable, 2 for a constant and 3 for a local that is bound to a variable of another frame |
 //! | value reference | kind 0 for nil, a boolean, a number or a string, then the value; kind 1 for story text, then its list of parts; kind 2 for a table and 3 for a function, then the number of its id as a `u64` |
-//! | started | a flag: 1 with nothing after, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
+//! | started | a flag: 1, then the declared and the skipped values, or 0 and then why the story was not placed: kind 0 for an unknown flow, then its name as bytes, or kind 1 for an unknown address, then the address |
+//! | skipped values | a list, each its key as bytes and why (0 unknown key, 1 wrong type) |
+//! | reseeded | a flag: 1 with nothing after, or 0 and then kind 0 for a story that was touched or 1 for one whose declarations used the random generator |
+//! | save values | list of values, each its key as bytes and its value as a literal; list of frames; the last draw as a `u32`, the turn as an `i64`; and the list of the counts that were visited, each its key as bytes and the turn of its last visit as an `i64` |
+//! | frame | the name of its flow as optional bytes, address as an optional address, list of scopes, each a list of locals that is their name as bytes and their value as an optional literal, list of the scopes' flows as bytes, and list of links, each the name as bytes, the frame and the scope as `u32`s |
+//! | save values loaded | as a checked save |
+//! | saved key | the key as optional bytes |
+//! | define's name | a flag: 1, then the kind as optional bytes and the name as bytes, or 0 and then kind 0 for an unknown global, 1 for a stale table, 2 for a value on the way that is no table, then how many names led to a table as a `u32`, or 3 for a table that inherits from no definition |
+//! | literal | a value of kind 0 to 4, or kind 5 for a table, then partial as a flag and a list of entries, each the key as an optional literal and the value as a literal |
 //! | stack | a list of addresses |
 //! | restored | a flag: 1 with nothing after, or 0 and then why the story did not go back: kind 0 for a snapshot that was let go, with nothing after, or kind 1 for one with no place in the program, then the flow it stood in as optional bytes |
 //! | loaded snapshot | a flag: 1 with nothing after, or 0 and then kind 0 for a snapshot that was let go or 1 for one that cannot be loaded |
@@ -72,10 +80,11 @@ use spark_program::Address;
 use spark_vm::refs::{Scalar, SetEntryError, ValueRef};
 use spark_vm::{
     Beat, BeatRecord, Break, CallError, CallFrame, CallKind, Called, Choice, ChosenAgain,
-    ConditionTaken, DecisionCursors, DeclarationDiagnostic, Declarations, Declared, Deps,
-    Diagnostic, Ending, GlobalError, LoadSnapshotError, Loaded, Menu, RestoreError, RunResult,
-    SaveAtError, SaveHeader, SavedStory, SetGlobalError, SetVariableError, Severity, SnapshotId,
-    Standing, StartError, Status, Stop, StoryPart, SurfaceValue, ThreadInfo, TrackedCall,
+    ConditionTaken, DecisionCursors, DeclarationDiagnostic, Declarations, Declared, DefineError,
+    DefineName, Deps, Diagnostic, Ending, GlobalError, Literal, LoadSnapshotError, Loaded, Menu,
+    ReseedError, RestoreError, RunResult, SaveAtError, SaveHeader, SaveValues, SavedFrame,
+    SavedStory, SetGlobalError, SetVariableError, Severity, SkipReason, SkippedValue, SnapshotId,
+    Standing, StartError, Started, Status, Stop, StoryPart, SurfaceValue, ThreadInfo, TrackedCall,
     TrackedCallError, TrackedError, TrackedText, TrackedTextError, Variable, WatchedCapture,
     WriteSaveError, WriteSummary,
 };
@@ -146,11 +155,14 @@ pub fn standing(standing: &Standing) -> Vec<u8> {
 
 /// The wire form of what a start returned: that it placed the story, or why it did not.
 #[must_use]
-pub fn started(started: &Result<(), StartError>) -> Vec<u8> {
+pub fn started(started: &Result<Started, StartError>) -> Vec<u8> {
     let mut writer = Writer::default();
     writer.flag(started.is_ok());
     match started {
-        Ok(()) => {}
+        Ok(started) => {
+            write_declared(&mut writer, &started.declared);
+            writer.list(&started.skipped, write_skipped);
+        }
         Err(StartError::UnknownFlow { name }) => {
             writer.u8(0);
             writer.bytes(name.as_bytes());
@@ -161,6 +173,124 @@ pub fn started(started: &Result<(), StartError>) -> Vec<u8> {
         }
     }
     writer.finish()
+}
+
+/// The wire form of the changes of a story's values that were not applied.
+#[must_use]
+pub fn skipped(skipped: &[SkippedValue]) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(skipped, write_skipped);
+    writer.finish()
+}
+
+fn write_skipped(writer: &mut Writer, skipped: &SkippedValue) {
+    writer.bytes(skipped.key.as_bytes());
+    writer.u8(match skipped.reason {
+        SkipReason::UnknownKey => 0,
+        SkipReason::WrongType => 1,
+    });
+}
+
+/// The wire form of what giving a story another seed returned: that it has the seed, or why it kept its own.
+#[must_use]
+pub fn reseeded(reseeded: Result<(), ReseedError>) -> Vec<u8> {
+    done(reseeded.map_err(|error| match error {
+        ReseedError::Touched => 0,
+        ReseedError::Drawn => 1,
+    }))
+}
+
+/// The wire form of the values of a story.
+#[must_use]
+pub fn save_values(values: &SaveValues) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.list(&values.values, |writer, held| {
+        writer.bytes(held.key.as_bytes());
+        write_literal(writer, &held.value);
+    });
+    writer.list(&values.frames, write_frame);
+    writer.u32(values.draw);
+    writer.i64(values.turn);
+    let visited: Vec<_> = values.visited_at.iter().collect();
+    writer.list(&visited, |writer, (key, turn)| {
+        writer.bytes(key.as_bytes());
+        writer.i64(**turn);
+    });
+    writer.finish()
+}
+
+fn write_frame(writer: &mut Writer, frame: &SavedFrame) {
+    writer.option(frame.flow.as_ref(), |writer, flow| {
+        writer.bytes(flow.as_bytes());
+    });
+    writer.option(frame.address, Writer::address);
+    writer.list(&frame.scopes, |writer, scope| {
+        writer.list(scope, |writer, local| {
+            writer.bytes(local.name.as_bytes());
+            writer.option(local.value.as_ref(), write_literal);
+        });
+    });
+    writer.list(&frame.scope_flows, |writer, flow| {
+        writer.bytes(flow.as_bytes());
+    });
+    writer.list(&frame.links, |writer, link| {
+        writer.bytes(link.name.as_bytes());
+        writer.count(link.frame);
+        writer.count(link.scope);
+    });
+}
+
+/// The wire form of the key that names a count by its saved form or by its place, or of a key that names none.
+#[must_use]
+pub fn saved_key(key: Option<&str>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.option(key, |writer, key| writer.bytes(key.as_bytes()));
+    writer.finish()
+}
+
+/// The wire form of the names of a definition, or of why a table has none.
+#[must_use]
+pub fn define_name(define: &Result<DefineName, DefineError>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(define.is_ok());
+    match define {
+        Ok(define) => {
+            writer.option(define.kind.as_ref(), |writer, kind| writer.bytes(kind));
+            writer.bytes(&define.name);
+        }
+        Err(DefineError::UnknownGlobal) => writer.u8(0),
+        Err(DefineError::StaleTable) => writer.u8(1),
+        Err(DefineError::NotTable { depth }) => {
+            writer.u8(2);
+            writer.count(*depth);
+        }
+        Err(DefineError::NotDefined) => writer.u8(3),
+    }
+    writer.finish()
+}
+
+fn write_literal(writer: &mut Writer, literal: &Literal) {
+    match literal {
+        Literal::Nil => writer.u8(0),
+        Literal::Bool(false) => writer.u8(1),
+        Literal::Bool(true) => writer.u8(2),
+        Literal::Number(number) => {
+            writer.u8(3);
+            writer.f64(*number);
+        }
+        Literal::String(string) => {
+            writer.u8(4);
+            writer.bytes(string);
+        }
+        Literal::Table(table) => {
+            writer.u8(5);
+            writer.flag(table.partial);
+            writer.list(&table.entries, |writer, entry| {
+                writer.option(entry.key.as_ref(), write_literal);
+                write_literal(writer, &entry.value);
+            });
+        }
+    }
 }
 
 /// The wire form of the addresses that the frames of a story's call stack go on at.
@@ -872,8 +1002,8 @@ mod tests {
         DecisionCursors, DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending,
         GlobalError, LoadError, LoadReport, LoadSnapshotError, Loaded, Menu, MenuTaken,
         RestoreError, RunResult, SaveAtError, SaveHeader, SaveReadError, Severity, SiteCursor,
-        SnapshotId, Standing, StartError, Status, Stop, StoryPart, SurfaceValue, Variable,
-        WriteSaveError, WriteSummary,
+        SkipReason, SkippedValue, SnapshotId, Standing, StartError, Started, Status, Stop,
+        StoryPart, SurfaceValue, Variable, WriteSaveError, WriteSummary,
     };
     use spark_vm::{
         Break, CallFrame, CallKind, InstructionStarts, SavedStory, SetVariableError, ThreadInfo,
@@ -886,11 +1016,16 @@ mod tests {
 
     use super::{
         assigned_global, assigned_variable, called, changes, checked_save, cursors, declared,
-        diagnostics, frames, function_name, global, history, loaded_save, loaded_snapshot, made,
-        needs, parsed_save, program_set, restored, run, saved, saved_at, stack, standing, started,
-        threads, tracked_call, tracked_text, variables, write_summary, written_entry,
+        define_name, diagnostics, frames, function_name, global, history, loaded_save,
+        loaded_snapshot, made, needs, parsed_save, program_set, reseeded, restored, run,
+        save_values, saved, saved_at, saved_key, skipped, stack, standing, started, threads,
+        tracked_call, tracked_text, variables, write_summary, written_entry,
     };
     use crate::failure::{ProgramFailure, SaveFailure, UpdateFailure};
+    use spark_vm::{
+        DefineError, DefineName, FrameLink, Literal, LiteralEntry, LiteralTable, ReseedError,
+        SaveValue, SaveValues, SavedFrame, SavedLocal,
+    };
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
 
@@ -931,13 +1066,141 @@ mod tests {
     }
 
     #[test]
+    fn the_values_of_a_story_are_its_keys_with_their_literals_its_frames_and_how_far_it_has_come() {
+        let text = |text: &str| text.to_owned();
+        let table = LiteralTable {
+            entries: vec![
+                LiteralEntry {
+                    key: None,
+                    value: Literal::Bool(true),
+                },
+                LiteralEntry {
+                    key: Some(Literal::String(b"k"[..].into())),
+                    value: Literal::Number(1.5),
+                },
+            ],
+            partial: true,
+        };
+        let held = |key: &str, value| SaveValue {
+            key: key.to_owned(),
+            value,
+        };
+        let local = |name: &str, value| SavedLocal {
+            name: name.to_owned(),
+            value,
+        };
+        let link = FrameLink {
+            name: text("x"),
+            frame: 0,
+            scope: 1,
+        };
+        let inside = SavedFrame {
+            flow: Some(text("hi")),
+            address: Some(at()),
+            scopes: vec![
+                vec![],
+                vec![local("x", Some(Literal::Bool(false))), local("f", None)],
+            ],
+            scope_flows: vec![text("hi")],
+            links: vec![link],
+        };
+        let nowhere = SavedFrame {
+            flow: None,
+            address: None,
+            scopes: vec![],
+            scope_flows: vec![],
+            links: vec![],
+        };
+        let values = SaveValues {
+            values: vec![
+                held("seed", Literal::Nil),
+                held("store:t", Literal::Table(table)),
+            ],
+            frames: vec![inside, nowhere],
+            draw: 9,
+            turn: -1,
+            visited_at: [(text("visits:hi"), 2)].into(),
+        };
+
+        let expected = [
+            &[2, 0, 0, 0, 4, 0, 0, 0][..],
+            b"seed",
+            &[0, 7, 0, 0, 0],
+            b"store:t",
+            &[5, 1, 2, 0, 0, 0, 0, 2, 1, 4, 1, 0, 0, 0, b'k'],
+            &[3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f],
+            &[2, 0, 0, 0, 1, 2, 0, 0, 0, b'h', b'i', 1],
+            &AT,
+            &[2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0],
+            &[1, 0, 0, 0, b'x', 1, 1, 1, 0, 0, 0, b'f', 0],
+            &[1, 0, 0, 0, 2, 0, 0, 0, b'h', b'i'],
+            &[1, 0, 0, 0, 1, 0, 0, 0, b'x', 0, 0, 0, 0, 1, 0, 0, 0],
+            &[0; 14],
+            &[9, 0, 0, 0],
+            &[0xff; 8],
+            &[1, 0, 0, 0, 9, 0, 0, 0],
+            b"visits:hi",
+            &[2, 0, 0, 0, 0, 0, 0, 0],
+        ];
+        assert_eq!(save_values(&values), expected.concat());
+    }
+
+    #[test]
+    fn a_reseed_a_skipped_value_a_saved_key_and_a_define_s_name_are_what_they_hold_or_why_there_is_none()
+     {
+        assert_eq!(reseeded(Ok(())), [1]);
+        assert_eq!(reseeded(Err(ReseedError::Touched)), [0, 0]);
+        assert_eq!(reseeded(Err(ReseedError::Drawn)), [0, 1]);
+        let unknown = SkippedValue {
+            key: "hi".to_owned(),
+            reason: SkipReason::UnknownKey,
+        };
+        assert_eq!(skipped(&[unknown]), [1, 0, 0, 0, 2, 0, 0, 0, b'h', b'i', 0]);
+        assert_eq!(saved_key(None), [0]);
+        assert_eq!(saved_key(Some("hi")), [1, 2, 0, 0, 0, b'h', b'i']);
+
+        let named = |kind: Option<&[u8]>| DefineName {
+            kind: kind.map(Into::into),
+            name: b"axe"[..].into(),
+        };
+        let axe = [3, 0, 0, 0, b'a', b'x', b'e'];
+        assert_eq!(define_name(&Ok(named(None))), [&[1, 0][..], &axe].concat());
+        assert_eq!(
+            define_name(&Ok(named(Some(b"item")))),
+            [&[1, 1, 4, 0, 0, 0][..], b"item", &axe].concat()
+        );
+        assert_eq!(define_name(&Err(DefineError::UnknownGlobal)), [0, 0]);
+        assert_eq!(define_name(&Err(DefineError::StaleTable)), [0, 1]);
+        let no_table = DefineError::NotTable { depth: 3 };
+        assert_eq!(define_name(&Err(no_table)), [0, 2, 3, 0, 0, 0]);
+        assert_eq!(define_name(&Err(DefineError::NotDefined)), [0, 3]);
+    }
+
+    #[test]
     fn a_start_is_the_flag_or_why_the_story_was_not_placed_and_a_stack_its_addresses() {
         let unknown_flow = StartError::UnknownFlow {
             name: "hi".to_owned(),
         };
         let unknown_address = StartError::UnknownAddress { address: at() };
 
-        assert_eq!(started(&Ok(())), [1]);
+        let placed = Started {
+            skipped: vec![SkippedValue {
+                key: "hi".to_owned(),
+                reason: SkipReason::WrongType,
+            }],
+            ..Started::default()
+        };
+        let none = [0; 4];
+        assert_eq!(
+            started(&Ok(placed)),
+            [
+                &[1][..],
+                &none,
+                &none,
+                &[1, 0, 0, 0, 2, 0, 0, 0, b'h', b'i', 1]
+            ]
+            .concat()
+        );
         assert_eq!(started(&Err(unknown_flow)), [0, 0, 2, 0, 0, 0, b'h', b'i']);
         assert_eq!(started(&Err(unknown_address)), [&[0, 1][..], &AT].concat());
         assert_eq!(stack(&[]), [0, 0, 0, 0]);

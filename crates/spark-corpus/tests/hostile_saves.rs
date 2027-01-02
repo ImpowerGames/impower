@@ -14,7 +14,10 @@ use serde_json::{Map, Value, json};
 
 use spark_corpus::{Area, CorpusHost, areas, program};
 use spark_program::Program;
-use spark_vm::{RunOptions, Save, SaveHistory, SaveReadError, SnapshotKind, Status, Vm, VmOptions};
+use spark_vm::{
+    Literal, RunOptions, Save, SaveHistory, SaveReadError, SaveValue, SaveValues, SnapshotKind,
+    StartTarget, Status, Vm, VmOptions,
+};
 
 /// How many places each text is cut at, how many of its bits are changed, and how many of its parts.
 const SAMPLES: usize = 24;
@@ -83,12 +86,37 @@ fn play(vm: &mut Vm<CorpusHost>) {
     vm.run(&options);
 }
 
+/// Loads the values of `save` into a sibling of `vm`. Where they are loaded they are listed and each is written back, and the story plays from its beginning, and where they are refused the sibling has to stand as it stood.
+fn load_values(vm: &Vm<CorpusHost>, save: &Save) {
+    let (mut vm, _) = vm.sibling(CorpusHost::new(), VmOptions::default());
+    let (standing, values) = (vm.standing(), vm.save_values());
+    if vm.load_save_values(save).is_err() {
+        assert_eq!((vm.standing(), vm.save_values()), (standing, values));
+        return;
+    }
+    assert_eq!(vm.standing().status, Status::Stopped);
+    let SaveValues { values, frames, .. } = vm.save_values();
+    vm.apply_save_values(&values);
+    let locals = (0..).zip(&frames).flat_map(|(place, frame)| {
+        let locals = frame.scopes.iter().flatten();
+        locals.map(move |local| SaveValue {
+            key: format!("local:{place}:{}", local.name),
+            value: Literal::Bool(true),
+        })
+    });
+    let locals: Vec<SaveValue> = locals.collect();
+    vm.apply_save_values(&locals);
+    vm.start(&StartTarget::Beginning, None).unwrap();
+    play(&mut vm);
+}
+
 /// Loads `text` into `vm`. Where it is loaded the story plays on and is saved again, and where it is refused the story has to stand as it stood. The answer is whether it was loaded.
 fn load(vm: &mut Vm<CorpusHost>, text: &str) -> bool {
     let Ok(save) = Save::parse(text) else {
         return false;
     };
     let (standing, stack, history) = (vm.standing(), vm.stack(), vm.history());
+    load_values(vm, &save);
     let checked = vm.check_save(&save);
     let loaded = vm.load_save(&save, &[]);
     assert_eq!(checked.err(), loaded.as_ref().err().cloned());

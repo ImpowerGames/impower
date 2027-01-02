@@ -6,8 +6,9 @@
 //!
 //! Loading reads the save twice. The first time it is read into a heap of its own, which says whether every part of it can be read and leaves the story alone, and that is all that checking a save does. The second time each beat becomes the story, one after another, and is captured, so the loaded story has the beats of the save to go back to.
 
+use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
-use alloc::string::String;
+use alloc::string::{String, ToString};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
@@ -30,6 +31,7 @@ use super::link::Linked;
 use super::output::Line;
 use super::place::{Mark, parse};
 use super::random::Random;
+use super::save_values::LoadedFrames;
 use super::step::{RunOptions, Stop};
 use super::thread::{Link, Threads, Waiting};
 use super::translate::Crossing;
@@ -41,7 +43,9 @@ use crate::heap::{
     TextId,
 };
 use crate::host::Host;
-use crate::save::{Anchors, Plan, ReadError, Reader, Save, SaveHeader, ToRead, ToWrite};
+use crate::save::{
+    Anchors, Plan, ReadError, Reader, Save, SaveHeader, SaveReadError, ToRead, ToWrite,
+};
 use crate::save::{Written, names_shared_tables, source_of, write_save};
 use crate::snapshot::{Beat, Placement, SaveHistory, SnapshotId, SnapshotKind, Still, ToSave};
 use crate::story_part::StoryPart;
@@ -277,6 +281,8 @@ pub(crate) struct LoadedMoment {
     pub(crate) turns: u32,
     /// Where the story stood, or `None` where the program has no place for that.
     pub(crate) standing: Option<LoadedStanding>,
+    /// What is there by value of where it stood, where the beat was read for its values alone.
+    pub(crate) values: Option<LoadedValues>,
     /// Visits, by the symbol's count id.
     pub(crate) visits: Vec<(u32, Visits)>,
     /// Globals.
@@ -302,6 +308,13 @@ pub(crate) struct LoadedStanding {
     pub(crate) frames: Vec<LoadedFrame>,
     pub(crate) threads: Vec<LoadedThread>,
     pub(crate) offers: Vec<LoadedOffer>,
+}
+
+/// What a beat says by value of where its story stood.
+pub(crate) struct LoadedValues {
+    pub(crate) random: Random,
+    /// The frames of the thread that ran, each with the name of the flow it stood in.
+    pub(crate) frames: Vec<(Option<Box<[u8]>>, LoadedFrame)>,
 }
 
 /// A thread of a save that waits.
@@ -673,6 +686,37 @@ impl Story {
 
     /// Reads `save` without loading it, and says which beat of it a load would load.
     fn check(&self, save: &Save) -> Result<Plan, ReadError> {
+        self.try_read(save, |reader, heap| {
+            let plan = reader.plan()?;
+            for beat in 0..=plan.beat {
+                let moment = reader.read(beat, heap)?;
+                if let Some(standing) = moment.standing {
+                    stand(standing, self.places(), self.beside(), heap)?;
+                }
+            }
+            Ok(plan)
+        })
+    }
+
+    /// Reads the values of `save` without loading them.
+    fn check_values(&self, save: &Save) -> Result<(), ReadError> {
+        self.try_read(save, |reader, heap| {
+            for beat in 0..reader.beats()? {
+                let values = reader.read_values(beat, heap)?.values;
+                if let Some(values) = values {
+                    frames_of(values.frames, self.places(), heap)?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Has `read` read `save` into a heap of its own, where it finds nothing of the story's.
+    fn try_read<T>(
+        &self,
+        save: &Save,
+        read: impl FnOnce(&mut Reader<'_>, &mut Heap) -> Result<T, ReadError>,
+    ) -> Result<T, ReadError> {
         let mut heap = Heap::new();
         let globals_table = heap.new_table(Table::new());
         let library_tables =
@@ -690,14 +734,7 @@ impl Story {
             lost: self.lost.clone(),
         };
         let mut reader = Reader::new(save, &source, to, &self.heap)?;
-        let plan = reader.plan()?;
-        for beat in 0..=plan.beat {
-            let moment = reader.read(beat, &mut heap)?;
-            if let Some(standing) = moment.standing {
-                stand(standing, self.places(), self.beside(), &mut heap)?;
-            }
-        }
-        Ok(plan)
+        read(&mut reader, &mut heap)
     }
 
     fn places(&self) -> Places<'_> {
@@ -720,6 +757,78 @@ impl Story {
         watched: &[WatchedCapture],
     ) -> Result<(Plan, Vec<String>), ReadError> {
         self.check(save)?;
+        self.take_from(save, watched, |story, reader, beats| {
+            let plan = reader.plan()?;
+            for beat in 0..=plan.beat {
+                story.end_threads();
+                let moment = reader.read(beat, &mut story.heap)?;
+                let kind = if beats.is_empty() {
+                    SnapshotKind::Keyframe
+                } else {
+                    SnapshotKind::Delta
+                };
+                beats.extend(story.become_moment(moment, kind)?);
+            }
+            if let (Some(chosen), Some((_, newest))) = (plan.chosen, beats.last_mut())
+                && let Some(place) = newest.decisions.iter().rposition(|held| *held == chosen)
+            {
+                newest.decisions.remove(place);
+            }
+            let executed = story.executed;
+            story
+                .history
+                .load_all(&mut story.snapshots, beats.clone(), plan.chosen, executed);
+            story.loaded = None;
+            Ok(plan)
+        })
+    }
+
+    /// Takes the values of `save`, and leaves the story stopped.
+    pub(super) fn load_values(&mut self, save: &Save) -> Result<(), SaveReadError> {
+        let loaded = self.check_values(save);
+        let loaded = loaded.and_then(|()| {
+            self.take_from(save, &[], |story, reader, _| {
+                let mut newest = None;
+                for beat in 0..reader.beats()? {
+                    story.end_threads();
+                    let mut moment = reader.read_values(beat, &mut story.heap)?;
+                    newest = moment.values.take().or(newest);
+                    story.become_moment(moment, SnapshotKind::Delta)?;
+                }
+                story.abandon();
+                story.ended = None;
+                if let Some(LoadedValues { random, frames }) = newest {
+                    story.random = random;
+                    let places = Places {
+                        program: &story.program,
+                        linked: &story.linked,
+                    };
+                    story.loaded = Some(frames_of(frames, places, &mut story.heap)?);
+                }
+                story.forget_beats();
+                Ok(())
+            })
+        });
+        loaded.map(|_| ()).map_err(|error| {
+            let message = match LoadError::from(error) {
+                LoadError::Unreadable { message } => message,
+                unplaced @ LoadError::Unplaced { .. } => unplaced.to_string(),
+            };
+            SaveReadError::Unreadable { message }
+        })
+    }
+
+    /// Has `take` read `save` and make the story what the save says, and gives its answer with what the reader had to tell. `take` is given the list of the beats it captures, which hold their snapshots until it is done. The watches go on as `watched` says. Where it fails, the story is what it was.
+    fn take_from<T>(
+        &mut self,
+        save: &Save,
+        watched: &[WatchedCapture],
+        take: impl FnOnce(
+            &mut Self,
+            &mut Reader<'_>,
+            &mut Vec<(SnapshotId, Beat)>,
+        ) -> Result<T, ReadError>,
+    ) -> Result<(T, Vec<String>), ReadError> {
         let source = source_of(save)?;
         let (program, library) = (Arc::clone(&self.program), Arc::clone(&self.library));
         let anchors = Arc::clone(&self.anchors);
@@ -738,7 +847,6 @@ impl Story {
             lost: self.lost.clone(),
         };
         let mut reader = Reader::new(save, &source, to, &self.heap)?;
-        let plan = reader.plan()?;
         self.settle_writes();
         self.settle_written_cells();
         let before = self.capture(SnapshotKind::Delta);
@@ -753,41 +861,24 @@ impl Story {
             }
         }
         let mut beats = Vec::new();
-        let read = (0..=plan.beat).try_for_each(|beat| {
-            self.end_threads();
-            let moment = reader.read(beat, &mut self.heap)?;
-            let kind = if beats.is_empty() {
-                SnapshotKind::Keyframe
-            } else {
-                SnapshotKind::Delta
-            };
-            beats.extend(self.become_moment(moment, kind)?);
-            Ok(())
-        });
+        let taken = take(self, &mut reader, &mut beats);
         self.heap.load(false);
         self.globals.take_written();
-        if let Err(error) = read {
+        if taken.is_err() {
             self.go_back(before, None);
             self.untouched = untouched;
-            beats
-                .iter()
-                .for_each(|(snapshot, _)| self.snapshots.let_go(*snapshot));
-            self.snapshots.let_go(before);
-            self.let_go_of_freed();
-            return Err(error);
         }
-        if let (Some(chosen), Some((_, newest))) = (plan.chosen, beats.last_mut())
-            && let Some(place) = newest.decisions.iter().rposition(|held| *held == chosen)
-        {
-            newest.decisions.remove(place);
-        }
-        let held: Vec<SnapshotId> = beats.iter().map(|(snapshot, _)| *snapshot).collect();
-        let executed = self.executed;
-        self.history
-            .load_all(&mut self.snapshots, beats, plan.chosen, executed);
-        for snapshot in held.into_iter().chain([before]) {
+        let held = beats.into_iter().map(|(snapshot, _)| snapshot);
+        for snapshot in held.chain([before]) {
             self.snapshots.let_go(snapshot);
         }
+        let taken = match taken {
+            Ok(taken) => taken,
+            Err(error) => {
+                self.let_go_of_freed();
+                return Err(error);
+            }
+        };
         self.note_gone_back();
         self.let_go_of_freed();
         self.refs.begin_story();
@@ -796,7 +887,7 @@ impl Story {
         let warnings = reader.warnings();
         self.lost = reader.into_lost();
         self.collect_when_wanted();
-        Ok((plan, warnings))
+        Ok((taken, warnings))
     }
 
     /// Makes the story what `moment` says, and captures it as `kind` says. Every thread of the beat before has ended. The answer holds the snapshot, and is `None` for a beat that the program has no place for, whose values the story takes all the same for the beats after it.
@@ -903,6 +994,10 @@ impl Places<'_> {
     }
 }
 
+/// Why a save is not loaded that holds more call frames or scopes than a story can.
+const TOO_DEEP: ReadError =
+    ReadError::Unreadable("The save holds more calls inside each other than a story can.");
+
 /// Where a story stands that stood as `standing` says, whose objects are in `heap`, and that has beside it what [`Story::beside`] gives.
 ///
 /// # Errors
@@ -914,8 +1009,7 @@ fn stand(
     (anchors, definitions): (Arc<Anchors>, WaitingDefinitions),
     heap: &mut Heap,
 ) -> Result<Place, ReadError> {
-    let deep =
-        || ReadError::Unreadable("The save holds more calls inside each other than a story can.");
+    let deep = || TOO_DEEP;
     let depth = standing.stack.len();
     let mut stacks = Vec::new();
     let mut resumes = Vec::new();
@@ -965,6 +1059,28 @@ fn stand(
         anchors,
         waiting: definitions,
     })
+}
+
+/// The call stack of a save whose values alone are loaded, whose `frames` stand nowhere. A variable that a frame captured lives in its cell.
+///
+/// # Errors
+///
+/// An error where the save holds more call frames or scopes than a story can.
+fn frames_of(
+    frames: Vec<(Option<Box<[u8]>>, LoadedFrame)>,
+    places: Places<'_>,
+    heap: &mut Heap,
+) -> Result<LoadedFrames, ReadError> {
+    let (flows, held): (Vec<_>, Vec<_>) = frames.into_iter().unzip();
+    if held.is_empty() {
+        let frames = Frames::of_parts(Vec::new());
+        return Ok(LoadedFrames { frames, flows });
+    }
+    let (frames, own) = call_stack(held, 0, places, heap).ok_or(TOO_DEEP)?;
+    for variable in &own {
+        heap.set_cell(variable.cell, variable.value);
+    }
+    Ok(LoadedFrames { frames, flows })
 }
 
 /// The variables of a thread that waits which the thread above it has the place of, with what each holds. The cell of each such variable refers to the other's from then on, and that of any other holds its value.

@@ -13,19 +13,24 @@ import type {
   DecisionCursors,
   DeclarationDiagnostic,
   Declared,
+  DefineOfFailure,
+  DefineOfRead,
   Deps,
   Diagnostic,
   Done,
   Ending,
   Failed,
   Frame,
+  FrameLink,
   Literal,
+  LiteralEntry,
   LoadReport,
   LoadSnapshotFailure,
   Menu,
   MenuTaken,
   ProgramFailure,
   ProgramSet,
+  ReseedFailure,
   RestoreFailure,
   RunOptions,
   RunResult,
@@ -36,17 +41,24 @@ import type {
   SaveLoaded,
   SaveParsed,
   SaveReadFailure,
+  SaveValue,
+  SaveValues,
   SaveWriteFailure,
   Saved,
   SavedAt,
+  SavedFrame,
+  SavedLocal,
   Scalar,
   SetEntryFailure,
   SetGlobalFailure,
   SetVariableFailure,
+  SkippedValue,
   SnapshotId,
   Standing,
   StartFailure,
+  StartPreset,
   StartTarget,
+  Started,
   Stop,
   StoryPart,
   TableId,
@@ -120,6 +132,14 @@ const SAVE_UNPLACED = 2;
 const CHOSEN_AGAIN: readonly (LoadReport["chosen"] | undefined)[] = [null, "taken", "unplaced"];
 
 const SAVE_HISTORIES: Record<SaveHistory, number> = { beat: 0, history: 1, reached: 2 };
+
+const SKIP_REASONS: readonly (SkippedValue["reason"] | undefined)[] = ["unknownKey", "wrongType"];
+
+const RESEED_FAILURES: readonly (ReseedFailure["kind"] | undefined)[] = ["touched", "drawn"];
+
+const DEFINE_FAILURES: readonly (DefineOfFailure["kind"] | undefined)[] = ["unknownGlobal", "staleTable", "notTable", "notDefined"];
+
+const LARGEST_WHOLE = 2n ** 63n - 1n;
 
 const TARGET_BEGINNING = 0;
 const TARGET_FLOW = 1;
@@ -241,6 +261,14 @@ class WireReader {
       throw new Error(`The Rust VM answered with ${what} of kind ${kind}, which this reader does not know.`);
     }
     return named;
+  }
+
+  takes(kind: number): boolean {
+    const isNext = this._bytes[this._at] === kind;
+    if (isNext) {
+      this._at += 1;
+    }
+    return isNext;
   }
 
   finish(): void {
@@ -436,8 +464,72 @@ const readStartFailure = (wire: WireReader): StartFailure => {
   throw new Error(`The Rust VM answered with a start's failure of kind ${kind}, which this reader does not know.`);
 };
 
-export const decodeStarted = (bytes: Uint8Array): Done | Failed<StartFailure> =>
-  whole(bytes, (wire) => (wire.flag() ? { ok: true } : { ok: false, failure: readStartFailure(wire) }));
+const readSkipped = (wire: WireReader): SkippedValue => ({ key: wire.text(), reason: wire.kind(SKIP_REASONS, "a reason to skip a value") });
+
+export const decodeStarted = (bytes: Uint8Array): Started | Failed<StartFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, ...readDeclared(wire), skipped: wire.list(() => readSkipped(wire)) }
+      : { ok: false, failure: readStartFailure(wire) },
+  );
+
+export const decodeSkipped = (bytes: Uint8Array): SkippedValue[] => whole(bytes, (wire) => wire.list(() => readSkipped(wire)));
+
+export const decodeReseeded = (bytes: Uint8Array): Done | Failed<ReseedFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag() ? { ok: true } : { ok: false, failure: { kind: wire.kind(RESEED_FAILURES, "a failure to reseed") } },
+  );
+
+const readLiteral = (wire: WireReader): Literal => {
+  if (!wire.takes(LITERAL_TABLE)) {
+    return readValue(wire) as Scalar;
+  }
+  const partial = wire.flag();
+  const entries = wire.list((): LiteralEntry => {
+    const key = wire.option(() => readLiteral(wire));
+    const value = readLiteral(wire);
+    return key === null ? { value } : { key, value };
+  });
+  return partial ? { entries, partial } : { entries };
+};
+
+const readLocal = (wire: WireReader): SavedLocal => {
+  const name = wire.text();
+  return wire.flag() ? { name, value: readLiteral(wire) } : { name };
+};
+
+const readLink = (wire: WireReader): FrameLink => ({ name: wire.text(), frame: wire.u32(), scope: wire.u32() });
+
+const readFrame = (wire: WireReader): SavedFrame => ({
+  flow: wire.option(() => wire.text()),
+  address: wire.option(() => wire.address()),
+  scopes: wire.list(() => wire.list(() => readLocal(wire))),
+  scopeFlows: wire.list(() => wire.text()),
+  links: wire.list(() => readLink(wire)),
+});
+
+export const decodeSaveValues = (bytes: Uint8Array): SaveValues =>
+  whole(bytes, (wire) => ({
+    values: wire.list(() => ({ key: wire.text(), value: readLiteral(wire) })),
+    frames: wire.list(() => readFrame(wire)),
+    draw: wire.u32(),
+    turn: wire.i64(),
+    visitedAt: Object.fromEntries(wire.list((): [string, number] => [wire.text(), wire.i64()])),
+  }));
+
+export const decodeSavedKey = (bytes: Uint8Array): string | null => whole(bytes, (wire) => wire.option(() => wire.text()));
+
+const readDefineFailure = (wire: WireReader): DefineOfFailure => {
+  const kind = wire.kind(DEFINE_FAILURES, "a failure to name a define");
+  return kind === "notTable" ? { kind, depth: wire.u32() } : { kind };
+};
+
+export const decodeDefineOf = (bytes: Uint8Array): DefineOfRead | Failed<DefineOfFailure> =>
+  whole(bytes, (wire) =>
+    wire.flag()
+      ? { ok: true, type: wire.option(() => wire.text()), name: wire.text() }
+      : { ok: false, failure: readDefineFailure(wire) },
+  );
 
 export const decodeStack = (bytes: Uint8Array): ProgramAddress[] =>
   whole(bytes, (wire) => wire.list(() => wire.address()));
@@ -528,6 +620,9 @@ export const decodeParsedSave = (bytes: Uint8Array): SaveParsed | Failed<SaveRea
   whole(bytes, (wire) =>
     wire.flag() ? { ok: true, header: readSaveHeader(wire) } : { ok: false, failure: readSaveReadFailure(wire) },
   );
+
+export const decodeLoadedValues = (bytes: Uint8Array): Done | Failed<SaveReadFailure> =>
+  whole(bytes, (wire) => (wire.flag() ? { ok: true } : { ok: false, failure: readSaveReadFailure(wire) }));
 
 export const decodeCheckedSave = (bytes: Uint8Array): Done | Failed<SaveFailure> =>
   whole(bytes, (wire) => (wire.flag() ? { ok: true } : { ok: false, failure: readSaveFailure(wire) }));
@@ -765,6 +860,13 @@ class WireWriter {
     this.view(8, (view) => view.setBigUint64(0, BigInt(value), true));
   }
 
+  i64(value: number): void {
+    const most = Number(LARGEST_WHOLE);
+    const whole = Number.isNaN(value) ? 0 : Math.floor(value);
+    const held = whole >= most ? LARGEST_WHOLE : BigInt(Math.max(whole, -most));
+    this.view(8, (view) => view.setBigInt64(0, held, true));
+  }
+
   f64(value: number): void {
     this.view(8, (view) => view.setFloat64(0, value, true));
   }
@@ -965,6 +1067,26 @@ export const encodeStartTarget = (target: StartTarget): Uint8Array =>
       wire.address(target.address);
       wire.option(target.args, literals);
     }
+  });
+
+const writeSaveValue = (wire: WireWriter, { key, value }: SaveValue): void => {
+  wire.text(key);
+  writeLiteral(wire, value);
+};
+
+export const encodeSaveValues = (values: readonly SaveValue[]): Uint8Array =>
+  writing((wire) => wire.list(values, (value) => writeSaveValue(wire, value)));
+
+export const encodeStartPreset = ({ seed, values, draw, turn, visitedAt = {} }: StartPreset): Uint8Array =>
+  writing((wire) => {
+    wire.i64(seed);
+    wire.list(values, (value) => writeSaveValue(wire, value));
+    wire.option(limit(draw, 2 ** 32 - 1), (last) => wire.u32(last));
+    wire.option(turn, (index) => wire.i64(index));
+    wire.list(Object.entries(visitedAt), ([key, index]) => {
+      wire.text(key);
+      wire.i64(index);
+    });
   });
 
 export const encodeValues = (values: readonly Value[]): Uint8Array =>

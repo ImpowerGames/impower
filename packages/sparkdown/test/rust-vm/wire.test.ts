@@ -8,6 +8,7 @@ import {
   decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
+  decodeDefineOf,
   decodeDiagnostics,
   decodeFrames,
   decodeFunctionName,
@@ -15,14 +16,19 @@ import {
   decodeHistory,
   decodeLoadedSave,
   decodeLoadedSnapshot,
+  decodeLoadedValues,
   decodeMade,
   decodeNeeds,
   decodeParsedSave,
   decodeProgramSet,
+  decodeReseeded,
   decodeRestored,
   decodeRun,
   decodeSaved,
   decodeSavedAt,
+  decodeSavedKey,
+  decodeSaveValues,
+  decodeSkipped,
   decodeStack,
   decodeStanding,
   decodeStarted,
@@ -37,7 +43,9 @@ import {
   encodeEntry,
   encodeRunOptions,
   encodeSaveHistory,
+  encodeSaveValues,
   encodeScope,
+  encodeStartPreset,
   encodeStartTarget,
   encodeThread,
   encodeValues,
@@ -104,7 +112,13 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
   });
 
   test("a start is the flag or why the story was not placed, a stack its addresses, and a reset what the declarations raised", () => {
-    expect(decodeStarted(bytes(1))).toEqual({ ok: true });
+    const nothing = [0, 0, 0, 0];
+    expect(decodeStarted(bytes(1, nothing, nothing, [1, 0, 0, 0, ...counted("hi"), 1]))).toEqual({
+      ok: true,
+      diagnostics: [],
+      conditions: [],
+      skipped: [{ key: "hi", reason: "wrongType" }],
+    });
     expect(decodeStarted(bytes(0, 0, 2, 0, 0, 0, text("hi")))).toEqual({
       ok: false,
       failure: { kind: "unknownFlow", name: "hi" },
@@ -116,6 +130,58 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeStack(bytes(0, 0, 0, 0))).toEqual([]);
     expect(decodeStack(bytes(2, 0, 0, 0, AT, AT))).toEqual([ADDRESS, ADDRESS]);
     expect(decodeDeclared(bytes(0, 0, 0, 0, 0, 0, 0, 0))).toEqual({ diagnostics: [], conditions: [] });
+  });
+
+  test("the values of a story are its keys with their literals, its frames, and how far it has come", () => {
+    const table = [5, 1, 2, 0, 0, 0, 0, 2, 1, ...[4, ...counted("k")], 3, 0, 0, 0, 0, 0, 0, 0xf8, 0x3f];
+    const values = [2, 0, 0, 0, ...counted("seed"), 0, ...counted("store:t"), ...table];
+    const scopes = [2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, ...counted("x"), 1, 1, ...counted("f"), 0];
+    const links = [1, 0, 0, 0, ...counted("x"), 0, 0, 0, 0, 1, 0, 0, 0];
+    const inside = [1, ...counted("hi"), 1, ...AT, ...scopes, 1, 0, 0, 0, ...counted("hi"), ...links];
+    const nowhere = [0, 0, ...new Array<number>(12).fill(0)];
+    const turn = new Array<number>(8).fill(0xff);
+    const visited = [1, 0, 0, 0, ...counted("visits:hi"), 2, 0, 0, 0, 0, 0, 0, 0];
+
+    expect(decodeSaveValues(bytes(values, [2, 0, 0, 0], inside, nowhere, [9, 0, 0, 0], turn, visited))).toEqual({
+      values: [
+        { key: "seed", value: null },
+        { key: "store:t", value: { entries: [{ value: true }, { key: "k", value: 1.5 }], partial: true } },
+      ],
+      frames: [
+        {
+          flow: "hi",
+          address: ADDRESS,
+          scopes: [[], [{ name: "x", value: false }, { name: "f" }]],
+          scopeFlows: ["hi"],
+          links: [{ name: "x", frame: 0, scope: 1 }],
+        },
+        { flow: null, address: null, scopes: [], scopeFlows: [], links: [] },
+      ],
+      draw: 9,
+      turn: -1,
+      visitedAt: { "visits:hi": 2 },
+    });
+  });
+
+  test("a reseed, a skipped value, a saved key, a load of values and a define's name are what they hold or why there is none", () => {
+    expect([decodeReseeded(bytes(1)), decodeReseeded(bytes(0, 0)), decodeReseeded(bytes(0, 1))]).toEqual([
+      { ok: true },
+      { ok: false, failure: { kind: "touched" } },
+      { ok: false, failure: { kind: "drawn" } },
+    ]);
+    expect(decodeSkipped(bytes(1, 0, 0, 0, counted("hi"), 0))).toEqual([{ key: "hi", reason: "unknownKey" }]);
+    expect([decodeSavedKey(bytes(0)), decodeSavedKey(bytes(1, counted("hi")))]).toEqual([null, "hi"]);
+    expect(decodeLoadedValues(bytes(1))).toEqual({ ok: true });
+    expect(decodeLoadedValues(bytes(0, 0, counted("No.")))).toEqual({ ok: false, failure: { kind: "unreadable", message: "No." } });
+    expect(decodeDefineOf(bytes(1, 0, counted("item")))).toEqual({ ok: true, type: null, name: "item" });
+    expect(decodeDefineOf(bytes(1, 1, counted("item"), counted("axe")))).toEqual({ ok: true, type: "item", name: "axe" });
+    const failures = [[0], [1], [2, 3, 0, 0, 0], [3]].map((kind) => decodeDefineOf(bytes(0, kind)));
+    expect(failures).toMatchObject([
+      { failure: { kind: "unknownGlobal" } },
+      { failure: { kind: "staleTable" } },
+      { failure: { kind: "notTable", depth: 3 } },
+      { failure: { kind: "notDefined" } },
+    ]);
   });
 
   test("a restore and a load of a snapshot are the flag or why the story did not go back", () => {
@@ -438,6 +504,26 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(encodeStartTarget({ kind: "address", address: ADDRESS, args: [false] })).toEqual(
       bytes(2, AT, 1, 1, 0, 0, 0, 1),
     );
+  });
+
+  test("a start preset and the changes of a story's values are written as crates/spark-wire/src/input.rs reads them", () => {
+    const value = [...counted("seed"), 2];
+    const five = [5, 0, 0, 0, 0, 0, 0, 0];
+    const before = new Array<number>(8).fill(0xff);
+
+    expect(encodeSaveValues([{ key: "seed", value: true }])).toEqual(bytes(1, 0, 0, 0, value));
+    expect(encodeStartPreset({ seed: -1, values: [{ key: "seed", value: true }], draw: 9, turn: 5, visitedAt: { hi: 5 } })).toEqual(
+      bytes(before, 1, 0, 0, 0, value, 1, 9, 0, 0, 0, 1, five, 1, 0, 0, 0, counted("hi"), five),
+    );
+    expect(encodeStartPreset({ seed: 5.5, values: [] })).toEqual(bytes(five, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+    expect(encodeStartPreset({ seed: 1e300, values: [] }).slice(0, 8)).toEqual(bytes(before.slice(1), 0x7f));
+  });
+
+  test("a seed or a turn of a preset that is no number is 0", () => {
+    const preset = (number: number) => encodeStartPreset({ seed: number, values: [], turn: number, visitedAt: { hi: number } });
+
+    expect(preset(NaN)).toEqual(preset(0));
+    expect(preset(-Infinity)).toEqual(preset(-(2 ** 63)));
   });
 
   test("a limit that is no number is no limit", () => {

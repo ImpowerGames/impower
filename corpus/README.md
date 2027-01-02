@@ -112,6 +112,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | --- | --- | --- |
 | `createVm` | `options`, optional: any of `rewindBeats`, `saveHistory`, `processEscapes` and `collapseWhitespace`; and `localOffset`, optional, a whole number of seconds, which the host then gives for its local time | `createVm(program, host, options)` with the case's packed program and the host above |
 | `setProgram` | `edit`, the name of an edit of the case | `setProgram(update)` with the packed update of this step |
+| `sibling` | none | `sibling(host)` with the host above. The steps after it run on the VM it makes, which knows none of the names that earlier records gave a snapshot, a table, a function, a digest, a set of changes or a decision. A save and a `form:` key are text, so their names stay |
 | `reset` | `seed`, optional, a whole number | `reset(seed)` |
 | `reseed` | `seed`, a whole number | `reseed(seed)` |
 | `start` | `target`: `{ "kind": "beginning" }`, `{ "kind": "flow", "name": ..., "args": [...] }` or `{ "kind": "address", "address": ..., "args": [...] }` with the address a position, `args` optional in both; and `preset`, optional: `seed`, a whole number, and `values`, a list of [changes](#save-values) | `start(target, preset)` |
@@ -123,6 +124,7 @@ A step is one object. `op` is the name of the operation as the surface's specifi
 | `end` | none | `end()` |
 | `global` | `name` | `global(name)` |
 | `setGlobal` | `name`, and `value`, a [value](#values) | `setGlobal(name, value)` |
+| `defineOf` | `path`, a global's name and then names of fields, or `table`, a table's name | `defineOf(path)`, or `defineOf(table)` with that table's id |
 | `toSave` | `gameVersion`, and `as`, the name the save takes | `toSave(gameVersion)` |
 | `toSaveAt` | `snapshot`, a snapshot's name; `gameVersion`; `history`, `"beat"`, `"history"` or `"reached"`; and `as`, the name the save takes | `toSaveAt(snapshot, gameVersion, history)` |
 | `canSaveAt` | `snapshot` | `canSaveAt(snapshot)` |
@@ -188,6 +190,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | --- | --- | --- |
 | `createVm` | `"ok": true` and `diagnostics`, a list of [declaration diagnostics](#shared-shapes) | `vm` |
 | `setProgram` | `"ok": true`, `declarations`, `"carried"` or `"rerun"`, and `diagnostics`, a list of declaration diagnostics | |
+| `sibling` | `"ok": true` and `diagnostics`, a list of declaration diagnostics | `vm` |
 | `reset` | `diagnostics`, a list of declaration diagnostics | |
 | `reseed` | `ok` | |
 | `start` | `ok`; for a start with a preset, on success `diagnostics`, a list of declaration diagnostics, and `skipped`, a list of skipped values | for a start with no preset, `diagnostics` and `skipped`, which are empty |
@@ -198,6 +201,7 @@ A case's program and its updates are built from its own sources, so a VM accepts
 | `stack` | `stack`, a list of positions | |
 | `global` | `ok`; on success `value` | |
 | `setGlobal` | `ok` | |
+| `defineOf` | `ok`; on success `type`, a name or `null`, and `name` | |
 | `toSave` | `ok` | `save`, which the runner keeps under the step's name, and `watched` |
 | `toSaveAt` | `ok` | `save`, which the runner keeps under the step's name |
 | `canSaveAt` | `savable`, whether the VM answered that a save can be written | |

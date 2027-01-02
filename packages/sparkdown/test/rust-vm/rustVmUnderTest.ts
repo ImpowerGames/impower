@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { rustVmOver, type CreateRustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
-import type { CreateVm, Vm, VmDebug, VmReactive, VmSaves, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
+import { rustVmOver, type CreateRustVm, type RustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
+import type { CreateVm, Vm, VmDebug, VmReactive, VmSaves, VmSaveValues, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
 import type { CaseRef } from "../corpus/caseFiles";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 
@@ -46,6 +46,32 @@ const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void =
 
 const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace", "rewindBeats", "saveHistory"];
 
+const surfaceVm = (rust: RustVm): Vm => {
+  const groups: VmSnapshots & VmSaves & VmSaveValues & VmDebug & VmReactive & VmSearch & VmWriteTracking = rust;
+  const vm: Pick<Vm, "setProgram" | "sibling" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "reseed" | "call" | "global" | "setGlobal" | "defineOf"> = {
+    ...groups,
+    setProgram: (update) => rust.setProgram(update),
+    standing: () => rust.standing(),
+    stack: () => rust.stack(),
+    choose: (index) => rust.choose(index),
+    end: () => rust.end(),
+    reset: (seed) => rust.reset(seed),
+    run: (runOptions) => rust.run(runOptions),
+    sibling: (host, options) => {
+      only(options ?? {}, VM_OPTIONS);
+      const sibling = rust.sibling(host, options);
+      return { ...sibling, vm: surfaceVm(sibling.vm) };
+    },
+    reseed: (seed) => rust.reseed(seed),
+    defineOf: (table) => rust.defineOf(table),
+    start: (target, preset) => rust.start(target, preset),
+    call: (name, args) => rust.call(name, args),
+    global: (name) => rust.global(name),
+    setGlobal: (name, value) => rust.setGlobal(name, value),
+  };
+  return vm as Vm;
+};
+
 export const surfaceOf =
   (create: CreateRustVm): CreateVm =>
   (program, host, options = {}) => {
@@ -54,26 +80,5 @@ export const surfaceOf =
     if (!created.ok) {
       return created;
     }
-    const groups: VmSnapshots & VmSaves & VmDebug & VmReactive & VmSearch & VmWriteTracking = created.vm;
-    const vm: Pick<Vm, "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal"> = {
-      ...groups,
-      setProgram: (update) => created.vm.setProgram(update),
-      standing: () => created.vm.standing(),
-      stack: () => created.vm.stack(),
-      choose: (index) => created.vm.choose(index),
-      end: () => created.vm.end(),
-      reset: (seed) => created.vm.reset(seed),
-      run: (runOptions) => created.vm.run(runOptions),
-      start: (target, preset) => {
-        if (preset) {
-          throw new Error("The Rust VM starts a story with no preset.");
-        }
-        const started = created.vm.start(target);
-        return started.ok ? { ok: true, diagnostics: [], conditions: [], skipped: [] } : started;
-      },
-      call: (name, args) => created.vm.call(name, args),
-      global: (name) => created.vm.global(name),
-      setGlobal: (name, value) => created.vm.setGlobal(name, value),
-    };
-    return { ...created, vm: vm as Vm };
+    return { ...created, vm: surfaceVm(created.vm) };
   };

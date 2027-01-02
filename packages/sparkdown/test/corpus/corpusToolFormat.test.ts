@@ -61,6 +61,9 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
         { op: "setEntry", table: "written", key: 1, value: { entries: [] } },
         { op: "setEntry", table: "written", key: { $number: "nan" }, value: null },
         { op: "restoreChanges", changes: "c" },
+        { op: "defineOf", path: ["item", "axe"] },
+        { op: "defineOf", table: "written" },
+        { op: "sibling" },
       ],
       "steps",
     );
@@ -76,6 +79,8 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
     expect(() => checkedSteps([{ op: "createVm" }, { op: "textTracked" }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "setEntry", table: "t", key: true, value: 1 }], "steps")).toThrow(/is not the steps/);
     expect(() => checkedSteps([{ op: "createVm" }, { op: "textTracked", value: { kind: "table", table: 7 } }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "defineOf", path: [] }], "steps")).toThrow(/is not the steps/);
+    expect(() => checkedSteps([{ op: "createVm" }, { op: "defineOf", path: ["item"], table: "t" }], "steps")).toThrow(/is not the steps/);
   });
 
   test("accepts each of their records, and refuses a thread's id or a digest's value", () => {
@@ -102,12 +107,17 @@ describe("the schema of the debug, search, write tracking and reactive steps", (
       { op: "textTracked", ok: false, failure: { kind: "staleArgument", index: 0 } },
       { op: "textTracked", ok: false, failure: { kind: "raised", reads: NO_READS, diagnostics: [], conditions: [], draws: 0, ambientReads: 0 } },
       { op: "takeChanges", ...NO_READS },
+      { op: "sibling", ok: true, diagnostics: [] },
+      { op: "defineOf", ok: true, type: null, name: "item" },
+      { op: "defineOf", ok: false, failure: { kind: "notTable", depth: 1 } },
+      { op: "defineOf", ok: false, failure: { kind: "staleTable" } },
     ]) {
       checkedRecord(record, "record");
     }
     expect(() => checkedRecord({ op: "threads", threads: [{ id: 2, current: true }] }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "snapshotDigest", digest: "8f3a:91" }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "takeChanges", globals: [], tables: [7], otherTables: 0 }, "record")).toThrow(/is not an expected record/);
+    expect(() => checkedRecord({ op: "defineOf", ok: false, failure: { kind: "notTable" } }, "record")).toThrow(/is not an expected record/);
     expect(() => checkedRecord({ op: "textTracked", ok: true, text: "Ada", diagnostics: [], conditions: [], draws: 0, ambientReads: 0 }, "record")).toThrow(
       /is not an expected record/,
     );
@@ -293,6 +303,18 @@ describe("reading a case with debug, search and reactive steps", () => {
     );
     expect(() => parseCase(REF, filesOf([{ op: "createVm" }, steps("x")[3]!], [CREATED, { op: "setEntry", ok: true }]))).toThrow(
       "Step 2 of debugger/a-case writes the table written, and no earlier record gave a table that name.",
+    );
+  });
+
+  test("refuses a table that a defineOf step names and no record of its VM gave, where a sibling step makes another VM", () => {
+    const taken = { op: "takeChanges", globals: [], tables: ["written"], otherTables: 0 };
+    const defineOf = { op: "defineOf", table: "written" };
+    const steps = [{ op: "createVm" }, { op: "takeChanges", as: "c", table: "written" }, defineOf];
+    const records = [CREATED, taken, { op: "defineOf", ok: false, failure: { kind: "notDefined" } }];
+    expect(parseCase(REF, filesOf(steps, records)).steps).toHaveLength(3);
+    const sibling = (list: object[], made: object): object[] => [...list.slice(0, 2), made, list[2]!];
+    expect(() => parseCase(REF, filesOf(sibling(steps, { op: "sibling" }), sibling(records, { op: "sibling", ok: true, diagnostics: [] })))).toThrow(
+      "Step 4 of debugger/a-case asks for the define of the table written, and no earlier record gave a table that name.",
     );
   });
 

@@ -290,6 +290,7 @@ impl<H: Host> Vm<H> {
         let translation = story.restorable(snapshot, placement)?;
         story.snapshots.hold(snapshot);
         let from = story.program_of(snapshot);
+        story.loaded = None;
         story.go_back(snapshot, translation);
         story.watches.leave_frames();
         let (executed, to) = (story.executed, Arc::clone(&story.program));
@@ -320,6 +321,7 @@ impl<H: Host> Vm<H> {
             return Err(LoadSnapshotError::Unloadable);
         }
         story.snapshots.hold(snapshot);
+        story.loaded = None;
         story.go_back(snapshot, None);
         story.watches.leave_frames();
         let loaded = story.capture(SnapshotKind::Delta);
@@ -727,6 +729,13 @@ impl Story {
     /// Notes that the story was placed or stopped by something that is no part of a beat, so that it is in none: by its caller, or for want of memory to show again the menu it stood at.
     pub(super) fn leave_beat(&mut self) {
         self.history.start_over(&mut self.snapshots);
+        self.move_on();
+        self.let_go_of_freed();
+    }
+
+    /// Notes that what the story holds was changed by its caller, so that it is at no snapshot and not as the choice it took last left it. It is at the beat it was at.
+    pub(super) fn edited(&mut self) {
+        self.history.forget_choice(&mut self.snapshots);
         self.move_on();
         self.let_go_of_freed();
     }
@@ -1492,7 +1501,7 @@ mod tests {
         vm.restore(ended, TRANSLATED).unwrap();
         assert_eq!(vm.standing().status, Status::Stopped);
 
-        vm.start(&StartTarget::Beginning).unwrap();
+        vm.start(&StartTarget::Beginning, None).unwrap();
         run(&mut vm);
         vm.restore(ready, TRANSLATED).unwrap();
         assert_eq!(held(&vm), counted(0.0));
@@ -1839,7 +1848,7 @@ mod tests {
             name: "other",
             arguments: &[],
         };
-        vm.start(&other).unwrap();
+        vm.start(&other, None).unwrap();
         run(&mut vm);
 
         vm.restore(before, TRANSLATED).unwrap();

@@ -13,13 +13,17 @@ import type {
   ProgramUpdate,
   RunOptions,
   RunResult,
+  ReseedFailure,
   Standing,
   StartFailure,
+  StartPreset,
   StartTarget,
+  Started,
   UpdateFailure,
   Value,
   VmDebug,
   VmReactive,
+  VmSaveValues,
   VmSaves,
   VmSearch,
   VmSnapshots,
@@ -34,6 +38,7 @@ import {
   decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
+  decodeDefineOf,
   decodeDiagnostics,
   decodeFrames,
   decodeFunctionName,
@@ -41,14 +46,19 @@ import {
   decodeHistory,
   decodeLoadedSave,
   decodeLoadedSnapshot,
+  decodeLoadedValues,
   decodeMade,
   decodeNeeds,
   decodeParsedSave,
   decodeProgramSet,
+  decodeReseeded,
   decodeRestored,
   decodeRun,
   decodeSaved,
   decodeSavedAt,
+  decodeSavedKey,
+  decodeSaveValues,
+  decodeSkipped,
   decodeStack,
   decodeStanding,
   decodeStarted,
@@ -64,6 +74,8 @@ import {
   encodeRunOptions,
   encodeSaveHistory,
   encodeScope,
+  encodeSaveValues,
+  encodeStartPreset,
   encodeStartTarget,
   encodeThread,
   encodeValues,
@@ -83,10 +95,12 @@ export interface WireHost extends Omit<Host, "log"> {
 
 interface VmHandle {
   setProgram(update: Uint8Array): Uint8Array;
-  start(target: Uint8Array): Uint8Array;
+  sibling(options: Uint8Array | undefined, host: WireHost): MadeHandle;
+  start(target: Uint8Array, preset?: Uint8Array): Uint8Array;
   choose(index: number): number;
   end(): void;
   reset(seed?: number): Uint8Array;
+  reseed(seed: number): Uint8Array;
   stack(): Uint8Array;
   standing(): Uint8Array;
   run(options: Uint8Array): Uint8Array;
@@ -126,6 +140,13 @@ interface VmHandle {
   parseSave(save: string): Uint8Array;
   checkSave(save: string): Uint8Array;
   loadSave(save: string, watched: Uint8Array): Uint8Array;
+  saveValues(): Uint8Array;
+  applySaveValues(changes: Uint8Array): Uint8Array;
+  loadSaveValues(save: string): Uint8Array;
+  savedKey(key: string): Uint8Array;
+  placeSavedKey(key: string): Uint8Array;
+  defineOf(path: string[]): Uint8Array;
+  defineOfTable(table: number): Uint8Array;
 }
 
 interface MadeHandle {
@@ -138,18 +159,21 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, VmSaves, VmDebug {
+export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, VmSaves, VmSaveValues, VmDebug {
   setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
-  start(target: StartTarget): Done | Failed<StartFailure>;
+  sibling(host: Host, options?: RustVmOptions): RustVmCreated;
+  start(target: StartTarget, preset?: StartPreset): Started | Failed<StartFailure>;
   choose(index: number): Done | Failed<ChooseFailure>;
   end(): void;
   reset(seed?: number): Declared;
+  reseed(seed: number): Done | Failed<ReseedFailure>;
   stack(): readonly ProgramAddress[];
   standing(): Standing;
   run(options?: RunOptions): RunResult;
   call(name: string, args: readonly Value[]): Called | Failed<CallFailure>;
   global(name: string): ReturnType<VmValues["global"]>;
   setGlobal: VmValues["setGlobal"];
+  defineOf: VmValues["defineOf"];
 }
 
 export interface RustVmCreated extends Done, Declared {
@@ -185,17 +209,41 @@ export const wireHostOver = (host: Host): WireHost => ({
   progress: (at) => host.progress(at),
 });
 
+const vmMade = (made: MadeHandle): RustVmCreated | Failed<ProgramFailure> => {
+  try {
+    const answer = decodeMade(made.answer());
+    const handle = made.vm();
+    if (!answer.ok) {
+      return answer;
+    }
+    if (!handle) {
+      throw new Error("The Rust VM answered that it made a VM, and handed none over.");
+    }
+    return { ...answer, vm: vmOver(handle) };
+  } finally {
+    made.free();
+  }
+};
+
 const vmOver = (handle: VmHandle): RustVm => ({
   setProgram: (update) => decodeProgramSet(handle.setProgram(update)),
-  start: (target) => {
+  sibling: (host, options) => {
+    const made = vmMade(handle.sibling(options && encodeVmOptions(options), wireHostOver(host)));
+    if (!made.ok) {
+      throw new Error(`The Rust VM made no sibling: ${made.failure.message}`);
+    }
+    return made;
+  },
+  start: (target, preset) => {
     if (target.kind === "address" && !(Number.isSafeInteger(target.address) && target.address >= 0)) {
       return { ok: false, failure: { kind: "unknownAddress", address: target.address } };
     }
-    return decodeStarted(handle.start(encodeStartTarget(target)));
+    return decodeStarted(handle.start(encodeStartTarget(target), preset && encodeStartPreset(preset)));
   },
   choose: (index) => chosen(handle.choose(Number.isInteger(index) && index >= 0 && index < NO_INDEX ? index : NO_INDEX)),
   end: () => handle.end(),
   reset: (seed) => decodeDeclared(handle.reset(seed === undefined ? undefined : Math.floor(seed))),
+  reseed: (seed) => decodeReseeded(handle.reseed(Math.floor(seed))),
   stack: () => decodeStack(handle.stack()),
   standing: () => decodeStanding(handle.standing()),
   run: (options = {}) => decodeRun(handle.run(encodeRunOptions(options))),
@@ -240,23 +288,15 @@ const vmOver = (handle: VmHandle): RustVm => ({
   parseSave: (save) => decodeParsedSave(handle.parseSave(save)),
   checkSave: (save) => decodeCheckedSave(handle.checkSave(save)),
   loadSave: (save, { watched = [] } = {}) => decodeLoadedSave(handle.loadSave(save, encodeWatched(watched))),
+  saveValues: () => decodeSaveValues(handle.saveValues()),
+  applySaveValues: (changes) => ({ skipped: decodeSkipped(handle.applySaveValues(encodeSaveValues(changes))) }),
+  loadSaveValues: (save) => decodeLoadedValues(handle.loadSaveValues(save)),
+  savedKey: (key) => decodeSavedKey(handle.savedKey(key)),
+  placeSavedKey: (key) => decodeSavedKey(handle.placeSavedKey(key)),
+  defineOf: (table) => decodeDefineOf(typeof table === "number" ? handle.defineOfTable(table) : handle.defineOf([...table])),
 });
 
 export const rustVmOver =
   (module: RustVmModule): CreateRustVm =>
-  (program, host, options = {}) => {
-    const made = module.createVm(program, encodeVmOptions(options), wireHostOver(host));
-    try {
-      const answer = decodeMade(made.answer());
-      const handle = made.vm();
-      if (!answer.ok) {
-        return answer;
-      }
-      if (!handle) {
-        throw new Error("The Rust VM answered that it made a VM, and handed none over.");
-      }
-      return { ...answer, vm: vmOver(handle) };
-    } finally {
-      made.free();
-    }
-  };
+  (program, host, options = {}) =>
+    vmMade(module.createVm(program, encodeVmOptions(options), wireHostOver(host)));

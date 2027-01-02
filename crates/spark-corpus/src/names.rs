@@ -31,6 +31,26 @@ pub(crate) struct Names {
     pub(crate) watched: BTreeMap<String, Vec<WatchedCapture>>,
     /// The number of each thread that the latest `threads` step listed.
     pub(crate) threads: Vec<u32>,
+    /// The `form:` keys that the VM gave, by the names of the steps that asked for them.
+    pub(crate) forms: BTreeMap<String, String>,
+}
+
+impl Names {
+    /// Forgets what names an id, for a VM that gives its own. A save and a `form:` key are text, which any VM reads, and what was said of the watches goes with the save.
+    pub(crate) fn begin_vm(&mut self) {
+        let Self {
+            saves,
+            watched,
+            forms,
+            ..
+        } = core::mem::take(self);
+        *self = Self {
+            saves,
+            watched,
+            forms,
+            ..Self::default()
+        };
+    }
 }
 
 /// The position that a record writes for the site of a menu that shows before the story executed anything.
