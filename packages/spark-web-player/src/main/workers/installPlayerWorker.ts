@@ -33,7 +33,6 @@ import { SetGameStartingValuesMessage } from "@impower/spark-engine/src/game/cor
 import { SetStartingDisplayModeMessage } from "@impower/spark-engine/src/game/core/classes/messages/SetStartingDisplayModeMessage";
 import { UpdateCompilerFileMessage } from "@impower/sparkdown/src/compiler/messages";
 import {
-  TOP_LEVEL_START,
   type ProgramAddress,
 } from "@impower/sparkdown/src/compiler/types";
 import type { SimulationError } from "@impower/sparkdown/src/route";
@@ -86,13 +85,14 @@ import {
 } from "./messages/StopPlayMessage";
 import { LastRunMessage } from "./messages/LastRunMessage";
 import { SaveHereMessage } from "./messages/SaveHereMessage";
+import { jumpedShownRoute } from "./jumpedShownRoute";
 import { putAtStartPoint } from "./putAtStartPoint";
 import { inPlayableScene } from "../utils/playableScene";
 import { spansHold } from "../utils/startRefusal";
+import { playSenders } from "./playSenders";
 import { planRouteForSelection, routeGameTo } from "./planRouteForSelection";
 import {
   RouteSearchLog,
-  type RouteSearchOutcome,
   type RouteSearchReportTarget,
 } from "./RouteSearchLog";
 import { searchRouteFor } from "./searchRouteTo";
@@ -605,7 +605,16 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     const outcome = entry.log.outcomeFor(to);
     const shown =
       outcome && !outcome.reachedTarget && !outcome.checkpoint
-        ? jumpedShownRoute(game, entry, outcome)
+        ? jumpedShownRoute(game, entry, outcome, (above) =>
+            routeGameTo(
+              game,
+              above,
+              "last",
+              entry.log,
+              searchIn(entry),
+              compiler.profilerId,
+            ),
+          )
         : undefined;
     if (!shown) {
       return reportOf(entry.log, to);
@@ -627,61 +636,6 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         profilerId: compiler.profilerId,
         source,
       });
-
-  const jumpedShownRoute = (
-    game: Game,
-    entry: DisplayableProgram,
-    outcome: RouteSearchOutcome,
-  ): RouteSearchOutcome["shown"] => {
-    if (outcome.jumpShows !== undefined) {
-      return outcome.shown;
-    }
-    const to = outcome.address;
-    const keep = (shown: RouteSearchOutcome["shown"], jumpShows: boolean) => {
-      entry.log.record({ ...outcome, jumpShows, shown });
-      return shown;
-    };
-    if (to === TOP_LEVEL_START || game.jumpShowsBeat(to)) {
-      return keep(undefined, true);
-    }
-    const locator = programLocator(entry.program);
-    const at = locator.locationOf(to);
-    const scene = locator.sceneAt(to);
-    if (!at) {
-      return keep(undefined, false);
-    }
-    const tried = new Set<ProgramAddress>([to]);
-    for (let line = at.startLine - 1; line >= 0; line -= 1) {
-      const address = locator.addressAt(at.uri, line, { beat: "last" });
-      if (address == null || tried.has(address)) {
-        continue;
-      }
-      tried.add(address);
-      const location = locator.locationOf(address);
-      if (!location || location.startLine > line) {
-        continue;
-      }
-      if (locator.sceneAt(address) !== scene) {
-        break;
-      }
-      if (!game.jumpShowsBeat(address)) {
-        continue;
-      }
-      const point = { file: at.uri, line };
-      const reached = entry.log.outcomeFor(
-        routeGameTo(
-          game,
-          point,
-          "last",
-          entry.log,
-          searchIn(entry),
-          compiler.profilerId,
-        ),
-      );
-      return keep(reached ? { point, outcome: reached } : undefined, false);
-    }
-    return keep(undefined, false);
-  };
 
   const display = async (
     params: DisplayPreviewParams,
@@ -829,17 +783,6 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
     | undefined;
   let runs = 0;
   let lastRun: RunMenu[] = [];
-
-  const sendFromPlay =
-    (running: Game, channel: BroadcastChannel) => (message: Message) => {
-      if (
-        gameState.running !== running ||
-        !(isRequest(message) || isNotification(message))
-      ) {
-        return;
-      }
-      channel.postMessage(message);
-    };
 
   const play = (params: PlayParams): PlayResult => {
     displays += 1;
@@ -1090,7 +1033,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
   const busy = watchExecution<{ game: Game; at: ProgramAddress | null }>({
     now: () => performance.now(),
     afterYield: (callback) => queueMicrotask(callback),
-    headway: ({ game }) => ({ of: game, passed: game.routeStepsPassed }),
+    headway: ({ game }) => ({ of: game, passed: game.routeHeadway }),
     notice: ({ game, at }, busyMs) => {
       connection.sendNotification(WorkerBusyMessage.type, {
         busyMs: Math.round(busyMs),
@@ -1134,8 +1077,12 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
         running.channel?.close();
         const channel = new BroadcastChannel(message.params.channel);
         running.channel = channel;
+        const { send, together } = playSenders(
+          channel,
+          () => gameState.running === game && running.channel === channel,
+        );
         const connected = await Promise.race([
-          game.connect(sendFromPlay(game, channel), { holdForFirstBeat: true }).then(() => true),
+          game.connect(send, { holdForFirstBeat: true, together }).then(() => true),
           stopped.then(() => false),
         ]);
         if (connected) {

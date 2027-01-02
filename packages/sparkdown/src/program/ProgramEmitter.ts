@@ -18,6 +18,8 @@ export interface ProgramEmitter {
   jump(op: number, flags?: number, aux?: number): ProgramLabel;
   jumpBack(op: number, label: ProgramLabel, flags?: number): void;
   bind(label: ProgramLabel): void;
+  readonly openScopes: number;
+  jumpOutOfScopes(label: ProgramLabel, scopes: number): void;
   string(text: string): number;
   bytes(value: Uint8Array): number;
   tableKey(key: number): void;

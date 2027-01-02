@@ -17,6 +17,7 @@ import {
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import type { LowerContext } from "../context";
 import { stampDebugMetadata } from "../weave/debugMetadata";
+import { LeavableTable, optionDivertsIn, type ResumedLine } from "./leavableTable";
 import { PartObject, PartsExpression, pieceObjects, valueObjects } from "./partObjects";
 
 export class ContinuationGroup extends Text {
@@ -64,8 +65,10 @@ export function buildDisplayCall(
     open?: boolean;
     continues?: boolean;
     routesIfShown?: boolean;
+    resumed?: () => ResumedLine;
   } = {},
 ): FunctionCall {
+  const diverts = optionDivertsIn(body);
   const entries = speakerEntries(target, cue);
   entries.push(
     new ObjectExpressionEntry(
@@ -94,10 +97,12 @@ export function buildDisplayCall(
       ),
     );
   }
-  return finishCall(entries, tags, range, ctx);
+  if (diverts === "none") return finishCall(entries, tags, range, ctx);
+  const resumed = diverts === "return" ? (options.resumed?.() ?? { flags: [] }) : null;
+  return finishCall(entries, tags, range, ctx, (all) => new LeavableTable(all, resumed));
 }
 
-function speakerEntries(
+export function speakerEntries(
   target: string | undefined,
   cue: StoryCue | undefined,
 ): ObjectExpressionEntry[] {
@@ -259,6 +264,7 @@ function finishCall(
   tags: ParsedObject[][],
   range: { from: number; to: number } | null,
   ctx: LowerContext,
+  tableOf = (all: ObjectExpressionEntry[]) => new ObjectExpression(all),
 ): FunctionCall {
   if (tags.length > 0) {
     entries.push(
@@ -276,9 +282,7 @@ function finishCall(
       ),
     );
   }
-  const call = new FunctionCall(new Identifier("display"), [
-    new ObjectExpression(entries),
-  ]);
+  const call = new FunctionCall(new Identifier("display"), [tableOf(entries)]);
   call.shouldPopReturnedValue = true;
   if (range) stampDebugMetadata([call], range.from, range.to, ctx);
   return call;
