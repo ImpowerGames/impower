@@ -212,6 +212,7 @@ export class PreparedStart<Batch> {
     const lag = host.lag();
     tickAround(host.swaps.starting());
     host.hold.open(start + lag, start - applied);
+    host.posed();
     host.morphs()?.open(host.framed(), () => (this.storyNow() - start + PREPARED_FRAME_MS) / 1000);
     host.opened(start + lag, start - applied);
   }

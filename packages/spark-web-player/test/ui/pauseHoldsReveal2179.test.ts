@@ -285,11 +285,11 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     });
 
   test.each([
-    ["with no time of its own waits for the start of its line", "none", [-50, -550]],
-    ["given the time of its line keeps it", 0, [0, -500]],
-  ] as const)("a picture's step %s when that start is still to come (I-4469)", async (_, time, positions) => {
+    ["with no time of its own", "none"],
+    ["given the time of its line", 0],
+  ] as const)("a picture's step %s waits for the start of its line when that start is still to come (I-4469)", async (_, time) => {
     const page = makePage();
-    const hold = (page.ui as unknown as { _hold: { gate(): void; open(start: number): void } })._hold;
+    const hold = (page.ui as unknown as { _hold: { gate(): void; pose(): void; open(start: number, shift: number): void } })._hold;
     hold.gate();
     const step = portrait([0.5], 0.1);
     if (time === "none") {
@@ -297,8 +297,10 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     }
     void page.ui.onReceiveRequest(step);
     await flushMicrotasks(10);
-    hold.open(50);
-    expect(animations.map((animation) => animation.currentTime)).toEqual(positions);
+    hold.pose();
+    hold.open(50, 50);
+    page.frame(50);
+    expect(animations.map((animation) => Math.round(Number(animation.currentTime)))).toEqual([17, -500]);
   });
 
   test("a fade that follows wrapper effects of different lengths starts when the longest one actually ends after a pause", async () => {
@@ -385,7 +387,9 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     await flushMicrotasks(10);
     expect(dialogue(page)).toBe(NEXT);
     expect(page.revealed()).toBe(1);
-    page.frame(100);
+    page.frame(17);
+    expect(page.revealed()).toBe(1);
+    page.frame(83);
     expect(page.revealed()).toBe(2);
   });
 
