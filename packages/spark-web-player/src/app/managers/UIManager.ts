@@ -39,7 +39,7 @@ import { marksOrigin, originIds } from "../utils/streamOrigin";
 import { BatchMarks } from "../utils/BatchMarks";
 import { BendClock } from "./BendClock";
 import { scrollEnd } from "../utils/scrollEnd";
-import { streamEntries } from "../utils/streamEntries";
+import { holdsRoomOnly, isStream, streamEntries } from "../utils/streamEntries";
 import { noteUpdatedStyle, showsUpdatedStyle, undoUpdatedStyle } from "../utils/updatedStyle";
 import { BatchPage, findTargets } from "./BatchPage";
 import {
@@ -1420,6 +1420,8 @@ export default class UIManager extends Manager {
       readerUntil: number;
       toward: number;
       seen: number;
+      started: Set<HTMLElement>;
+      newest?: HTMLElement;
       hold: () => void;
     } = {
       pinned: true,
@@ -1430,6 +1432,7 @@ export default class UIManager extends Manager {
       readerUntil: -Infinity,
       toward: 0,
       seen: el.scrollTop,
+      started: new Set(),
       hold: () => {
         const turning = this._leaving.turnsPageIn(el);
         if (holdsBottom() || turning) {
@@ -1441,7 +1444,12 @@ export default class UIManager extends Manager {
       },
     };
     (el as any).__sdFollow = follow;
-    const endOf = () => this._leaving.without(el, () => scrollEnd(el, inner(), (child) => this._leaving.has(child)));
+    const endOf = () => {
+      const all = inner();
+      const shown = all.filter((entry) => !holdsRoomOnly(entry)).reverse();
+      const newestFirst = shown.length < all.length ? [...shown.filter((entry) => entry === follow.newest), ...shown] : undefined;
+      return this._leaving.without(el, () => scrollEnd(el, all, (child) => this._leaving.has(child), newestFirst));
+    };
     const atEnd = () => endOf() - el.scrollTop <= FOLLOW_END_SLACK_PX;
     const view = el.ownerDocument.defaultView;
     const now = () => view?.performance.now() ?? Date.now();
@@ -1461,6 +1469,17 @@ export default class UIManager extends Manager {
         ? placed(el)
         : placed(el).flatMap((child) => (child.matches(BOTTOM_STREAM) ? placed(child) : []));
     const inner = () => streamEntries(el).filter((entry) => !this.staged(entry) && !this._leaving.has(entry));
+    const changesEntries = ({ type, attributeName, target }: MutationRecord) =>
+      type === "childList" || attributeName === STAGED_ATTRIBUTE || (attributeName === "style" && target.parentElement != null && isStream(target.parentElement));
+    const noteStarts = (): boolean => {
+      const started = inner().filter((entry) => !holdsRoomOnly(entry));
+      const fresh = started.filter((entry) => !follow.started.has(entry));
+      follow.started = new Set(started);
+      if (fresh.length > 0 || !follow.newest || !follow.started.has(follow.newest)) {
+        follow.newest = fresh.at(-1) ?? started.at(-1);
+      }
+      return fresh.length > 0;
+    };
     const layoutTop = (node: HTMLElement) => offsetTopOf(node) - offsetTopOf(el);
     const jump = (top: number, behavior: ScrollBehavior = "instant") => {
       if (typeof el.scrollTo === "function") {
@@ -1497,8 +1516,9 @@ export default class UIManager extends Manager {
       !this._leaving.has(node) &&
       laidOut(node);
     const hold = (records: MutationRecord[]) => {
+      const starts = records.some(changesEntries) && noteStarts();
       if (!holdsBottom()) {
-        if (follow.pinned && records.some((record) => record.type === "childList" || record.attributeName === STAGED_ATTRIBUTE)) {
+        if (follow.pinned && (starts || records.some((record) => record.type === "childList" || record.attributeName === STAGED_ATTRIBUTE))) {
           toEnd();
         }
         return;
@@ -1626,6 +1646,7 @@ export default class UIManager extends Manager {
       },
       { passive: true },
     );
+    noteStarts();
     const Observer = el.ownerDocument.defaultView?.MutationObserver;
     if (Observer) {
       observer = new Observer((records) => {

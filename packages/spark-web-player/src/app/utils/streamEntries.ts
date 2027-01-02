@@ -9,7 +9,7 @@ export const streamEntries = (root: Element): HTMLElement[] =>
     .flatMap((stream) => Array.from(stream.children as HTMLCollectionOf<HTMLElement>))
     .filter((entry) => !entry.hasAttribute(STREAM_RESERVED_ATTRIBUTE));
 
-const holdsRoomOnly = ({ style }: HTMLElement): boolean =>
+export const holdsRoomOnly = ({ style }: HTMLElement): boolean =>
   style.getPropertyValue("visibility") === "hidden" && style.getPropertyPriority("visibility") === "";
 
 export const shownEntries = (root: Element): HTMLElement[] =>

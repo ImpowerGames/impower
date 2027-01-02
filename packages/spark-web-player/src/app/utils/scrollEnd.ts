@@ -19,7 +19,7 @@ const laidTop = (node: HTMLElement, within: HTMLElement): number => {
 
 const hasOffsets = (node: Node): node is HTMLElement => "offsetTop" in node;
 
-export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], passes: (child: Element) => boolean): number => {
+export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], passes: (child: Element) => boolean, newestFirst?: readonly HTMLElement[]): number => {
   const end = el.scrollHeight - el.clientHeight;
   const view = el.ownerDocument.defaultView;
   if (!view || end <= 0) {
@@ -46,8 +46,8 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
   const padding = Number.parseFloat(view.getComputedStyle(el).paddingBottom) || 0;
   const laid = (node: HTMLElement) => laidTop(node, el) + node.offsetHeight;
   const laidWithRoom = (node: HTMLElement) => laid(node) + (Number.parseFloat(view.getComputedStyle(node).marginBottom) || 0) + padding;
-  const newest = [...entries.slice(-NEWEST), ...childrenOf(el).slice(-NEWEST)];
-  if (newest.some((node) => scrolls(node) && laidWithRoom(node) >= el.scrollHeight - 1)) {
+  const last = [...entries.slice(-NEWEST), ...childrenOf(el).slice(-NEWEST)];
+  if (!newestFirst && last.some((node) => scrolls(node) && laidWithRoom(node) >= el.scrollHeight - 1)) {
     return end;
   }
   const frame = el.getBoundingClientRect();
@@ -84,6 +84,18 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
     }
     return { laid: Math.max(...reaches.map((reach) => reach.laid)), drawn: Math.max(...reaches.map((reach) => reach.drawn)) };
   };
+  if (newestFirst) {
+    for (const entry of newestFirst) {
+      const boxless = view.getComputedStyle(entry).display === "contents";
+      const own = (boxless ? boxesIn(entry) : [entry].filter(scrolls)).filter((node) => node.getClientRects().length > 0);
+      const words = boxless ? reachOfWords(entry, 0) : [];
+      const bottom = Math.max(...own.map((node) => Math.max(reachOf(node).laid, laidWithRoom(node))), ...words.map((reach) => reach.laid + padding));
+      if (Number.isFinite(bottom)) {
+        return Math.min(end, Math.max(0, bottom - el.clientHeight));
+      }
+    }
+    return 0;
+  }
   const boxes = boxesIn(el);
   const words = reachOfWords(el, 0);
   const reaches = [...boxes.map(reachOf), ...words];
