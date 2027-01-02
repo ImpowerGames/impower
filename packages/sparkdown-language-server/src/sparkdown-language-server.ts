@@ -41,6 +41,7 @@ import {
   type CompletionItemResolveData,
 } from "./utils/providers/resolveCompletion";
 import { getDocumentColors } from "./utils/providers/getDocumentColors";
+import { logOverlap } from "./utils/providers/formatting/settleEdits";
 import { getDocumentFormattingEdits } from "./utils/providers/getDocumentFormattingEdits";
 import { applyTextEdits } from "./utils/providers/getFormatDirtyRange";
 import { getDocumentLinks } from "./utils/providers/getDocumentLinks";
@@ -327,6 +328,7 @@ try {
         undefined,
         undefined,
         dirtyRange,
+        logOverlap,
       );
       if (document) {
         const formatted = edits
@@ -353,6 +355,9 @@ try {
         annotations,
         params.options,
         params.range,
+        undefined,
+        undefined,
+        logOverlap,
       ),
     );
     return result;
@@ -373,6 +378,8 @@ try {
         params.options,
         undefined,
         params.position,
+        undefined,
+        logOverlap,
       ),
     );
     return result;

@@ -6,7 +6,7 @@ import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/c
 import { TextEdit } from "vscode-languageserver";
 import { describe, expect, test } from "vitest";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
-import { diffDirtyRange } from "../../src/utils/providers/getFormatDirtyRange";
+import { applyTextEdits, diffDirtyRange } from "../../src/utils/providers/getFormatDirtyRange";
 import { formatSource } from "./formatSource";
 
 function expectFormatsTo(source: string, expected: string) {
@@ -37,16 +37,7 @@ function formatAfter(baseline: string, source: string): string {
       undefined,
       diffDirtyRange(baseline, source) ?? { from: 0, to: 0 },
     ) ?? [];
-  let result = source;
-  for (const edit of [...edits].sort(
-    (a, b) => doc.offsetAt(b.range.start) - doc.offsetAt(a.range.start),
-  )) {
-    result =
-      result.slice(0, doc.offsetAt(edit.range.start)) +
-      edit.newText +
-      result.slice(doc.offsetAt(edit.range.end));
-  }
-  return result;
+  return applyTextEdits(doc, edits);
 }
 
 test("a local function inside a scene keeps the scene's indent and the lines after it", () => {
