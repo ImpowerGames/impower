@@ -796,6 +796,28 @@ fn a_kind_is_given_to_no_table_of_a_save_that_does_not_say_it_is_the_kind() {
 }
 
 #[test]
+fn a_save_that_has_a_story_text_as_the_key_of_an_entry_is_refused() {
+    let name = "run-again-where-the-story-wrote-to-a-constant-s-table";
+    let mut vm = case("program-updates", name);
+    vm.run(&RunOptions::default());
+    let text = vm.to_save("").unwrap();
+    let keyed_by = |key: Value| {
+        rewritten(&text, |save| {
+            let held = json!({ "objid": 901, "obj": {}, "unnamed": [[0, key, true]] });
+            save["beats"][0]["variablesState"]["oil"] = held;
+        })
+    };
+    let ace = json!({ "^runs": r#"[{"kind":"text","text":"Ace"}]"# });
+
+    let mut other = sibling(&vm);
+    for (key, is_read) in [(json!("^Ace"), true), (ace, false)] {
+        let save = keyed_by(key);
+        assert_eq!(other.check_save(&save).is_ok(), is_read);
+        assert_eq!(other.load_save(&save).is_ok(), is_read);
+    }
+}
+
+#[test]
 fn a_check_and_a_load_read_the_same_of_what_a_constant_s_table_holds() {
     let name = "run-again-where-the-story-wrote-to-a-constant-s-table";
     let mut vm = case("program-updates", name);

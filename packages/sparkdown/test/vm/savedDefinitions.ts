@@ -6,6 +6,28 @@ import { CaseProgram } from "../corpus/CaseProgram";
 
 export const SAVED_DEFINITIONS: readonly { readonly what: string; readonly beats: number; readonly script: readonly string[] }[] = [
   {
+    what: "an entry whose key is a story text",
+    beats: 2,
+    script: [
+      'store points = {}',
+      'store name = @`*Ace*`',
+      'store other = @`*Ace*`',
+      'store plain = @`Ace`',
+      'scene start',
+      '  One.',
+      '  & points[name] = 1',
+      '  & points[@`a \\*b\\*`] = 2',
+      '  Two.',
+      '  Points {points[name]} {points[other]} {points[plain]} {points.Ace} {points["a *b*"]}.',
+      '  for key, value in pairs(points) do',
+      '    {key} {type(key)} {value}.',
+      '  end',
+      '  & points[other] = 5',
+      '  After {points[name]} {points["Ace"]}.',
+      'end',
+    ],
+  },
+  {
     what: "a field of a userdata's metatable",
     beats: 2,
     script: [

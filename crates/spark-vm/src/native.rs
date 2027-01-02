@@ -858,7 +858,17 @@ impl<'vm> NativeContext<'vm> {
         Ok(self.story.heap.new_table(table))
     }
 
-    /// The value `table` holds under `key`, read from the table itself: its metatable is not asked. A block of a definition holds what it reads from the definition as well, and a definition the names it has as `$type` and `$name`.
+    /// `value` as the key of a table: the string that story text shows, and any other value itself. A function that takes a key from a script reads the entry under what this gives.
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory for the string.
+    pub fn key(&mut self, value: Value) -> Result<Value, NativeFault> {
+        let value = self.story.plain(value);
+        Ok(self.story.heap.key_of(value)?)
+    }
+
+    /// The value `table` holds under `key`, read from the table itself: its metatable is not asked. Story text is no key, and [`NativeContext::key`] gives the key it stands for. A block of a definition holds what it reads from the definition as well, and a definition the names it has as `$type` and `$name`.
     pub fn raw_get(&mut self, table: TableId, key: Value) -> Value {
         let key = self.story.plain(key);
         if !self.overlooked.contains(&table) {
@@ -878,13 +888,13 @@ impl<'vm> NativeContext<'vm> {
         Ok(self.story.plain(read))
     }
 
-    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. What a call of a function puts in a table that it made is how the table begins, and no write that anyone hears of.
+    /// Puts `value` under `key` of `table`, written to the table itself: its metatable is not asked. The key is what [`NativeContext::key`] gives for it. What a call of a function puts in a table that it made is how the table begins, and no write that anyone hears of.
     ///
     /// # Errors
     ///
     /// A [`ScriptError`] with Luau's message when the table is frozen, when the key is nil or NaN, and when the table cannot grow to hold the key.
     pub fn raw_set(&mut self, table: TableId, key: Value, value: Value) -> Result<(), NativeFault> {
-        let (key, value) = (self.story.plain(key), self.story.plain(value));
+        let (key, value) = (self.key(key)?, self.story.plain(value));
         let written = self.story.raw_set(table, key, value);
         self.reads_alone(written)
     }
@@ -929,7 +939,7 @@ impl<'vm> NativeContext<'vm> {
         table: TableId,
         key: Value,
     ) -> Result<Option<(Value, Value)>, NativeFault> {
-        let key = self.story.plain(key);
+        let key = self.key(key)?;
         self.note_fields(table);
         let next = self.story.field_after(table, key);
         next.map_err(|error| self.unplaced(error))
@@ -966,6 +976,16 @@ impl<'vm> NativeContext<'vm> {
     pub fn clear_table(&mut self, table: TableId) -> Result<(), NativeFault> {
         let cleared = self.story.clear_table(table);
         self.reads_alone(cleared)
+    }
+
+    /// Whether `left` and `right` are one value, as `rawequal` holds them, which asks no `__eq`: two story texts are one where `==` holds them equal.
+    ///
+    /// # Errors
+    ///
+    /// Luau's memory error where there is no memory to compare two story texts.
+    pub fn raw_equal(&self, left: Value, right: Value) -> Result<bool, NativeFault> {
+        let (left, right) = (self.story.plain(left), self.story.plain(right));
+        Ok(self.story.heap.raw_equal(left, right)?)
     }
 
     /// Whether `left` and `right` are equal as `==` holds them, which for two tables or two userdata can be what an `__eq` says. That runs script, so the function keeps what it needs afterwards in slots.

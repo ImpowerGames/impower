@@ -126,6 +126,8 @@ Unlike a `Value`, a literal keeps a number key apart from a string key and keeps
 
 ### Keys in the current VM
 
+A story text given as the key of a table is the string it shows, which is what `tostring` gives for it, in every VM and wherever a script gives a key: a read, a write, a table constructor, `rawget`, `rawset` and `next`. So two story texts that show the same words are one entry, whatever their styles, tags and directives are, and so is the string of those words, though `==` tells a text from the string and from a text in another style. `pairs` gives the string. A function that answers for a table, as its `__index` or its `__newindex`, is handed the story text itself. The current VM's `rawget` and `rawset` do not take a story text as a key (I-1417).
+
 A VM is not required to tell a number key from a string key of the same text. The current VM stores every key of a table as text, so a table there has one entry for `1` and `"1"`. It copies a table out by these rules with its keys as it holds them: keys `"1"` to `"n"` make a list. In a `Literal` it gives a key whose text is the text it writes for a number as that number (`"23"`, `"-1.5"`, and not `"007"` or `"1.0"`), and a literal that writes both the number and the string writes one entry, the later value winning. It stores a key that is a table or a library function as text of the form `__tableid:<n>` or `__stdlibfn:<name>`, so a string key of exactly that form is taken for such a key and left out of a copy and of `entries`. The rule above about two keys of the same text binds a VM that holds both. The difference between the two VMs is one of those the exemption list of I-3011 carries.
 
 ## Program

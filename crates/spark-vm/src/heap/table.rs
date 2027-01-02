@@ -4,7 +4,7 @@
 
 //! A Luau table: an array part, a hash part, a metatable and a frozen mark.
 //!
-//! A [`Table`] holds a value under each key it was given. A key is any value but nil and NaN, and a number and the string that spells it are two keys. What a script can tell of a table is what Luau gives:
+//! A [`Table`] holds a value under each key it was given. A key is any value but nil, NaN and story text, and a number and the string that spells it are two keys. Whoever gives a table a key that can be story text gives it the string that [`Heap::key_of`](super::Heap::key_of) says the text is. What a script can tell of a table is what Luau gives:
 //!
 //! - The array part has a slot for each of the keys 1 to its size, whether or not the key holds a value, and the hash part holds every other key. A key one past the array part is never in the hash part, so the border [`Table::length`] gives is found in the array part alone.
 //! - [`Table::length`] is Luau's search for a border, and keeps the border it found as Luau does, so a table with holes answers as Luau's does.
@@ -34,7 +34,7 @@ const SIZES: usize = 27;
 /// Its `Display` is the message Luau raises for the same assignment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetError {
-    /// The key is nil.
+    /// The key is nil, or a value that a script can give no table as a key.
     NilKey,
     /// The key is NaN.
     NanKey,
@@ -697,28 +697,27 @@ impl Table {
     }
 }
 
-/// The hash a table files `key` under, or `None` when `key` is nil or NaN, which are no keys.
+/// The hash a table files `key` under, or `None` when `key` is nil, NaN or story text, which are no keys.
 ///
 /// It is a function of the key alone. A number is hashed by what it is, so that negative zero and zero are filed together, and every other key by what it names.
 fn hash_of(key: Value) -> Option<u64> {
     let (kind, bits): (u64, u64) = match key {
-        Value::Nil | Value::Void | Value::Tag(_) => return None,
+        Value::Nil | Value::Void | Value::Tag(_) | Value::Text(_) => return None,
         Value::Number(number) if number.is_nan() => return None,
         Value::Number(number) => (0, if number == 0.0 { 0 } else { number.to_bits() }),
         Value::Bool(boolean) => (1, u64::from(boolean)),
         Value::String(string) => (2, string.0.to_bits()),
-        Value::Text(text) => (3, text.0.to_bits()),
-        Value::Table(table) => (4, table.0.to_bits()),
-        Value::Closure(closure) => (5, closure.0.to_bits()),
-        Value::Tuple(tuple) => (6, tuple.0.to_bits()),
+        Value::Table(table) => (3, table.0.to_bits()),
+        Value::Closure(closure) => (4, closure.0.to_bits()),
+        Value::Tuple(tuple) => (5, tuple.0.to_bits()),
         Value::Symbol(symbol) => {
             let generation = u64::from(symbol.generation()) << 32;
-            (7, generation | u64::from(symbol.symbol()))
+            (6, generation | u64::from(symbol.symbol()))
         }
-        Value::Builtin(builtin) => (8, builtin.index() as u64),
-        Value::Iterator(iterator) => (9, iterator.0.to_bits()),
-        Value::Userdata(userdata) => (10, userdata.0.to_bits()),
-        Value::VarPtr(cell) => (11, cell.0.to_bits()),
+        Value::Builtin(builtin) => (7, builtin.index() as u64),
+        Value::Iterator(iterator) => (8, iterator.0.to_bits()),
+        Value::Userdata(userdata) => (9, userdata.0.to_bits()),
+        Value::VarPtr(cell) => (10, cell.0.to_bits()),
     };
     Some(mix(bits ^ kind.wrapping_mul(0x9e37_79b9_7f4a_7c15)))
 }

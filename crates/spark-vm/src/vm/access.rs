@@ -472,19 +472,20 @@ impl Story {
         matches!(next, Some(Instruction::CallMethod { .. }))
     }
 
-    /// The value of `base` at `key`, as Luau indexes: a table's own entry, or what its metatable's `__index` gives, which for a function is what the function returns for the table and the key.
+    /// The value of `base` at `key`, as Luau indexes: a table's own entry, or what its metatable's `__index` gives, which for a function is what the function returns for the table and the key. Story text reads the entry under the string it shows, and a function is given the text itself.
     pub(super) fn index_value(
         &mut self,
         host: &mut dyn Host,
         base: Value,
         key: Value,
     ) -> Result<Value, Fault> {
+        let filed = self.heap.key_of(key)?;
         let mut base = base;
         for link in 0..MOST_LINKS {
             if let Value::Table(table) = base {
-                self.note_entry(table, key);
-                let own = self.own_entry(table, key);
-                match self.defined_entry(table, key, own, link) {
+                self.note_entry(table, filed);
+                let own = self.own_entry(table, filed);
+                match self.defined_entry(table, filed, own, link) {
                     Entry::Value(value) => return Ok(value),
                     Entry::Above(above) => {
                         base = Value::Table(above);
@@ -708,7 +709,7 @@ impl Story {
         self.store_value(host, base, key, value)
     }
 
-    /// Writes `value` to `base` at `key`, as Luau assigns: to a table's own entry where it holds one or has no `__newindex`, and otherwise through the `__newindex` of its metatable.
+    /// Writes `value` to `base` at `key`, as Luau assigns: to a table's own entry where it holds one or has no `__newindex`, and otherwise through the `__newindex` of its metatable. Story text writes the entry under the string it shows, and a function is given the text itself.
     fn store_value(
         &mut self,
         host: &mut dyn Host,
@@ -716,14 +717,15 @@ impl Story {
         key: Value,
         value: Value,
     ) -> Result<(), Fault> {
+        let filed = self.heap.key_of(key)?;
         let mut base = base;
         for _ in 0..MOST_LINKS {
             let handler = self.metamethod(base, Event::NewIndex);
             if let Value::Table(table) = base {
-                let own = self.own_entry(table, key);
+                let own = self.own_entry(table, filed);
                 if !own.is_nil() || handler.is_none() {
-                    self.raw_set(table, key, value)?;
-                    self.inherit_stored(table, key, value);
+                    self.raw_set(table, filed, value)?;
+                    self.inherit_stored(table, filed, value);
                     return Ok(());
                 }
             }
@@ -927,21 +929,21 @@ fn set_in(table: Result<TableMut<'_>, WriteError>, key: Value, value: Value) -> 
 /// Why a table takes no value under `key`, which is no key. Luau refuses a frozen table before it looks at the key, and so does the caller.
 fn key_refusal(key: Value) -> Option<Raised> {
     match key {
-        Value::Nil | Value::Void => Some(Raised::Table(crate::heap::SetError::NilKey)),
+        Value::Nil | Value::Void | Value::Text(_) | Value::Tag(_) => {
+            Some(Raised::Table(crate::heap::SetError::NilKey))
+        }
         Value::Number(number) if number.is_nan() => {
             Some(Raised::Table(crate::heap::SetError::NanKey))
         }
         Value::Number(_)
         | Value::Bool(_)
         | Value::String(_)
-        | Value::Text(_)
         | Value::Table(_)
         | Value::Closure(_)
         | Value::Tuple(_)
         | Value::Symbol(_)
         | Value::Builtin(_)
         | Value::Iterator(_)
-        | Value::Tag(_)
         | Value::Userdata(_)
         | Value::VarPtr(_) => None,
     }
@@ -1013,6 +1015,80 @@ mod tests {
         assert_eq!(evaluate(&library), gives(&[text("function")]));
         assert_eq!(evaluate(&nothing), gives(&[SurfaceValue::Nil]));
         assert_eq!(evaluate_beside(&[ten], &assigned), gives(&[number(5.0)]));
+    }
+
+    #[test]
+    fn story_text_reads_and_writes_the_entry_under_the_string_it_shows() {
+        let story_text = |written: &str| Code::StoryText(written.as_bytes().to_vec());
+        let read = |key: Code| [Code::get("t"), key, Code::Index];
+        let write = |table: &str, key: &str, value: i32| {
+            let pushed = [Code::get(table), story_text(key), Code::Int(value)];
+            let [table, key, value] = pushed;
+            Statement::new(&[table, key, value, Code::StoreIndex])
+        };
+        let mut reads = Vec::new();
+        reads.extend(read(story_text("a")));
+        reads.extend(read(story_text(r"\a")));
+        reads.extend(read(Code::str("b")));
+        reads.push(Code::get("g"));
+        reads.extend([Code::get("_G"), story_text("g"), Code::Index]);
+        reads.extend([Code::Pack(5), Code::Return]);
+        let statements = [
+            Statement::new(&[
+                story_text("a"),
+                Code::Int(1),
+                Code::str("a"),
+                Code::Int(2),
+                Code::MakeTable { pairs: 2 },
+                Code::set("t"),
+            ]),
+            write("t", "b", 3),
+            write("_G", "g", 4),
+            Statement::new(&reads),
+        ];
+
+        assert_eq!(
+            evaluate_statements(&statements),
+            gives(&[2.0, 2.0, 3.0, 4.0, 4.0].map(number))
+        );
+    }
+
+    #[test]
+    fn a_function_that_answers_for_a_table_is_given_the_story_text_itself() {
+        let kind = [Code::get("key"), Code::call_std("type", 1), Code::Return];
+        let noted = [
+            Code::get("key"),
+            Code::call_std("type", 1),
+            Code::set("seen"),
+            Code::Nil,
+            Code::Return,
+        ];
+        let handlers = [
+            ("__index", &["table", "key"][..], &kind[..]),
+            ("__newindex", &["table", "key", "value"][..], &noted[..]),
+        ];
+        let mut statements = table_with_metatable(&handlers);
+        statements.extend([
+            Statement::new(&[
+                Code::get("t"),
+                Code::StoryText(b"a".to_vec()),
+                Code::Int(1),
+                Code::StoreIndex,
+            ]),
+            Statement::new(&[
+                Code::get("t"),
+                Code::StoryText(b"a".to_vec()),
+                Code::Index,
+                Code::get("seen"),
+                Code::Pack(2),
+                Code::Return,
+            ]),
+        ]);
+
+        assert_eq!(
+            evaluate_statements(&statements),
+            gives(&[text("table"), text("table")])
+        );
     }
 
     #[test]

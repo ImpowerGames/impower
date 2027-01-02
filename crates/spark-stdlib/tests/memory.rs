@@ -220,6 +220,29 @@ fn story_text_that_writes_a_string_longer_than_it_is_raises_the_same_error() {
 }
 
 #[test]
+fn story_text_that_there_is_no_memory_to_read_as_a_key_raises_the_same_error() {
+    let text = [
+        &repeated(b'x', 2 * LARGE)[..],
+        &[
+            Code::StoryText(b"y".to_vec()),
+            s(),
+            Code::Intrinsic(IntrinsicOp::Concat),
+        ],
+    ]
+    .concat();
+    let keyed = [&[Code::MakeTable { pairs: 0 }][..], &text, &[Code::Index]].concat();
+    let refusals = |code: &[Code]| {
+        let mut passed = 0;
+        while while_one_is_refused(passed, || caught(code)) == refused() {
+            passed += 1;
+        }
+        passed
+    };
+
+    assert!(refusals(&keyed) > refusals(&text));
+}
+
+#[test]
 fn a_printed_line_or_a_warning_that_reads_longer_than_it_is_raises_the_same_error() {
     for name in ["print", "warn"] {
         let says = [s(), Code::run_std(name, 1)];

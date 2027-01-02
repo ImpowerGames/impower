@@ -410,7 +410,7 @@ impl Heap {
 
     /// How many bytes the objects of the heap hold, strings aside.
     fn live_bytes(&self) -> usize {
-        let texts = self.texts.iter().map(|(_, parts)| text_bytes(parts));
+        let texts = self.texts.iter().map(|(_, text)| text_bytes(&text.parts));
         let versions = self.versions.iter();
         let versions = versions.map(|(_, version)| version.state.bytes() + SLOT_BYTES);
         let closures = self.closures.iter();

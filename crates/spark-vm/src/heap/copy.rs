@@ -355,6 +355,9 @@ impl Heap {
     pub(crate) fn table_of(&mut self, entries: Vec<(Value, Value)>) -> Value {
         let mut table = Table::new();
         for (key, value) in entries {
+            let Ok(key) = self.key_of(key) else {
+                break;
+            };
             let makes_no_entry = value.is_nil() && table.get(key).is_nil();
             if !makes_no_entry && table.set(key, value).is_err() {
                 break;

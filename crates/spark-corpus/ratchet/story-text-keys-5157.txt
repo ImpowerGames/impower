@@ -1,0 +1,13 @@
+are-one-value-to-rawequal
+are-one-value-to-the-functions-and-methods-that-look-for-a-value
+is-found-after-a-save-and-its-load
+is-given-by-pairs-as-the-string-that-it-shows
+is-one-entry-of-a-constructor-with-the-string
+is-one-key-with-an-equal-text-that-is-written-again
+is-one-key-with-the-same-words-unstyled-and-in-bold
+is-one-key-with-the-string-that-it-shows
+is-the-key-that-rawget-reads-and-rawset-writes
+is-the-string-that-tostring-gives-for-a-text-with-an-escape-a-t-3874dd27
+is-where-next-goes-on-from
+names-a-global-a-definition-and-a-field-of-one
+reaches-a-function-that-answers-for-a-table-as-the-text-itself
