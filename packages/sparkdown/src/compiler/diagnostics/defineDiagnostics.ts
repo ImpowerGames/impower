@@ -1,4 +1,4 @@
-import type { BlankValue, DiagnosticLevel, MarkupContent, Reported } from "../types/diagnosticTypes.ts";
+import type { BlankValue, BlankValues, DiagnosticLevel, MarkupContent, Reported } from "../types/diagnosticTypes.ts";
 import { withMessageLines } from "./upstreamLines.ts";
 
 export type { DiagnosticLevel, Reported };
@@ -68,8 +68,8 @@ const renderedList = (items: readonly string[]): string => {
 const rendered = (value: BlankInput): string =>
   value instanceof LineNumber ? String(value.line) : typeof value === "object" ? renderedList(value) : String(value);
 
-export function diagnosticMarkup(message: string): MarkupContent {
-  return { kind: message.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: message };
+export function diagnosticMarkup(text: string): MarkupContent {
+  return { kind: text.replace(/`[^`]*`/g, "").includes("<") ? "plaintext" : "markdown", value: text };
 }
 
 function reportOf(entry: Diagnostic, given: Readonly<Record<string, BlankInput>>): Reported {
@@ -101,8 +101,11 @@ const upstreamOf = (reported: Reported): string | undefined => {
   return source && "upstream" in source ? source.upstream : undefined;
 };
 
-export const isSameReport = (a: Reported | undefined, b: Reported): boolean =>
-  a?.code === b.code && upstreamOf(a) === upstreamOf(b) && JSON.stringify(a.values) === JSON.stringify(b.values);
+export const declaredKey = (code: unknown, values: BlankValues): string => JSON.stringify([code, values]);
+
+export const reportKey = (reported: Reported): string => upstreamOf(reported) ?? declaredKey(reported.code, reported.values);
+
+export const isSameReport = (a: Reported | undefined, b: Reported): boolean => a?.code === b.code && reportKey(a) === reportKey(b);
 
 export function mapReportedLines(reported: Reported, line: (n: number) => number): Reported {
   const source = (reported as Sourced)[SOURCE];
