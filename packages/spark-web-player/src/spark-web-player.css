@@ -15,7 +15,7 @@ spark-web-player {
 }
 
 spark-web-player * {
-  touch-action: none;
+  touch-action: var(--spark-touch-action, none);
   user-select: none;
   -webkit-user-drag: none;
   -webkit-touch-callout: none;
@@ -40,12 +40,8 @@ spark-web-player :where([data-stream-stack="bottom"]) {
 }
 
 spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])) {
+  --spark-touch-action: pan-y;
   overflow-anchor: none;
-}
-
-spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])),
-spark-web-player [data-follow="end"]:is([data-stream-stack="bottom"], :has(> [data-stream-stack="bottom"])) * {
-  touch-action: pan-y;
 }
 
 spark-web-player [data-stream-stack="bottom"] > [data-stream-reserved] {

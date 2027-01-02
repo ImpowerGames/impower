@@ -35,6 +35,7 @@ import {
 } from "./streamElementHelp";
 import { getBuiltinElementHover } from "./builtinElementHelp";
 import { getAlternatorKeywordHover } from "./alternatorKeywordHelp";
+import { getLabelKeywordHover } from "./labelKeywordHelp";
 import { getAmendHover } from "./amendTargetHelp";
 import { getDefineMarkHover } from "./declaredPropertyHelp";
 import { getAddPropHover } from "./addPropHelp";
@@ -495,6 +496,10 @@ export const getHover = async (
     const alternatorHover = getAlternatorKeywordHover(document, tree, position);
     if (alternatorHover) {
       return alternatorHover;
+    }
+    const labelHover = getLabelKeywordHover(document, tree, position);
+    if (labelHover) {
+      return labelHover;
     }
     const newPropertyHover = getNewPropertyHover(document, tree, position, program, config, annotations, scripts);
     if (newPropertyHover) {

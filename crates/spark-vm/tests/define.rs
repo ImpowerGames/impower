@@ -27,9 +27,13 @@ mod define {
         Definition(&'static str, &'static str),
         /// A table of fields.
         Table(Vec<(&'static str, Self)>),
+        /// What the names of the path lead to.
+        Read(&'static [&'static str]),
+        /// A table with these fields that `new` makes from what the names of the path lead to.
+        New(&'static [&'static str], Vec<(&'static str, Self)>),
     }
 
-    use Written::{Cleared, Definition, Number, Table, Text};
+    use Written::{Cleared, Definition, New, Number, Read, Table, Text};
 
     /// The instruction that makes a table of `pairs` pairs, which is a part of a definition where `is_part`.
     fn make_table(pairs: usize, is_part: bool) -> Code {
@@ -61,6 +65,12 @@ mod define {
                     Code::call_std("__definition", 2),
                 ]),
                 Table(fields) => code.extend(table(fields, true)),
+                Read(path) => code.extend(read(path)),
+                New(path, fields) => {
+                    code.extend(read(path));
+                    code.extend(table(fields, false));
+                    code.push(Code::call_std("__new", 2));
+                }
             }
         }
         code.push(make_table(fields.len(), is_part));
@@ -91,12 +101,24 @@ mod define {
 
     /// `override kind.name { … }`.
     fn amend(name: &str, kind: &str, fields: &[(&'static str, Written)]) -> Statement {
+        amend_listed(name, kind, fields, &[])
+    }
+
+    /// `override kind.name { … }`, where `listed` has the fields whose values are written out, which `fields` leaves out.
+    fn amend_listed(
+        name: &str,
+        kind: &str,
+        fields: &[(&'static str, Written)],
+        listed: &[(&'static str, Written)],
+    ) -> Statement {
         let mut code = table(fields, false);
+        code.extend([Code::str(name), Code::str(kind), Code::str("merge")]);
+        if listed.is_empty() {
+            code.push(Code::Nil);
+        } else {
+            code.extend(table(listed, false));
+        }
         code.extend([
-            Code::str(name),
-            Code::str(kind),
-            Code::str("merge"),
-            Code::Nil,
             Code::Nil,
             Code::True,
             Code::call_std("__amend", 7),
@@ -159,6 +181,18 @@ mod define {
         levels
             .map(|level| SurfaceValue::Map(level.to_vec()))
             .collect()
+    }
+
+    /// The value at `path` in the map `value`.
+    fn at(value: &SurfaceValue, path: &[&str]) -> SurfaceValue {
+        path.iter().fold(value.clone(), |value, name| {
+            let SurfaceValue::Map(fields) = value else {
+                panic!("a map");
+            };
+            let mut fields = fields.into_iter();
+            let field = fields.find(|(key, _)| **key == *name.as_bytes());
+            field.unwrap().1
+        })
     }
 
     #[test]
@@ -326,6 +360,735 @@ mod define {
         assert_eq!(vm.call("edge", &[]).unwrap().values, [number(7)]);
         assert_eq!(vm.call("reach", &[]).unwrap().values, [number(9)]);
         assert_eq!(vm.call("weight", &[]).unwrap().values, [number(5)]);
+    }
+
+    #[test]
+    fn an_override_with_the_name_of_a_picture_replaces_the_table_or_the_definition_there() {
+        let held = [
+            ("tool", Definition("item", "axe")),
+            ("stats", Table(vec![("luck", Number(5))])),
+        ];
+        let picture = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let given = [("tool", picture.clone()), ("stats", picture)];
+        let vm = vm(
+            vec![
+                define("item", "", "", &[]),
+                define("axe", "item", "", &[("edge", Number(3))]),
+                define("hero", "", "", &held),
+                define("bob", "hero", "", &held),
+                amend("hero", "", &given),
+                amend("bob", "hero", &given),
+            ],
+            vec![],
+        );
+
+        let paper = map(&[("$type", text("image")), ("$name", text("paper"))]);
+        let given = map(&[("tool", paper.clone()), ("stats", paper)]);
+        assert_eq!(levels(&vm, "hero")[0], given);
+        assert_eq!(levels(&vm, "bob")[0], given);
+        for path in [&["tool"][..], &["bob", "tool"]] {
+            assert_eq!(vm.define_of("hero", path), Err(DefineError::NotDefined));
+        }
+    }
+
+    #[test]
+    fn a_table_replaces_the_name_of_a_picture_with_options_and_changes_a_plain_picture() {
+        let picture = |kind, name| Table(vec![("$type", Text(kind)), ("$name", Text(name))]);
+        let look = picture("filteredimage", "mia:sad");
+        let held = [("look", look), ("face", picture("image", "mia"))];
+        let luck = || Table(vec![("luck", Number(5))]);
+        let vm = vm(
+            vec![
+                define("hero", "", "", &held),
+                define("bob", "hero", "", &held),
+                amend("bob", "hero", &[("look", luck()), ("face", luck())]),
+                define("ann", "hero", "", &[("look", luck()), ("face", luck())]),
+            ],
+            vec![],
+        );
+
+        let (bob, ann) = (levels(&vm, "bob"), levels(&vm, "ann"));
+        let luck = map(&[("luck", number(5))]);
+        assert_eq!(at(&bob[0], &["look"]), luck);
+        assert_eq!(at(&bob[0], &["face", "$name"]), text("mia"));
+        assert_eq!(at(&ann[0], &["look"]), luck);
+        let mia = map(&[("$type", text("image")), ("$name", text("mia"))]);
+        assert_eq!(ann[1], map(&[("face", mia)]));
+    }
+
+    #[test]
+    fn a_table_that_clears_the_name_of_a_picture_with_options_leaves_nothing_of_it() {
+        let kind = ("$type", Text("filteredimage"));
+        let look = Table(vec![kind, ("$name", Text("mia:sad"))]);
+        let given = Table(vec![("$name", Cleared), ("luck", Number(5))]);
+        let vm = vm(
+            vec![
+                define("hero", "", "", &[("look", Number(7))]),
+                define("bob", "hero", "", &[("look", look)]),
+                amend("bob", "hero", &[("look", given)]),
+            ],
+            vec![],
+        );
+
+        let look = at(&levels(&vm, "bob")[0], &["look"]);
+        assert_eq!(look, map(&[("luck", number(5))]));
+    }
+
+    #[test]
+    fn a_table_joins_one_that_has_a_name_with_a_colon_and_names_no_picture() {
+        let custom = Table(vec![("$type", Text("custom")), ("$name", Text("a:b"))]);
+        let more = Table(vec![("$name", Text("a:b")), ("luck", Number(1))]);
+        let given = Table(vec![("edge", Number(2))]);
+        let vm = vm(
+            vec![
+                define("hero", "", "", &[]),
+                define("bob", "hero", "", &[("look", custom), ("face", more)]),
+                amend("bob", "hero", &[("look", given.clone()), ("face", given)]),
+            ],
+            vec![],
+        );
+
+        let bob = &levels(&vm, "bob")[0];
+        assert_eq!(at(bob, &["look", "$type"]), text("custom"));
+        assert_eq!(at(bob, &["look", "edge"]), number(2));
+        assert_eq!(at(bob, &["face", "luck"]), number(1));
+        assert_eq!(at(bob, &["face", "edge"]), number(2));
+    }
+
+    #[test]
+    fn a_block_of_a_style_replaces_a_picture_and_reads_what_every_style_is_given() {
+        let picture = |kind, name| Table(vec![("$type", Text(kind)), ("$name", Text(name))]);
+        let block = |field, value| ("image", Table(vec![(field, Number(value))]));
+        let mut declarations = vec![
+            define("image", "", "", &[]),
+            define("frame", "image", "", &[("src", Text("frame.png"))]),
+            define("style", "", "", &[]),
+            amend("style", "", &[block("opacity", 5)]),
+        ];
+        let boxes = [
+            ("plain", picture("image", "paper")),
+            ("look", picture("filteredimage", "mia:sad")),
+            ("defined", Definition("image", "frame")),
+        ];
+        let mut functions = Vec::new();
+        for (name, held) in boxes.clone() {
+            declarations.push(define(name, "style", "", &[("image", held)]));
+            declarations.push(amend(name, "style", &[block("color", 7)]));
+            let mut code = read(&["style", name, "image", "opacity"]);
+            code.push(Code::Return);
+            functions.push(Function::named(name).body(&code));
+        }
+        let mut vm = vm(declarations, functions);
+
+        for (name, _) in boxes {
+            let image = at(&levels(&vm, name)[0], &["image"]);
+            assert_eq!(image, map(&[("color", number(7))]));
+            assert_eq!(vm.call(name, &[]).unwrap().values, [number(5)]);
+            assert_eq!(
+                vm.define_of("style", &[name, "image"]),
+                Err(DefineError::NotDefined)
+            );
+        }
+    }
+
+    #[test]
+    fn a_block_of_a_style_reads_nothing_of_the_picture_that_every_style_has() {
+        let color = || Table(vec![("color", Number(7))]);
+        let picture = || Definition("image", "frame");
+        let labelled = Table(vec![("image", picture())]);
+        let given = [
+            ("image", color()),
+            ("label", Table(vec![("image", color())])),
+        ];
+        let mut code = read(&["style", "card", "image", "src"]);
+        code.push(Code::Return);
+        let mut vm = vm(
+            vec![
+                define("image", "", "", &[]),
+                define("frame", "image", "", &[("src", Text("frame.png"))]),
+                define("style", "", "", &[]),
+                amend("style", "", &[("image", picture())]),
+                amend("style", "", &[("label", labelled)]),
+                define("card", "style", "", &given),
+            ],
+            vec![Function::named("src").body(&code)],
+        );
+
+        for path in [&["card", "image"][..], &["card", "label", "image"]] {
+            assert_eq!(vm.define_of("style", path), Err(DefineError::NotDefined));
+        }
+        assert_eq!(vm.call("src", &[]).unwrap().values, [SurfaceValue::Nil]);
+    }
+
+    /// The declarations that make `image.framed`, `hold.it` with a picture that is that one with another source, and the kind `style`.
+    fn framed_and_held() -> Vec<Statement> {
+        vec![
+            define("image", "", "", &[]),
+            define("framed", "image", "", &[("src", Text("framed.png"))]),
+            define(
+                "hold",
+                "",
+                "",
+                &[
+                    ("pic", Definition("image", "framed")),
+                    ("__storeProps", Table(vec![("1", Text("pic"))])),
+                ],
+            ),
+            define(
+                "it",
+                "hold",
+                "",
+                &[("pic", Table(vec![("src", Text("other.png"))]))],
+            ),
+            define("style", "", "", &[]),
+        ]
+    }
+
+    /// A picture that a style holds, what it is copied as and the definition it belongs to.
+    struct Picture {
+        held: Written,
+        copy: SurfaceValue,
+        names: DefineName,
+    }
+
+    /// A definition, one with changes, and a table that `new` made from the definition and one that it made from the kind.
+    fn pictures() -> Vec<Picture> {
+        let other = || vec![("src", Text("other.png"))];
+        let src = || ("src", text("other.png"));
+        let kind = || ("$type", text("image"));
+        let name = || ("$name", text("framed"));
+        let framed = || DefineName {
+            kind: Some(b"image"[..].into()),
+            name: b"framed"[..].into(),
+        };
+        vec![
+            Picture {
+                held: Definition("image", "framed"),
+                copy: map(&[kind(), name()]),
+                names: framed(),
+            },
+            Picture {
+                held: Read(&["hold", "it", "pic"]),
+                copy: map(&[kind(), name(), src()]),
+                names: framed(),
+            },
+            Picture {
+                held: New(&["image", "framed"], other()),
+                copy: map(&[kind(), name(), src()]),
+                names: framed(),
+            },
+            Picture {
+                held: New(&["image"], other()),
+                copy: map(&[kind(), ("$name", SurfaceValue::Nil), src()]),
+                names: DefineName {
+                    kind: None,
+                    name: b"image"[..].into(),
+                },
+            },
+        ]
+    }
+
+    /// The ways that a script puts `over` where a style has `under`, each with the path that leads to what is there then.
+    fn placings(under: &Written, over: &Written) -> Vec<(Vec<Statement>, Vec<&'static str>)> {
+        let image = |value: &Written| [("image", value.clone())];
+        let label = |value: &Written| [("label", Table(image(value).to_vec()))];
+        vec![
+            (
+                vec![
+                    define("card", "style", "", &image(under)),
+                    amend("card", "style", &image(over)),
+                ],
+                vec!["card", "image"],
+            ),
+            (
+                vec![
+                    define("card", "style", "", &image(under)),
+                    define("card", "style", "", &image(over)),
+                ],
+                vec!["card", "image"],
+            ),
+            (
+                vec![
+                    amend("style", "", &image(under)),
+                    amend("style", "", &image(over)),
+                ],
+                vec!["image"],
+            ),
+            (
+                vec![
+                    amend("style", "", &label(under)),
+                    amend("style", "", &label(over)),
+                ],
+                vec!["label", "image"],
+            ),
+            (
+                vec![
+                    amend("style", "", &image(under)),
+                    define("card", "style", "", &image(over)),
+                ],
+                vec!["card", "image"],
+            ),
+            (
+                vec![
+                    define("frame", "style", "", &image(under)),
+                    define("card", "style", "frame", &image(over)),
+                ],
+                vec!["card", "image"],
+            ),
+            (
+                vec![
+                    amend("style", "", &label(under)),
+                    define("card", "style", "", &label(over)),
+                ],
+                vec!["card", "label", "image"],
+            ),
+        ]
+    }
+
+    /// What the style that `path` leads to a field of gives for that field.
+    fn styled(vm: &Vm<CorpusHost>, path: &[&str]) -> SurfaceValue {
+        match path {
+            ["card", field @ ..] => at(&levels(vm, "card")[0], field),
+            field => at(&levels(vm, "style")[0], field),
+        }
+    }
+
+    #[test]
+    fn a_block_of_a_style_replaces_every_table_that_names_a_definition() {
+        let block = Table(vec![("color", Number(7))]);
+        for picture in pictures() {
+            for (placing, path) in placings(&picture.held, &block) {
+                let mut code = read(&["style"]);
+                for field in &path {
+                    code.extend([Code::str(field), Code::Index]);
+                }
+                code.extend([Code::str("src"), Code::Index, Code::Return]);
+                let declarations = [framed_and_held(), placing].concat();
+                let mut vm = vm(declarations, vec![Function::named("src").body(&code)]);
+
+                assert_eq!(styled(&vm, &path), map(&[("color", number(7))]));
+                assert_eq!(vm.define_of("style", &path), Err(DefineError::NotDefined));
+                assert_eq!(vm.call("src", &[]).unwrap().values, [SurfaceValue::Nil]);
+            }
+        }
+    }
+
+    #[test]
+    fn every_table_that_names_a_definition_replaces_a_block_of_a_style() {
+        let block = Table(vec![("color", Number(7))]);
+        for picture in pictures() {
+            for (placing, path) in placings(&block, &picture.held) {
+                let declarations = [framed_and_held(), placing].concat();
+                let mut vm = vm(declarations, vec![]);
+                let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+                for _ in 0..2 {
+                    assert_eq!(styled(&vm, &path), picture.copy);
+                    assert_eq!(vm.define_of("style", &path), Ok(picture.names.clone()));
+                    vm.restore(snapshot, Placement::Translated).unwrap();
+                }
+            }
+        }
+    }
+
+    /// The ways that the style `card`, which is written as another, has `over` where a style above it or every style has `under`.
+    fn descents(under: &Written, over: &Written) -> Vec<Vec<Statement>> {
+        let image = |value: &Written| [("image", value.clone())];
+        let plain = |name, parent| define(name, "style", parent, &[("padding", Number(1))]);
+        let every = amend("style", "", &image(under));
+        let low = define("frame", "style", "", &image(under));
+        let high = define("frame", "style", "", &image(over));
+        let changed = amend("frame", "style", &image(over));
+        let middle = define("sheet", "style", "frame", &image(over));
+        let sheet = plain("sheet", "frame");
+        let own = amend("card", "style", &image(over));
+        vec![
+            vec![low.clone(), changed, plain("card", "frame")],
+            vec![low.clone(), middle, plain("card", "sheet")],
+            vec![low, plain("card", "frame"), own],
+            vec![every.clone(), high.clone(), plain("card", "frame")],
+            vec![every, high, sheet, plain("card", "sheet")],
+        ]
+    }
+
+    /// What the nearest level of the style `card` that has the property `image` gives for it.
+    fn nearest_image(vm: &Vm<CorpusHost>) -> SurfaceValue {
+        let levels = found(vm, "card").levels.into_iter();
+        let mut fields = levels.flat_map(|level| level.to_vec());
+        let image = fields.find(|(name, _)| **name == b"image"[..]);
+        image.unwrap().1
+    }
+
+    #[test]
+    fn a_style_written_as_another_has_the_picture_or_the_block_that_is_nearest_to_it() {
+        let block = Table(vec![("color", Number(7))]);
+        let mut code = read(&["style", "card", "image", "color"]);
+        code.push(Code::Return);
+        for picture in pictures() {
+            let held = &picture.held;
+            let shown = map(&[("color", number(7))]);
+            let pictured = (descents(&block, held), picture.copy, [SurfaceValue::Nil]);
+            let blocked = (descents(held, &block), shown, [number(7)]);
+            for (descents, image, color) in [pictured, blocked] {
+                for descent in descents {
+                    let declarations = [framed_and_held(), descent].concat();
+                    let reads = Function::named("color").body(&code);
+                    let mut vm = vm(declarations, vec![reads]);
+                    let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+                    for _ in 0..2 {
+                        assert_eq!(nearest_image(&vm), image);
+                        assert_eq!(vm.call("color", &[]).unwrap().values, color);
+                        vm.restore(snapshot, Placement::Translated).unwrap();
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_table_that_names_a_definition_leaves_the_scheme_variants_without_the_property() {
+        for picture in pictures() {
+            let scheme = Table(vec![("image", Definition("image", "framed"))]);
+            let fields = [
+                ("image", Table(vec![("color", Number(7))])),
+                ("@theme(dark)", scheme),
+            ];
+            let mut declarations = framed_and_held();
+            declarations.push(define("card", "style", "", &fields));
+            declarations.push(amend("card", "style", &[("image", picture.held)]));
+            let vm = vm(declarations, vec![]);
+
+            assert_eq!(levels(&vm, "card")[0], map(&[("image", picture.copy)]));
+        }
+    }
+
+    #[test]
+    fn a_block_that_only_lists_what_is_written_replaces_every_table_that_names_a_definition() {
+        for picture in pictures() {
+            let written = [("image", Table(vec![("color", Number(1))]))];
+            let block = [("image", Table(vec![]))];
+            let mut declarations = framed_and_held();
+            declarations.push(define("card", "style", "", &[("image", picture.held)]));
+            declarations.push(amend_listed("card", "style", &block, &written));
+            let vm = vm(declarations, vec![]);
+
+            assert_eq!(styled(&vm, &["card", "image"]), map(&[]));
+            assert_eq!(
+                vm.define_of("style", &["card", "image"]),
+                Err(DefineError::NotDefined)
+            );
+        }
+    }
+
+    /// The tables that a script writes in a style with the names of a picture and a field beside them.
+    fn named_tables() -> [Written; 2] {
+        let named = |kind, name| {
+            Table(vec![
+                ("$type", Text(kind)),
+                ("$name", Text(name)),
+                ("color", Number(7)),
+            ])
+        };
+        [
+            named("image", "framed"),
+            named("filteredimage", "ui_box:shape.action"),
+        ]
+    }
+
+    #[test]
+    fn a_block_over_a_named_table_joins_the_block_of_every_style_alone() {
+        let image = |fields: &[(&'static str, Written)]| [("image", Table(fields.to_vec()))];
+        let border = image(&[("border", Number(2))]);
+        let stored = amend("card", "style", &border);
+        let listed = amend_listed("card", "style", &image(&[]), &border);
+        let bordered = map(&[("border", number(2))]);
+        let blocks = [(stored, bordered), (listed, map(&[]))];
+        let every = map(&[("image", map(&[("opacity", number(5))]))]);
+        for table in named_tables() {
+            for (block, own) in &blocks {
+                let mut declarations = framed_and_held();
+                declarations.push(amend("style", "", &image(&[("opacity", Number(5))])));
+                declarations.push(define("card", "style", "", &[("image", table.clone())]));
+                declarations.push(block.clone());
+                let mut vm = vm(declarations, vec![]);
+                let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+                let own = map(&[("image", own.clone())]);
+                for _ in 0..2 {
+                    assert_eq!(levels(&vm, "card"), [own.clone(), every.clone()]);
+                    vm.restore(snapshot, Placement::Translated).unwrap();
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_named_table_reads_nothing_of_the_block_of_every_style() {
+        let every = [("image", Table(vec![("opacity", Number(5))]))];
+        for table in named_tables() {
+            let mut code = read(&["style", "card", "image", "opacity"]);
+            code.push(Code::Return);
+            let mut declarations = framed_and_held();
+            declarations.push(amend("style", "", &every));
+            declarations.push(define("card", "style", "", &[("image", table)]));
+            let mut vm = vm(declarations, vec![Function::named("faded").body(&code)]);
+
+            let faded = vm.call("faded", &[]).unwrap();
+            assert_eq!(faded.values, [SurfaceValue::Nil]);
+        }
+    }
+
+    /// The declarations that make `hand.it` with a block of the fields `block` over the picture of a file, which is a table of its names.
+    fn held_over_a_file(block: &[(&'static str, Written)]) -> Vec<Statement> {
+        let paper = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let mut declarations = framed_and_held();
+        declarations.extend([
+            define("hand", "", "", &[("art", paper)]),
+            define("it", "hand", "", &[("art", Table(block.to_vec()))]),
+        ]);
+        declarations
+    }
+
+    /// A style that holds a definition's block over the picture of a file, with the levels it has, what a scene then writes, and the levels and what two paths lead to after that.
+    struct OverFile {
+        written: Vec<Statement>,
+        before: [SurfaceValue; 2],
+        writes: Vec<Code>,
+        after: [SurfaceValue; 2],
+        paths: [&'static [&'static str]; 2],
+        reads: [SurfaceValue; 2],
+    }
+
+    /// The ways that a style and every style hold `hand.it.art`, whose color is 7, with a block over it, a block beneath it or another property beside it.
+    fn over_a_file() -> Vec<OverFile> {
+        const COLOR: &[&str] = &["style", "card", "image", "color"];
+        const OPACITY: &[&str] = &["style", "card", "image", "opacity"];
+        const ABOVE: &[&str] = &["style", "image", "color"];
+        let held = || [("image", Read(&["hand", "it", "art"]))];
+        let block = |field, value| [("image", Table(vec![(field, Number(value))]))];
+        let shown = |field, value| map(&[("image", map(&[(field, number(value))]))]);
+        let picture = |color| {
+            map(&[
+                ("$type", text("image")),
+                ("$name", text("paper")),
+                ("color", number(color)),
+            ])
+        };
+        let beside = |color| map(&[("image", picture(color)), ("padding", number(1))]);
+        let mut paints = read(&["hand", "it", "art"]);
+        paints.extend([Code::str("color"), Code::Int(9), Code::StoreIndex]);
+        let mut fades = vec![Code::get("style"), Code::str("image")];
+        fades.extend(table(&[("opacity", Number(5))], false));
+        fades.push(Code::StoreIndex);
+        vec![
+            OverFile {
+                written: vec![
+                    define("card", "style", "", &held()),
+                    amend("card", "style", &block("border", 2)),
+                ],
+                before: [shown("border", 2), map(&[])],
+                writes: fades,
+                after: [shown("border", 2), shown("opacity", 5)],
+                paths: [COLOR, OPACITY],
+                reads: [SurfaceValue::Nil, number(5)],
+            },
+            OverFile {
+                written: vec![
+                    define("card", "style", "", &held()),
+                    amend("card", "style", &[("padding", Number(1))]),
+                ],
+                before: [beside(7), map(&[])],
+                writes: paints.clone(),
+                after: [beside(9), map(&[])],
+                paths: [COLOR, OPACITY],
+                reads: [number(9), SurfaceValue::Nil],
+            },
+            OverFile {
+                written: vec![
+                    amend("style", "", &held()),
+                    define("card", "style", "", &block("border", 2)),
+                ],
+                before: [shown("border", 2), map(&[])],
+                writes: paints.clone(),
+                after: [shown("border", 2), map(&[])],
+                paths: [COLOR, ABOVE],
+                reads: [SurfaceValue::Nil, number(9)],
+            },
+            OverFile {
+                written: vec![
+                    amend("style", "", &block("opacity", 5)),
+                    define("card", "style", "", &held()),
+                    amend("card", "style", &block("border", 2)),
+                ],
+                before: [shown("border", 2), shown("opacity", 5)],
+                writes: paints,
+                after: [shown("border", 2), shown("opacity", 5)],
+                paths: [COLOR, OPACITY],
+                reads: [SurfaceValue::Nil, number(5)],
+            },
+        ]
+    }
+
+    #[test]
+    fn a_block_of_a_definition_over_the_picture_of_a_file_is_a_value_in_a_style() {
+        for case in over_a_file() {
+            let held = held_over_a_file(&[("color", Number(7))]);
+            let [first, second] = case.paths.map(|path| {
+                let mut code = read(path);
+                code.push(Code::Return);
+                code
+            });
+            let mut vm = vm(
+                [held, case.written].concat(),
+                vec![
+                    does("writes", &case.writes),
+                    Function::named("first").body(&first),
+                    Function::named("second").body(&second),
+                ],
+            );
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            for _ in 0..2 {
+                assert_eq!(levels(&vm, "card"), case.before);
+                vm.call("writes", &[]).unwrap();
+                assert_eq!(levels(&vm, "card"), case.after);
+                let reads = ["first", "second"].map(|name| vm.call(name, &[]).unwrap().values);
+                assert_eq!(reads.concat(), case.reads);
+                assert_eq!(
+                    vm.define_of("style", &["card", "image"]),
+                    Err(DefineError::NotDefined)
+                );
+                vm.load_snapshot(snapshot).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_table_that_new_made_in_a_block_over_a_picture_gives_its_own_fields_alone_in_a_style() {
+        let origins: [&'static [&'static str]; 2] = [&["image", "framed"], &["image"]];
+        for origin in origins {
+            let tint = New(origin, vec![("src", Text("other.png"))]);
+            let mut declarations = held_over_a_file(&[("color", Number(7)), ("tint", tint)]);
+            let held = [("image", Read(&["hand", "it", "art"]))];
+            declarations.push(define("card", "style", "", &held));
+            let mut vm = vm(declarations, vec![]);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            let copy = map(&[
+                ("$type", text("image")),
+                ("$name", text("paper")),
+                ("color", number(7)),
+                ("tint", map(&[("src", text("other.png"))])),
+            ]);
+            for _ in 0..2 {
+                assert_eq!(styled(&vm, &["card", "image"]), copy);
+                vm.load_snapshot(snapshot).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn a_table_that_new_made_gives_its_own_fields_alone_outside_a_style() {
+        let art = New(&["image", "framed"], vec![("src", Text("other.png"))]);
+        let mut declarations = framed_and_held();
+        declarations.push(define("hero", "", "", &[("art", art)]));
+        let vm = vm(declarations, vec![]);
+
+        assert_eq!(
+            levels(&vm, "hero"),
+            [map(&[("art", map(&[("src", text("other.png"))]))])]
+        );
+    }
+
+    #[test]
+    fn a_picture_in_a_style_that_new_made_gives_its_own_fields_alone_outside_a_style() {
+        let art = New(&["image", "framed"], vec![("src", Text("other.png"))]);
+        let worn = New(&["style", "card"], vec![("image", art)]);
+        let mut declarations = framed_and_held();
+        declarations.push(define("card", "style", "", &[("color", Number(7))]));
+        declarations.push(define("hero", "", "", &[("worn", worn)]));
+        let vm = vm(declarations, vec![]);
+
+        let image = map(&[("src", text("other.png"))]);
+        assert_eq!(
+            levels(&vm, "hero"),
+            [map(&[("worn", map(&[("image", image)]))])]
+        );
+    }
+
+    #[test]
+    fn a_name_replaces_a_field_that_the_parent_changed_in_the_definition_both_hold() {
+        let tool = |art: Written| [("tool", Table(vec![("art", art)]))];
+        let picture = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let reads = |function: &str, name: &'static str, field: &'static str| {
+            let mut code = read(&["hero", name, "tool"]);
+            code.extend([Code::str("art"), Code::Index, Code::str(field)]);
+            code.extend([Code::Index, Code::Return]);
+            Function::named(function).body(&code)
+        };
+        let mut declarations = framed_and_held();
+        declarations.extend([
+            define("item", "", "", &[]),
+            define("axe", "item", "", &[("art", Definition("image", "framed"))]),
+            define(
+                "hero",
+                "",
+                "",
+                &[
+                    ("tool", Definition("item", "axe")),
+                    ("__storeProps", Table(vec![("1", Text("tool"))])),
+                ],
+            ),
+            define("bob", "hero", "", &tool(Table(vec![("luck", Number(1))]))),
+            define("tim", "hero", "bob", &tool(picture)),
+            define(
+                "tom",
+                "hero",
+                "bob",
+                &tool(Table(vec![("speed", Number(2))])),
+            ),
+        ]);
+        let mut vm = vm(
+            declarations,
+            vec![
+                reads("named", "tim", "src"),
+                reads("lost", "tim", "luck"),
+                reads("joined", "tom", "luck"),
+                reads("below", "tom", "src"),
+            ],
+        );
+
+        assert_eq!(vm.call("named", &[]).unwrap().values, [SurfaceValue::Nil]);
+        assert_eq!(vm.call("lost", &[]).unwrap().values, [SurfaceValue::Nil]);
+        assert_eq!(vm.call("joined", &[]).unwrap().values, [number(1)]);
+        assert_eq!(vm.call("below", &[]).unwrap().values, [text("framed.png")]);
+    }
+
+    #[test]
+    fn an_override_with_the_name_of_a_picture_replaces_a_field_of_a_held_definition() {
+        let picture = Table(vec![("$type", Text("image")), ("$name", Text("paper"))]);
+        let mut code = read(&["hero", "bob", "tool"]);
+        code.extend([Code::str("art"), Code::Index, Code::str("src")]);
+        code.extend([Code::Index, Code::Return]);
+        let mut vm = vm(
+            vec![
+                define("image", "", "", &[]),
+                define("frame", "image", "", &[("src", Text("frame.png"))]),
+                define("item", "", "", &[]),
+                define("axe", "item", "", &[("art", Definition("image", "frame"))]),
+                define("hero", "", "", &[("tool", Definition("item", "axe"))]),
+                define("bob", "hero", "", &[("tool", Definition("item", "axe"))]),
+                amend("bob", "hero", &[("tool", Table(vec![("art", picture)]))]),
+            ],
+            vec![Function::named("src").body(&code)],
+        );
+
+        assert_eq!(
+            vm.define_of("hero", &["bob", "tool", "art"]),
+            Err(DefineError::NotDefined)
+        );
+        assert_eq!(vm.call("src", &[]).unwrap().values, [SurfaceValue::Nil]);
     }
 
     #[test]
@@ -552,6 +1315,43 @@ mod define {
     fn seen(vm: &mut Vm<CorpusHost>) -> (Vec<Define>, Vec<SurfaceValue>) {
         let tool = ["edge", "reach"].map(|field| vm.call(field, &[]).unwrap().values);
         (vm.defines(), tool.concat())
+    }
+
+    #[test]
+    fn a_table_that_the_story_puts_in_a_held_definition_is_given_whole_beside_a_picture() {
+        let picture = |name| vec![("$type", Text("image")), ("$name", Text(name))];
+        let luck = || vec![("luck", Number(5))];
+        let cases = [
+            (picture("paper"), ("edge", Number(7)), picture("mia")),
+            (luck(), ("art", Table(picture("paper"))), luck()),
+        ];
+        let expected = [
+            map(&[("$type", text("image")), ("$name", text("mia"))]),
+            map(&[("luck", number(5))]),
+        ];
+        for ((held, stated, put), given) in cases.into_iter().zip(expected) {
+            let mut code = read(&["hero", "bob", "tool"]);
+            code.push(Code::str("art"));
+            code.extend(table(&put, false));
+            code.push(Code::StoreIndex);
+            let mut vm = vm(
+                vec![
+                    define(
+                        "item",
+                        "",
+                        "",
+                        &[("__storeProps", Table(vec![("1", Text("art"))]))],
+                    ),
+                    define("axe", "item", "", &[("art", Table(held))]),
+                    define("hero", "", "", &[("tool", Definition("item", "axe"))]),
+                    define("bob", "hero", "", &[("tool", Table(vec![stated]))]),
+                ],
+                vec![does("puts", &code)],
+            );
+
+            vm.call("puts", &[]).unwrap();
+            assert_eq!(at(&levels(&vm, "bob")[0], &["tool", "art"]), given);
+        }
     }
 
     #[test]

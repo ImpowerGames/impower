@@ -6,6 +6,8 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ReturnType";
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
+import { pictureReferenceParts } from "../../syntax/luauTreeHelpers";
+import { pictureValue } from "../../syntax/pictureReference";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { sparkleAttributeName, sparkleAttributeValue, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
@@ -375,6 +377,7 @@ const PROP_INTERP = nodeNameSet([
   "LuauFunctionCallShorthand",
 ]);
 const PROP_QUOTED = nodeNameSet(["InlinePropQuotedValue"]);
+const PROP_PICTURE = nodeNameSet(["LuauSparklePictureReference"]);
 const PROP_LITERAL = nodeNameSet([
   "InlinePropNumericValue",
   "InlinePropBooleanValue",
@@ -438,6 +441,10 @@ function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
   if (quoted) {
     const raw = ctx.read(quoted.from, quoted.to);
     return { kind: "literal", value: raw.replace(/^"|"$/g, "") };
+  }
+  const picture = pictureReferenceParts(firstDescendant(attr, PROP_PICTURE));
+  if (picture) {
+    return { kind: "literal", value: pictureValue(ctx.read(picture.name.from, picture.optionsEnd)) };
   }
   const literal = firstDescendant(attr, PROP_LITERAL);
   if (literal) {
