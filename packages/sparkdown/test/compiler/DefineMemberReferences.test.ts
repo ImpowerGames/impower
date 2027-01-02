@@ -9,10 +9,10 @@ const uri = "file:///project/main.sd";
 const otherUri = "file:///project/other.sd";
 type Sources = Record<string, string>;
 
-const compilerFor = (sources: Sources) => {
+const compilerFor = (sources: Sources, useBuiltinsPrelude = true) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
-    useBuiltinsPrelude: true,
+    useBuiltinsPrelude,
     files: Object.entries(sources).map(([source, text]) => ({
       uri: source,
       name: source.split("/").at(-1)!.replace(".sd", ""),
@@ -39,8 +39,8 @@ const missingIn = (compiler: SparkdownCompiler) =>
     }))
     .filter((d) => isUnresolved(d.message));
 
-const missing = (text: string) => missingIn(compilerFor({ [uri]: text }));
-const messages = (text: string) => missing(text).map((d) => d.message);
+const missing = (text: string, useBuiltinsPrelude = true) => missingIn(compilerFor({ [uri]: text }, useBuiltinsPrelude));
+const messages = (text: string, useBuiltinsPrelude = true) => missing(text, useBuiltinsPrelude).map((d) => d.message);
 
 describe("color, framing, ease and animation names in define bodies", () => {
   it.each(["color", "framing", "ease", "animation"])("warns on an undeclared %s at the name", (kind) => {
@@ -259,13 +259,13 @@ define helper {
   });
 
   it.each([
-    ["the builtins", "src/compiler/builtins/builtins.sd"],
-    ["the Pico showcase", "../../docs/sparkle/pico-showcase.sd"],
-    ["the phone thread sample", "docs/samples/phone-thread/main.sd"],
-    ["the text boxes sample", "docs/samples/text-boxes/main.sd"],
-    ["the bending box sample", "docs/samples/bending-box/main.sd"],
-  ])("finds nothing missing in %s", (_label, path) => {
+    ["the builtins", "src/compiler/builtins/builtins.sd", false],
+    ["the Pico showcase", "../../docs/sparkle/pico-showcase.sd", true],
+    ["the phone thread sample", "docs/samples/phone-thread/main.sd", true],
+    ["the text boxes sample", "docs/samples/text-boxes/main.sd", true],
+    ["the bending box sample", "docs/samples/bending-box/main.sd", true],
+  ])("finds nothing missing in %s", (_label, path, useBuiltinsPrelude) => {
     const text = readFileSync(resolve(__dirname, "../..", path), "utf8");
-    expect(messages(text).filter((m) => /^unresolved-name .*"type":"(?:color|framing|ease|animation)"/.test(m))).toEqual([]);
+    expect(messages(text, useBuiltinsPrelude).filter((m) => /^unresolved-name .*"type":"(?:color|framing|ease|animation)"/.test(m))).toEqual([]);
   });
 });

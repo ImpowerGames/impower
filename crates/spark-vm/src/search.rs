@@ -95,7 +95,7 @@ struct Queue<V> {
 
 /// Verdicts of one kind, by their sites.
 #[derive(Clone, Debug)]
-struct Queues<S, V>(BTreeMap<S, Queue<V>>);
+pub(crate) struct Queues<S, V>(BTreeMap<S, Queue<V>>);
 
 impl<S, V> Default for Queues<S, V> {
     fn default() -> Self {
@@ -168,6 +168,16 @@ impl Script {
         let verdict = self.choices.take(site)?;
         self.taken = self.taken.saturating_add(1);
         Some(verdict)
+    }
+
+    /// Takes out the verdicts on menus, so that no menu is decided until [`Script::put_choices_back`] has them again.
+    pub(crate) fn set_choices_aside(&mut self) -> Queues<Option<Address>, Address> {
+        core::mem::take(&mut self.choices)
+    }
+
+    /// Has the verdicts on menus be `choices`, which were set aside.
+    pub(crate) fn put_choices_back(&mut self, choices: Queues<Option<Address>, Address>) {
+        self.choices = choices;
     }
 
     /// How much of the script was taken.
