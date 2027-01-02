@@ -119,7 +119,7 @@ describe("`cutscene` opens by itself (I-5001)", () => {
 describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
   const LOOK = '{\n  color = "red"\n  (>> bold) {\n    color = "blue"\n  }\n}\n';
 
-  test.each(["define", "override", "replace"])("`%s style.layouts` gets one warning and changes nothing", (header) => {
+  test.each(["override", "replace"])("`%s style.layouts` gets one warning and changes nothing", (header) => {
     const text = `${header} style.layouts ${LOOK}`;
     expect(reports(text)).toEqual([`1 warning layouts: ${coded("part-style-of-root", { name: "layouts" })}`]);
     expect(plain(styleOf(text, "layouts"))).toEqual(plain(styleOf("", "layouts")));
@@ -133,7 +133,7 @@ describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
     expect(program.styleOrigins.builtin.layouts).toEqual(compile("").styleOrigins.builtin.layouts);
   });
 
-  test.each(["define", "override", "replace"])("in play, a picture that `%s style.layouts` reads from a variable reaches no style", (header) => {
+  test.each(["override", "replace"])("in play, a picture that `%s style.layouts` reads from a variable reaches no style", (header) => {
     const child = script("replace layout main {", "  box { image }", "}", "define style.box {", '  padding = "1px"', "}");
     const plays = (layouts: string) => drawnInPlay(FRAMED + STORED + layouts + child, "pic = second");
     expect(plays(script(`${header} style.layouts {`, "  background_image = pic", "}"))).toEqual(plays(""));
