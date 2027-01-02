@@ -452,7 +452,9 @@ const standing = () => {
     internals.layers.add({
       span: overlay.appendChild(win.document.createElement("div")),
       live: false,
+      look: () => {},
       render: () => {},
+      paintOwed: () => {},
       changing: () => false,
       holdsChange: starts,
       paintedChanges: (told: unknown) => {
