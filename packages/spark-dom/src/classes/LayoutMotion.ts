@@ -603,6 +603,10 @@ const depthOf = (el: Element) => {
 export default class LayoutMotion {
   protected _hold?: AnimationHold;
 
+  protected _rested?: () => void;
+
+  protected _moved = false;
+
   protected _motions = new Map<HTMLElement, Motion>();
 
   protected _frame?: () => void;
@@ -613,8 +617,9 @@ export default class LayoutMotion {
 
   protected _timed = new WeakMap<Element, Timed>();
 
-  constructor(hold?: AnimationHold) {
+  constructor(hold?: AnimationHold, rested?: () => void) {
     this._hold = hold;
+    this._rested = rested;
   }
 
   measure(
@@ -665,6 +670,7 @@ export default class LayoutMotion {
 
   play(boxes: Map<HTMLElement, LayoutBox> | undefined, starts?: ReadonlyMap<HTMLElement, LayoutStart>): boolean {
     if (!boxes) {
+      this.rest();
       return false;
     }
     const targets = this.targetsOf(boxes);
@@ -768,6 +774,7 @@ export default class LayoutMotion {
     }
     if (started.length === 0) {
       this.release();
+      this.rest();
       return false;
     }
     for (const [el, { to, timing }] of targets) {
@@ -775,6 +782,7 @@ export default class LayoutMotion {
         begin(el, to, timing, false);
       }
     }
+    this._moved = true;
     this.update();
     for (const [, motion] of started) {
       for (const animation of this.animationsOf(motion)) {
@@ -842,6 +850,14 @@ export default class LayoutMotion {
       this.stop(el);
     }
     this.release();
+    this.rest();
+  }
+
+  rest(): void {
+    if (this._moved && this._motions.size === 0) {
+      this._moved = false;
+      this._rested?.();
+    }
   }
 
   protected styled(root: HTMLElement): boolean {
@@ -1176,6 +1192,7 @@ export default class LayoutMotion {
     }
     write();
     this.release();
+    this.rest();
     return this._motions.size > 0;
   }
 

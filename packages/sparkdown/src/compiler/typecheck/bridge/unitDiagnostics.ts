@@ -1,4 +1,4 @@
-import { inPlainText, mapReportedLines, report, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
+import { inPlainText, mapReportedLines, report, reportKey, reportUpstream } from "../../diagnostics/defineDiagnostics.ts";
 import type { Reported } from "../../types/diagnosticTypes";
 import { lintComments } from "../luau/Linter";
 import { Location, Position } from "../luau/Location";
@@ -186,7 +186,7 @@ export class DocumentDiagnostics {
       ...(missed === undefined ? {} : { missed }),
     };
     const { start, end: last } = diagnostic;
-    const key = `${start.line}:${start.character}-${last.line}:${last.character} ${diagnostic.report.message.value}`;
+    const key = `${start.line}:${start.character}-${last.line}:${last.character} ${reportKey(diagnostic.report)}`;
     const reported = this.reported.get(key) ?? diagnostic;
     if (unit.kind === "definitionValue") reported.definitionValue = true;
     if (reported !== diagnostic) return;

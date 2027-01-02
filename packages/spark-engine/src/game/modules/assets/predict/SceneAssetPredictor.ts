@@ -20,6 +20,7 @@ import {
   shownCount,
   shownIndex,
 } from "../utils/loadingBeats";
+import { drawsOnCanvas } from "../utils/drawsOnCanvas";
 import { morphPlaysKey } from "../utils/morphPlaysKey";
 import {
   pictureRuns,
@@ -180,7 +181,7 @@ export class SceneAssetPredictor {
     }
     const pictures = this.mergeDrawAheadRuns(previewing ? runs.map((run) => ({ ...run, before: undefined })) : runs);
     for (const { target, content, at } of previewing ? this._port.showing() : []) {
-      if (content.video || !(content.pictures?.length || content.morph)) {
+      if (!drawsOnCanvas(content)) {
         continue;
       }
       const zoom = Math.max(1, this._port.getFraming(at)?.zoom ?? 1);
@@ -440,7 +441,7 @@ export class SceneAssetPredictor {
   protected drawable(
     made: DrawAheadPicture["content"] | undefined,
   ): DrawAheadPicture["content"] | undefined {
-    return made && !made.video && (made.pictures?.length || made.morph) ? made : undefined;
+    return made && !made.video && (drawsOnCanvas(made) || made.srcs.length > 0) ? made : undefined;
   }
 
   drawContent(

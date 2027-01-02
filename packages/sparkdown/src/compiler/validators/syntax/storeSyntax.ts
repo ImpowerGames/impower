@@ -11,7 +11,7 @@ import layoutDiagnostics from "../../lower/validation/validateSparkleStructure.d
 import textEffectDiagnostics from "../../lower/validation/validateTextEffectBody.diagnostics.ts";
 import { storyDeclarationErrors } from "../../typecheck/bridge/storeReading";
 import { REPEATS_LUAU_CODES } from "../../diagnostics/loweringCodes";
-import { DUPLICATE_NAME_CODE, LOWERING_CODE, SYNTAX_ERROR_CODE, VALIDATION_CODE } from "../../types/diagnosticTypes";
+import { DUPLICATE_NAME_CODE, SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 import { VARIABLE_DEFINITION_NAMES } from "../../syntax/declarations";
 import literalDiagnostics from "../../syntax/literals.diagnostics.ts";
 import luauSyntaxDiagnostics from "../../syntax/luauSyntax.diagnostics.ts";
@@ -27,9 +27,7 @@ import storyTextDiagnostics from "./storyTextSyntax.diagnostics.ts";
 
 const REPORTS_THE_SAME: readonly string[] = [
   DUPLICATE_NAME_CODE,
-  LOWERING_CODE,
   SYNTAX_ERROR_CODE,
-  VALIDATION_CODE,
   ...REPEATS_LUAU_CODES,
   ...UNCLOSED_BLOCK_CODES,
   ...[

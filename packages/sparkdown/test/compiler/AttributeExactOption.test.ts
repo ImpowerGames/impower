@@ -4,7 +4,6 @@ import {
   evaluateAttributeVisibility,
   resolveAttributes,
 } from "../../src/attributes";
-import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const vocabulary = buildAttributeVocabulary([
   { key: "ear-arm", name: "arm arms.phone.phone_left.phone_close" },
@@ -50,7 +49,7 @@ describe("attribute options match exactly", () => {
       { key: "a", name: "arms.phone" },
       { key: "b", name: "arms.phone_left", parent: "a" },
     ]);
-    expect(nested.diagnostics.map((d) => ({ ...d, code: wordedCode(d) }))).toContainEqual(
+    expect(nested.diagnostics.map((d) => ({ ...d, code: d.report.code }))).toContainEqual(
       expect.objectContaining({ code: "contradictory-inherited-condition" }),
     );
   });

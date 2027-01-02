@@ -15,7 +15,7 @@ import {
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { TunnelOnwards } from "../../../inkjs/compiler/Parser/ParsedHierarchy/TunnelOnwards";
 import { report, reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { LOWERING_CODE } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 import { isReportedAt } from "../weave/debugMetadata";
 import diagnostics from "./alternators.diagnostics.ts";
 import {
@@ -668,7 +668,7 @@ function reportArmExits(root: AstNode, entry: ArmExitEntry, ctx: LowerContext): 
 
 function reportExitsOutsideLoop(root: AstNode, ctx: LowerContext): void {
   visitArmExits(root, false, (exit, keyword) => {
-    if (keyword !== "return") reportExit(exit, keyword, reportUpstream(LOWERING_CODE, "error", `${keyword} statement must be inside a loop`), ctx);
+    if (keyword !== "return") reportExit(exit, keyword, reportUpstream(SYNTAX_ERROR_CODE, "error", `${keyword} statement must be inside a loop`), ctx);
   });
 }
 
