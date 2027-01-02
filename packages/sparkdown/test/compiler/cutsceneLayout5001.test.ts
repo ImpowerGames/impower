@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
+import { fixedHost } from "../engineUnderTest";
 import { MAIN_URI, programCompiler } from "../program/programHarness";
 import { coded, reportText } from "../reportText";
+import { vmBackendUnderTest } from "../vmUnderTest";
 
 const START = "\nscene start\n  Hello.\nend\n";
 
@@ -24,6 +27,21 @@ const styleOf = (text: string, name: string) => compile(text).context.style[name
 
 const plain = (style: Record<string, unknown>) => Object.fromEntries(Object.entries(style).filter(([key]) => !key.startsWith("$")));
 
+const script = (...rows: string[]) => [...rows, ""].join("\n");
+
+const FRAMED = script("define image.framed {", '  src = "framed.png"', "}", "define image.other {", '  src = "other.png"', "}");
+const STORED = script("store pic: any = image.framed", "store second: any = image.other");
+
+const drawnInPlay = (text: string, write: string) => {
+  const program = programCompiler({ [MAIN_URI]: text + script("", "scene start", "  Hello.", `  & ${write}`, "  Bye.", "end") }).compile().program;
+  const { vm } = vmBackendUnderTest.create(program.chunks!, fixedHost());
+  const drawn = () => mergedStyles(compiledStylesOf(program), declaredStylesOf(vm.defines()) ?? {}) as Record<string, Record<string, unknown>>;
+  vm.run();
+  const before = drawn();
+  vm.run();
+  return { before, after: drawn() };
+};
+
 describe("the built-in `layout cutscene` (I-5001)", () => {
   test("holds one image and has the look of a video over everything", () => {
     expect(layoutTags("")).toEqual(["image"]);
@@ -35,6 +53,22 @@ describe("the built-in `layout cutscene` (I-5001)", () => {
     const text = 'override style.cutscene {\n  background_color = "white"\n  (> image) {\n    object_fit = "cover"\n  }\n}\n';
     expect(reports(text)).toEqual([]);
     expect(styleOf(text, "cutscene")).toMatchObject({ z_index: "2000", background_color: "white" });
+  });
+
+  const reference = (name: string) => ({ $type: "image", $name: name });
+
+  test.each([
+    ["a reference", "", "image.framed", reference("framed")],
+    ["a name in quotes", "", '"framed"', "framed"],
+    ["a reference in a variable", STORED, "pic", reference("framed")],
+  ])("in play, an author's picture stands beside the built-in look: %s", (_what, stores, picture, whole) => {
+    const look = script("override style.cutscene {", '  background_color = "white"', `  background_image = ${picture}`, "  (> emblem) {", `    image = ${picture}`, "  }", "}");
+    const text = FRAMED + stores + script("replace layout cutscene {", "  image", "  emblem { image }", "}") + look;
+    expect(reports(text)).toEqual([]);
+    const { before, after } = drawnInPlay(text, stores ? "style.cutscene.background_image = second" : "local n = 1");
+    const shown = { ...plain(styleOf("", "cutscene")), background_color: "white", background_image: whole, "> emblem": { image: whole } };
+    expect(plain(before["cutscene"]!)).toEqual(shown);
+    expect(plain(after["cutscene"]!)).toEqual(stores ? { ...shown, background_image: reference("other") } : shown);
   });
 
   test("an author rearranges it", () => {
@@ -97,6 +131,12 @@ describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
     expect(plain(program.context.style.layouts)).toEqual(plain(styleOf("", "layouts")));
     expect(program.styleOrigins.authored.layouts).toBeUndefined();
     expect(program.styleOrigins.builtin.layouts).toEqual(compile("").styleOrigins.builtin.layouts);
+  });
+
+  test.each(["define", "override", "replace"])("in play, a picture that `%s style.layouts` reads from a variable reaches no style", (header) => {
+    const child = script("replace layout main {", "  box { image }", "}", "define style.box {", '  padding = "1px"', "}");
+    const plays = (layouts: string) => drawnInPlay(FRAMED + STORED + layouts + child, "pic = second");
+    expect(plays(script(`${header} style.layouts {`, "  background_image = pic", "}"))).toEqual(plays(""));
   });
 
   test("a picture it names is not followed, whether written or read from a variable", () => {

@@ -140,6 +140,32 @@ describe("the built-in `layout cutscene`, rendered (I-5001)", () => {
     });
   }, 120_000);
 
+  test.each([
+    ["written in the style", "", "image.framed"],
+    ["read from a variable", "store pic: any = image.framed\n", "pic"],
+  ])("shows an author's picture behind the video and in an element, %s", async (_what, stores, picture) => {
+    const look = `define image.framed {
+  src = "framed.png"
+}
+${stores}replace layout cutscene {
+  image
+  emblem { image }
+}
+override style.cutscene {
+  background_image = ${picture}
+  (> emblem) {
+    image = ${picture}
+  }
+}
+`;
+    await playing(story(look), VIEWPORTS.desktop, async (page) => {
+      expect(await styleOf(page, ".cutscene", ["background-color", "z-index"])).toEqual({ "background-color": "rgb(0, 0, 0)", "z-index": "2000" });
+      expect((await styleOf(page, ".cutscene", ["background-image"]))["background-image"]).toContain("framed.png");
+      expect((await styleOf(page, ".cutscene > .emblem", ["--image"]))["--image"]).toBe('"framed"');
+      expect(await boxOf(page, ".cutscene video")).toEqual({ x: 0, y: 0, ...VIEWPORTS.desktop });
+    });
+  }, 120_000);
+
   test("goes back to an author's opacity once it has faded in", async () => {
     const look = "override style.cutscene {\n  opacity = 0.5\n}\n";
     await playing(story(look, " using fade"), VIEWPORTS.desktop, async (page) => {
