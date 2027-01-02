@@ -42,8 +42,14 @@ export class RedrawSweep {
     this._port.emit(BeginReconcileMessage.type.notification(contentOnly ? { content: true } : {}));
   }
 
-  sweepBeforePlay(): void {
-    this.sweepReconcile();
+  holdForPlay(): void {
+    const { composer, standing } = this._parts;
+    if (composer.composing) {
+      this.reconcileRoutedLayouts();
+      composer.hold(standing.screen());
+    } else {
+      this.sweepReconcile();
+    }
     this._swept = true;
   }
 
