@@ -29,6 +29,7 @@ import { isDefine } from "../../syntax/declarationPlacement";
 import { findWithin, unmarkedStatements } from "../../syntax/declarations";
 import { LUAU_BLOCKS } from "../../syntax/localScopes";
 import { isTrivia } from "../../syntax/luauTreeHelpers";
+import { isLuauFile } from "../../syntax/parser";
 import {
   containsUnreadToken,
   isExplicitRuleName,
@@ -528,7 +529,7 @@ function valueArmBody(
   const { parts } = arm;
   const last = parts[parts.length - 1];
   if (!mode.discarded && !unnamed) reportArmWithoutValue(last, ctx);
-  if (!mode.exits) reportArmExits(arm.body, ctx);
+  if (!mode.exits) reportArmExits(arm.body, diagnostics["exit-from-valued-arm"], ctx);
   const lowerBody = () => {
     const body: ParsedObject[] = [];
     let value: Expression | null = null;
@@ -562,6 +563,7 @@ const declaresLocal = (stat: AstStat): boolean =>
 const DIVERT_LITERALS = nodeNameSet(["LuauDivertTargetLiteral", "LuauEmptyDivert"]);
 
 function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
+  reportArmExits(arm.body, diagnostics["exit-from-inline-arm"], ctx);
   const lowered = new Set<SyntaxNode>();
   const lowerBody = () => {
     const out: ParsedObject[] = [];
@@ -603,6 +605,9 @@ const EXIT_KEYWORDS = new Map<unknown, string>([
   [AstStatReturn, "return"],
 ]);
 
+const isInStoryFlow = (ctx: LowerContext): boolean =>
+  !ctx.functionScopeStack?.length && ctx.sparkleOwner === undefined && !isLuauFile(ctx.filePath ?? "");
+
 const isInLoop = (ctx: LowerContext): boolean => (ctx.loopStack?.length ?? 0) > 0;
 
 function visitArmExits(
@@ -640,10 +645,12 @@ function reportExit(exit: AstNode, keyword: string, reported: Reported, ctx: Low
   ctx.diagnostics?.push({ report: reported, source: makeSource(from, from + keyword.length, ctx) });
 }
 
-function reportArmExits(root: AstNode, ctx: LowerContext): void {
+type ArmExitEntry = (typeof diagnostics)["exit-from-valued-arm" | "exit-from-inline-arm"];
+
+function reportArmExits(root: AstNode, entry: ArmExitEntry, ctx: LowerContext): void {
   visitArmExits(root, true, (exit, keyword) => {
-    if (keyword !== "return" && !isInLoop(ctx)) return;
-    reportExit(exit, keyword, report(diagnostics["exit-from-valued-arm"], { keyword }), ctx);
+    if (keyword === "return" ? isInStoryFlow(ctx) : !isInLoop(ctx)) return;
+    reportExit(exit, keyword, report(entry, { keyword }), ctx);
   });
 }
 
