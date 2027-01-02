@@ -35,7 +35,8 @@ import {
   type AstStatBlock,
 } from "../../typecheck/luau/Ast";
 import type { Location } from "../../typecheck/luau/Location";
-import { ANY, type FieldPath, type Followed, HIDDEN, isNumbered, itemNamed, MOST_PARTS, StartingTables, type StartSources, startsUnknown, textKey, valueOf } from "./startingTables";
+import { ANY, type Followed, HIDDEN, isNumbered, itemNamed, MOST_PARTS, StartingTables, type StartSources, startsUnknown, textKey, valueOf } from "./startingTables";
+import { type FieldPath, isItemKey, keysIn } from "./writtenFields";
 
 export interface Mention {
   path: FieldPath;
@@ -157,8 +158,8 @@ class StartingWords extends StartingTables {
   }
 
   private placeBy({ links }: Followed, outside: number): Place | undefined {
-    const link = links.slice(outside).find(({ uri, path }) => path && uri === this.own.uri);
-    return link && { read: link.path!.reduce(field, new AstExprGlobal(HIDDEN, link.name)), isShared: false };
+    const link = links.slice(outside).find(({ uri, path }) => uri === this.own.uri && !path.some(isItemKey));
+    return link && { read: link.path.reduce(field, new AstExprGlobal(HIDDEN, link.name)), isShared: false };
   }
 
   private mayGrow({ links }: Followed): boolean {
@@ -176,22 +177,23 @@ class StartingWords extends StartingTables {
     if (++this.parts > MOST_PARTS) return this.asRead(place);
     this.isOpen ||= this.mayGrow(followed);
     const { words } = this;
+    const keys = keysIn(table);
     const items = table.items
       .filter((item) => !(item.key instanceof AstExprConstantString) || itemNamed(table, item.key.value) === item)
-      .flatMap((item) => this.ownItem(followed, item, place) ?? []);
+      .flatMap((item) => this.ownItem(this.inside(followed, item.value, keys.get(item)!), item, place) ?? []);
     return this.words === words && !place.isShared ? this.asRead(place) : new AstExprTable(this.own.at, items);
   }
 
-  private ownItem(followed: Followed, item: AstExprTableItem, { read, isShared }: Place): AstExprTableItem | undefined {
+  private ownItem(inside: Followed, item: AstExprTableItem, { read, isShared }: Place): AstExprTableItem | undefined {
     const { key } = item;
     const isNamed = key instanceof AstExprConstantString;
     if (!isNamed && !isNumbered(item)) {
       this.isOpen = true;
       return undefined;
     }
-    const held = this.follow(this.inside(followed, item));
+    const held = this.follow(inside);
     const at = isNamed ? field(read, key.value) : new AstExprIndexExpr(HIDDEN, read, new AstExprConstantNumber(HIDDEN, 1));
-    const value = this.ownValue(held, this.placeOf(held, followed, { read: at, isShared: isShared || !isNamed }));
+    const value = this.ownValue(held, this.placeOf(held, inside, { read: at, isShared: isShared || !isNamed }));
     return isNamed ? { kind: TableItemKind.Record, key: textKey(key.value), value } : { kind: TableItemKind.List, key: undefined, value };
   }
 

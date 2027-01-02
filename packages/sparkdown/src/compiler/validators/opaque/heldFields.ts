@@ -38,9 +38,10 @@ import { type ExpectedType, UNWRITABLE } from "../tables/definitionProperties";
 import { literalType } from "./definitionAnnotationTypes";
 import { runsFromOne, withoutBrackets } from "./definitionLists";
 import { type DefinedTarget, definitionReading } from "./definitionReadings";
-import { type Aliases, type FieldPath, startingTable, writtenFieldsIn } from "./startingTables";
+import { type Aliases, startingTable } from "./startingTables";
 import { mentionsIn, startingWords, type WordSources } from "./startingWords";
 import type { FieldDocument } from "./storeFields";
+import { type WrittenField, writtenFieldsIn } from "./writtenFields";
 
 const HELD = "\u0001held";
 const LIST_GIVEN = "\u0001list";
@@ -309,7 +310,7 @@ class ProgramHeldFields implements HeldFields {
     return document ? aliasesOf(document) : new Map();
   }
 
-  private writtenFields(uri: string, name: string): readonly FieldPath[] {
+  private writtenFields(uri: string, name: string): readonly WrittenField[] {
     const document = this.document(uri);
     return (document && writtenFieldsOf(document).get(name)) ?? [];
   }
@@ -471,7 +472,11 @@ const writtenFieldsRead = new WeakMap<FieldDocument["tree"], ReturnType<typeof w
 
 function writtenFieldsOf({ uri, tree, text, cache }: FieldDocument): ReturnType<typeof writtenFieldsIn> {
   let found = writtenFieldsRead.get(tree);
-  if (!found) writtenFieldsRead.set(tree, (found = writtenFieldsIn(readDocumentUnits(tree, text, isLuauFile(uri), cache).prelude.root)));
+  if (!found) {
+    const { prelude, definitionFunctions } = readDocumentUnits(tree, text, isLuauFile(uri), cache);
+    found = writtenFieldsIn([prelude, ...definitionFunctions].map(({ root }) => root));
+    writtenFieldsRead.set(tree, found);
+  }
   return found;
 }
 
