@@ -107,6 +107,8 @@ class Cutscene {
 
   protected _ended = false;
 
+  protected _frozen = false;
+
   protected _settle = () => {};
 
   constructor(
@@ -126,6 +128,10 @@ class Cutscene {
     return this._ended;
   }
 
+  get frozen(): boolean {
+    return this._frozen;
+  }
+
   end(immediate = false): void {
     this._ended = true;
     this.motion.stop();
@@ -136,7 +142,7 @@ class Cutscene {
   }
 
   freeze(): void {
-    this._ended = true;
+    this._frozen = true;
     this.stopListening();
     this.halt();
   }
@@ -230,7 +236,7 @@ export class CutscenePlayback implements CutsceneOwner {
   }
 
   confirmDisplay(playId: number | undefined, repeating: boolean, playsCutscene = false): void {
-    const previous = this._heldReplay?.cutscene ?? this._outgoing;
+    const previous = this.standing;
     let placed = true;
     if (playId != null) {
       const pending = this._pendingReplay;
@@ -307,7 +313,9 @@ export class CutscenePlayback implements CutsceneOwner {
     if (params.playId != null && this._tracksReplays && !replay) {
       return;
     }
-    this.endOutgoing();
+    if (!replay || replay !== this._pendingReplay) {
+      this.endOutgoing();
+    }
     const overlay = this._host.overlay() as OverlayWithCutscene | undefined;
     const root = this._host.element(params.element);
     if (!overlay || !root || this._host.disposed()) {
@@ -343,6 +351,9 @@ export class CutscenePlayback implements CutsceneOwner {
     if (!this._shown.delete(cutscene)) {
       return;
     }
+    if (this._outgoing === cutscene) {
+      this._outgoing = undefined;
+    }
     if (cutscene.replay?.cutscene === cutscene) {
       cutscene.replay.cutscene = undefined;
     }
@@ -353,7 +364,7 @@ export class CutscenePlayback implements CutsceneOwner {
     if (overlay?.__sdCutscene !== cutscene) {
       return;
     }
-    overlay.__sdCutscene = this._heldReplay?.cutscene;
+    overlay.__sdCutscene = this.standing;
     if (overlay.__sdCutscene?.ended) {
       overlay.__sdCutscene.end(true);
     } else if (!overlay.__sdCutscene) {
@@ -367,6 +378,10 @@ export class CutscenePlayback implements CutsceneOwner {
     outgoing?.end(true);
   }
 
+  protected get standing(): Cutscene | undefined {
+    return this._heldReplay?.cutscene ?? this._outgoing;
+  }
+
   protected get current(): Cutscene | undefined {
     return (this._host.overlay() as OverlayWithCutscene | undefined)?.__sdCutscene;
   }
@@ -378,7 +393,7 @@ export class CutscenePlayback implements CutsceneOwner {
   protected makeWay(overlay: OverlayWithCutscene, replay: PreviewReplay | undefined): Cutscene | undefined {
     const pending = this._pendingReplay;
     const held = this._heldReplay;
-    const other = replay && (replay === held ? pending : held)?.cutscene;
+    const other = replay && (replay === held ? pending?.cutscene : this.standing);
     const lasting = other?.ended ? undefined : other;
     const behind = replay === held ? lasting : undefined;
     const preserved = replay === pending ? lasting : undefined;
@@ -386,7 +401,7 @@ export class CutscenePlayback implements CutsceneOwner {
     if (preserved && overlay.__sdCutscene === preserved) {
       preserved.motion.restore();
     } else if (!behind) {
-      this.end(true);
+      this.current?.end(true);
     }
     return behind;
   }
@@ -425,7 +440,7 @@ export class CutscenePlayback implements CutsceneOwner {
         motion.restore();
       }
     }
-    if (!cutscene.ended) {
+    if (!cutscene.ended && !cutscene.frozen) {
       this._host.startMovie(video);
     }
     await cutscene.over;

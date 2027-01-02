@@ -116,10 +116,31 @@ async function previewed(play = "[[play intro]]", look: string[] = []) {
   };
   const change = async (to: string) => {
     await h.edit([{ range: { start: { line: at, character: 2 }, end: { line: at, character: 2 + play.length } }, text: to }]);
-    await h.compile();
-    await watch();
+    const load = h.controller.loadProgram.bind(h.controller);
+    let compiled: Promise<unknown> = Promise.resolve();
+    await new Promise<void>((loading) => {
+      h.controller.loadProgram = (program: unknown) => {
+        const loaded = load(program);
+        loading();
+        return loaded;
+      };
+      compiled = h.compile();
+    });
+    h.controller.loadProgram = load;
+    return { compiled };
   };
-  return { h, at, hold, videos, shown, heard, watch, press, playing, change };
+  const arrivals = () => {
+    const win = h.overlay.ownerDocument.defaultView as any;
+    const ends: (() => void)[] = [];
+    const Plain = win.Animation;
+    const Held = class extends Plain {
+      finished = new Promise((resolve) => ends.push(() => resolve(this)));
+    };
+    vi.stubGlobal("Animation", Held);
+    win.Animation = Held;
+    return () => ends.splice(0).forEach((end) => end());
+  };
+  return { h, at, hold, arrivals, videos, shown, heard, watch, press, playing, change };
 }
 
 describe("a cutscene whose beat is played again while the page still draws it (I-5001)", () => {
@@ -155,12 +176,16 @@ describe("a cutscene whose beat is played again while the page still draws it (I
   });
 
   it("does not start the one before when its arrival ends in the meantime", async () => {
-    const { h, hold, videos, heard, watch, press } = await previewed("[[play intro using fade]]");
+    const { hold, arrivals, videos, heard, watch, press } = await previewed("[[play intro using fade]]");
+    const arrive = arrivals();
     await press();
     const first = videos()[0]!;
+    expect(first.paused).toBe(true);
     const land = hold();
     await press();
-    await h.tick(100, 20);
+    arrive();
+    await watch();
+    expect(videos()).toEqual([first]);
     expect(first.paused).toBe(true);
     expect(heard()).toEqual([]);
     land();
@@ -172,16 +197,18 @@ describe("a cutscene whose beat is played again while the page still draws it (I
   it.each([
     ["no longer plays a cutscene", "Changed."],
     ["plays a video that is not defined", "[[play lost]]"],
-  ])("leaves nothing of the one before when the beat %s", async (_what, to) => {
+  ])("leaves nothing of the one before when a press comes right after an edit, and the beat %s", async (_what, to) => {
     const { hold, videos, shown, heard, watch, press, playing, change } = await previewed();
     const first = await playing();
-    await change(to);
+    const { compiled } = await change(to);
+    expect(videos()).toEqual([first]);
     const land = hold();
     await press();
     expect(shown()).toEqual([]);
     expect(heard()).toEqual([]);
     expect(first.paused).toBe(true);
     land();
+    await compiled;
     await watch();
     expect(videos()).toEqual([]);
     expect(first.hasAttribute("src")).toBe(false);

@@ -860,9 +860,9 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
     };
     const router: any = h.router;
     const receive = router.receive.bind(router);
-    const holdRequest = () => {
+    const holdRequest = (from?: number) => {
       const waiting: unknown[] = [];
-      router.receive = (message: any) => (message?.method === "ui/play-cutscene" ? void waiting.push(message) : receive(message));
+      router.receive = (message: any) => (message?.method === "ui/play-cutscene" && !(message.params.playId >= (from ?? Infinity)) ? void waiting.push(message) : receive(message));
       return async () => {
         router.receive = receive;
         expect(waiting).toHaveLength(1);
@@ -970,16 +970,16 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
     expect(cutsceneOf(h.overlay)).toBeNull();
   });
 
-  async function confirmedAhead(playsCutscene: boolean) {
+  async function confirmedAhead(playsCutscene: boolean, from?: number) {
     const { h, media, replay, holdRequest } = await previewed();
     await replay(1);
     h.ui.cutscenes.confirmDisplay(1, false, true);
     const first = videoOf(h.overlay)!;
-    const arrive = holdRequest();
+    const arrive = holdRequest(from);
     await replay(2);
     const pauses = media.of(first, "pause");
     h.ui.cutscenes.confirmDisplay(2, false, playsCutscene);
-    return { h, media, first, arrive, paused: media.of(first, "pause") - pauses };
+    return { h, media, first, arrive, replay, paused: media.of(first, "pause") - pauses };
   }
 
   const gone = (first: HTMLVideoElement) => !first.isConnected && !first.hasAttribute("src");
@@ -997,6 +997,33 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
     expect(gone(first)).toBe(true);
     expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
     expect(media.of(videoOf(h.overlay)!, "play")).toBe(1);
+  });
+
+  test.each([
+    ["is called off", false],
+    ["is taken up", true],
+  ])("stands under a third that arrives first, and is there again only when that one %s", async (_what, taken) => {
+    const { h, media, first, replay } = await confirmedAhead(true, 3);
+    await replay(3);
+    const third = Array.from(h.overlay.querySelectorAll<HTMLVideoElement>(".cutscene video")).find((video) => video !== first)!;
+    expect(first.isConnected).toBe(true);
+    const plays = media.of(first, "play");
+    if (taken) {
+      h.ui.cutscenes.confirmDisplay(3, false, true);
+      expect(gone(first)).toBe(true);
+      expect(videoOf(h.overlay)).toBe(third);
+      return;
+    }
+    h.ui.cutscenes.cancelReplay(3);
+    await flushMicrotasks(30);
+    expect(gone(third)).toBe(true);
+    expect(videoOf(h.overlay)).toBe(first);
+    expect(h.overlay.style.getPropertyValue("--cutscene-shown")).toBe("visible");
+    expect(media.of(first, "play")).toBe(plays);
+    await replay(4);
+    h.ui.cutscenes.confirmDisplay(4, false, true);
+    expect(gone(first)).toBe(true);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
   });
 
   test("goes at once when the next is taken up and has no video", async () => {
