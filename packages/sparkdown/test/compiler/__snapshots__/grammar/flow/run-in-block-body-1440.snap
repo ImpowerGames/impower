@@ -195,8 +195,7 @@ sparkdown [0..218]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [141..145]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [145..147]
  │   │   │   │   │   │   │   └─ ChoiceMark [145..147]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 147
- │   │   │   │   │   │   └─ Choice_begin_c4 147
+ │   │   │   │   │   │   └─ Choice_begin_c3 147
  │   │   │   │   │   ├─ Choice_content [147..151]
  │   │   │   │   │   │   └─ ChoiceStartText [147..151]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 147
@@ -250,9 +249,8 @@ sparkdown [0..218]
  │   │   │   │       │   │   └─ OptionalWhitespace [186..188]: "  "
  │   │   │   │       │   ├─ LuauSparkdownChooseThenClause_begin_c2 [188..192]
  │   │   │   │       │   │   └─ LuauThenKeyword [188..192]: "then"
- │   │   │   │       │   ├─ LuauSparkdownChooseThenClause_begin_c3 192
- │   │   │   │       │   │   └─ OptionalWhitespace 192
- │   │   │   │       │   └─ LuauSparkdownChooseThenClause_begin_c4 192
+ │   │   │   │       │   └─ LuauSparkdownChooseThenClause_begin_c3 192
+ │   │   │   │       │       └─ OptionalWhitespace 192
  │   │   │   │       ├─ LuauSparkdownChooseThenClause_content [192..208]
  │   │   │   │       │   ├─ Newline [192..193]: "\n"
  │   │   │   │       │   ├─ Run [193..207]

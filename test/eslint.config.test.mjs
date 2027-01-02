@@ -2005,6 +2005,7 @@ test("sibling packages cannot relative-import or deep-import past public Sparkdo
       "@impower/sparkdown/src/compiler/morph",
       "@impower/sparkdown/src/compiler/validators",
       "@impower/sparkdown/src/compiler/typecheck",
+      "@impower/sparkdown/src/compiler/diagnostics/defineDiagnostics.ts",
     ]) {
       assert.deepEqual(
         await lint(file, `import { probe } from "${allowedSpec}";\nexport const p = probe;\n`),
@@ -2017,6 +2018,8 @@ test("sibling packages cannot relative-import or deep-import past public Sparkdo
       "@impower/sparkdown/src/compiler/index",
       "@impower/sparkdown/src/compiler/syntax/",
       "@impower/sparkdown/src/compiler/syntax/directives",
+      "@impower/sparkdown/src/compiler/diagnostics/defineDiagnostics",
+      "@impower/sparkdown/src/compiler/diagnostics/wordedDiagnostics.ts",
       "@impower/sparkdown/src/compiler/types/programTypes",
       "@impower/sparkdown/src/compiler/classes/SparkdownCompiler",
       "@impower/sparkdown/src/compiler/constants/STYLE_PROPS",

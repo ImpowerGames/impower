@@ -21,6 +21,7 @@ export interface SavedProperty {
 
 interface InstalledFrame {
   values: Map<DOMHarnessGlobalName, unknown>;
+  leave?: () => void;
   restored: boolean;
 }
 
@@ -74,7 +75,11 @@ function applyFrameValues(
 
 function retire(frame: InstalledFrame): void {
   frame.restored = true;
-  frame.values = new Map();
+  try {
+    frame.leave?.();
+  } finally {
+    frame.values = new Map();
+  }
 }
 
 function restoreBaseline(target: Record<string, unknown>): void {
@@ -89,6 +94,7 @@ function restoreBaseline(target: Record<string, unknown>): void {
 
 export function pushDOMGlobals(
   values: Map<DOMHarnessGlobalName, unknown>,
+  leave?: () => void,
 ): () => void {
   const g = globalThis as Record<string, unknown>;
   if (activeFrames.length === 0) {
@@ -96,24 +102,24 @@ export function pushDOMGlobals(
       DOM_HARNESS_GLOBALS.map((name) => [name, captureProperty(g, name)]),
     );
   }
-  const frame: InstalledFrame = { values, restored: false };
+  const frame: InstalledFrame = { values, leave, restored: false };
   activeFrames.push(frame);
   applyFrameValues(g, values);
   return () => {
     if (frame.restored) {
       return;
     }
-    retire(frame);
-    const index = activeFrames.indexOf(frame);
-    if (index === -1) {
-      return;
-    }
-    const wasTop = index === activeFrames.length - 1;
-    activeFrames.splice(index, 1);
-    if (activeFrames.length === 0) {
-      restoreBaseline(g);
-    } else if (wasTop) {
-      applyFrameValues(g, activeFrames[activeFrames.length - 1]!.values);
+    try {
+      retire(frame);
+    } finally {
+      const index = activeFrames.indexOf(frame);
+      const wasTop = index !== -1 && index === activeFrames.length - 1;
+      if (index !== -1) activeFrames.splice(index, 1);
+      if (index !== -1 && activeFrames.length === 0) {
+        restoreBaseline(g);
+      } else if (wasTop) {
+        applyFrameValues(g, activeFrames[activeFrames.length - 1]!.values);
+      }
     }
   };
 }
@@ -122,9 +128,12 @@ export function restoreAllInstalledJSDOM(): void {
   if (activeFrames.length === 0) {
     return;
   }
-  for (const frame of activeFrames) {
-    retire(frame);
+  try {
+    for (const frame of activeFrames) {
+      retire(frame);
+    }
+  } finally {
+    activeFrames.length = 0;
+    restoreBaseline(globalThis as Record<string, unknown>);
   }
-  activeFrames.length = 0;
-  restoreBaseline(globalThis as Record<string, unknown>);
 }

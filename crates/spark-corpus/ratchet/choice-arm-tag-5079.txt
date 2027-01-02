@@ -1,0 +1,7 @@
+a-plural-s-arm-gives-its-tag
+an-arm-after-the-brackets-gives-its-tag-to-the-chosen-line-alone
+an-arm-in-the-brackets-gives-its-tag-to-the-menu-alone
+an-arm-s-tag-in-a-line-of-the-story-is-that-line-s
+each-offer-of-the-menu-has-the-tag-of-the-arm-it-shows
+the-option-s-own-tag-and-its-arms-tags-keep-the-order-they-are-3b6f598b
+the-shown-arm-s-tag-is-in-the-menu-and-on-the-chosen-line-and-o-d6441e75

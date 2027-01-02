@@ -13,14 +13,11 @@ import { Gather } from "./Gather";
 
 /** What a statement's memo records of a label the statement is (#656): its
  *  name and its depth, which the weave builds its weave points from and the
- *  story's passes over the whole program name the label by, and whether it
- *  ends a `choose` block. */
+ *  story's passes over the whole program name the label by. */
 export interface MemoGather {
   readonly kind: "gather";
   readonly name: string;
   readonly indentationDepth: number;
-  readonly endsChooseBlock: boolean;
-  readonly endLinesAfterBody: number;
   /** Where its name stands relative to it. */
   readonly at: MemoPosition | null;
 }
@@ -37,8 +34,6 @@ export const memoGatherOf = (gather: Gather): MemoGather | null => {
     kind: "gather",
     name,
     indentationDepth: gather.indentationDepth,
-    endsChooseBlock: gather.endsChooseBlock,
-    endLinesAfterBody: gather.endLinesAfterBody,
     at: namePosition(gather),
   };
 };
@@ -56,8 +51,6 @@ export class MemoizedGather extends Gather {
   ) {
     super(new Identifier(recorded.name), recorded.indentationDepth);
     markMemoized(this, memo);
-    this.endsChooseBlock = recorded.endsChooseBlock;
-    this.endLinesAfterBody = recorded.endLinesAfterBody;
   }
 
   /** What its generation does: the memo's record reported again (`memoGenerate`). */

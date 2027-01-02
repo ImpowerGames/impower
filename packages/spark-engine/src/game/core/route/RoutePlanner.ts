@@ -91,6 +91,7 @@ export interface PlannerHost {
   resetModules(): void;
   replayStarted(): void;
   replayEnded(): void;
+  simulationFailed(): void;
   restoreCheckpoint(index: number): boolean;
   checkpoint(): void;
   play(): void;
@@ -390,8 +391,7 @@ export class RoutePlanner {
     this._simulationFailure = undefined;
     const to = this._startAddress;
     if (to == null) {
-      this._simulation = "fail";
-      this._simulationFailure = this.describeFailedRouteSearch(to);
+      this.failSimulation(this.describeFailedRouteSearch(to));
       return;
     }
     const budget = {
@@ -410,11 +410,16 @@ export class RoutePlanner {
     if (route) {
       this.simulateRoute(route, 0);
     } else {
-      this._simulation = "fail";
       this.simulateFlow = this._view.jumpStartOf(to);
-      this._simulationFailure = this.describeFailedRouteSearch(to);
+      this.failSimulation(this.describeFailedRouteSearch(to));
       this._searchErrors = this.searchErrors();
     }
+  }
+
+  protected failSimulation(failure: SimulationFailure): void {
+    this._simulation = "fail";
+    this._simulationFailure = failure;
+    this._host.simulationFailed();
   }
 
   describeFailedRouteSearch(
@@ -533,8 +538,7 @@ export class RoutePlanner {
       this.noteRouteTarget();
     } finally {
       if (this.simulating) {
-        this._simulation = "fail";
-        this._simulationFailure = "diverged";
+        this.failSimulation("diverged");
       }
       this._targetWatch.abandon();
       this._routeUnrepeatable = unrepeatable ?? this.countedSince(counted);

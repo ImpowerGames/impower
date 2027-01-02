@@ -33,8 +33,7 @@ sparkdown [0..250]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [21..25]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [25..27]
  │   │   │   │   │   │   │   └─ ChoiceMark [25..27]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 27
- │   │   │   │   │   │   └─ Choice_begin_c4 27
+ │   │   │   │   │   │   └─ Choice_begin_c3 27
  │   │   │   │   │   ├─ Choice_content [27..67]
  │   │   │   │   │   │   └─ ChoiceSuppression [27..67]
  │   │   │   │   │   │       ├─ ChoiceSuppression_begin [27..28]
@@ -92,8 +91,7 @@ sparkdown [0..250]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [79..83]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [83..85]
  │   │   │   │   │   │   │   └─ ChoiceMark [83..85]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 85
- │   │   │   │   │   │   └─ Choice_begin_c4 85
+ │   │   │   │   │   │   └─ Choice_begin_c3 85
  │   │   │   │   │   ├─ Choice_content [85..146]
  │   │   │   │   │   │   ├─ ChoiceStartText [85..88]
  │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 85
@@ -172,8 +170,7 @@ sparkdown [0..250]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [158..162]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [162..164]
  │   │   │   │   │   │   │   └─ ChoiceMark [162..164]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 164
- │   │   │   │   │   │   └─ Choice_begin_c4 164
+ │   │   │   │   │   │   └─ Choice_begin_c3 164
  │   │   │   │   │   ├─ Choice_content [164..178]
  │   │   │   │   │   │   └─ ChoiceStartText [164..178]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 164
@@ -220,8 +217,7 @@ sparkdown [0..250]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [190..194]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [194..196]
  │   │   │   │   │   │   │   └─ ChoiceMark [194..196]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 196
- │   │   │   │   │   │   └─ Choice_begin_c4 196
+ │   │   │   │   │   │   └─ Choice_begin_c3 196
  │   │   │   │   │   ├─ Choice_content [196..228]
  │   │   │   │   │   │   ├─ ChoiceStartText [196..199]
  │   │   │   │   │   │   │   ├─ ChoiceStartText_begin 196

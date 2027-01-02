@@ -264,15 +264,15 @@ describe("what an update holds", () => {
     const source = [
       "scene start",
       "  choose",
-      "    * (same) Hi",
+      "    * label same", "      Hi",
       "      You said hi.",
-      "    * (other) Again",
+      "    * label other", "      Again",
       "      You said it again.",
       "  end",
       "end",
       "",
     ].join("\n");
-    const chain = edited([["(other)", "(same)"]], source);
+    const chain = edited([["label other", "label same"]], source);
     const root = chain.previous!;
     const exported = [...root.sequences()]
       .flatMap((row) => row.arrays.chunks)

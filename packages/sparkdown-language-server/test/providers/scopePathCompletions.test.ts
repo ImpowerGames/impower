@@ -109,21 +109,24 @@ const CLOSED_BRANCH = `scene A
   choose
     * Go
       Went.
-  then (first)
+  then
+    label first
     -> |
   end
   branch x
     choose
       * Stay
         Stayed.
-    then (inside)
+    then
+      label inside
       -> @@
     end
   end
   choose
     * Again
       Again.
-  then (after)
+  then
+    label after
     After the branch.
   end
 end
@@ -155,7 +158,8 @@ describe("provider · scope after a closed branch", () => {
   choose
     * Go
       Went.
-  then (later)
+  then
+    label later
     Later.
   end
 end
@@ -204,6 +208,12 @@ end
     expect(labels).not.toContain("inside");
   });
 
+  test("divert completion offers an option's label from its mark's line and from under it", () => {
+    const labels = completionLabelsAt("scene start\n  choose\n    * label sore\n      Ask\n    * Wait\n      label under\n  end\n  -> |\nend\n");
+    expect(labels).toContain("sore");
+    expect(labels).toContain("under");
+  });
+
   test("divert completion inside the branch offers its own label and the scene's", () => {
     const labels = completionLabelsAt(atMarker("@@"));
     expect(labels).toContain("inside");
@@ -219,7 +229,8 @@ end
         "file:///next.sd": `choose
   * Go
     Went.
-then (toplabel)
+then
+  label toplabel
   Top.
 end
 scene C
@@ -281,7 +292,8 @@ end
     choose
       * Stay
         Stayed.
-    then (inx)
+    then
+      label inx
       In x.
     end
   end
@@ -289,7 +301,8 @@ end
     choose
       * Stay
         Stayed.
-    then (inxy)
+    then
+      label inxy
       -> |
     end
   end

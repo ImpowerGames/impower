@@ -10,7 +10,7 @@ import {
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import { pictureShown } from "./pictureSequence";
+import { contentNames, mountedEntries, withParents, type DrawnReads } from "./placedEntries";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -56,20 +56,10 @@ export const styleConditionTruth = (
   return truth;
 };
 
-const targetElementName = (target: string): string => {
-  const word = target.split(" ")[0] ?? target;
-  return word.split("#")[0] ?? word;
-};
-
 export const targetIndex = (target: string): number | undefined => {
   const index = target.includes("#") ? Number(target.split("#")[1]) : NaN;
   return Number.isInteger(index) ? index : undefined;
 };
-
-const withParents = (entry: ImageHolderEntry): ImageHolderEntry[] => [
-  entry,
-  ...(entry.parent ? withParents(entry.parent) : []),
-];
 
 const elementNames = (entries: readonly ImageHolderEntry[]): string[] =>
   entries.flatMap(withParents).flatMap(({ words: [tag], kind }) => [tag, kind].filter((name) => name !== undefined));
@@ -79,41 +69,15 @@ const showsStylePicture = (entry: ImageHolderEntry, always: readonly StyleImageS
   (entry.inline === "shows" ||
     (entry.inline === undefined && always.some(({ subject }) => matchesStyleSubject(subject, entry, IMAGE_HOLDER_TREE))));
 
-const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string>): boolean =>
-  entry.written &&
-  withParents(entry).every(({ waits, words, kind }) => !waits || [...words, kind].some((name) => name && filled.has(name)));
-
 export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
+  clears: DrawnReads,
 ): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const names = new Set<string>(layouts);
-  const filled = new Set<string>();
-  for (const [target, written] of Object.entries(state.text ?? {})) {
-    if (written?.some((text) => text.text)) {
-      names.add(targetElementName(target));
-      filled.add(targetElementName(target));
-    }
-  }
-  for (const [target, events] of Object.entries(state.image ?? {})) {
-    if (pictureShown(events)) {
-      names.add(targetElementName(target));
-    }
-    if (events?.some((event) => event.assets?.length)) {
-      filled.add(targetElementName(target));
-    }
-  }
-  const roots = new Set(layouts.map((name) => `layouts:${name}`));
-  const mounted = holders.filter((entry) => !entry.branch && roots.has(entry.root));
+  const mounted = mountedEntries(state, holders);
   const always = subjects.filter(({ conditions }) => conditions.always);
-  for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
-    names.add(name);
-    filled.add(name);
-  }
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled)))) {
-    names.add(name);
-  }
-  return names;
+  const styled = new Set(elementNames(mounted.filter((entry) => showsStylePicture(entry, always))));
+  return new Set([...layouts, ...styled, ...contentNames(state, clears, styled)]);
 };

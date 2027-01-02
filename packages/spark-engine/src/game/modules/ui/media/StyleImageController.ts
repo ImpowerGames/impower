@@ -52,7 +52,7 @@ export class StyleImageController<B extends LineBeat> {
   constructor(
     protected readonly _store: UIStateStore,
     protected readonly _tree: ElementTree,
-    protected readonly _clears: Pick<LiveClears, "refilledElement">,
+    protected readonly _clears: Pick<LiveClears, "drawnTree" | "placeKeys" | "waits" | "refilledElement">,
     protected readonly _port: StyleImagePort<B>,
   ) {
     this.bends = new StyleBends(this, _port);
@@ -328,7 +328,7 @@ export class StyleImageController<B extends LineBeat> {
 
   protected styleShowingNames(settled = false): Set<string> {
     return this._port.context()?.system?.simulating
-      ? savedShowingNames(this._store.state, this.styleSubjects(), this.styleHolderEntries())
+      ? savedShowingNames(this._store.state, this.styleSubjects(), this.styleHolderEntries(), this._clears)
       : new Set(this._port.showingClaims(settled).keys());
   }
 
