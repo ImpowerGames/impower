@@ -174,54 +174,60 @@ sparkdown [0..138]
  │   │   │   │   │   ├─ LuauSemicolonSeparator_c2 [79..80]: ";"
  │   │   │   │   │   └─ LuauSemicolonSeparator_c3 [80..81]
  │   │   │   │   │       └─ OptionalWhitespace [80..81]: " "
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [81..83]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 81
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [81..82]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [81..82]
- │   │   │   │   │   │       └─ LuauVariable [81..82]
- │   │   │   │   │   │           └─ LuauVariable_c1 [81..82]
- │   │   │   │   │   │               └─ LuauVariableName [81..82]: "x"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [82..83]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [82..83]
- │   │   │   │   │           └─ OptionalWhitespace [82..83]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [83..96]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 83
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 83
- │   │   │   │       │       └─ OptionalWhitespace 83
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [83..96]
- │   │   │   │       │   ├─ LuauAssignmentOperator [83..85]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [83..85]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [83..84]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [84..85]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [84..85]: " "
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 85
- │   │   │   │       │   ├─ LuauSparkdownExplicitAccessPath [85..94]
- │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 85
- │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_content [85..94]
- │   │   │   │       │   │   │   ├─ LuauSparkdownExplicitAccessPart [85..90]
- │   │   │   │       │   │   │   │   └─ LuauVariable [85..90]
- │   │   │   │       │   │   │   │       └─ LuauVariable_c1 [85..90]
- │   │   │   │       │   │   │   │           └─ LuauVariableName [85..90]: "voice"
- │   │   │   │       │   │   │   └─ LuauSparkdownExplicitAccessPart [90..94]
- │   │   │   │       │   │   │       └─ LuauFunctionAccessor [90..94]
- │   │   │   │       │   │   │           ├─ LuauFunctionAccessor_c1 90
- │   │   │   │       │   │   │           ├─ LuauFunctionAccessor_c2 [90..91]
- │   │   │   │       │   │   │           │   └─ LuauAccessorOperator [90..91]: ":"
- │   │   │   │       │   │   │           ├─ LuauFunctionAccessor_c3 91
- │   │   │   │       │   │   │           ├─ LuauFunctionAccessor_c4 [91..94]
- │   │   │   │       │   │   │           │   └─ LuauFunctionName [91..94]: "say"
- │   │   │   │       │   │   │           └─ LuauFunctionAccessor_c5 94
- │   │   │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end 94
- │   │   │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 94
- │   │   │   │       │   └─ LuauParenthetical [94..96]
- │   │   │   │       │       ├─ LuauParenthetical_begin [94..95]
- │   │   │   │       │       │   └─ LuauParenthetical_begin_c1 [94..95]
- │   │   │   │       │       │       └─ PunctuationParenOpen [94..95]: "("
- │   │   │   │       │       └─ LuauParenthetical_end [95..96]
- │   │   │   │       │           ├─ LuauParenthetical_end_c1 [95..96]
- │   │   │   │       │           │   └─ PunctuationParenClose [95..96]: ")"
- │   │   │   │       │           └─ LuauParenthetical_end_c2 96
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 96
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [81..96]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [81..82]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 81
+ │   │   │   │       │   │   └─ OptionalWhitespace 81
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [81..82]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [81..82]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 81
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [81..82]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [81..82]
+ │   │   │   │       │           │       └─ LuauVariable [81..82]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [81..82]
+ │   │   │   │       │           │               └─ LuauVariableName [81..82]: "x"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 82
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 82
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [82..96]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [82..96]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [82..83]
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [82..83]
+ │   │   │   │       │       │       └─ OptionalWhitespace [82..83]: " "
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [83..96]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [83..85]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [83..85]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [83..84]: "="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [84..85]
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [84..85]: " "
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 85
+ │   │   │   │       │       │   ├─ LuauSparkdownExplicitAccessPath [85..94]
+ │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 85
+ │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_content [85..94]
+ │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitAccessPart [85..90]
+ │   │   │   │       │       │   │   │   │   └─ LuauVariable [85..90]
+ │   │   │   │       │       │   │   │   │       └─ LuauVariable_c1 [85..90]
+ │   │   │   │       │       │   │   │   │           └─ LuauVariableName [85..90]: "voice"
+ │   │   │   │       │       │   │   │   └─ LuauSparkdownExplicitAccessPart [90..94]
+ │   │   │   │       │       │   │   │       └─ LuauFunctionAccessor [90..94]
+ │   │   │   │       │       │   │   │           ├─ LuauFunctionAccessor_c1 90
+ │   │   │   │       │       │   │   │           ├─ LuauFunctionAccessor_c2 [90..91]
+ │   │   │   │       │       │   │   │           │   └─ LuauAccessorOperator [90..91]: ":"
+ │   │   │   │       │       │   │   │           ├─ LuauFunctionAccessor_c3 91
+ │   │   │   │       │       │   │   │           ├─ LuauFunctionAccessor_c4 [91..94]
+ │   │   │   │       │       │   │   │           │   └─ LuauFunctionName [91..94]: "say"
+ │   │   │   │       │       │   │   │           └─ LuauFunctionAccessor_c5 94
+ │   │   │   │       │       │   │   └─ LuauSparkdownExplicitAccessPath_end 94
+ │   │   │   │       │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 94
+ │   │   │   │       │       │   └─ LuauParenthetical [94..96]
+ │   │   │   │       │       │       ├─ LuauParenthetical_begin [94..95]
+ │   │   │   │       │       │       │   └─ LuauParenthetical_begin_c1 [94..95]
+ │   │   │   │       │       │       │       └─ PunctuationParenOpen [94..95]: "("
+ │   │   │   │       │       │       └─ LuauParenthetical_end [95..96]
+ │   │   │   │       │       │           ├─ LuauParenthetical_end_c1 [95..96]
+ │   │   │   │       │       │           │   └─ PunctuationParenClose [95..96]: ")"
+ │   │   │   │       │       │           └─ LuauParenthetical_end_c2 96
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 96
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 96
  │   │   │   └─ LuauSparkdownExplicitStatement_end 96
  │   │   ├─ Newline [96..97]: "\n"
  │   │   ├─ ImplicitAction [97..120]
