@@ -2,7 +2,7 @@ import type { RangeSet } from "@codemirror/state";
 import type { Tree } from "@lezer/common";
 import { evaluatedIn, PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
-import { wordingOf } from "../diagnostics/wordedDiagnostics";
+import { reportKey } from "../diagnostics/defineDiagnostics.ts";
 import type { SparkdownAnnotation } from "../documents/SparkdownAnnotation";
 import type { PlacedOutcome, Range } from "../types/diagnosticTypes";
 import type { SparkProgram } from "../types/programTypes";
@@ -671,8 +671,8 @@ export class ProjectValidationRunner {
     const keys = step.keys(session.recorder([]));
     const reported = new Set<string>();
     const report = (uri: string, range: Range, outcome: ProjectOutcome) => {
-      const { code, message } = outcome.kind === "diagnostic" ? wordingOf(outcome) : { code: "code" in outcome ? outcome.code : "", message: "" };
-      const id = JSON.stringify([uri, range, outcome.kind, code, message]);
+      const said = outcome.kind === "diagnostic" ? [outcome.report.code, reportKey(outcome.report)] : ["code" in outcome ? outcome.code : ""];
+      const id = JSON.stringify([uri, range, outcome.kind, ...said]);
       if (reported.has(id)) return;
       reported.add(id);
       placed.push({ uri, range, validator: step.name, outcome });

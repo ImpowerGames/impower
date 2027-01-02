@@ -34,7 +34,7 @@ const plannerOf = (runs: readonly number[], linesGathered = 0) => {
     get length() {
       return stored.length;
     },
-    kept: null,
+    kept: [],
     checkpointAt: (index: number) => ({ snapshot: stored.at(index) }),
     snapshotOf: (index: number) => stored[index],
     truncate: (count: number) => void (stored.length = Math.min(stored.length, count)),

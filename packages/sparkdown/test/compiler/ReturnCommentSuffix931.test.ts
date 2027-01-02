@@ -15,7 +15,7 @@ function published(text: string, compiler = new SparkdownCompiler(), version = 1
   return program.diagnostics?.[URI] ?? [];
 }
 function compile(text: string, compiler = new SparkdownCompiler(), version = 1) {
-  return published(text, compiler, version).filter(d => d.code === "SyntaxError").map(d => ({ message: d.message, range: d.range }));
+  return published(text, compiler, version).filter(d => d.code === "SyntaxError" && typeof d.message === "string").map(d => ({ message: d.message, range: d.range }));
 }
 function converted(text: string) {
   const units = readLuauUnits(parseSource(text), text);

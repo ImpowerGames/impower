@@ -510,6 +510,21 @@ describe("a screen held for its first beat", () => {
     expect(t.now.stood).toEqual([standing, standing]);
   });
 
+  test("a beat that starts from the held screen follows a mark that closes it", async () => {
+    const t = composerOf();
+    t.composer.begin("display");
+    t.composer.take(text("restored"));
+    const closing = { jsonrpc: "2.0", method: "ui/reconcile-sweep", params: { beforeBeat: true } };
+    t.composer.hold(standing, closing);
+    t.composer.begin("beat", 9);
+    t.composer.take(text("line"));
+    await t.composer.end();
+    expect(t.sent).toHaveLength(1);
+    const { messages } = t.sent[0]!.params;
+    expect(messages.map((m: Sent) => m.method)).toEqual(["ui/write-text", "ui/reconcile-sweep", "ui/write-text"]);
+    expect(messages[1]).toEqual(closing);
+  });
+
   test("with no beat to come, the held screen is shown on its own", async () => {
     const t = composerOf();
     t.composer.begin("display");

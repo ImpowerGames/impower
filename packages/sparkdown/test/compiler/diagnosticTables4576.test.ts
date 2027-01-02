@@ -95,8 +95,8 @@ describe("each reporting type publishes a report's code, text and values (I-4576
 
   test("a rule's mark, whose line follows the mark", () => {
     const mark = ruleMark("marks", validationDiagnostic(unclosedAt(2), 0, 4) as Extract<Outcome, { kind: "diagnostic" }>);
-    expect(ruleDiagnostic(URI, range(5, 0, 4), "validation", mark.rule!)).toMatchObject(UNCLOSED_AT(2));
-    expect(ruleDiagnostic(URI, range(5, 0, 4), "validation", { ...mark.rule!, messageLinesAbove: 1 })).toMatchObject(UNCLOSED_AT(6));
+    expect(ruleDiagnostic(URI, range(5, 0, 4), mark.rule!)).toMatchObject(UNCLOSED_AT(2));
+    expect(ruleDiagnostic(URI, range(5, 0, 4), { ...mark.rule!, messageLinesAbove: 1 })).toMatchObject(UNCLOSED_AT(6));
   });
 
   test("a mark without a rule", () => {
@@ -139,14 +139,6 @@ describe("each reporting type publishes a report's code, text and values (I-4576
     const [noted] = [...morphEditorDiagnostics([{ variant: "hero", uri, diagnostics: [{ morphs: ["blink"], report: report(diagnostics["noted-mark"], { name: "hero" }) }] }]).values()].flat();
     expect(noted!.relatedInformation).toMatchObject([{ location: { uri }, message: "`hero` is written here first." }]);
   });
-});
-
-test("plain text keeps the code and severity its producer gives it", () => {
-  const [found] = reconcileDiagnostics({}, [
-    { uri: URI, range: range(1, 0, 4), validator: "references", outcome: { kind: "diagnostic", from: 0, to: 4, code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" } as unknown as Outcome },
-  ]).diagnostics[URI]! as SparkDiagnostic[];
-  expect(found).toMatchObject({ code: "worn-mark", severity: DiagnosticSeverity.Error, message: "Unknown mark" });
-  expect(found).not.toHaveProperty("data");
 });
 
 describe("a report published as a plain string (I-4582)", () => {

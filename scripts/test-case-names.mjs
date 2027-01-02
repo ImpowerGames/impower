@@ -87,9 +87,8 @@ function readsIn(file) {
 const readsOf = (name) => readsIn(name.getSourceFile())(name);
 
 function onlyNamesAt(reference, path) {
-  if (path.length === 0) return isWrittenInName(reference);
   const { parent } = reference;
-  if (!ts.isPropertyAccessExpression(parent) || typeof path[0] !== "string") return false;
+  if (!ts.isPropertyAccessExpression(parent) || typeof path[0] !== "string") return onlyNamesFrom(reference, path);
   return parent.name.text !== path[0] || onlyNamesAt(parent, path.slice(1));
 }
 
@@ -106,13 +105,49 @@ function onlyNamesThrough(binding, path) {
   return !bound.dotDotDotToken && onlyNamesThrough(bound.name, rest);
 }
 
+const readsArguments = (run) => ts.isFunctionExpression(run) && identifiersIn(run).some(({ text }) => text === "arguments");
+
 function onlyNamesInCases(call, each, path) {
   const run = call.parent.arguments.find((argument) => ts.isArrowFunction(argument) || ts.isFunctionExpression(argument));
-  if (!run || (ts.isFunctionExpression(run) && identifiersIn(run).some(({ text }) => text === "arguments"))) return false;
+  if (!run || readsArguments(run) || (isEach(each) && path[0] === VALUE)) return false;
   const [at, rest] = isEach(each) && typeof path[0] === "number" ? [path[0], path.slice(1)] : [0, path];
   const parameter = run.parameters[at];
   if (parameter) return !parameter.dotDotDotToken && onlyNamesThrough(parameter.name, rest);
   return !run.parameters.at(-1)?.dotDotDotToken;
+}
+
+const ROW_METHOD = /^(?:filter|flatMap|forEach|map)$/;
+
+const rowMethod = (call) =>
+  ts.isCallExpression(call) && ts.isPropertyAccessExpression(call.expression) && ROW_METHOD.test(call.expression.name.text)
+    ? call.expression.name.text
+    : undefined;
+
+const isSynchronous = (run) => !run.asteriskToken && !run.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.AsyncKeyword);
+
+function onlyNamesInRows(call, path) {
+  const [run] = call.arguments;
+  if (!run || !(ts.isArrowFunction(run) || ts.isFunctionExpression(run)) || !isSynchronous(run) || readsArguments(run)) return false;
+  const [row, , rows] = run.parameters;
+  if (rows || run.parameters.some(({ dotDotDotToken }) => dotDotDotToken)) return false;
+  if (row && !onlyNamesThrough(row.name, path)) return false;
+  return rowMethod(call) !== "filter" || onlyNamesFrom(call, [VALUE, ...path]);
+}
+
+function functionReturning(node) {
+  const { parent } = node;
+  if (ts.isArrowFunction(parent) && parent.body === node) return parent;
+  return ts.isReturnStatement(parent) ? ts.findAncestor(parent, ts.isFunctionLike) : undefined;
+}
+
+function onlyNamesReturned(run, path) {
+  const call = run.parent;
+  const method = rowMethod(call);
+  if (!method || call.arguments[0] !== run || !isSynchronous(run)) return false;
+  if (method === "forEach") return true;
+  if (method === "filter") return false;
+  const isSpread = method === "flatMap" && (typeof path[0] === "number" || path[0] === VALUE);
+  return onlyNamesFrom(call, [VALUE, ...(isSpread ? path.slice(1) : path)]);
 }
 
 const objectMethod = (node) =>
@@ -151,10 +186,15 @@ function onlyNamesFrom(node, path) {
     const reads = readsOf(parent.name);
     return reads.length > 0 && reads.every((read) => onlyNamesFrom(read, path));
   }
+  const run = functionReturning(node);
+  if (run) return onlyNamesReturned(run, path);
   const [row, ...rest] = path;
   const isRow = typeof row === "number" || row === VALUE;
   if (ts.isForOfStatement(parent) && parent.expression === node && isRow) {
     return ts.isVariableDeclarationList(parent.initializer) && onlyNamesThrough(parent.initializer.declarations[0].name, rest);
+  }
+  if (ts.isPropertyAccessExpression(parent) && parent.parent.expression === parent && rowMethod(parent.parent)) {
+    return isRow && onlyNamesInRows(parent.parent, rest);
   }
   if (!ts.isCallExpression(parent) || parent.arguments[0] !== node) return false;
   if (isEach(parent.expression) || isFor(parent.expression)) return isRow && ts.isCallExpression(parent.parent) && onlyNamesInCases(parent, parent.expression, rest);
