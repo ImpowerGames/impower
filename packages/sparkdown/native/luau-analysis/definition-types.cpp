@@ -134,6 +134,7 @@ struct ShapeReader {
                 break;
             case 'C': read.maker = typeIn(key); break;
             case 'S': read.store = true; break;
+            case 'F': read.fromFile.insert(key); break;
             case 'H': read.held.push_back(placeIn(key)); break;
             case 'L': read.lists.push_back(placeIn(key)); break;
             case 'G': read.tables.push_back(placeIn(key)); break;
@@ -208,6 +209,7 @@ void addLevel(ShapeLevel& all, const ShapeLevel& level) {
     all.keyed = all.keyed || level.keyed;
     all.open = all.open || level.open;
     all.declared.insert(level.declared.begin(), level.declared.end());
+    all.fromFile.insert(level.fromFile.begin(), level.fromFile.end());
     for (const auto& [key, type] : level.leaves) addKey(all, key, type, nullptr);
     for (const auto& [key, inner] : level.inner) addKey(all, key, inner.type, &inner);
     for (const auto& [key, entry] : level.entries) addLevel(all.entries[key], entry);
@@ -848,6 +850,8 @@ struct TableBuilder {
         if (!names || names->definitions.empty()) return fillLevel(type, level, isTyped, names);
         ShapeLevel all;
         for (const HeldDefinition& definition : names->definitions) addLevel(all, *shapeOf(definition));
+        for (const std::string& key : all.fromFile)
+            if (!all.inner.count(key)) all.leaves.emplace(key, "");
         addWritten(all, level);
         const std::vector<std::string> outer = std::exchange(at.kinds, {});
         for (const auto& [kind, definition] : names->definitions) {
@@ -1380,11 +1384,13 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
         auto site = indexed->sites.find(IndexedKeys::placeOf(error.location));
         return site != indexed->sites.end() && site->second.called;
     };
-    auto isKeyOfSome = [&](const MissedKey& missed) {
+    auto isKeyOfSome = [&](const TypeError& error, const MissedKey& missed) {
+        auto lacking = get<MissingUnionProperty>(error);
         bool isDeclared = false;
-        bool isKnown = false;
+        bool isKnown = lacking != nullptr;
+        bool isFromFile = false;
         bool isMissing = false;
-        for (TypeId holder : optionsOf(missed.table)) {
+        for (TypeId holder : lacking ? lacking->missing : optionsOf(missed.table)) {
             holder = follow(holder);
             auto table = get<TableType>(holder);
             auto primitive = get<PrimitiveType>(holder);
@@ -1395,11 +1401,13 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
             }
             const DefinitionLevel* level = levelOf(holder, true);
             const ShapeLevel* shape = level && level->path.size() == 1 ? shapeOf({level->type, level->path[0]}) : nullptr;
-            const bool isAllowed = shape && (shape->open || shape->leaves.count(missed.key) || shape->inner.count(missed.key));
+            const bool isOfFile = shape && shape->fromFile.count(missed.key);
+            const bool isAllowed = isOfFile || (shape && (shape->open || shape->leaves.count(missed.key) || shape->inner.count(missed.key)));
+            isFromFile = isFromFile || isOfFile;
             isDeclared = isDeclared || isAllowed;
             isMissing = isMissing || !isAllowed;
         }
-        return isDeclared && !(isKnown && isMissing);
+        return isDeclared && !(isMissing && (isKnown || isFromFile));
     };
     auto isReportedApart = [&](const TypeError& error) {
         if (auto called = get<CannotCallNonFunction>(error)) {
@@ -1408,7 +1416,7 @@ void DefinitionTypes::dropPropertyErrors(Module& module, const SourceModule& sou
                    std::any_of(options.begin(), options.end(), [&](TypeId option) { return isDefinitionFunction(option); });
         }
         auto missed = missedKey(error);
-        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed) || isKeyOfSome(*missed));
+        return missed && (missed->key == kMakeName || missed->key == kValueName || missed->key == kNewName || levelOf(missed->table, true) || isTableMethod(error, *missed) || isKeyOfSome(error, *missed));
     };
     module.errors.erase(std::remove_if(module.errors.begin(), module.errors.end(), isReportedApart), module.errors.end());
 }

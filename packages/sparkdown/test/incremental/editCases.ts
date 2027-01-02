@@ -25,7 +25,7 @@ export function bigThenBlock(bodyLines: number): string {
     "  choose",
     "    * Option A",
     "    * Option B",
-    "  then (greeting)",
+    "  then", "    label greeting",
     ...body,
     "  end",
     "  done",
@@ -50,7 +50,8 @@ export const CHOOSE_THEN = `scene main
   choose
     * Hi
     * Hey
-  then (greeting)
+  then
+    label greeting
     She nods.
     He waves back slowly.
   end
@@ -79,7 +80,8 @@ end
 export const NESTED = `scene Branchy
   choose
     * Go
-  then (g)
+  then
+    label g
     if ready then
       for i in list do
         log(i)

@@ -1300,62 +1300,6 @@ export abstract class SparkdownWorkspace {
     return stripped;
   }
 
-  protected _strippedMessages?: Map<string, Map<string, MarkupContent>>;
-
-  strippedMessageKey(range: Range, message: string): string {
-    return `${range.start.line}:${range.start.character}-${range.end.line}:${range.end.character} ${message}`;
-  }
-
-  writtenMessage(uri: string, range: Range, message: string): MarkupContent | undefined {
-    const key = this.strippedMessageKey(range, message);
-    return (
-      this._strippedMessages?.get(`push ${uri}`)?.get(key) ?? this._strippedMessages?.get(`pull ${uri}`)?.get(key)
-    );
-  }
-
-  protected forgetWrittenMessages(uri: string, delivery?: "push" | "pull") {
-    if (delivery !== "pull") {
-      this._strippedMessages?.delete(`push ${uri}`);
-    }
-    if (delivery !== "push") {
-      this._strippedMessages?.delete(`pull ${uri}`);
-    }
-  }
-
-  protected writtenMessagesOf(program: SparkProgram, uri: string): Map<string, MarkupContent> {
-    return this.writtenMessagesIn(program.diagnostics?.[uri] ?? []);
-  }
-
-  protected writtenMessagesIn(diagnostics: readonly SparkDiagnostic[]): Map<string, MarkupContent> {
-    const written = new Map<string, MarkupContent>();
-    if (this.clientCapabilities?.textDocument?.diagnostic?.markupMessageSupport) {
-      return written;
-    }
-    for (const d of diagnostics) {
-      if (typeof d.message !== "string") {
-        written.set(this.strippedMessageKey(d.range, this.stripMarkdown(d.message)), d.message);
-      }
-    }
-    return written;
-  }
-
-  protected rememberWrittenMessages(program: SparkProgram, uri: string, delivery: "push" | "pull") {
-    this.rememberWrittenIn(uri, delivery, program.diagnostics?.[uri] ?? []);
-  }
-
-  protected rememberWrittenIn(
-    uri: string,
-    delivery: "push" | "pull",
-    diagnostics: readonly SparkDiagnostic[],
-    written: Map<string, MarkupContent> = this.writtenMessagesIn(diagnostics),
-  ) {
-    if (written.size > 0) {
-      (this._strippedMessages ??= new Map()).set(`${delivery} ${uri}`, written);
-    } else {
-      this._strippedMessages?.delete(`${delivery} ${uri}`);
-    }
-  }
-
   getDiagnostics(program: SparkProgram, uri: string) {
     return this.withPlainMessages(program.diagnostics?.[uri] || []);
   }

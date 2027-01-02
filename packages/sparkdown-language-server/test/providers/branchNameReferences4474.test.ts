@@ -149,7 +149,8 @@ const SCRIPT_E = `scene start
   choose
     * Tea
       Kettle.
-  then (beacon)
+  then
+    label beacon
     Done.
   end
   branch tea
@@ -184,7 +185,7 @@ describe("provider · a scene's branches and labels are one symbol from every pl
   });
 
   test("script E: a label below a closed `choose`, jumped to from inside a branch", () => {
-    expectOneSymbol(SCRIPT_E, [6, "beacon"], [[2, "beacon"], [11, "beacon"]]);
+    expectOneSymbol(SCRIPT_E, [7, "beacon"], [[2, "beacon"], [12, "beacon"]]);
   });
 
   test("a branch or label with no `end` before the next header", () => {
@@ -208,9 +209,11 @@ end
   -> start.tea.steep
   branch tea
     choose
-      * (mint) Mint
+      * label mint
+        Mint
         Fresh.
-    then (steep)
+    then
+      label steep
       Done.
     end
     -> mint
@@ -226,7 +229,8 @@ end
   choose
     * More
       -> done
-  then (done)
+  then
+    label done
     -> grind
   end
 end
@@ -236,45 +240,69 @@ scene hall
   choose
     * Wait
       -> steep
-  then (steep)
+  then
+    label steep
     Here.
   end
 end
 `;
 
   test("a label inside a branch, named from the scene, its branches and another scene", () => {
-    expectOneSymbol(LABELS, [10, "steep"], [
+    expectOneSymbol(LABELS, [12, "steep"], [
       [2, "steep"],
       [3, "steep"],
       [4, "steep"],
       [5, "steep"],
-      [14, "steep"],
-      [19, "steep"],
-      [20, "steep"],
+      [16, "steep"],
       [21, "steep"],
-      [21, "steep", 2],
-      [31, "steep"],
-      [32, "steep"],
+      [22, "steep"],
+      [23, "steep"],
+      [23, "steep", 2],
+      [34, "steep"],
+      [35, "steep"],
     ]);
-    expectOneSymbol(LABELS, [8, "mint"], [[13, "mint"], [15, "mint"]]);
-    expectOneSymbol(LABELS, [18, "grind"], [[27, "grind"]]);
+    expectOneSymbol(LABELS, [8, "mint"], [[15, "mint"], [17, "mint"]]);
+    expectOneSymbol(LABELS, [20, "grind"], [[30, "grind"]]);
+  });
+
+  test("a label after an option's mark and one under the option", () => {
+    const source = `scene start
+  -> sore
+  choose
+    * label sore // a note
+      Ask
+      label under
+      Asked {sore} {under}.
+      -> start.sore
+    if sore > 0 then
+      * label held
+        Held
+    end
+  end
+  -> under
+  -> held
+end
+`;
+    expectOneSymbol(source, [4, "sore"], [[2, "sore"], [7, "sore"], [8, "sore"], [9, "sore"]]);
+    expectOneSymbol(source, [6, "under"], [[7, "under"], [14, "under"]]);
+    expectOneSymbol(source, [10, "held"], [[15, "held"]]);
   });
 
   test("a `then` label of the scene and one of another scene with a name used before", () => {
-    expectOneSymbol(LABELS, [26, "done"], [[25, "done"]]);
-    expectOneSymbol(LABELS, [36, "steep"], [[35, "steep"]]);
+    expectOneSymbol(LABELS, [29, "done"], [[27, "done"]]);
+    expectOneSymbol(LABELS, [40, "steep"], [[38, "steep"]]);
   });
 
   test("a jump with a dotted path counts for every name on the path", () => {
     expectOneSymbol(LABELS, [6, "tea"], [
       [3, "tea"],
       [5, "tea"],
-      [15, "tea"],
-      [20, "tea"],
-      [21, "tea"],
-      [32, "tea"],
+      [17, "tea"],
+      [22, "tea"],
+      [23, "tea"],
+      [35, "tea"],
     ]);
-    expectOneSymbol(LABELS, [1, "start"], [[4, "start"], [5, "start"], [31, "start"], [32, "start"]]);
+    expectOneSymbol(LABELS, [1, "start"], [[4, "start"], [5, "start"], [34, "start"], [35, "start"]]);
   });
 
   test("a dotted jump from another script", () => {

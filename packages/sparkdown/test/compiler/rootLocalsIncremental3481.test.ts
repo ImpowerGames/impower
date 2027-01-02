@@ -82,9 +82,11 @@ scene harbour
   | The deck is dry.
   end
   choose
-    + (waiting) Wait for the boat.
+    + label waiting
+      Wait for the boat.
       & local waited = 14
-  then (aboard)
+  then
+    label aboard
     The boat leaves with {boats} aboard.
   end
 end
@@ -347,8 +349,8 @@ const EDITS: [label: string, find: string, insert: string][] = [
   ["a removed label of a flow", "  label quayside\n", ""],
   ["an added label of a flow", "  if trust > 3 then\n", "  label doorstep\n  if trust > 3 then\n"],
   ["an added label inside a block", "    local inside = 12\n", "    local inside = 12\n    label indoors\n"],
-  ["a removed label of a choice", "+ (waiting) Wait", "+ Wait"],
-  ["a removed label of a then clause", "then (aboard)", "then"],
+  ["a removed label of a choice", "+ label waiting\n      Wait", "+ Wait"],
+  ["a removed label of a then clause", "  then\n    label aboard\n", "  then\n"],
 ];
 
 const RUN_EDITS: [label: string, find: string, insert: string][] = [
@@ -368,8 +370,8 @@ const RUN_EDITS: [label: string, find: string, insert: string][] = [
   ["a block opened and closed inside a run", "    A story line stands alone.\n", "    do\n      & local boxed = 9\n      Boxed in.\n    end\n"],
   ["a removed label inside a run", "      label halfway\n", ""],
   ["an added label inside a run", "      The fifth run opens here.\n", "      The fifth run opens here.\n      label turning\n"],
-  ["a label added to a choice of a run", "+ Second pick", "+ (second) Second pick"],
-  ["a label added to a `then` clause", "  then\n", "  then (settling)\n"],
+  ["a label added to a choice of a run", "+ Second pick", "+ label second\n      Second pick"],
+  ["a label added to a `then` clause", "  then\n", "  then\n    label settling\n"],
   ["a removed `end` of a block inside a run", "      The fifth run closes here.\n    end\n", "      The fifth run closes here.\n"],
 ];
 
