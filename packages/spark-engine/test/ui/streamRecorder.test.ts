@@ -61,7 +61,7 @@ function recorderOf(layouts = phone(), clears = false) {
     store,
     page,
     clears
-      ? { stream: () => true }
+      ? { streamAfter: () => ({ entries: [], emptied: [] }) }
       : new LiveClears({
           game: () => ({ program: { sparkle: now.sparkle } }),
           catalog: () => new LayoutCatalog({ sparkle: () => now.sparkle, context: () => undefined }),
