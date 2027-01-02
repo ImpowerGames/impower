@@ -7,5 +7,13 @@ an-escaped-bracket-is-text-in-the-label-and-the-output-and-the-26a151bb
 go-a-b-c-d-opens-no-suppression-8cb9a628
 go-a-b-c-d-opens-no-suppression-ac2d826a
 go-a-b-c-d-opens-no-suppression-ba074e84
+go-cycle-a-b-now-holds-no-alternator
+go-cycle-a-b-now-shows-an-arm-in-the-label
+go-cycle-a-b-see-cycle-c-d-now-shows-an-arm-in-the-label
+go-cycle-a-b-shows-an-arm-in-the-label
+go-cycle-a-x-b-now-on-shows-an-arm-in-the-label
+go-now-a-b-holds-no-alternator
+go-see-cycle-a-b-now-holds-no-alternator
+plural-2-one-many-left-shows-an-arm-in-the-label
 the-label-and-the-output-write-a-span-closed-before-the-bracket-000f2bd7
 the-label-and-the-output-write-both-marks-of-a-span-the-bracket-b7de1d3c
