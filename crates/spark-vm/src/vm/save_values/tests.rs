@@ -189,7 +189,8 @@ fn a_change_is_a_write_of_the_story_s_and_one_that_is_skipped_is_none() {
 }
 
 #[test]
-fn a_table_that_the_library_or_the_globals_are_read_through_has_no_literal_form() {
+fn a_table_that_the_library_or_the_globals_are_read_through_has_no_literal_form_and_takes_no_field()
+{
     let mut library = library();
     library.define("math.floor", Builtin::new(draw));
     let mut packed = Packed::new();
@@ -197,7 +198,11 @@ fn a_table_that_the_library_or_the_globals_are_read_through_has_no_literal_form(
         let kept = alloc::format!("kept_{name}");
         packed.declare(Statement::new(&[Code::get(name), Code::global(&kept)]));
     }
-    packed.scene(&[Statement::new(&[Code::Done])]);
+    let coins = [Code::str("coins"), Code::Int(1)];
+    let bag = [Code::MakeTable { pairs: 1 }, Code::global("bag")];
+    packed.declare(Statement::new(&[coins, bag].concat()));
+    let takes = [Code::get("math"), Code::set("bag")];
+    packed.scene(&[Statement::new(&takes), Statement::new(&[Code::Done])]);
     let mut vm = vm_with(&packed, library);
     for name in ["kept_math", "kept__G"] {
         assert!(
@@ -208,7 +213,13 @@ fn a_table_that_the_library_or_the_globals_are_read_through_has_no_literal_form(
 
     let keys = vm.save_values().values.into_iter().map(|held| held.key);
 
-    assert_eq!(keys.collect::<Vec<_>>(), ["seed", "visits:start"]);
+    let listed = ["seed", "store:bag", "store:bag.coins", "visits:start"];
+    assert_eq!(keys.collect::<Vec<_>>(), listed);
+    run(&mut vm);
+    let library = vm.global("bag");
+    let skipped = vm.apply_save_values(&[value("store:bag.coins", Literal::Number(2.0))]);
+    assert_eq!(skipped[0].reason, SkipReason::UnknownKey);
+    assert_eq!(vm.global("bag"), library);
 }
 
 #[test]

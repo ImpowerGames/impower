@@ -252,9 +252,15 @@ impl Story {
         field.unwrap_or(Value::Nil)
     }
 
+    /// The table that a field of the store at `path` is written to: the one that the store holds, unless the library or the globals are read through it.
+    fn table_of_store(&self, path: &StorePath) -> Option<TableId> {
+        let table = self.global_value(&path.global).as_table();
+        table.filter(|table| !self.opaque_tables().contains(table))
+    }
+
     /// Whether [`Story::write_store`] can write the store at `path`: a field needs a table in the store that it is a field of.
     pub(super) fn is_store_writable(&self, path: &StorePath) -> bool {
-        !path.is_field() || self.global_value(&path.global).as_table().is_some()
+        !path.is_field() || self.table_of_store(path).is_some()
     }
 
     /// Gives the store at `path` the value that `literal` writes, as a script could have. A frozen table takes the field as well, since what is edited is what the script made of its stores and not what it may do with them.
@@ -272,7 +278,7 @@ impl Story {
             FieldKey::Number(number) => Value::Number(*number),
             FieldKey::Bool(boolean) => Value::Bool(*boolean),
         };
-        if let Some(table) = self.global_value(&path.global).as_table() {
+        if let Some(table) = self.table_of_store(path) {
             self.edit_field(table, key, value);
         }
     }
