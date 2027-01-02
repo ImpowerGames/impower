@@ -3,6 +3,6 @@ import { defineDiagnostics } from "@impower/sparkdown/src/compiler/diagnostics/d
 export default defineDiagnostics({
   "morph-source-unreadable": {
     severity: "warning",
-    text: "It could not be baked: {{failure}}",
+    text: "It could not be baked ({{failure}}).",
   },
 });

@@ -87,8 +87,8 @@ describe("the preview at a choose block's structural lines", () => {
     ["the choose line of a block whose options sit inside an if", GATED, 1, GATED_MENU, ["Listen carefully.", "After."]],
     ["the end of a block whose options sit inside an if", GATED, 9, GATED_MENU, ["Listen carefully.", "After."]],
     ["the end of a block whose options sit inside a do", GATED.replace("if true then", "do"), 9, GATED_MENU, ["Listen carefully.", "After."]],
-    ["the choose line of a block with a beat in an if before its options", PREAMBLE, 1, PLAIN_MENU, ["Intro.", "After."]],
-    ["the end of a block with a beat in an if before its options", PREAMBLE, 7, PLAIN_MENU, ["Intro.", "After."]],
+    ["the choose line of a block with a beat in an if before its options", PREAMBLE, 1, ["Intro.", ...PLAIN_MENU], ["After."]],
+    ["the end of a block with a beat in an if before its options", PREAMBLE, 7, ["Intro.", ...PLAIN_MENU], ["After."]],
     ["that beat's own line", PREAMBLE, 3, ["Intro."], ["One", "Two"]],
     ["the choose line of a block with dialogue and options in an if", PREAMBLE_DIALOGUE, 1, PLAIN_MENU, ["After."]],
     ["the end of a block with dialogue and options in an if", PREAMBLE_DIALOGUE, 8, PLAIN_MENU, ["After."]],  ] as const)(

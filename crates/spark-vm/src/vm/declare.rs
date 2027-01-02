@@ -13,6 +13,7 @@ use super::define::WaitingDefinitions;
 use super::flow::Position;
 use super::frame::FrameKind;
 use super::globals::{Global, Globals};
+use super::save_values::DeclaredStores;
 use super::{Declared, Story};
 use crate::error::{DeclarationDiagnostic, Diagnostic, Fault};
 use crate::heap::{Heap, Kept, Marker, StringId, TableId, Trace};
@@ -68,12 +69,38 @@ pub(super) struct Initial {
     anchors: Arc<Anchors>,
     /// Whether they raised a warning.
     warned: bool,
+    /// The globals that they left to be listed as stores.
+    stores: DeclaredStores,
+    /// The seed that they ran under, or the one that the story was given in its place since.
+    seed: i64,
+    /// Whether they drew from the random generator or gave it a seed.
+    used_random: bool,
 }
 
 impl Initial {
     /// Whether nothing the declarations of a program left asks for them to run again in the next version of it.
     pub(super) const fn is_clean(&self) -> bool {
         !self.warned
+    }
+
+    /// The globals that they left to be listed as stores.
+    pub(super) const fn stores(&self) -> &DeclaredStores {
+        &self.stores
+    }
+
+    /// The seed that they ran under, or the one given in its place since.
+    pub(super) const fn seed(&self) -> i64 {
+        self.seed
+    }
+
+    /// Whether what they left follows from that seed: they drew from the random generator or gave it a seed.
+    pub(super) const fn used_random(&self) -> bool {
+        self.used_random
+    }
+
+    /// Has what they left belong to `seed`, which they would have left the same under.
+    pub(super) const fn reseed(&mut self, seed: i64) {
+        self.seed = seed;
     }
 
     /// Gives each symbol that they left in a global, a table or a captured variable the number that `renumber` gives for it, as [`Heap::renumber`] does for the versions of the tables.
@@ -130,6 +157,7 @@ impl Trace for Initial {
         }
         self.waiting.trace(marker);
         self.anchors.trace(marker);
+        self.stores.trace(marker);
         if let Some(objects) = &self.objects {
             objects.trace(marker);
         }
@@ -143,10 +171,12 @@ fn constants_of(program: &Program, heap: &Heap) -> BTreeSet<StringId> {
 }
 
 impl Story {
-    /// Keeps what the declarations left, which raised a warning where `warned` says so, in the place of what they left before.
-    fn note_initial(&mut self, warned: bool) {
+    /// Keeps what the declarations left, which ran under `seed` and raised a warning where `warned` says so, in the place of what they left before.
+    fn note_initial(&mut self, seed: i64, warned: bool) {
         let objects = (!self.snapshots.is_empty()).then(|| self.heap.keep_all());
         self.anchors = Arc::new(self.anchors_made());
+        self.stores = None;
+        let stores = self.declared_stores();
         let before = mem::replace(
             &mut self.initial,
             Initial {
@@ -155,6 +185,9 @@ impl Story {
                 waiting: self.definitions.waiting().clone(),
                 anchors: Arc::clone(&self.anchors),
                 warned,
+                stores,
+                seed,
+                used_random: self.random.was_used(),
             },
         );
         if let Some(objects) = before.objects {
@@ -173,6 +206,7 @@ impl Story {
         let mut errors = Vec::new();
         self.conditions.clear();
         self.random.begin_count();
+        let seed = self.random.seeded();
         self.callback_limit = None;
         self.callback_left = None;
         self.begin_definitions();
@@ -190,7 +224,7 @@ impl Story {
         self.previous = None;
         self.unlogged.clear();
         self.begin_line();
-        self.note_initial(warned);
+        self.note_initial(seed, warned);
         self.collect_when_wanted();
         Declared {
             diagnostics,

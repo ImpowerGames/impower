@@ -385,6 +385,25 @@ describe("pictures cleared from the screen", () => {
     expect(Object.keys(t.store.state.image!)).toEqual(["portrait"]);
   });
 
+  test("pictures put back before the beat are still named for its wait, and the beat does not draw them again", async () => {
+    const t = channelOf({ backdrop: ["a"], portrait: ["b"] });
+    await t.images.write("backdrop", [show("sky")], true);
+    await t.images.write("portrait", [show("sea")], true);
+    await t.images.clearTransient(["backdrop", "portrait"]);
+    const beat = { image: { portrait: [show("fog")] } };
+    t.requests.length = 0;
+    await t.images.restoreClearedBeforeBeat(beat, ["backdrop"]);
+    expect(drawn(t.requests)).toEqual([
+      ["backdrop", ["show sky"], undefined],
+      ["portrait", ["show sea"], undefined],
+    ]);
+    expect(t.images.clearedNames(beat, true, ["backdrop"])).toEqual(["sky", "sea"]);
+    t.requests.length = 0;
+    await t.images.restoreCleared(beat, true, ["backdrop"]);
+    expect(t.requests).toEqual([]);
+    expect(t.images.clearedNames(beat, true, ["backdrop"])).toEqual([]);
+  });
+
   test("a picture shown by number is cleared with its name, and its pending picture is taken back", async () => {
     const t = channelOf({ box: ["a", "b"], "box#1": ["b"], boxes: ["c"] });
     await t.images.write("box#1", [show("sky", { after: 5 })]);

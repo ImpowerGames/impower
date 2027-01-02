@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
+import { lineNumber, report } from "../../src/compiler/diagnostics/defineDiagnostics.ts";
 import { libraryDeprecation } from "../../src/compiler/lower";
+import luauDefine from "../../src/compiler/lower/lowerers/lowerLuauDefine.diagnostics.ts";
 import deprecations from "../../src/compiler/lower/luau/libraryDeprecations.diagnostics.ts";
 import { DiagnosticSeverity, type SparkDiagnostic } from "../../src/compiler/types/diagnosticTypes";
 import { STDLIB_SIGNATURES } from "../../src/program/stdlib/StdLibSignatures";
-import { coded, messageText, reportText } from "../reportText";
+import { coded, reportText } from "../reportText";
 
 const MAIN = "file:///proj/main.sd";
 const SCENE = "scene start\n  Hi.\nend\n";
@@ -32,7 +34,7 @@ test.each([
     data: { values: { name: "price", line: above + 2 } },
     range: { start: { line: above + 2, character: 2 } },
   });
-  expect(messageText(repeated!.message)).toMatch(new RegExp(` ${above + 2}$`));
+  expect(repeated!.message).toEqual(report(luauDefine["repeated-property"], { name: "price", line: lineNumber(above + 2) }).message);
 });
 
 describe("a report that starts with what was expected gives way to the line above it that has text after its keyword (I-4580)", () => {
