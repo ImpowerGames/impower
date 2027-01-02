@@ -4,6 +4,7 @@ import { type SyntaxNode } from "@lezer/common";
 import { storyTextData, storyTextOf } from "../../../display/storyParts";
 import { ClosureExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/ClosureExpression";
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
+import { NullExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NullExpression";
 import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import {
   ObjectExpression,
@@ -40,6 +41,7 @@ import {
 import { UNSEPARATED_ELEMENTS } from "../../typecheck/bridge/readLuauAst";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
 import { isSyntaxTrivia as isTrivia, lastSignificantLeaf } from "../../syntax/luauTreeHelpers";
+import type { OwnValues } from "../../types/definitionTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import { namesDefinition } from "../../types/mergedBlock";
 import type { LowerContext } from "../context";
@@ -108,6 +110,16 @@ export function withoutVariables(value: unknown): unknown {
     if (kept !== undefined) setStructField(copy, key, kept);
   }
   return copy ?? value;
+}
+
+export function keysOfBody(value: Record<string, unknown>): OwnValues {
+  const keys: OwnValues = {};
+  for (const [key, item] of Object.entries(value)) {
+    const isBlock = !!item && typeof item === "object" && !Array.isArray(item) && !(item instanceof ConfigVariable) && !namesDefinition(item as Record<string, unknown>);
+    const isNil = item instanceof ConfigVariable && item.expression instanceof NullExpression;
+    setStructField(keys, key, isBlock ? keysOfBody(item as Record<string, unknown>) : !isNil);
+  }
+  return keys;
 }
 
 export function onlyVariables(value: Record<string, unknown>): Record<string, unknown> {

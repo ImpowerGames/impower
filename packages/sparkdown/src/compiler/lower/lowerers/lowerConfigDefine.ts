@@ -16,7 +16,7 @@ import {
 } from "../define/configDefineEval";
 import type { CompiledBlock, InkDiagnostic } from "../types";
 import { lowerStructDeclaration } from "../define/configDefineDeclaration";
-import { ConfigVariable, holdsUnpublished, withoutVariables } from "../define/defineScalars";
+import { ConfigVariable, holdsUnpublished, keysOfBody, withoutVariables } from "../define/defineScalars";
 import { ContextVariable } from "../../syntax/contextEntries";
 import { AstExprGlobal } from "../../typecheck/luau/Ast";
 import type { WrittenValue } from "../../types/definitionTypes";
@@ -86,6 +86,6 @@ export function lowerConfigDefine(
     ];
   });
   const inner = kind === "style" ? writtenIn(fieldsInBlocks(reading.fields)) : [];
-  block.writtenValues = { type: kind, name, values: writtenIn(reading.fields), ...(inner.length > 0 ? { inner } : {}) };
+  block.writtenValues = { type: kind, name, values: writtenIn(reading.fields), keys: keysOfBody(body), ...(inner.length > 0 ? { inner } : {}) };
   return block;
 }

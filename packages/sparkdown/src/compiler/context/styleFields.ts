@@ -11,22 +11,28 @@ export const blockIn = (fields: Struct, key: string): Struct | undefined => {
 
 export const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
 
-function inTurn(keys: readonly string[], placed: readonly string[]): string[] {
+type Arrange = (keys: readonly string[], placed: readonly string[], isFieldRule: (key: string) => boolean) => string[];
+
+const inTurn: Arrange = (keys, placed) => {
   const known = new Set(placed);
   const turns = placed.values();
   return keys.map((key) => (known.has(key) ? turns.next().value! : key));
-}
+};
 
-export function inPlacesOf(places: Struct, fields: Struct, rulesLast = false): Struct {
+export const rulesLast: Arrange = (keys, placed, isFieldRule) => {
+  const isPlain = (key: string) => !isFieldRule(key);
+  return [...inTurn(keys.filter(isPlain), placed.filter(isPlain), isFieldRule), ...placed.filter(isFieldRule), ...keys];
+};
+
+export function inPlacesOf(places: Struct, fields: Struct, arrange = inTurn): Struct {
   const keys = Object.keys(fields);
   const placed = Object.keys(places).filter((key) => Object.hasOwn(fields, key));
   const isFieldRule = (key: string) => isRule(fields[key]);
-  const isPlain = (key: string) => !isFieldRule(key);
-  const order = new Set(rulesLast ? [...inTurn(keys.filter(isPlain), placed.filter(isPlain)), ...placed.filter(isFieldRule), ...keys] : [...placed, ...keys]);
+  const order = new Set(arrange(keys, placed, isFieldRule));
   const ordered: Struct = {};
   for (const key of order) {
     const [rule, place] = [isFieldRule(key) ? blockIn(fields, key) : undefined, blockIn(places, key)];
-    setStructField(ordered, key, rule ? inPlacesOf(place ?? {}, rule, rulesLast) : fields[key]);
+    setStructField(ordered, key, rule ? inPlacesOf(place ?? {}, rule, arrange) : fields[key]);
   }
   const isSame = [...order].every((key, i) => key === keys[i] && ordered[key] === fields[key]);
   return isSame ? fields : ordered;

@@ -85,6 +85,18 @@ const HELD_BLOCK = `{
 }
 `;
 
+const STORED_LAYER = `define image.sand {
+  src = 'sand.png'
+}
+store coat = image.sand
+define layeredimage.duo {
+  assets {
+    coat = coat
+    badge = image.badge
+  }
+}
+`;
+
 const SCENE = "scene start\n  Hello.\nend\n";
 
 const LISTED = "define look {\n  first = 1\n}\ndefine look.axe {\n  power = 2\n}\n";
@@ -112,6 +124,8 @@ describe("a property written again keeps its place, and a new one goes after tho
     ["a block over a reference of the definition it starts from", `${HELD}define look.child as base ${HELD_BLOCK}`, "look", "child", "first held(reach power) last"],
     ["a layer of a picture that starts from another", `${DUO}define layeredimage.trio as duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "trio", "assets(coat badge)"],
     ["a layer of an `override`", `${DUO}override layeredimage.duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "duo", "assets(coat badge)"],
+    ["a layer held by the story, in a picture that starts from another", `${STORED_LAYER}define layeredimage.trio as duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "trio", "assets(coat badge)"],
+    ["a layer held by the story, of an `override`", `${STORED_LAYER}override layeredimage.duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "duo", "assets(coat badge)"],
     ["a property with the name of another definition of the kind", `${LISTED}${HERO}`, "look", "hero", "first second axe"],
     ["and in a definition that starts from that one", `${LISTED}${HERO}define look.child as hero {\n  axe = 4\n  third = 1\n  second = 5\n}\n`, "look", "child", "first second axe third"],
     ["a property of the kind with the name of a definition, in an `override`", `${LISTED}override look {\n  second = 2\n  axe = 3\n}\ndefine look.hero {\n  own = 1\n}\n`, "look", "hero", "first second axe own"],
@@ -142,6 +156,27 @@ describe("a property written again keeps its place, and a new one goes after tho
     expect(orders()).toEqual([second, second]);
     edit(3, line + 6, "");
     expect(orders()).toEqual([first, first]);
+  });
+
+  test("after an edit that only moves a value from the story", () => {
+    const text = `store wide = '2px'\nlayout crate {\n  text "A"\n}\ndefine style.crate {\n  border = wide\n  border_top = '0'\n}\n${SCENE}`;
+    const { compiler, compile } = programCompiler({ [MAIN_URI]: text }, { seedBuiltinsIntoStory: true });
+    const drawn = () => {
+      const { program } = compile();
+      expect(errorsOf(program)).toEqual([]);
+      const declared = declaredStylesOf(compiler.chunkStore!.runtimeDefines(program.chunks!))!;
+      return { order: orderOf((mergedStyles(compiledStylesOf(program), declared) as Struct)["crate"]), revision: program.contextRevision };
+    };
+    const first = drawn();
+    expect(first.order).toBe("border border_top");
+    const line = text.split("\n").indexOf("  border = wide");
+    compiler.updateDocument({
+      textDocument: { uri: MAIN_URI, version: 2 },
+      contentChanges: [{ range: { start: { line, character: 0 }, end: { line: line + 2, character: 0 } }, text: "  border_top = '0'\n  border = wide\n" }],
+    });
+    const second = drawn();
+    expect(second.order).toBe("border_top border");
+    expect(second.revision).not.toBe(first.revision);
   });
 
   test("a value from the story", () => {

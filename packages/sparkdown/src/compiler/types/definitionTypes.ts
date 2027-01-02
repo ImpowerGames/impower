@@ -65,6 +65,7 @@ export interface WrittenValues {
   values: readonly WrittenValue[];
   inner?: readonly WrittenValue[];
   own?: OwnValues;
+  keys?: OwnValues;
 }
 
 export interface DefinitionTarget {

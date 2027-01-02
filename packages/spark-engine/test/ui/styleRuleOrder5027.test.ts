@@ -68,6 +68,18 @@ describe("the rules of a style are drawn in the order that its definition has th
     expect(keysOf(style["@hovered"])).toEqual(expected);
   });
 
+  test.each<[string, string]>([
+    ["in one style", "define style.kid { border = wide, border_top = '0' }"],
+    ["in an `override` that takes it from the story", "define style.kid { border = '1px', border_top = '0' }\noverride style.kid { border = wide }"],
+    ["in an `override` of one from the story", "define style.kid { border = wide, border_top = '0' }\noverride style.kid { border = '3px' }"],
+    ["in a style that starts from another", "define style.base { border = '1px', border_top = '0' }\ndefine style.kid as base { border = wide }"],
+    ["in a style over one from the story", "define style.base { border = wide, border_top = '0' }\ndefine style.kid as base { border = '3px' }"],
+    ["in the other spelling", "define style.kid { border = wide, border_top = '0' }\noverride style.kid { ['border'] = '3px', ['border-top'] = '1px' }"],
+  ])("a property held by the story stays before the one that narrows it: %s", async (_name, declarations) => {
+    const style = await drawnStyle(`store wide = '2px'\nlayout kid {\n  text "KID"\n}\n${declarations}\n`, "kid");
+    expect(keysOf(style).map((key) => key.replace("-", "_"))).toEqual(["border", "border_top"]);
+  });
+
   test("a property from the story keeps its place before the style's own that follows it", async () => {
     const style = await drawnStyle("store wide = '2px'\nlayout kid {\n  text \"KID\"\n}\ndefine style.base { border = wide, color = 'red' }\ndefine style.kid as base { color = 'white', border_top = '0' }\n", "kid");
     expect(keysOf(style)).toEqual(["border", "color", "border_top"]);

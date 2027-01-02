@@ -22,7 +22,9 @@ import type { VariableFields } from "../syntax/contextEntries";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields, withoutGivenLists } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
+import { inPlacesOf } from "./styleFields";
 import { originsInPlacesOf, parentNameOf, styleOriginsOf } from "./styleOrigins";
+import { WrittenPlaces, type WrittenKeys } from "./writtenPlaces";
 import { publishedReport } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -109,6 +111,7 @@ interface Memory {
   files: readonly File[];
   bindings: string;
   unread: string;
+  writtenKeys: string;
   stripImageData: boolean;
   held: Map<string, Held>;
   definedReads: readonly DefinedRead[];
@@ -237,11 +240,18 @@ export class IncrementalContextBuilder {
 
   protected _styleVariables: Context[string] = {};
 
-  begin(amendments: readonly DefinitionAmendment[] = [], styleVariables: ReadonlyMap<string, VariableFields> = new Map()): void {
+  protected _writtenKeys: readonly WrittenKeys[] = [];
+
+  begin(
+    amendments: readonly DefinitionAmendment[] = [],
+    styleVariables: ReadonlyMap<string, VariableFields> = new Map(),
+    writtenKeys: readonly WrittenKeys[] = [],
+  ): void {
     this._pending = [];
     this._unread = [];
     this._amendments = amendments;
     this._styleVariables = Object.fromEntries(styleVariables);
+    this._writtenKeys = writtenKeys;
   }
 
   contribute(contribution: Context, unread?: Context): void {
@@ -283,6 +293,7 @@ export class IncrementalContextBuilder {
       memory.stripImageData === sources.stripImageData &&
       memory.bindings === bindings &&
       memory.unread === unread &&
+      memory.writtenKeys === JSON.stringify(this._writtenKeys) &&
       sameItems(memory.files, sources.files) &&
       sameEntries(memory.contributions, contributions) &&
       sameEntries(memory.amendments, amendments) &&
@@ -304,6 +315,7 @@ export class IncrementalContextBuilder {
     const run = new Build(memory?.held);
     const replaced = replacedComponents(sources.seed, contributions, amendments);
     const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)), replaced);
+    const places = new WrittenPlaces(this._writtenKeys, draft);
     this.merge(run, draft, contributions);
     const definedEntries: Context = {};
     const targets = amendmentsByTarget(draft, amendments);
@@ -323,9 +335,11 @@ export class IncrementalContextBuilder {
     this.amend(run, draft, fromFiles, amendedFile);
     this.ancestors(run, draft, sources.bindings, unread);
     this.defaults(run, draft);
+    const stylePlaces = this.place(run, draft, sources.bindings, places);
     const base = this.keep(draft, memory?.base);
     const { diagnostics, collisions } = run;
-    const revision = base === memory?.base ? memory.revision : ++this._revisionCounter;
+    const keepsPlaces = JSON.stringify(stylePlaces) === JSON.stringify(memory?.styleOrigins?.places);
+    const revision = base === memory?.base && keepsPlaces ? memory.revision : ++this._revisionCounter;
     let keys = 0;
     for (const table of Object.values(base)) keys += Object.keys(table ?? {}).length;
     const evaluated = Math.min(run.evaluated.size, keys);
@@ -339,10 +353,11 @@ export class IncrementalContextBuilder {
       contributions,
       amendments,
       definedEntries,
-      ...(styleOrigins ? { styleOrigins: originsInPlacesOf(ownTable(base, "style") ?? {}, styleOrigins) } : {}),
+      ...(styleOrigins ? { styleOrigins: { ...originsInPlacesOf(ownTable(base, "style") ?? {}, styleOrigins), ...(stylePlaces ? { places: stylePlaces } : {}) } } : {}),
       files: sources.files,
       bindings,
       unread: JSON.stringify(unread),
+      writtenKeys: JSON.stringify(this._writtenKeys),
       stripImageData: sources.stripImageData,
       held: run.held,
       ...beside,
@@ -724,7 +739,23 @@ export class IncrementalContextBuilder {
     }
   }
 
-  protected ancestors(run: Build, draft: Context, bindings: ContextSources["bindings"], unread: Context): void {
+  protected place(run: Build, draft: Context, bindings: ContextSources["bindings"], places: WrittenPlaces): Context[string] | undefined {
+    if (places.kinds.size === 0) return undefined;
+    const parents = this.parents(draft, bindings);
+    const ofStyles: Context[string] = {};
+    for (const type of places.kinds) {
+      const structs = ownTable(draft, type) ?? {};
+      for (const [name, struct] of Object.entries(structs)) {
+        const found = isStructMap(struct) ? places.of(type, name, parents) : undefined;
+        if (!found) continue;
+        structs[name] = run.value(`place:${type}/${name}`, `${type}/${name}`, [struct, JSON.stringify(found)], () => inPlacesOf(found, struct));
+        if (type === "style") setStructField(ofStyles, name, found);
+      }
+    }
+    return Object.keys(ofStyles).length > 0 ? ofStyles : undefined;
+  }
+
+  protected parents(draft: Context, bindings: ContextSources["bindings"]): Map<string, string> {
     const parentOf = new Map<string, string>();
     for (const { kind, name, parent } of bindings?.values() ?? []) {
       if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
@@ -735,6 +766,11 @@ export class IncrementalContextBuilder {
         if (parent && !parentOf.has(`${kind}/${name}`)) parentOf.set(`${kind}/${name}`, parent);
       }
     }
+    return parentOf;
+  }
+
+  protected ancestors(run: Build, draft: Context, bindings: ContextSources["bindings"], unread: Context): void {
+    const parentOf = this.parents(draft, bindings);
     if (parentOf.size === 0) return;
     const effective = new Map<string, any>();
     const resolving = new Set<string>();

@@ -6,7 +6,7 @@ import { styleSpelling } from "../syntax/inheritDefaults";
 import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
-import { blockIn, inPlacesOf, isRule, without, type Struct } from "./styleFields";
+import { blockIn, inPlacesOf, isRule, rulesLast, without, type Struct } from "./styleFields";
 import { builtinBeneath, parentNameOf } from "./styleOrigins";
 
 export interface DeclaredStyle {
@@ -82,7 +82,7 @@ function laidOver(lower: Struct, upper: Struct): Struct {
 }
 
 const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct, places: Struct): Struct =>
-  inPlacesOf(places, laidOver(laidOver(kind, parents), laidOver(written, given)), true);
+  inPlacesOf(places, laidOver(laidOver(kind, parents), laidOver(written, given)), rulesLast);
 
 function picturesIn(fields: Struct): Struct {
   const pictures: Struct = {};
@@ -104,23 +104,28 @@ const withDeclared = (compiled: StyleTable, declared: DeclaredStyles, layer: (na
   return styles;
 };
 
-export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles, all = declared): StyleTable {
+const placesIn = ({ styles, styleOrigins: { places = {} } }: CompiledStyles, name: string): Struct => blockIn(places, name) ?? blockIn(styles, name) ?? {};
+
+export function mergedStyles(compiled: CompiledStyles, declared: DeclaredStyles, all = declared): StyleTable {
+  const { styles, styleOrigins: { builtin, authored } } = compiled;
   const compiledKind = plainFields(blockIn(styles, KIND_DEFAULTS) ?? {});
   const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
   return withDeclared(styles, declared, (name, style) => {
     const fields = blockIn(styles, name) ?? {};
-    if (name === KIND_DEFAULTS) return layered(style, fields, fields);
+    const places = placesIn(compiled, name);
+    if (name === KIND_DEFAULTS) return layered(style, fields, places);
     const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
     const parents = withParentPictures(style.parents, own(all, parentNameOf(fields) ?? ""));
     const given = { own: deepMerge(parents, style.own, true), kind: style.kind };
-    return layered({ ...style, parents, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind, true) }, without(fields, without(compiledKind, written)), fields);
+    return layered({ ...style, parents, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind, true) }, without(fields, without(compiledKind, written)), places);
   });
 }
 
-export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
+export function shownStyleOrigins(program: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
+  const { styles, styleOrigins: compiled } = program;
   if (!declared) return compiled;
   const authored = withDeclared(compiled.authored, declared, (name, style) => {
-    return layered({ ...style, kind: without(style.kind, blockIn(compiled.builtin, name) ?? {}, true) }, blockIn(compiled.authored, name) ?? {}, blockIn(styles, name) ?? {});
+    return layered({ ...style, kind: without(style.kind, blockIn(compiled.builtin, name) ?? {}, true) }, blockIn(compiled.authored, name) ?? {}, placesIn(program, name));
   });
   const names = new Set([...Object.keys(styles), ...Object.keys(declared)]);
   return {
