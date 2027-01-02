@@ -200,11 +200,15 @@ function followsLineStart(at: number, node: SyntaxNodeLike, read: ReadText): boo
   return before === "" || lineMarkOf(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1)) !== null;
 }
 
-function isStoryCloser(keyword: SyntaxNodeLike): boolean {
+function isStoryCloser(keyword: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): boolean {
   let closed = keyword.parent;
   while (closed && DELIMITER.test(closed.name)) closed = closed.parent;
   if (!closed) return false;
-  if (closed.name === "LuauFunctionDefinition") return STORY_BODIES.test(closed.parent?.name ?? "");
+  if (closed.name === "LuauFunctionDefinition") {
+    const isInStory = STORY_BODIES.test(closed.parent?.name ?? "");
+    if ((isInStory || !closed.parent?.parent) && read(keyword.to, lineEndOf(keyword.to, read)).trim() !== "") noteRead(0, keyword.to);
+    return isInStory;
+  }
   return STORY_CLOSERS.test(closed.name) || closed.name === "LuauStrayUntilStatement";
 }
 
@@ -457,7 +461,7 @@ function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): Fi
   const keyword = isCloser ? closer : findFrom(findChildByName(node, `${node.name}_begin`) ?? node, (inner) => HEADER_KEYWORDS.has(inner.name));
   const line = keyword && lineBegunAt(keyword.from, node, read, noteRead);
   if (!keyword || (!line && !ALTERNATOR.test(node.name))) return null;
-  return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : { keyword, line: line ?? {}, startsLine: line !== null };
+  return inFunction(node) || (isCloser && !isStoryCloser(keyword, read, noteRead)) ? null : { keyword, line: line ?? {}, startsLine: line !== null };
 }
 
 function lastTextFrom(first: SyntaxNodeLike, read: ReadText): number {

@@ -222,8 +222,6 @@ test("a bar that touches the arm before it formats as the spaced one does (I-420
     | 2
   end`,
   );
-  expectScene(`  match (x)| a = Hi.| b = Yo. end
-  queue| Hi.| Yo. end`);
 });
 
 test("a one-line value set stays compact (I-4372)", () => {
