@@ -90,6 +90,7 @@ export class InteractiveFictionPresenter implements Presenter {
         this._instructions.writes,
         Boolean(this._options.instant),
       );
+      ui.restoreClearedText([]);
       ui.text.change("line clear", cleared.filter((target) => !writePlan.writeTargets.includes(target)));
       ui.setWaitingIndicator("continuemark", "hidden", true);
       prepareBeatWrites(ui, writePlan);

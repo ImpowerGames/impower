@@ -20,7 +20,13 @@ import type {
   ProgramStoryState,
 } from "./ProgramStoryState";
 
+export interface ContentWatch {
+  changing(value: ObjectValue | VariablePointerValue): void;
+}
+
 export class ProgramSnapshots {
+  contentWatch: ContentWatch | null = null;
+
   protected _tables = new WeakMap<ObjectValue, TableCopy>();
   protected _writtenTables = new Set<ObjectValue>();
   protected _agedTables: WeakRef<ObjectValue>[] = [];
@@ -262,6 +268,7 @@ export class SnapshotTracker implements SnapshotBarrier {
   }
 
   table(table: ObjectValue): void {
+    this.snapshots.contentWatch?.changing(table);
     if (!this.isFresh(table)) {
       this.snapshots.keepTable(table);
     }
@@ -269,6 +276,7 @@ export class SnapshotTracker implements SnapshotBarrier {
   }
 
   prepare(table: ObjectValue): void {
+    this.snapshots.contentWatch?.changing(table);
     if (!this.isFresh(table)) {
       this.snapshots.keepTable(table);
     }
@@ -283,6 +291,7 @@ export class SnapshotTracker implements SnapshotBarrier {
   }
 
   readonly cell = (cell: VariablePointerValue): void => {
+    this.snapshots.contentWatch?.changing(cell);
     this.snapshots.keepCell(cell);
     this.cells.add(cell);
   };
@@ -292,6 +301,9 @@ export class SnapshotTracker implements SnapshotBarrier {
   }
 
   reset(base: ProgramSnapshot | null): void {
+    if (base === null) {
+      this.snapshots.contentWatch = null;
+    }
     this.base = base;
     this.tables.clear();
     this.cells.clear();
@@ -652,6 +664,7 @@ export const restoreSnapshot = (
   }
   const snapshots = tracker.snapshots;
   snapshots.stats.restores += 1;
+  snapshots.contentWatch = null;
   const keys =
     snapshot.engine === engine && snapshot.generation === state.root.generation
       ? keysBetween(tracker, snapshot)

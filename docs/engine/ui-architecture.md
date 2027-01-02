@@ -76,7 +76,7 @@ The layers are not an import direction: `BeatComposer` in layer 1 takes the styl
 
 | File | Owned state and responsibilities |
 | --- | --- |
-| `packages/spark-engine/src/game/modules/ui/classes/UIModule.ts` | `_reactive`, `_presentation`. Holds the collaborators and names the ones other code reaches (`text`, `image`, `style`, `attributes`, `page`, `streams`, `casts` and a few more). Its public members pass a call on. It implements the hooks the game calls. |
+| `packages/spark-engine/src/game/modules/ui/classes/UIModule.ts` | `_reactive`, `_presentation`, `_sendingPassedLine`. The last one is set while a line that a click passes is being sent, so that its batch tells the page to wait for the last line. The module holds the collaborators and names the ones other code reaches (`text`, `image`, `style`, `attributes`, `page`, `streams`, `casts` and a few more). Its public members pass a call on. It implements the hooks the game calls. |
 | `packages/spark-engine/src/game/modules/ui/wiring/UICollaborators.ts` | No state. Declares `UICollaborators`, the list of collaborators, and `UIHost`, everything they need of the module and the game. |
 | `packages/spark-engine/src/game/modules/ui/wiring/createUICollaborators.ts` | No state. Calls the builders below in their order. |
 | `packages/spark-engine/src/game/modules/ui/wiring/storyWiring.ts` | No state. Builds what reads the story and the layouts. |
@@ -97,7 +97,7 @@ A hook is a list of calls on the collaborators, and the order of the calls is it
 | `onReset` | Releases every story value a layout holds, and forgets the mounted layouts, the listeners and the lines that wait |
 | `onLoad` | Drops what the records kept beside the state it replaced |
 | `onConnected` | Starts the page from nothing: root, styles, theme, starting layouts |
-| `onRestore` | Mounts the layouts the state says are open, and writes the saved content |
+| `onRestore` | Mounts the layouts the state says are open, and writes the saved content. When a roll replaced the story's values under a standing page, it first reads every binding of the mounted layouts again, and draws again what differs |
 | `onRedisplay` | Begins a redraw of the standing page, which `RedrawSweep` ends |
 | `onReplay`, `onReplayEnd` | Sets the mounted page aside while a route is replayed, and puts it back |
 | `onPreview`, `onRestart` | Forgets the pictures the line before cleared; stops the morphs being baked |
@@ -167,7 +167,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/reactive/PropResolver.ts` | No state. The value of a prop or of written content under a scope. |
 | `packages/spark-engine/src/game/modules/ui/reactive/ControlFlow.ts` | No state. Which branch of an `if` or a `match` shows, the entries of a `for`, and the parameters of a component. |
 | `packages/spark-engine/src/game/modules/ui/reactive/SparkleDomRenderer.ts` | No state. Mounts one layout element: its tag, attributes, styles, words, input widgets and events. |
-| `packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreeReconciler.ts` | `_regions`, `_departed`, `_departures`, `_refreshAll`, `_refreshing`. Mounts the children of a layout, and draws again only the regions and props whose reads changed. Disposes the scope of everything it removes. |
+| `packages/spark-engine/src/game/modules/ui/reactive/ReactiveTreeReconciler.ts` | `_regions`, `_departed`, `_departures`, `_refreshAll`, `_rereadAll`, `_refreshing`. Mounts the children of a layout, and draws again only the regions and props whose reads changed. Disposes the scope of everything it removes. |
 | `packages/spark-engine/src/game/modules/ui/reactive/SlotCallers.ts` | `_callers`. The template caller of each filled slot, so that two lines in one slot get the same one. |
 
 ### Layer 3: pictures, morphs and themes
@@ -203,7 +203,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | `packages/spark-engine/src/game/modules/ui/channels/LineTexts.ts` | `_source`, the script place of the line on screen, which the warning for a line written to no element names. Keeps and drops the saved texts of that line. |
 | `packages/spark-engine/src/game/modules/ui/channels/SavedContent.ts` | No state. Which saved text or picture an element shows. |
 | `packages/spark-engine/src/game/modules/ui/channels/LoadedContent.ts` | No state. Whether the screen holds the content that a loaded state saved. |
-| `packages/spark-engine/src/game/modules/ui/channels/UnwrittenTargets.ts` | `_kept`. Empties and hides the targets that a redraw leaves without content. |
+| `packages/spark-engine/src/game/modules/ui/channels/UnwrittenTargets.ts` | `_kept`, `_cleared`. Empties and hides the targets that a redraw leaves without content, and puts back the text a menu keeps beside it. |
 | `packages/spark-engine/src/game/modules/ui/channels/ContentRestorer.ts` | No state. Writes the saved content again after a load, a redraw or a mount. |
 | `packages/spark-engine/src/game/modules/ui/channels/ReplayMounts.ts` | `_putBack`. Sets the mounted layouts, streams and casts aside while a route is replayed. |
 

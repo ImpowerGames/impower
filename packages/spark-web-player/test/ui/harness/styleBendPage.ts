@@ -475,9 +475,14 @@ async function preview(line: number) {
   await rest();
 }
 
+let checkpointsReport = true;
+
 async function replay(before: number, line: number, box: string, sized: string, ms: number, atLeast = 0): Promise<BendSample[][]> {
   await preview(before);
   const { game, router } = booted;
+  if (!checkpointsReport) {
+    game.module.ui.state.styleImage = {};
+  }
   const checkpoint = game.save();
   await preview(line);
   requests.splice(0);
@@ -508,6 +513,9 @@ async function replay(before: number, line: number, box: string, sized: string, 
     lateBy = ms;
   },
   lateStarts: () => lateStarts,
+  leaveReportsOut: () => {
+    checkpointsReport = false;
+  },
   makeSamplesMiss: (frames: number) => {
     missing = frames;
   },

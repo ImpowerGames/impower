@@ -46,7 +46,8 @@ pub use story_part::{
 pub use value::SurfaceValue;
 pub use vm::{
     Beat, Called, Choice, ChooseError, ChosenAgain, ConditionTaken, Declarations, Declared, Define,
-    DefineError, DefineName, Ending, HostField, LineEnd, LoadError, LoadReport, Loaded, Menu,
-    MenuTaken, Meter, RunOptions, RunResult, SaveAtError, Standing, StartError, StartTarget,
-    Status, Stop, Strings, TunnelAtBase, Vm, VmOptions, WriteSaveError,
+    DefineError, DefineName, Ending, FrameLink, HostField, LineEnd, LoadError, LoadReport, Loaded,
+    Menu, MenuTaken, Meter, ReseedError, RunOptions, RunResult, SaveAtError, SaveValue, SaveValues,
+    SavedFrame, SavedLocal, SkipReason, SkippedValue, Standing, StartError, StartPreset,
+    StartTarget, Started, Status, Stop, Strings, TunnelAtBase, Vm, VmOptions, WriteSaveError,
 };

@@ -24,7 +24,7 @@ function scopeUnwind(ctx: LowerContext, targetDepth: number): ParsedObject[] {
 
 export function lowerLuauBreakStatement(ctx: LowerContext): CompiledBlock {
   const top = ctx.loopStack?.[ctx.loopStack.length - 1];
-  if (!top) return {};
+  if (!top || top.refusesExits) return {};
   const divert = new Divert([new Identifier(top.breakLabel)]);
   loopExitOf.set(divert, "break");
   const unwind = scopeUnwind(ctx, top.scopeDepth ?? 0);
@@ -34,7 +34,7 @@ export function lowerLuauBreakStatement(ctx: LowerContext): CompiledBlock {
 
 export function lowerLuauContinueStatement(ctx: LowerContext): CompiledBlock {
   const top = ctx.loopStack?.[ctx.loopStack.length - 1];
-  if (!top) return {};
+  if (!top || top.refusesExits) return {};
   const divert = new Divert([new Identifier(top.continueLabel)]);
   loopExitOf.set(divert, "continue");
   const unwind = scopeUnwind(ctx, top.scopeDepth ?? 0);

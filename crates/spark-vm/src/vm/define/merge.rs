@@ -94,6 +94,28 @@ impl Story {
         record
     }
 
+    /// `definition` with the changes that the new table `stated` holds, each table inside it a part of the definition that is stated in part.
+    pub(in crate::vm) fn changed_as_stated(
+        &mut self,
+        definition: TableId,
+        stated: TableId,
+    ) -> TableId {
+        self.mark_all_written(stated);
+        let changed = self.definition_with(definition, stated);
+        self.settle_written(changed);
+        changed
+    }
+
+    /// Notes that `table` was written as a part of a definition, and every plain table inside it.
+    fn mark_all_written(&mut self, table: TableId) {
+        for (_, field) in self.heap.own_entries(table) {
+            if let Some(record) = self.plain_record(field) {
+                self.deeper((), |story| story.mark_all_written(record));
+            }
+        }
+        self.mark_written(table);
+    }
+
     /// The table that `held` and `value` make together, where `value` comes over `held`. The two stay as they are.
     pub(super) fn merged_record(
         &mut self,

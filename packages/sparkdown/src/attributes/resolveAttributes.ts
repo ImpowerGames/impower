@@ -55,8 +55,8 @@ export const resolveAttributes = (
               groups.includes("eyebrows")
             )
           ) {
-            const choices = groups.map((group) => `${group}.${option}`).join(" or ");
-            diagnostics.push({ attribute, report: report(entries["ambiguous-attribute"], { attribute, groups: groups.join(", "), choices }) });
+            const choices = groups.map((group) => `${group}.${option}`);
+            diagnostics.push({ attribute, report: report(entries["ambiguous-attribute"], { attribute, groups, choices }) });
           }
         }
       }

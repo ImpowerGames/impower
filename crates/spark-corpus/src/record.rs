@@ -9,7 +9,7 @@ use spark_vm::{
     Beat, BeatRecord, CallError, Called, ChooseError, ChosenAgain, ConditionTaken, DecisionCursors,
     DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending, GlobalError, LoadError,
     LoadSnapshotError, Loaded, Menu, RestoreError, RunOptions, RunResult, SaveAtError,
-    SaveReadError, Severity, Standing, StartError, Status, Stop, StoryPart, SurfaceValue,
+    SaveReadError, Severity, Standing, StartError, Started, Status, Stop, StoryPart, SurfaceValue,
     WriteSaveError,
 };
 
@@ -26,14 +26,19 @@ pub(crate) struct Unplaced(pub(crate) Address);
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn created(declared: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
-    let diagnostics = declared
-        .diagnostics
-        .iter()
-        .map(|diagnostic| declaration_diagnostic(diagnostic, positions));
-    Ok(
-        json!({ "op": "createVm", "ok": true, "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()? }),
-    )
+pub(crate) fn made(op: &str, made: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
+    Ok(json!({ "op": op, "ok": true, "diagnostics": declared(made, positions)? }))
+}
+
+/// What the declarations raised, as a record lists it.
+///
+/// # Errors
+///
+/// [`Unplaced`] for an address with no position.
+pub(crate) fn declared(declared: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
+    let diagnostics = declared.diagnostics.iter();
+    let diagnostics = diagnostics.map(|raised| declaration_diagnostic(raised, positions));
+    Ok(Value::Array(diagnostics.collect::<Result<_, _>>()?))
 }
 
 /// The record of a `setProgram` step that replaced the program.
@@ -65,22 +70,18 @@ pub(crate) fn program_set(
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn reset(declared: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
-    let diagnostics = declared
-        .diagnostics
-        .iter()
-        .map(|diagnostic| declaration_diagnostic(diagnostic, positions));
-    Ok(json!({ "op": "reset", "diagnostics": diagnostics.collect::<Result<Vec<_>, _>>()? }))
+pub(crate) fn reset(anew: &Declared, positions: &Positions) -> Result<Value, Unplaced> {
+    Ok(json!({ "op": "reset", "diagnostics": declared(anew, positions)? }))
 }
 
-/// The record of a `start` step with no preset.
+/// The record of a `start` step, without what a preset adds to it.
 ///
 /// # Errors
 ///
 /// [`Unplaced`] for an address with no position.
-pub(crate) fn started(started: &Result<(), StartError>) -> Result<Value, Unplaced> {
+pub(crate) fn started(started: &Result<Started, StartError>) -> Result<Value, Unplaced> {
     let failure = match started {
-        Ok(()) => return Ok(json!({ "op": "start", "ok": true })),
+        Ok(_) => return Ok(json!({ "op": "start", "ok": true })),
         Err(StartError::UnknownFlow { name }) => json!({ "kind": "unknownFlow", "name": name }),
         Err(StartError::UnknownAddress { address }) => return Err(Unplaced(*address)),
     };
@@ -145,9 +146,9 @@ pub(crate) fn saved_at(saved: Result<(), SaveAtError>) -> Value {
     json!({ "op": "toSaveAt", "ok": false, "failure": { "kind": kind } })
 }
 
-/// The record of a `loadSave` step whose text is no save this VM reads.
+/// The record of a step of the operation `op` that loads a save, whose text is no save this VM reads.
 #[must_use]
-pub(crate) fn refused_save(error: &SaveReadError) -> Value {
+pub(crate) fn refused_save(op: &str, error: &SaveReadError) -> Value {
     let message = error.to_string();
     let failure = match error {
         SaveReadError::Unreadable { .. } => json!({ "kind": "unreadable", "message": message }),
@@ -155,7 +156,7 @@ pub(crate) fn refused_save(error: &SaveReadError) -> Value {
             json!({ "kind": "newerFormat", "format": format, "message": message })
         }
     };
-    json!({ "op": "loadSave", "ok": false, "failure": failure })
+    json!({ "op": op, "ok": false, "failure": failure })
 }
 
 /// The record of a `loadSave` step.
@@ -426,7 +427,10 @@ fn position(address: Address, positions: &Positions) -> Result<Value, Unplaced> 
         .ok_or(Unplaced(address))
 }
 
-fn optional_position(address: Option<Address>, positions: &Positions) -> Result<Value, Unplaced> {
+pub(crate) fn optional_position(
+    address: Option<Address>,
+    positions: &Positions,
+) -> Result<Value, Unplaced> {
     address.map_or(Ok(Value::Null), |address| position(address, positions))
 }
 
@@ -577,7 +581,7 @@ fn tags(tags: &[Box<[u8]>]) -> Vec<Value> {
 }
 
 /// A value as the JSON of the same shape, where a map's key that begins with `$` is written with one more `$` before it, and a number JSON has no numeral for is the object `corpus/README.md` gives it.
-fn value(value: &SurfaceValue) -> Value {
+pub(crate) fn value(value: &SurfaceValue) -> Value {
     match value {
         SurfaceValue::Nil => Value::Null,
         SurfaceValue::Bool(boolean) => Value::Bool(*boolean),

@@ -896,6 +896,7 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
         this.Find(MultiReturnType)(belongsToThisFlow);
       if (foundReturn !== null) {
         this.ReportReturnOutsideFunction(foundReturn);
+        this.ReportRefusedReturns(this, foundReturn, belongsToThisFlow);
       }
     } else if (this.flowLevel === FlowLevel.Story) {
       if (this._weave !== null) {
@@ -904,6 +905,21 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
           this._weave.Find(MultiReturnType)(belongsToThisFlow);
         if (rootReturn !== null) {
           this.ReportReturnOutsideFunction(rootReturn);
+          this.ReportRefusedReturns(this._weave, rootReturn, belongsToThisFlow);
+        }
+      }
+    }
+  }
+
+  protected ReportRefusedReturns(
+    searched: ParsedObject,
+    reported: ParsedObject,
+    belongsToThisFlow: (returned: ParsedObject) => boolean,
+  ): void {
+    for (const type of [ReturnType, MultiReturnType]) {
+      for (const returned of searched.FindAll<ReturnType | MultiReturnType>(type)(belongsToThisFlow)) {
+        if (returned.refused && returned !== reported) {
+          this.ReportReturnOutsideFunction(returned);
         }
       }
     }
@@ -911,8 +927,9 @@ export abstract class FlowBase extends ParsedObject implements INamedContent {
 
   /** Reports a return written in a scene, a branch or at file scope, which
    *  only a function body can hold. Preparation reports the first such
-   *  return of the flow (`CheckOwnControlFlow`), and the program path's
-   *  resolver the first one its statements recorded. */
+   *  return of the flow (`CheckOwnControlFlow`) and each other one in an
+   *  alternator's option that the option refuses, and the program path's
+   *  resolver does so from those its statements recorded. */
   public ReportReturnOutsideFunction(foundReturn: ParsedObject): void {
     if (this.flowLevel === FlowLevel.Story) {
       const filePath = foundReturn.debugMetadata?.filePath;

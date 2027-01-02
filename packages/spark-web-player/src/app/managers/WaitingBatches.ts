@@ -4,6 +4,7 @@ import {
   BatchElementsMessage,
   type BatchElementsParams,
 } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
+import type { WriteImageInstruction } from "../../../../spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
 import type { Manager } from "../Manager";
 import { pausableLimit, type PausableClock } from "../utils/pausableLimit";
@@ -15,7 +16,7 @@ export interface DirectOp {
   settle?: { resolve: (value: Answer | PromiseLike<Answer>) => void; reject: (reason: unknown) => void };
 }
 
-export type Waiting = BatchElementsParams & { direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
+export type Waiting = BatchElementsParams & { run?: readonly Waiting[]; released?: boolean; staged?: readonly WriteImageInstruction[]; notes?: Set<string>; direct?: DirectOp; lag?: number; epoch?: number; heldByPause?: boolean; endsHold?: boolean };
 
 export interface WaitingBatchesHost extends PausableClock {
   pending(): Waiting | undefined;
@@ -50,8 +51,27 @@ export class WaitingBatches {
     this._caught = undefined;
     this._catches = true;
     this.markHeld();
+    this.holdPassedLines();
     if (!this.releases()) {
       this.endSwapWait();
+    } else if (this._swapWait?.batch.passes) {
+      this._host.drain();
+    }
+  }
+
+  protected lastLineAt(): number {
+    return this.list.findIndex(({ beat, passes }) => beat !== undefined && !passes);
+  }
+
+  protected holdPassedLines(): void {
+    const end = this.lastLineAt();
+    if (end < 0 || this.list[end]!.endsHold) {
+      return;
+    }
+    for (const waiting of this.list.slice(0, end)) {
+      if (waiting.passes) {
+        waiting.endsHold = false;
+      }
     }
   }
 
@@ -68,7 +88,7 @@ export class WaitingBatches {
 
   holdsPending(): boolean {
     const pending = this._host.pending();
-    return this._host.paused() && pending !== undefined && pending === this._caught && !pending.settled && !this.releases();
+    return this._host.paused() && pending !== undefined && pending === this._caught && (!pending.settled || !!pending.run?.some(({ settled }) => !settled)) && !this.releases();
   }
 
   releases(): boolean {
@@ -99,6 +119,22 @@ export class WaitingBatches {
   pushFollower(msg: NotificationMessage, follows: number): void {
     const last = this.list.findLastIndex((waiting) => waiting.beat === follows || waiting.follows === follows);
     this.list.splice(last + 1, 0, { messages: [], direct: { msg }, follows });
+  }
+
+  awaitsRun(batch: Waiting): boolean {
+    if (batch.released) {
+      return false;
+    }
+    const end = this.lastLineAt();
+    if (end < 0 && !this._host.paused() && this.awaitSwap(batch)) {
+      return true;
+    }
+    this.endSwapWait();
+    batch.run = end < 0 ? this.list.filter(({ passes }) => passes) : this.list.slice(0, end + 1);
+    for (const each of batch.run) {
+      each.released = true;
+    }
+    return false;
   }
 
   awaitSwap(batch: Waiting): boolean {

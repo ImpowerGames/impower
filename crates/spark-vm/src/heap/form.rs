@@ -13,7 +13,7 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
-use super::{Digest, Digester, Heap, StringId, Table, TableId, TextId};
+use super::{Digest, Digester, Heap, StringId, Table, TableId, TableMut, TextId};
 use crate::story_part::StoryPart;
 use crate::value::{SymbolRef, Value};
 
@@ -991,9 +991,32 @@ impl Heap {
         key: Value,
         value: Value,
     ) {
+        self.keep_beside_in(kind, beside, key, value, Self::loaded_table_mut);
+    }
+
+    /// Keeps what a person who changes the story writes beside a definition, as [`Heap::keep_beside`] keeps what the story writes there, in a kind whose metatable is frozen too.
+    pub(crate) fn keep_edited_beside(
+        &mut self,
+        kind: TableId,
+        beside: Beside,
+        key: Value,
+        value: Value,
+    ) {
+        self.keep_beside_in(kind, beside, key, value, Self::edited_table_mut);
+    }
+
+    /// Keeps `value` beside the definition that `kind` lists under `key`, in the metatable that `written` hands out.
+    fn keep_beside_in(
+        &mut self,
+        kind: TableId,
+        beside: Beside,
+        key: Value,
+        value: Value,
+        written: fn(&mut Self, TableId) -> Option<TableMut<'_>>,
+    ) {
         let fields = self.fields_beside(kind, beside, key, value);
         let metatable = self.table(kind).and_then(Table::metatable);
-        let metatable = metatable.and_then(|metatable| self.loaded_table_mut(metatable));
+        let metatable = metatable.and_then(|metatable| written(self, metatable));
         if let Some(mut held) = metatable
             && let Some(Role::Defined(own)) = &mut held.notes_mut().role
         {

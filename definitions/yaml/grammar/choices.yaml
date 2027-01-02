@@ -653,6 +653,25 @@ variants:
       # only-text.
       ChoiceStartText:
         begin: \G{{$original}}
+        patterns: [
+          SuppressionStartChoiceOnlyTextContent, ChoiceStartTextContent, ChoiceTextUnit, ChoiceTextDots,
+          ChoiceStartSpans, ChoiceSpanMarkText
+        ]
+
+  # eslint-disable-next-line sparkdown-grammar/scoped-end-has-bailout
+  SuppressionStart:
+    node: $original
+    of: [
+      ChoiceOnlyTextContent, LuauSparkdownInlineGluedSequentialAlternatorBlock,
+      LuauSparkdownInlineGluedConditionalAlternatorBlock, AlternatorGlue
+    ]
+    with:
+      ALTERNATOR_GLUE_PART:
+        - '{{ALTERNATOR_GLUE_PART}}'
+        - \[
+    replace:
+      ChoiceOnlyTextContent:
+        match: \G(?<#LuauSparkdownInlineGluedSequentialAlternatorBlock|#LuauSparkdownInlineGluedConditionalAlternatorBlock>{{CHOICE_START_GLUED_ALTERNATOR}}({{WS}}+{{ALTERNATOR_GLUE}})?)
 
   ChoiceInner:
     from: ChoiceStart
