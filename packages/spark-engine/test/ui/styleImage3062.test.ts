@@ -5,6 +5,7 @@ import { StylePicturePage, styleBendRequests } from "./harness/stylePicturePage"
 import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
+import { withTravels } from "./harness/pictureTravels";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
@@ -1481,7 +1482,7 @@ end
     const travels = wire(play.messages)
       .filter((m: any) => m?.method === "ui/write-image" && m.params.target === "box")
       .flatMap((m: any) =>
-        m.params.instructions.filter((entry: any) => entry.control === "animate").map((entry: any) => [m.params.elements, entry.travel?.framing]),
+        withTravels(m.params as any).instructions.filter((entry: any) => entry.control === "animate").map((entry: any) => [m.params.elements, entry.travel?.framing]),
       );
     expect(travels).toEqual([
       [[elements[0]], destination],

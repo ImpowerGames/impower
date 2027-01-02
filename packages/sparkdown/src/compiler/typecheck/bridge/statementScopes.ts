@@ -1,12 +1,13 @@
 import type { SyntaxNode } from "@lezer/common";
 import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import { ALTERNATOR_CANDIDATES } from "../../syntax/alternators";
-import { findExplicitChild, isExplicitRuleName, luauNameAtStart, nodeNameSet } from "../../syntax/ruleNames";
+import { optionLabelLine } from "../../syntax/optionLabel";
+import { isExplicitRuleName, luauNameAtStart } from "../../syntax/ruleNames";
 import { Location, type Position } from "../luau/Location";
 import { LuauParserState } from "./LuauParserState";
 import { LuauTokenizer } from "./LuauTokenizer";
 import { isFunctionValue, isSparkdownExpression, LUAU_STATEMENTS, STORY_ALTERNATORS } from "./LuauUnitNodes";
-import { findDescendant, isErrorNode, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
+import { isErrorNode, isNeutral, readsNoValueToken, type LineIndex } from "./luauLexUtils";
 import { BLOCK_CLOSERS, type Name, type ScopeListener, type Token } from "./luauReadTypes";
 import { parseChunk } from "./readLuauStatements";
 
@@ -95,13 +96,8 @@ function isOwnStatement(node: SyntaxNodeLike, text: string): boolean {
   return LUAU_STATEMENTS.has(node.name) && !BLOCK_CLOSERS.has(firstWord(node, text) ?? "") && !isFunctionValue(node);
 }
 
-const LABELED_HEADS = nodeNameSet(["Choice", "LuauSparkdownChooseThenClause"]);
-
 function holdsLabel(node: SyntaxNodeLike): boolean {
-  if (node.name === "LabelAnchor") return true;
-  if (!LABELED_HEADS.has(node.name)) return false;
-  const begin = findExplicitChild(node, `${node.name}_begin`);
-  return !!begin && !!findDescendant(begin, "LabelDeclarationName");
+  return node.name === "LabelAnchor" || (node.name === "Choice" && optionLabelLine(node) !== null);
 }
 
 export function isDialogue(node: SyntaxNodeLike): boolean {

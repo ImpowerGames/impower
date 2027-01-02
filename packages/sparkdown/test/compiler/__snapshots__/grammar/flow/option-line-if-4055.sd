@@ -3,12 +3,15 @@ scene start
     * if gold > 5 Buy a horse
     * if you dare
     * if has_pick BUNNY: Pick the lock
-    * (label) if gold > 5 Buy a horse
-    + (label) if you dare
-    * (label) if has_pick BUNNY: Pick the lock
+    + if you dare
+    * label pick
+      if has_pick then
+        Pick the lock
+      end
     * if (allowed()) and not {gold} First
     * if allowed( First
-    * (lock) BUNNY: Text
+    * label lock
+      BUNNY: Text
     *
       if you dare
     *

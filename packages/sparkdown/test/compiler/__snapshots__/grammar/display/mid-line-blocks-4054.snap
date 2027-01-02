@@ -1786,8 +1786,7 @@ sparkdown [0..1523]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [1469..1473]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [1473..1475]
  │   │   │   │   │   │   │   └─ ChoiceMark [1473..1475]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 1475
- │   │   │   │   │   │   └─ Choice_begin_c4 1475
+ │   │   │   │   │   │   └─ Choice_begin_c3 1475
  │   │   │   │   │   ├─ Choice_content [1475..1481]
  │   │   │   │   │   │   └─ ChoiceStartText [1475..1481]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 1475
@@ -1824,8 +1823,7 @@ sparkdown [0..1523]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [1501..1505]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [1505..1507]
  │   │   │   │   │   │   │   └─ ChoiceMark [1505..1507]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 1507
- │   │   │   │   │   │   └─ Choice_begin_c4 1507
+ │   │   │   │   │   │   └─ Choice_begin_c3 1507
  │   │   │   │   │   ├─ Choice_content [1507..1512]
  │   │   │   │   │   │   └─ ChoiceStartText [1507..1512]
  │   │   │   │   │   │       ├─ ChoiceStartText_begin 1507

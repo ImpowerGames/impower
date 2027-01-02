@@ -1,8 +1,6 @@
 export {
-  closeQuoteMessage,
   findRunName,
   findRunPath,
-  quotePathMessage,
   quotedRunPath,
   relativeRunPath,
   runFixesOf,

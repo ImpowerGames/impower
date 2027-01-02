@@ -173,10 +173,12 @@ const CHOICE_STORY = `${CHOICE_LAYOUT}
 scene start
   Pick:
   choose
-    + (a) Apple
+    + label a
+      Apple
       Chose apple.
       -> DONE
-    + (b) Banana
+    + label b
+      Banana
       Chose banana.
       -> DONE
   end
