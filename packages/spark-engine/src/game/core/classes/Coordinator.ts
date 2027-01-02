@@ -8,6 +8,7 @@ import type { Instructions } from "../types/Instructions";
 import { drawsSettled, playsSound } from "../utils/drawsSettled";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
 import { pageKey } from "../utils/pageKey";
+import { changesOnlyStage, joinLines, passedAlone, whenSent } from "../utils/passingLines";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
 
 const CARRIED_AUDIO_WAIT_MS = 1000;
@@ -69,11 +70,6 @@ const PREVIOUS_KEYS = ["ArrowUp", "ArrowLeft"];
 
 const endsAtOnce = (instructions: Instructions): boolean =>
   Boolean(instructions.onward) && !instructions.end && !instructions.wordsAfter;
-
-const changesOnlyStage = (instructions: Instructions): boolean => {
-  const { text, writes, audio, choices, load, cutscene, hold, waits, pause, end, wordsAfter } = instructions;
-  return ![text, writes, audio, choices?.length, load, cutscene, hold, waits, pause, end, wordsAfter].some(Boolean);
-};
 
 const startElapsedMS = (instructions: Instructions, waitMS: number, latencyMS: number): number =>
   endsAtOnce(instructions) && waitMS < BEAT_LEAD_MS + 1 ? 0 : -(waitMS + latencyMS);
@@ -539,9 +535,9 @@ export class Coordinator<G extends Game> {
     return true;
   }
 
-  protected joinsPassing(): boolean {
+  protected joinsPassing(instant: boolean | undefined): boolean {
     const { load, cutscene } = this._instructions;
-    return this._executes && !load && !cutscene;
+    return !instant && this._executes && !load && !cutscene;
   }
 
   protected passes(): boolean {
@@ -567,31 +563,8 @@ export class Coordinator<G extends Game> {
       }
     }
     if (ui.endPassing()) {
-      this.passedAlone(moved);
+      passedAlone(this._game, moved);
     }
-  }
-
-  protected joinLines(joins: boolean): void {
-    if (this._game.module.ui.joinPassing(joins)) {
-      this.passedAlone(true);
-    }
-  }
-
-  protected passedAlone(moved: boolean): void {
-    const { assets } = this._game.module;
-    assets.onBeatDisplayed();
-    if (moved) {
-      assets.onBeatSettled();
-    }
-  }
-
-  protected whenSent(work: () => void): void {
-    const { ui } = this._game.module;
-    ui.afterCompose(() => {
-      if (!ui.passing) {
-        work();
-      }
-    });
   }
 
   protected continueOnInteraction(waitingForChoice: boolean | undefined): number {
@@ -656,14 +629,14 @@ export class Coordinator<G extends Game> {
       this._onTick = () => {};
       this.display({ instant: true, presented: true });
     } else {
-      this.joinLines(false);
+      joinLines(this._game, false);
     }
   }
 
   protected finishExecution(): void {
     if (!this._finishedExecution) {
       const game = this._game;
-      this.whenSent(() => game.module.assets.onBeatSettled());
+      whenSent(game, () => game.module.assets.onBeatSettled());
     }
     this._finishedExecution = true;
     if (this._reportsShown && !this._reportedFinished) {
@@ -725,7 +698,7 @@ export class Coordinator<G extends Game> {
     const previewing = options?.preview;
     const settles = options?.presented || options?.skipped;
 
-    this.joinLines(!instant && this.joinsPassing());
+    joinLines(game, this.joinsPassing(instant));
     game.module.ui.setMotion(
       !instant && !this._still,
       this._still,
@@ -945,7 +918,7 @@ export class Coordinator<G extends Game> {
       } else {
         start(game.module.ui.wordsTime(time));
       }
-      this.whenSent(() => assets.onBeatDisplayed());
+      whenSent(game, () => assets.onBeatDisplayed());
       return true;
     };
     this._recheckReadiness = () => {
