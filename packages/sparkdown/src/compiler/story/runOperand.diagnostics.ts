@@ -7,26 +7,26 @@ export default defineDiagnostics({
   },
   "unknown-run-name": {
     severity: "error",
-    text: "Could not find a module file named '{{name}}' in the project.",
+    text: "Could not find a module file named `{{name}}` in the project.",
   },
   "unknown-run-name-with-matches": {
     severity: "error",
-    text: "Could not find a module file named '{{name}}' in the project. Did you mean {{matches}}?",
+    text: "Could not find a module file named `{{name}}` in the project. You may have meant {{matches}}.",
   },
   "unknown-run-path": {
     severity: "error",
-    text: "Could not find '{{path}}' for 'run' statement.",
+    text: "Could not find `{{path}}` for `run` statement.",
   },
   "unknown-run-path-with-matches": {
     severity: "error",
-    text: "Could not find '{{path}}' for 'run' statement. Did you mean {{matches}}?",
+    text: "Could not find `{{path}}` for `run` statement. You may have meant {{matches}}.",
   },
   "ambiguous-run-name": {
     severity: "error",
-    text: "More than one module file in the project is named '{{name}}': {{paths}} and '{{path_last}}'. Quote the path of the one to run.",
+    text: "More than one module file in the project is named `{{name}}`. Quote the path of the one to run: {{paths}}.",
   },
   "run-cycle": {
     severity: "error",
-    text: "'run' cycle detected: {{cycle}}",
+    text: "`run` cycle detected: `{{cycle}}`.",
   },
 });

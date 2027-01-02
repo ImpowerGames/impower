@@ -94,6 +94,7 @@ const createGame = (previewing?: boolean) => {
       uiWrites.push("getTransientTargets");
       return [];
     },
+    restoreClearedText: () => {},
   };
   for (const name of UI_TARGET_WRITES) {
     ui[name] = () => {

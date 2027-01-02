@@ -1,6 +1,6 @@
 //! Where a story starts: at its program's beginning, at a flow or a label by its name, or at an instruction.
 //!
-//! Starting places the story, and is the one way a caller moves it. It abandons whatever the story was doing: the line it was writing, its threads and its call stack. The globals, the tables and the counts stay as they are. The story then stands at the target in a call stack of one frame, whose scopes are those the target stands in, a turn has begun, and the flows the target is in are counted. A story that was only made, or made anew, stands at its beginning as well, but no turn has begun and nothing is counted until it runs.
+//! Starting places the story, and is the one way a caller moves it. It abandons whatever the story was doing: the line it was writing, its threads and its call stack. The globals, the tables and the counts stay as they are, except where the caller gives a preset: the story then begins from what its declarations give it and the values of the preset. The story then stands at the target in a call stack of one frame, whose scopes are those the target stands in, a turn has begun, and the flows the target is in are counted. A story that was only made, or made anew, stands at its beginning as well, but no turn has begun and nothing is counted until it runs.
 
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -12,6 +12,7 @@ use super::flow::Position;
 use super::frame::MOST_SCOPES;
 use super::land::{flow_symbol, scopes_of_flows};
 use super::link::Target;
+use super::save_values::{StartPreset, Started};
 use super::{Story, Vm};
 use crate::heap::StringId;
 use crate::host::Host;
@@ -82,8 +83,18 @@ pub(crate) struct Beginning {
     pub(crate) symbol: SymbolId,
 }
 
+/// Where a target stands in the program, with the arguments it is entered with.
+enum PlacedTarget<'start> {
+    /// The beginning of a program that has none.
+    Nowhere,
+    Flow(Target, &'start [Literal]),
+    Position(Position, Option<&'start [Literal]>),
+}
+
 impl<H: Host> Vm<H> {
-    /// Places the story at `target`, ready to be run from there, with nothing on its stack and nothing called, and begins a turn. The story keeps its globals and its counts, and the line it was writing is dropped. Afterwards it is no longer untouched.
+    /// Places the story at `target`, ready to be run from there, with nothing on its stack and nothing called, and begins a turn. The line it was writing is dropped. Afterwards it is no longer untouched.
+    ///
+    /// Without a preset the story keeps its globals, its counts and its seed. With one it starts from what its declarations give it under the seed of `preset`, with the values of the preset applied. A story that [`Vm::reseed`] would give that seed keeps what the declarations gave it, and any other is first made anew, as [`Vm::reset`] does, so the answer holds what the declarations raised. A store's own value is applied before those of its fields, whatever order they have in the preset.
     ///
     /// A story that [`Vm::new`] left at its beginning needs no start: a run plays it from there, in no turn.
     ///
@@ -92,7 +103,7 @@ impl<H: Host> Vm<H> {
     ///
     /// use spark_corpus::CorpusHost;
     /// use spark_program::Program;
-    /// use spark_vm::{RunOptions, StartError, StartTarget, Stop, Vm, VmOptions};
+    /// use spark_vm::{Literal, RunOptions, SaveValue, StartError, StartPreset, StartTarget, Vm, VmOptions};
     ///
     /// let program = spark_corpus::program("smoke", "scenes-without-explicit-done-auto-terminate-cleanly")?;
     /// let program = Arc::new(Program::from_bytes(&program)?);
@@ -100,45 +111,42 @@ impl<H: Host> Vm<H> {
     /// let (mut vm, _) = Vm::new(program, library, CorpusHost::new(), VmOptions::default())?;
     /// let first = vm.run(&RunOptions::default()).stop;
     ///
-    /// vm.start(&StartTarget::Flow { name: "start", arguments: &[] })?;
+    /// vm.start(&StartTarget::Flow { name: "start", arguments: &[] }, None)?;
     /// assert_eq!(vm.run(&RunOptions::default()).stop, first);
     ///
+    /// let value = SaveValue { key: "visits:start".to_owned(), value: Literal::Number(2.0) };
+    /// let preset = StartPreset { seed: 7, values: vec![value], ..StartPreset::default() };
+    /// assert!(vm.start(&StartTarget::Beginning, Some(&preset))?.skipped.is_empty());
+    ///
     /// let nowhere = StartTarget::Flow { name: "nowhere", arguments: &[] };
-    /// assert_eq!(vm.start(&nowhere), Err(StartError::UnknownFlow { name: "nowhere".to_owned() }));
+    /// assert_eq!(vm.start(&nowhere, None), Err(StartError::UnknownFlow { name: "nowhere".to_owned() }));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     ///
     /// # Errors
     ///
     /// [`StartError::UnknownFlow`] and [`StartError::UnknownAddress`] when the program holds no such target. The story then stands where it stood.
-    pub fn start(&mut self, target: &StartTarget<'_>) -> Result<(), StartError> {
+    pub fn start(
+        &mut self,
+        target: &StartTarget<'_>,
+        preset: Option<&StartPreset>,
+    ) -> Result<Started, StartError> {
+        let place = self.story.placed_target(target)?;
+        let started = preset.map(|preset| self.begin_from(preset));
         let story = &mut self.story;
-        match *target {
-            StartTarget::Beginning => {
-                story.abandon();
-                if let Some(beginning) = story.beginning
-                    && let Some(place) = story.linked.place(beginning.symbol)
-                {
-                    story.start_at_flow(place, &[]);
-                }
-            }
-            StartTarget::Flow { name, arguments } => {
-                let place = story.place_named(name.as_bytes());
-                let place = place.ok_or_else(|| StartError::UnknownFlow { name: name.into() })?;
-                story.abandon();
-                story.start_at_flow(place, arguments);
-            }
-            StartTarget::Address { address, arguments } => {
-                let position = story.position_of(address);
-                let position = position.ok_or(StartError::UnknownAddress { address })?;
-                story.abandon();
+        story.abandon();
+        match place {
+            PlacedTarget::Nowhere => {}
+            PlacedTarget::Flow(place, arguments) => story.start_at_flow(place, arguments),
+            PlacedTarget::Position(position, arguments) => {
                 story.start_at_position(position, arguments);
             }
         }
         story.untouched = false;
+        story.loaded = None;
         story.leave_beat();
         story.collect_when_wanted();
-        Ok(())
+        Ok(started.unwrap_or_default())
     }
 
     /// Stops the story where it stands: it stands nowhere, with no function called and no line begun, until a start places it. Its globals, its tables, its counts, its snapshots and its beat history stay as they are. Afterwards the story is no longer untouched.
@@ -150,6 +158,32 @@ impl<H: Host> Vm<H> {
 }
 
 impl Story {
+    /// Where `target` stands.
+    fn placed_target<'start>(
+        &self,
+        target: &StartTarget<'start>,
+    ) -> Result<PlacedTarget<'start>, StartError> {
+        Ok(match *target {
+            StartTarget::Beginning => {
+                let beginning = self.beginning;
+                let place = beginning.and_then(|scene| self.linked.place(scene.symbol));
+                place.map_or(PlacedTarget::Nowhere, |place| {
+                    PlacedTarget::Flow(place, &[])
+                })
+            }
+            StartTarget::Flow { name, arguments } => {
+                let place = self.place_named(name.as_bytes());
+                let place = place.ok_or_else(|| StartError::UnknownFlow { name: name.into() })?;
+                PlacedTarget::Flow(place, arguments)
+            }
+            StartTarget::Address { address, arguments } => {
+                let position = self.position_of(address);
+                let position = position.ok_or(StartError::UnknownAddress { address })?;
+                PlacedTarget::Position(position, arguments)
+            }
+        })
+    }
+
     /// The top of the scene the program begins in, or `None` for a program that has no beginning.
     pub(super) fn beginning_of(program: &spark_program::Program) -> Option<Beginning> {
         let sequence = program.beginning()?;
@@ -187,7 +221,7 @@ impl Story {
     }
 
     /// Where the scene, the branch, the function or the label named `name` stands.
-    fn place_named(&self, name: &[u8]) -> Option<Target> {
+    pub(super) fn place_named(&self, name: &[u8]) -> Option<Target> {
         let symbols = u32::try_from(self.program.symbol_count()).unwrap_or(u32::MAX);
         let mut symbols = (0..symbols).filter_map(|number| self.program.symbol(number));
         let symbol = symbols.find(|symbol| self.program.symbol_name(*symbol) == Some(name))?;
@@ -209,7 +243,7 @@ impl Story {
     fn values_of(&mut self, literals: &[Literal]) -> Vec<Value> {
         let values = literals.iter();
         values
-            .map(|literal| self.heap.value_of_literal(literal))
+            .map(|literal| self.value_of_literal(literal))
             .collect()
     }
 
@@ -340,7 +374,7 @@ mod tests {
             arguments: Some(&arguments),
         };
 
-        vm.start(&target).unwrap();
+        vm.start(&target, None).unwrap();
 
         assert_eq!(vm.standing().at, Some(inside));
         assert_eq!(vm.story.frames.open_scopes(), 3);
@@ -360,7 +394,7 @@ mod tests {
                 address: Address::new(binds.chunk(), index * 2),
                 arguments: Some(&arguments),
             };
-            vm.start(&target).unwrap();
+            vm.start(&target, None).unwrap();
             assert_eq!(kept(&mut vm), [number(1.0), number(2.0), number(3.0)]);
         }
     }
@@ -381,14 +415,14 @@ mod tests {
                 arguments: None,
             };
             let unknown = Err(StartError::UnknownAddress { address });
-            assert_eq!(vm.start(&target), unknown);
+            assert_eq!(vm.start(&target, None), unknown);
         }
         let target = StartTarget::Flow {
             name: "sid",
             arguments: &[],
         };
         let unknown = Err(StartError::UnknownFlow { name: "sid".into() });
-        assert_eq!(vm.start(&target), unknown);
+        assert_eq!(vm.start(&target, None), unknown);
         assert_eq!(vm.standing(), stood);
     }
 
@@ -402,10 +436,10 @@ mod tests {
             name: "side",
             arguments: &[],
         };
-        vm.start(&side).unwrap();
+        vm.start(&side, None).unwrap();
         assert_eq!(vm.standing().status, Status::Ready);
 
-        vm.start(&StartTarget::Beginning).unwrap();
+        vm.start(&StartTarget::Beginning, None).unwrap();
 
         assert_eq!(vm.standing().status, Status::Stopped);
         assert_eq!(vm.stack(), []);
@@ -425,7 +459,9 @@ mod tests {
         };
 
         let first = played(|_| {});
-        let second = played(|vm| vm.start(&StartTarget::Beginning).unwrap());
+        let second = played(|vm| {
+            vm.start(&StartTarget::Beginning, None).unwrap();
+        });
         let anew = played(|vm| {
             vm.reset(None);
         });

@@ -454,6 +454,9 @@ export class Game<T extends M = {}> extends GameSurface {
 
   protected startStory(save: string, held: boolean): void {
     const { simulation, startAddress } = this._planner;
+    if (simulation !== "success") {
+      this.module.ui.forgetCleared();
+    }
     if (simulation === "success") {
       this._scenes.observeStanding();
     } else if (simulation === "fail") {

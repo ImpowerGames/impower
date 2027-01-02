@@ -527,6 +527,22 @@ describe("a screen held for its first beat", () => {
     expect(messages[1]).toEqual(closing);
   });
 
+  test("the mark that closes the held screen names the pictures of the boxes the page has not reported, although the beat bends them (I-5208)", async () => {
+    const t = composerOf();
+    t.now.unreported = [elementOf("box")];
+    t.composer.begin("display");
+    t.composer.take(text("restored"));
+    t.composer.hold(standing, { jsonrpc: "2.0", method: "ui/reconcile-sweep", params: { beforeBeat: true } });
+    t.composer.begin("beat", 9);
+    t.composer.take(StyleBendsMessage.type.request({ bend: 1, choices: [{ element: "box", target: "box", writes: [] }] }));
+    await t.composer.end();
+    const { messages, openingPictures } = t.sent[0]!.params;
+    expect(messages[1].params.beforeBeat).toBe(true);
+    expect(messages[1].params).toHaveProperty("openingPictures");
+    expect(names(messages[1].params.openingPictures)).toEqual(["ui/write-image now box"]);
+    expect(openingPictures).toBeUndefined();
+  });
+
   test("with no beat to come, the held screen is shown on its own", async () => {
     const t = composerOf();
     t.composer.begin("display");

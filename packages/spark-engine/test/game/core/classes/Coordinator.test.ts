@@ -93,6 +93,7 @@ const createGame = (
         beginPresentation: () => 0,
         layoutHolds: () => true,
         getTransientTargets: () => [],
+        restoreClearedText: () => {},
         applyLayoutInstructions: () => {},
         refreshLayouts: () => {},
         speak: () => {},
