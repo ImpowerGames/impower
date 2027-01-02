@@ -46,7 +46,8 @@ const MENU_IN_SCENE = `scene Harbor
       You step off.
     * [Stay] Stay aboard
       You stay.
-  then (after)
+  then
+    label after
     Later.
   end
   branch storm
@@ -92,13 +93,13 @@ describe("provider · choice menus in the document symbols", () => {
   test("a menu's range runs from its choose line to its end, and each option's from its mark to the line before the next", () => {
     const [scene, top] = symbolsOf(MENU_IN_SCENE);
     const menu = scene?.children?.[0];
-    expect(lines(menu)).toEqual([2, 10, 2]);
+    expect(lines(menu)).toEqual([2, 11, 2]);
     expect(menu?.selectionRange.start.character).toBe(2);
     expect(menu?.children?.map(lines)).toEqual([
       [4, 5, 4],
       [6, 7, 6],
     ]);
-    expect(lines(top)).toEqual([18, 21, 18]);
+    expect(lines(top)).toEqual([19, 22, 19]);
   });
 
   test("only the last display line before the options is the prompt, as the menu's caption", () => {
@@ -357,6 +358,13 @@ end
     expect(shape(scene?.children)).toEqual([
       ["Enum", "[Dock.]", [["EnumMember", "[Dock.]"]]],
     ]);
+  });
+
+  test("an option's name is its text without its label, and its lines start at its mark", () => {
+    const [scene] = symbolsOf("scene A\n  choose\n    * label sore // note\n\n      Ask\n      Asked.\n    * Leave\n  end\nend\n");
+    const menu = scene?.children?.[0];
+    expect(shape(menu?.children)).toEqual([["EnumMember", "Ask"], ["EnumMember", "Leave"]]);
+    expect(menu?.children?.map(lines)).toEqual([[2, 5, 2], [6, 6, 6]]);
   });
 
   test("an option's name leaves out its comments", () => {

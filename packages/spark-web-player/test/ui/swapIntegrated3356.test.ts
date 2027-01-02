@@ -17,8 +17,10 @@ layout phone {
   }
 }
 
-define style.bubble {
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
+define style.phone {
+  (>> bubble) {
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
 }
 
 scene start

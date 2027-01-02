@@ -44,86 +44,125 @@ define style.phone {
   justify_content = "flex-end"
   align_items = "center"
   padding_bottom = "76px"
-}
-
-define style.handset {
-  width = "95%"
-  max_width = "1350px"
-  padding = "1.3em 0 1.45em"
-  font_size = "38px"
-  background_color = "#0c0a08"
-  translate = "0 0"
-  transition_property = "translate, layout"
-  transition_duration = "0.42s, 0.26s"
-  transition_easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
-  (@initial) { translate = "0 120%" }
-  (@hide) { translate = "0 120%", transition_duration = "0.28s" }
-}
-
-define style.contact {
-  padding = "0 7%"
-}
-
-define style.contact_name {
-  display = "flex"
-  flex_direction = "row"
-  align_items = "center"
-  gap = "0.2em"
-  color = "#f2e6c9"
-  font_size = "2.2em"
-  letter_spacing = "0.02em"
-  line_height = 1
-}
-
-define style.spade {
-  color = "#e5323e"
-  font_size = "1.36em"
-}
-
-define style.header_rule {
-  height = "6px"
-  margin_top = "0.45em"
-  background_color = "#e5bd2f"
-}
-
-define style.thread {
-  display = "flex"
-  flex_direction = "column"
-  gap = "0.42em"
-  padding = "0.52em 9.5% 0"
-}
-
-define style.bubble {
-  position = "relative"
-  max_width = "72%"
-  padding = "0.34em 0.6em"
-  line_height = 1.22
-  transition_property = "opacity, translate, layout"
-  transition_duration = "0.2s, 0.2s, 0.3s"
-  transition_easing = "ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)"
-  (@hide) { opacity = 0, transition_duration = "0.22s" }
-}
-
-define style.incoming {
-  align_self = "flex-start"
-  background_color = "#b22a38"
-  color = "#ffffff"
-  (@initial) { opacity = 0, translate = "-39px 0" }
-  (@show) {
-    (> dots) { display = "flex", animation = "typing" }
-    (> text) { opacity = 0 }
+  (>> handset) {
+    width = "95%"
+    max_width = "1350px"
+    padding = "1.3em 0 1.45em"
+    font_size = "38px"
+    background_color = "#0c0a08"
+    translate = "0 0"
+    transition_property = "translate, layout"
+    transition_duration = "0.42s, 0.26s"
+    transition_easing = "cubic-bezier(0.3, 1.25, 0.42, 1)"
+    (@initial) { translate = "0 120%" }
+    (@hide) { translate = "0 120%", transition_duration = "0.28s" }
   }
-  (+ incoming) { margin_top = "-0.2em" }
-}
-
-define style.dots {
-  display = "none"
-  position = "absolute"
-  inset = 0
-  align_items = "center"
-  padding = "0 0.6em"
-  color = "#f2e6c9"
-  letter_spacing = "0.1em"
+  (>> contact) {
+    padding = "0 7%"
+  }
+  (>> contact_name) {
+    display = "flex"
+    flex_direction = "row"
+    align_items = "center"
+    gap = "0.2em"
+    color = "#f2e6c9"
+    font_size = "2.2em"
+    letter_spacing = "0.02em"
+    line_height = 1
+  }
+  (>> spade) {
+    color = "#e5323e"
+    font_size = "1.36em"
+  }
+  (>> header_rule) {
+    height = "6px"
+    margin_top = "0.45em"
+    background_color = "#e5bd2f"
+  }
+  (>> thread) {
+    display = "flex"
+    flex_direction = "column"
+    gap = "0.42em"
+    padding = "0.52em 9.5% 0"
+  }
+  (>> bubble) {
+    position = "relative"
+    max_width = "72%"
+    padding = "0.34em 0.6em"
+    line_height = 1.22
+    transition_property = "opacity, translate, layout"
+    transition_duration = "0.2s, 0.2s, 0.3s"
+    transition_easing = "ease, cubic-bezier(0.2, 0.9, 0.3, 1), cubic-bezier(0.2, 0.9, 0.3, 1)"
+    (@hide) { opacity = 0, transition_duration = "0.22s" }
+  }
+  (>> incoming) {
+    align_self = "flex-start"
+    background_color = "#b22a38"
+    color = "#ffffff"
+    (@initial) { opacity = 0, translate = "-39px 0" }
+    (@show) {
+      (> dots) { display = "flex", animation = "typing" }
+      (> text) { opacity = 0 }
+    }
+    (+ incoming) { margin_top = "-0.2em" }
+  }
+  (>> dots) {
+    display = "none"
+    position = "absolute"
+    inset = 0
+    align_items = "center"
+    padding = "0 0.6em"
+    color = "#f2e6c9"
+    letter_spacing = "0.1em"
+  }
+  (>> outgoing) {
+    align_self = "flex-end"
+    background_color = "#f2e6c9"
+    color = "#161311"
+    transition_duration = "0.2s, 0.2s, 0.38s"
+  }
+  (>> compose) {
+    position = "relative"
+    min_height = "2.5em"
+    margin = "0.15em 9.5% 0"
+  }
+  (>> draft) {
+    display = "flex"
+    flex_direction = "column"
+    align_items = "flex-end"
+    transition = "opacity 0.22s"
+    (@initial) { opacity = 0 }
+    (@hide) { opacity = 0 }
+    (> text) {
+      max_width = "72%"
+      padding = "0.5em 0.6em 0"
+      line_height = 1.22
+      color = "#f2e6c9"
+    }
+  }
+  (>> rule) {
+    align_self = "stretch"
+    height = "6px"
+    background_color = "#e5bd2f"
+  }
+  (>> continuemark) {
+    position = "absolute"
+    right = "-1.65em"
+    top = "0.5em"
+    width = "1.5em"
+    height = "1.5em"
+    display = "flex"
+    align_items = "center"
+    justify_content = "center"
+    background_color = "#e5bd2f"
+    color = "#000000"
+    font_size = "0.7em"
+    line_height = 1
+    animation = "0.5s infinite bounce"
+    (@initial) { opacity = 0 }
+    (@show) { transition = "opacity 0.25s linear" }
+    (@hide) { opacity = 0 }
+  }
 }
 
 define animation.typing {
@@ -136,59 +175,6 @@ define animation.typing {
     duration = 0.5
     iterations = 2
   }
-}
-
-define style.outgoing {
-  align_self = "flex-end"
-  background_color = "#f2e6c9"
-  color = "#161311"
-  transition_duration = "0.2s, 0.2s, 0.38s"
-}
-
-define style.compose {
-  position = "relative"
-  min_height = "2.5em"
-  margin = "0.15em 9.5% 0"
-}
-
-define style.draft {
-  display = "flex"
-  flex_direction = "column"
-  align_items = "flex-end"
-  transition = "opacity 0.22s"
-  (@initial) { opacity = 0 }
-  (@hide) { opacity = 0 }
-  (> text) {
-    max_width = "72%"
-    padding = "0.5em 0.6em 0"
-    line_height = 1.22
-    color = "#f2e6c9"
-  }
-}
-
-define style.rule {
-  align_self = "stretch"
-  height = "6px"
-  background_color = "#e5bd2f"
-}
-
-define style.continuemark {
-  position = "absolute"
-  right = "-1.65em"
-  top = "0.5em"
-  width = "1.5em"
-  height = "1.5em"
-  display = "flex"
-  align_items = "center"
-  justify_content = "center"
-  background_color = "#e5bd2f"
-  color = "#000000"
-  font_size = "0.7em"
-  line_height = 1
-  animation = "0.5s infinite bounce"
-  (@initial) { opacity = 0 }
-  (@show) { transition = "opacity 0.25s linear" }
-  (@hide) { opacity = 0 }
 }
 
 scene start

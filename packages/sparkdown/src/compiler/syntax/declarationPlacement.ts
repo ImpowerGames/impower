@@ -1,4 +1,4 @@
-import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
+import type { NodeOf, SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/types/SyntaxNodeLike";
 import type { SyntaxNode } from "@lezer/common";
 import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import { AMEND_KEYWORDS, amendKeywordNode, isAmendKeyword } from "./amendSyntax";
@@ -16,10 +16,6 @@ import statementDiagnostics from "./declarations.diagnostics.ts";
 export const DECLARATION_PLACEMENT_CODES: readonly string[] = Object.keys(diagnostics);
 
 export const PLACEMENT_CODES: ReadonlySet<string> = new Set([...Object.keys(statementDiagnostics), ...DECLARATION_PLACEMENT_CODES]);
-
-export const STORE_INSIDE_FLOW_MESSAGE = diagnostics["store-inside-flow"].text;
-
-export const STORE_INSIDE_FUNCTION_MESSAGE = diagnostics["store-inside-function"].text;
 
 const hoistedInsideFlow = (keyword: string): Reported =>
   keyword === "define" || isAmendKeyword(keyword) || OWN_KEYWORD_KINDS.has(keyword)
@@ -44,7 +40,18 @@ export interface MisplacedDeclaration {
   assignment?: string;
 }
 
-const isDefine = (name: string): boolean => name === "LuauDefine" || isOwnKeywordDeclaration(name);
+export const isDefine = (name: string): boolean => name === "LuauDefine" || isOwnKeywordDeclaration(name);
+
+export const markedDefinition = <N extends SyntaxNodeLike>(node: N): NodeOf<N> | null => {
+  const content = EXPLICIT.has(node.name) ? childEndingWith(node, "_content") : undefined;
+  let definition: NodeOf<N> | null = null;
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    if (NEUTRAL.test(child.name) || COMMENT.test(child.name)) continue;
+    if (definition || !isDefine(child.name)) return null;
+    definition = child as NodeOf<N>;
+  }
+  return definition;
+};
 
 const defineKeyword = (
   node: SyntaxNodeLike,

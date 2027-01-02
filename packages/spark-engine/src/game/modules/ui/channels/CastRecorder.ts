@@ -20,7 +20,7 @@ import { showingName } from "../navigation/layoutPaths";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { CastEntry, CastLine, CastState } from "../types/CastState";
 import { PAGE_SCROLLER, type PageEntry } from "../types/PageState";
-import { castTakers, type CastContent, type CastElement } from "../utils/castTakers";
+import { castTakers, takersDrawn, type CastContent, type CastElement } from "../utils/castTakers";
 import { heldPose, withEntries, type AnimationContext } from "../utils/lineAnimations";
 import { refillCast, type CastMarks, type LiveClears } from "../utils/liveClears";
 import { pictureShown, type PictureView } from "../utils/pictureSequence";
@@ -66,6 +66,7 @@ interface CastBeat {
   readonly opened: readonly string[];
   readonly context: AnimationContext;
   readonly created: Set<number>;
+  readonly returned: Set<number>;
   readonly hidden: Set<number>;
   readonly touched: Set<string>;
   readonly framings: Looks<string>;
@@ -105,8 +106,8 @@ export class CastRecorder {
     protected readonly _store: UIStateStore,
     protected readonly _page: Pick<PageChannel, "state">,
     protected readonly _pictures: Pick<ImageChannel, "recorded" | "viewAfter">,
-    protected readonly _clears: Pick<LiveClears, "clearsCast" | "emptyCast" | "placesOf">,
-    protected readonly _scopes: Pick<TemplatedScopes, "drawnTimes" | "envOf" | "labelOf">,
+    protected readonly _clears: Pick<LiveClears, "clearsCast" | "drawingAt" | "emptiedAt" | "emptyCast" | "placesOf">,
+    protected readonly _scopes: Pick<TemplatedScopes, "drawingsAt" | "drawnTimes" | "drawsWithin" | "envOf" | "labelOf">,
     protected readonly _port: CastRecorderPort,
   ) {}
 
@@ -211,6 +212,7 @@ export class CastRecorder {
       texts: Object.entries(instructions.text ?? {}).filter(([target]) => !instructions.choices?.includes(target)),
       context: this._port.context() as AnimationContext,
       created: new Set(),
+      returned: new Set(),
       hidden: new Set(),
       touched: new Set(),
       framings: structuredClone(cast.framings ?? {}),
@@ -457,7 +459,7 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ key, cast, created, hidden, touched, writes }: CastBeat): void {
+  protected dropEntries({ key, cast, node, created, returned, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
     const before = cast.entries;
@@ -466,12 +468,63 @@ export class CastRecorder {
         ? this.showsPicture(entry) || spoke(entry)
         : !this.empty(entry) || created.size === 0 || created.has(entry.id),
     );
+    if (created.size > 0 || returned.size > 0) {
+      for (const entry of cast.entries.filter(({ id }) => !created.has(id) && !returned.has(id))) {
+        this.leaveDrawings(entry, node, key);
+      }
+    }
     for (const write of writes) {
       const dropped = before.find((entry) => write.key === key && entry.id === write.id && !cast.entries.includes(entry));
       if (dropped) {
         write.dropped = dropped;
       }
     }
+  }
+
+  protected leaveDrawings(entry: CastEntry, node: StreamNode, key: string): void {
+    if (!entry.emptied && !entry.places) {
+      return;
+    }
+    const template = this.templateOf(node, entry, key);
+    const { layout } = streamAt(key);
+    const emptied = new Map<string, boolean>();
+    for (const kind of ["image", "text"] as const) {
+      for (const target of Object.keys(entry[kind] ?? {}).filter((held) => this.holdsContent(entry, kind, held))) {
+        for (const [drawing, passes] of this.takersByDrawing(template, target, key, kind)) {
+          const drawn = takersDrawn([...passes.keys()], target, (element) => passes.get(element)!.length > 0).filter(
+            (element) => passes.get(element)!.length > 0,
+          );
+          if (drawn.length > 0) {
+            const gone = drawn.every((element) =>
+              this._clears.emptiedAt(entry, `${kind}|${target}`, element, layout, passes.get(element)!),
+            );
+            emptied.set(drawing, gone && emptied.get(drawing) !== false);
+          }
+        }
+      }
+    }
+    const left = emptied.size > 1 ? [...emptied].flatMap(([drawing, gone]) => (gone ? [drawing] : [])) : [];
+    if (left.length > 0) {
+      entry.left = [...new Set([...(entry.left ?? []), ...left])];
+    }
+  }
+
+  protected takersByDrawing(
+    template: ElementNode | undefined,
+    target: string,
+    key: string,
+    content: CastContent,
+  ): Map<string, Map<CastElement, string[]>> {
+    const drawings = new Map<string, Map<CastElement, string[]>>();
+    for (const element of this.takers(template, target, key, content)) {
+      const { path, owner } = element;
+      for (const { pass, within } of this._scopes.drawingsAt(path, owner)) {
+        const drawing = this._clears.drawingAt(path.slice(0, owner), pass);
+        const passes = drawings.get(drawing) ?? new Map<CastElement, string[]>();
+        drawings.set(drawing, passes.set(element, [...(passes.get(element) ?? []), ...within]));
+      }
+    }
+    return drawings;
   }
 
   protected labelEntries(cast: CastState): void {
@@ -497,8 +550,12 @@ export class CastRecorder {
     return entry;
   }
 
-  protected noteWritten({ showing, touched }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
+  protected noteWritten({ showing, touched, returned }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
     touched.add(`${entry.id}|${kind}|${target}`);
+    if (entry.left && this.holdsContent(entry, kind, target)) {
+      returned.add(entry.id);
+      delete entry.left;
+    }
     refillCast(entry, `${kind}|${target}`);
     if (showing.length > 0) {
       setOwnEntry((entry.lines ??= {}), target, showing);
@@ -627,11 +684,13 @@ export class CastRecorder {
 
   protected marks(template: ElementNode | undefined, key: string, target: string, content: CastContent): CastMarks {
     const takers = this.takers(template, target, key, content);
-    const marks = takers.map(({ node }) => clearMarkOf(node));
+    const drawn = takersDrawn(takers, target, ({ path, owner }) => this._scopes.drawsWithin(path, owner));
+    const { layout } = streamAt(key);
     return {
-      written: marks.includes(true),
-      unmarked: marks.includes(false),
-      live: this._clears.placesOf(takers, streamAt(key).layout),
+      written: takers.some(({ node }) => clearMarkOf(node) === true),
+      unmarked: drawn.some(({ node }) => clearMarkOf(node) === false),
+      live: this._clears.placesOf(takers, layout),
+      drawn: this._clears.placesOf(drawn, layout),
     };
   }
 

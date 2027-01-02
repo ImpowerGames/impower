@@ -5,6 +5,7 @@ import { StylePicturePage, styleBendRequests } from "./harness/stylePicturePage"
 import { createHarness, flushMicrotasks, MAIN_URI, type UIHarness } from "./harness/uiTestHarness";
 import { setGlobal } from "@impower/sparkdown/test/vmReads";
 import { callInStory } from "../harness/gameUnderTest";
+import { withTravels } from "./harness/pictureTravels";
 
 const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
 <g data-name="shape.dialogue default"><path data-name="rim" d="M0,0 L100,0 L100,100 L0,100Z" fill="#000"/></g>
@@ -508,12 +509,20 @@ layout hud {
   ribbon { text "HUD" }
 }
 
-define style.frame {
-  (box) {
-    image = "first"
-    (@showing(hud)) { image = "second" }
+override style.main {
+  (>> frame) {
+    (box) {
+      image = "first"
+    }
+    (tray) { image = "first" }
   }
-  (tray) { image = "first" }
+  (@showing(hud)) {
+    (>> frame) {
+      (box) {
+        image = "second"
+      }
+    }
+  }
 }
 
 scene start
@@ -523,7 +532,7 @@ end
 `;
     const h = createHarness(source, 0, { assets: plain(["first", "second"]), autoOpenAll: false, reactive: true });
     await h.ready;
-    expect(h.game.program?.styleImages).toEqual({ "frame box": { showing: ["hud"], always: true }, "frame tray": { always: true } });
+    expect(h.game.program?.styleImages).toEqual({ "main frame box": { showing: ["hud"], always: true }, "main frame tray": { always: true } });
     const [tray] = idsOf(h, "tray");
     await report(h, "first", tray);
     h.jumpToFlow("start");
@@ -702,9 +711,11 @@ describe("a style's `image` on several elements through a reconnect, a move, a c
 layout hud { side { text "HUD" } }
 layout menu { side { text "Menu" } }
 
-define style.frame {
-  (tray) { image = "first" }
-  (@showing(hud) > box, @showing(menu) > tray) { image = "first" }
+override style.main {
+  (>> frame) {
+    (tray) { image = "first" }
+  }
+  (@showing(hud) >> frame > box, @showing(menu) >> frame > tray) { image = "first" }
 }
 
 scene start
@@ -715,9 +726,9 @@ end
     const h = createHarness(source, 0, options);
     await h.ready;
     expect(h.game.program?.styleImages).toEqual({
-      "frame > box": { showing: ["hud"] },
-      "frame > tray": { showing: ["menu"] },
-      "frame tray": { always: true },
+      "main frame > box": { showing: ["hud"] },
+      "main frame > tray": { showing: ["menu"] },
+      "main frame tray": { always: true },
     });
     const [tray] = idsOf(h, "tray");
     await report(h, "first", tray);
@@ -951,13 +962,14 @@ describe("a style's `image` kept per element (#3062)", () => {
 
 layout hud { side { text "HUD" } }
 
-define style.left {
-  image = "resting"
-  (@showing(hud)) { image = "resting" }
-}
-
-define style.right {
-  image = "resting"
+override style.main {
+  (>> left) {
+    image = "resting"
+  }
+  (@showing(hud)) { (>> left) { image = "resting" } }
+  (>> right) {
+    image = "resting"
+  }
 }
 
 scene start
@@ -968,7 +980,7 @@ end
     const h = createHarness(source, 0, options);
     await h.ready;
     await flushMicrotasks(25);
-    expect(h.game.program?.styleImages).toEqual({ left: { showing: ["hud"], always: true }, right: { always: true } });
+    expect(h.game.program?.styleImages).toEqual({ "main left": { showing: ["hud"], always: true }, "main right": { always: true } });
     const ids = idsOf(h, "box");
     const [left, right] = ids;
     await report(h, "resting", left);
@@ -1005,8 +1017,10 @@ define style.box {
   (@showing(ribbon)) { image = "raised" }
 }
 
-define style.ribbon {
-  image = "resting"
+define style.hud {
+  (>> ribbon) {
+    image = "resting"
+  }
 }
 
 scene start
@@ -1038,8 +1052,10 @@ end
   tray { image }
 }
 
-define style.frame {
-  (> *) { image = "resting" }
+override style.main {
+  (>> frame) {
+    (> *) { image = "resting" }
+  }
 }
 
 scene start
@@ -1049,7 +1065,7 @@ end
     const h = createHarness(source, 0, options);
     await h.ready;
     await flushMicrotasks(25);
-    expect(h.game.program?.styleImages).toEqual({ "frame > *": { always: true } });
+    expect(h.game.program?.styleImages).toEqual({ "main frame > *": { always: true } });
     const [box] = idsOf(h, "box");
     const [tray] = idsOf(h, "tray");
     const created = (id: string) =>
@@ -1096,7 +1112,7 @@ describe("a style's `image` matched by its whole selector and kept with its elem
   frame { box { image } }
   box { image }
 }
-define style.frame { (> *) { image = "raised" } }
+override style.main { (>> frame) { (> *) { image = "raised" } } }
 scene start
   Hello there.
 end
@@ -1119,7 +1135,7 @@ end
   box.left { image }
 }
 define style.box { image = "resting" }
-define style.left { image = "raised" }
+override style.main { (>> left) { image = "raised" } }
 scene start
   [[show box scripted]] First cue.
 end
@@ -1182,7 +1198,7 @@ end
   test("a closed element's picture leaves the pictures a load waits for", async () => {
     const source = `replace layout main { box { image } }
 layout hud { ribbon { image } }
-define style.ribbon { image = "raised" }
+define style.hud { (>> ribbon) { image = "raised" } }
 scene start
   [[open hud]] Open it.
   [[close hud]] Close it.
@@ -1209,7 +1225,7 @@ end
 }
 layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
-define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
+override style.main { (@showing(hud)) { (>> frame > box) { image = "raised" } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1238,7 +1254,7 @@ end
 }
 layout hud { ribbon { text "HUD" } }
 define style.box { image = "resting" }
-define style.frame { (@showing(hud)) { (> box) { image = "raised" } } }
+override style.main { (@showing(hud)) { (>> frame > box) { image = "raised" } } }
 scene start
   [[show box scripted]] First cue.
   [[open hud]] Open it.
@@ -1264,7 +1280,7 @@ end
     const source = `replace layout main {
   box.left { image }
 }
-define style.left { image = "resting" }
+override style.main { (>> left) { image = "resting" } }
 scene start
   [[show box scripted]] First cue.
   Later cue.
@@ -1286,9 +1302,9 @@ end
   });
 
   test.each([
-    { name: "an ordinary holder", layout: "ribbon { image }", style: "define style.ribbon { image = \"raised\" }", expires: true },
-    { name: "a holder a `> *` block reaches", layout: "frame { ribbon { image } }", style: "define style.frame { (> *) { image = \"raised\" } }", expires: true },
-    { name: "a holder a branch never builds", layout: "if false then\n    ribbon { image }\n  end", style: "define style.ribbon { image = \"raised\" }", expires: false },
+    { name: "an ordinary holder", layout: "ribbon { image }", style: "define style.hud { (>> ribbon) { image = \"raised\" } }", expires: true },
+    { name: "a holder a `> *` block reaches", layout: "frame { ribbon { image } }", style: "define style.hud { (>> frame) { (> *) { image = \"raised\" } } }", expires: true },
+    { name: "a holder a branch never builds", layout: "if false then\n    ribbon { image }\n  end", style: "define style.hud { (>> ribbon) { image = \"raised\" } }", expires: false },
     { name: "a holder with an inline `#image=none`", layout: "ribbon #image=none { image }", style: "", expires: false },
   ])("a preview counts toward `@showing` only a holder that is built and always shows a picture: $name", async ({ layout, style, expires }) => {
     const source = `replace layout main { box { image } }
@@ -1408,7 +1424,7 @@ replace layout stage {
     template.actor { portrait { image } }
   }
 }
-define style.portrait { image = "resting", (@hovered) { image = "raised" } }
+override style.stage { (>> portrait) { image = "resting", (@hovered) { image = "raised" } } }
 scene start
   [[mia@seed]] First cue.
   [[mia@scripted]] Second cue.
@@ -1466,7 +1482,7 @@ end
     const travels = wire(play.messages)
       .filter((m: any) => m?.method === "ui/write-image" && m.params.target === "box")
       .flatMap((m: any) =>
-        m.params.instructions.filter((entry: any) => entry.control === "animate").map((entry: any) => [m.params.elements, entry.travel?.framing]),
+        withTravels(m.params as any).instructions.filter((entry: any) => entry.control === "animate").map((entry: any) => [m.params.elements, entry.travel?.framing]),
       );
     expect(travels).toEqual([
       [[elements[0]], destination],
@@ -1475,7 +1491,7 @@ end
   });
 
   test("a preview counts the elements an always-shown picture sits in as showing, as play does", async () => {
-    const source = showingStory("frame { ribbon { image } }", "define style.ribbon { image = \"raised\" }", "frame");
+    const source = showingStory("frame { ribbon { image } }", "define style.hud { (>> ribbon) { image = \"raised\" } }", "frame");
     const play = createHarness(source, 0, options);
     await play.ready;
     play.jumpToFlow("start");
@@ -1490,7 +1506,7 @@ end
   });
 
   test("a preview counts an always-shown picture a component places in an open layout", async () => {
-    const source = showingStory("emblem", "define style.ribbon { image = \"raised\" }", "ribbon", "component emblem {\n  ribbon { image }\n}");
+    const source = showingStory("emblem", "define style.emblem { image = \"raised\" }", "ribbon", "component emblem {\n  ribbon { image }\n}");
     expect(await previewLast(source)).toEqual(["resting"]);
   });
 
@@ -1509,7 +1525,7 @@ replace layout main {
     box { image }
   }
 }
-define style.frame { (> lead + box) { image = "raised" } }
+override style.main { (>> frame) { (> lead + box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1546,7 +1562,7 @@ replace layout main {
     box { image }
   }
 }
-define style.frame { (> lead + box) { image = "raised" } }
+override style.main { (>> frame) { (> lead + box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1574,7 +1590,7 @@ end
     const source = `replace layout main {
   frame { cluster { box { image } } }
 }
-define style.frame { (cluster >> box) { image = "raised" } }
+override style.main { (>> frame) { (cluster >> box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1583,7 +1599,7 @@ end
     await play.ready;
     const [box] = play.game.module.ui.findIds("box");
     expect(box).toBeDefined();
-    expect(play.game.program?.styleImages).toHaveProperty(["frame cluster box"]);
+    expect(play.game.program?.styleImages).toHaveProperty(["main frame cluster box"]);
     expect(
       wire(play.messages).find((m: any) => m?.method === "ui/create" && m.params.element === box)?.params.attributes,
     ).toHaveProperty("data-style-image");
@@ -1632,7 +1648,7 @@ describe("a style's `image` through reordered siblings, cast moves, component bo
     const story = `replace layout main { box { image } }
 layout hud { frame { emblem } }
 component emblem { ribbon { image } }
-define style.frame { (> ribbon) { image = "raised" } }
+define style.hud { (>> frame) { (> ribbon) { image = "raised" } } }
 define style.box {
   image = "resting"
   (@showing(ribbon)) { image = "raised" }
@@ -1662,7 +1678,7 @@ end
   test("a preview lets an inline `none` win over a style that always sets a picture", async () => {
     const story = `replace layout main { box { image } }
 layout hud { ribbon #image=none { image } }
-define style.ribbon { image = "raised" }
+define style.hud { (>> ribbon) { image = "raised" } }
 define style.box {
   image = "resting"
   (@showing(ribbon)) { image = "raised" }
@@ -1693,7 +1709,7 @@ replace layout main {
     end
   }
 }
-define style.frame { (> lead + box) { image = "raised" } }
+override style.main { (>> frame) { (> lead + box) { image = "raised" } } }
 scene start
   First cue.
 end
@@ -1728,7 +1744,7 @@ replace layout stage {
     template.actor { portrait { image } }
   }
 }
-define style.portrait { image = "resting", (@hovered) { image = "raised" } }
+override style.stage { (>> portrait) { image = "resting", (@hovered) { image = "raised" } } }
 scene start
   [[mia@seed]] First cue.
   [[animate mia to left over 1s]] Move.

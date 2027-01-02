@@ -645,8 +645,7 @@ sparkdown [0..828]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [464..468]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [468..470]
  │   │   │   │   │   │   │   └─ ChoiceMark [468..470]: "+ "
- │   │   │   │   │   │   ├─ Choice_begin_c3 470
- │   │   │   │   │   │   └─ Choice_begin_c4 470
+ │   │   │   │   │   │   └─ Choice_begin_c3 470
  │   │   │   │   │   ├─ Choice_content [470..474]
  │   │   │   │   │   │   └─ ChoiceSuppression [470..474]
  │   │   │   │   │   │       ├─ ChoiceSuppression_begin [470..471]
@@ -736,8 +735,7 @@ sparkdown [0..828]
  │   │   │   │   │   │   │   └─ OptionalWhitespace [521..525]: "    "
  │   │   │   │   │   │   ├─ Choice_begin_c2 [525..527]
  │   │   │   │   │   │   │   └─ ChoiceMark [525..527]: "* "
- │   │   │   │   │   │   ├─ Choice_begin_c3 527
- │   │   │   │   │   │   └─ Choice_begin_c4 527
+ │   │   │   │   │   │   └─ Choice_begin_c3 527
  │   │   │   │   │   ├─ Choice_content [527..531]
  │   │   │   │   │   │   └─ ChoiceSuppression [527..531]
  │   │   │   │   │   │       ├─ ChoiceSuppression_begin [527..528]
@@ -784,9 +782,8 @@ sparkdown [0..828]
  │   │   │   │       │   │   └─ OptionalWhitespace [542..544]: "  "
  │   │   │   │       │   ├─ LuauSparkdownChooseThenClause_begin_c2 [544..548]
  │   │   │   │       │   │   └─ LuauThenKeyword [544..548]: "then"
- │   │   │   │       │   ├─ LuauSparkdownChooseThenClause_begin_c3 548
- │   │   │   │       │   │   └─ OptionalWhitespace 548
- │   │   │   │       │   └─ LuauSparkdownChooseThenClause_begin_c4 548
+ │   │   │   │       │   └─ LuauSparkdownChooseThenClause_begin_c3 548
+ │   │   │   │       │       └─ OptionalWhitespace 548
  │   │   │   │       ├─ LuauSparkdownChooseThenClause_content [548..593]
  │   │   │   │       │   ├─ Newline [548..549]: "\n"
  │   │   │   │       │   ├─ LuauFunctionAttributes [549..592]

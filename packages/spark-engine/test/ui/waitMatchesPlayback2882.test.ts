@@ -3,6 +3,7 @@ import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
 import { seconds, wire } from "./harness/wireMessages";
 import { partsOf } from "../harness/markedParts";
+import { withTravels } from "./harness/pictureTravels";
 
 const DECLARATIONS = `override animation {
   declare show = { timing = { delay = 0.5 } }
@@ -42,10 +43,12 @@ scene start
 end
 `;
 
-const PRESENCE_STYLE = `define style.bag {
-  (@initial) { opacity = 0 }
-  (@show) { transition_duration = "280ms" }
-  (@hide) { opacity = 0 }
+const PRESENCE_STYLE = `define style.inventory {
+  (>> bag) {
+    (@initial) { opacity = 0 }
+    (@show) { transition_duration = "280ms" }
+    (@hide) { opacity = 0 }
+  }
 }
 `;
 
@@ -101,7 +104,7 @@ async function picture(directive: string, prefix = "") {
   await flushMicrotasks(50);
   const played = wire(h.messages)
     .filter((m) => m.method === "ui/write-image")
-    .flatMap((m) => m.params?.instructions ?? [])
+    .flatMap((m) => withTravels(m.params ?? {}).instructions)
     .flatMap((e: any) => [
       ...(e.travel ? [{ $name: "travel", timing: e.travel.timing }] : []),
       ...(e.targetAnimations ?? []),

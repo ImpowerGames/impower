@@ -67,7 +67,8 @@ const show = (target: string, name: string, src: string): WriteImageParams => ({
 const zoomTo = (target: string, zoom: number): WriteImageParams => ({
   target,
   instant: false,
-  instructions: [{ control: "animate", travel: { framing: { x: 0.5, y: 0.5, zoom }, timing: { delay: "0s", duration: "1s", easing: "linear" } } }],
+  instructions: [{ control: "animate" }],
+  travels: [{ instruction: 0, framing: { x: 0.5, y: 0.5, zoom }, timing: { delay: "0s", duration: "1s", easing: "linear" } }],
 });
 
 const ahead = (target: string, name: string, src: string, distance: number, zoom = 1, scale = 1): DrawAheadPicture => ({
@@ -485,5 +486,110 @@ describe("what stops the drawing ahead of the next line, and what only pauses it
     t.drawAhead([ahead("badge", "hall", "/src/hall.svg", 1)]);
     await advance();
     expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+});
+
+describe("a list is ended by what arrives after it, not by the waiting batch it was sent for (I-4140)", () => {
+  type Harness = Awaited<ReturnType<typeof setup>>;
+  const waiting = async () => {
+    const t = await setup({ holdRasters: true });
+    vi.useFakeTimers();
+    return t;
+  };
+  const passed = () => vi.advanceTimersByTimeAsync(500);
+  const srcs = (t: Harness) => t.asked.map((entry) => entry.src);
+  const land = async (t: Harness, src: string) => {
+    await passed();
+    for (const entry of t.asked.filter((asked) => asked.src === src)) entry.resolve(t.raster(entry.src, entry.width, entry.height));
+    await passed();
+  };
+  const list = (t: Harness, pictures: DrawAheadPicture[], previewing?: true) =>
+    t.h.ui.onReceiveNotification(DrawAheadMessage.type.notification({ pictures, ...(previewing ? { previewing } : {}) }) as never);
+  const write = (params: WriteImageParams) => ({ jsonrpc: "2.0", id: "own", method: "ui/write-image", params });
+  const own = write(show("backdrop", "dusk", "/src/dusk.svg"));
+  const line = (params: object) => ({ jsonrpc: "2.0", method: "ui/batch", params: { beat: ++beatNumber, messages: [], ...params } }) as never;
+  const create = () => ({ jsonrpc: "2.0", id: "made", method: "ui/create", params: { element: "made", type: "div", parent: null } }) as never;
+  const emblem = ahead("sigil", "emblem", "/src/emblem.svg", 1);
+  const hall = ahead("badge", "hall", "/src/hall.svg", 2);
+
+  test.each([
+    ["a picture write", { messages: [own] }, true],
+    ["a picture write", { messages: [own] }, undefined],
+    ["a reconcile pass", { messages: [{ jsonrpc: "2.0", method: "ui/reconcile-begin", params: {} }], waitsForPictures: [own] }, true],
+    ["a reconcile pass", { messages: [{ jsonrpc: "2.0", method: "ui/reconcile-begin", params: {} }], waitsForPictures: [own] }, undefined],
+  ] as const)("the pictures listed while the line waits for its own are drawn once it shows with %s (%#)", async (_, params, previewing) => {
+    const t = await waiting();
+    t.h.ui.onReceiveNotification(line(params));
+    list(t, [emblem, hall], previewing);
+    await passed();
+    expect(t.events).not.toContain("applied");
+    expect(srcs(t)).toEqual(["/src/dusk.svg"]);
+    await land(t, "/src/dusk.svg");
+    expect(t.events).toContain("applied");
+    await land(t, "/src/emblem.svg");
+    expect(srcs(t)).toEqual(["/src/dusk.svg", "/src/emblem.svg", "/src/hall.svg"]);
+  });
+
+  const fromDisplay = { "a batch that starts no line": "ui/batch", "a picture write outside a batch": "ui/write-image" };
+  test.each(
+    (Object.keys(fromDisplay) as (keyof typeof fromDisplay)[]).flatMap((what) => [
+      [what, "the display that sent the list, which only pauses it", 7, ["/src/emblem.svg", "/src/hall.svg"]] as const,
+      [what, "a later display, which ends it", 8, ["/src/emblem.svg"]] as const,
+    ]),
+  )("in the stopped preview %s comes from %s", async (what, _, epoch, drawn) => {
+    const t = await waiting();
+    t.h.ui.onReceiveNotification({ ...DrawAheadMessage.type.notification({ pictures: [emblem, hall], previewing: true }), epoch: 7 } as never);
+    await passed();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    const picture = write(show("backdrop", "emblem", "/src/emblem.svg"));
+    if (fromDisplay[what] === "ui/batch") t.h.ui.onReceiveNotification({ jsonrpc: "2.0", method: "ui/batch", params: { messages: [picture] }, epoch } as never);
+    else void t.h.ui.onReceiveRequest({ ...picture, epoch } as never);
+    await land(t, "/src/emblem.svg");
+    expect(srcs(t)).toEqual(drawn);
+  });
+
+  test("the list ends with the player, also while one of its pictures is being drawn", async () => {
+    const t = await waiting();
+    list(t, [emblem, hall], true);
+    await passed();
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+    t.h.ui.onDispose();
+    await land(t, "/src/emblem.svg");
+    expect(srcs(t)).toEqual(["/src/emblem.svg"]);
+  });
+
+  test("a list for a line that another line replaced while it waited is never drawn, and the other line's list is", async () => {
+    const t = await waiting();
+    t.h.ui.onReceiveNotification(line({ messages: [own] }));
+    list(t, [emblem], true);
+    t.h.ui.onReceiveNotification(line({ messages: [] }));
+    await passed();
+    list(t, [hall], true);
+    await land(t, "/src/dusk.svg");
+    await land(t, "/src/hall.svg");
+    expect(srcs(t)).toEqual(["/src/dusk.svg", "/src/hall.svg"]);
+  });
+
+  test("a list for a line that another line replaced while it waited is not drawn when the other line sends none", async () => {
+    const t = await waiting();
+    t.h.ui.onReceiveNotification(line({ messages: [own] }));
+    list(t, [emblem], true);
+    t.h.ui.onReceiveNotification(line({ messages: [] }));
+    await land(t, "/src/dusk.svg");
+    expect(t.events).toContain("applied");
+    expect(srcs(t)).toEqual(["/src/dusk.svg"]);
+  });
+
+  test.each([
+    ["before", ["/src/dusk.svg", "/src/emblem.svg"]],
+    ["after", ["/src/dusk.svg"]],
+  ])("a request to make an element held behind the waiting line and received %s the list", async (when, drawn) => {
+    const t = await waiting();
+    t.h.ui.onReceiveNotification(line({ messages: [own] }));
+    if (when === "before") void t.h.ui.onReceiveRequest(create());
+    list(t, [emblem], true);
+    if (when === "after") void t.h.ui.onReceiveRequest(create());
+    await land(t, "/src/dusk.svg");
+    expect(srcs(t)).toEqual(drawn);
   });
 });

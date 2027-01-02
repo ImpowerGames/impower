@@ -47,22 +47,26 @@ define style.box {
   height = "80px"
 }
 
-define style.shape {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "100px"
-  height = "80px"
-  image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }
+override style.textbox {
+  (>> shape) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "100px"
+    height = "80px"
+    image = "ui_box:shape.speech"
+  }
+  (@showing(dialogue)) { (>> shape) { image = "ui_box:shape.action" } }
 }
 
-define style.said {
-  position = "static"
-  width = "280px"
-  height = "40px"
-  transition = "width 0.2s linear"
-  (@initial) { width = "60px" }
+override style.dialogue {
+  (>> said) {
+    position = "static"
+    width = "280px"
+    height = "40px"
+    transition = "width 0.2s linear"
+    (@initial) { width = "60px" }
+  }
 }
 
 scene start

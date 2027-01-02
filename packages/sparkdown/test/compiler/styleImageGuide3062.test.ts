@@ -51,7 +51,7 @@ describe("the guide's `image` examples (#3062)", () => {
   test("the button in Styling compiles, with a named look for each state", () => {
     const program = compile(button!);
     expect(program.diagnostics?.[URI] ?? []).toEqual([]);
-    expect(program.styleImages).toEqual({ confirm: { always: true } });
+    expect(program.styleImages).toEqual({ "menu confirm": { always: true } });
     expect(Object.keys(program.context?.["filteredimage"] ?? {})).toEqual(
       expect.arrayContaining(["ui_button:pose.raised", "ui_button:pose.pressed"]),
     );

@@ -34,9 +34,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              }
+                              "Pick the lock"
                             ]
                           }
                         }
@@ -119,9 +117,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              },
+                              "Hello",
                               "!"
                             ]
                           }
@@ -290,9 +286,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              }
+                              "Labelled"
                             ]
                           }
                         }
@@ -319,9 +313,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              }
+                              "Note\\: the door is open"
                             ]
                           }
                         }
@@ -348,9 +340,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              }
+                              "Meet at 10:30"
                             ]
                           }
                         }
@@ -377,9 +367,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              },
+                              "Go",
                               " "
                             ]
                           }
@@ -423,9 +411,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              },
+                              "Ask about ",
                               "the key"
                             ]
                           }
@@ -505,9 +491,7 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
-                              {
-                                "type": "ChoiceStartEcho"
-                              },
+                              "Pick the lock",
                               " "
                             ]
                           }
@@ -551,9 +535,16 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
+                              "Go ",
                               {
-                                "type": "ChoiceStartEcho"
-                              }
+                                "part": {
+                                  "kind": "tag",
+                                  "tag": {
+                                    "name": "b: x"
+                                  }
+                                }
+                              },
+                              " now"
                             ]
                           }
                         }
@@ -580,9 +571,16 @@
                           "value": {
                             "type": "PartsExpression",
                             "content": [
+                              "Go ",
                               {
-                                "type": "ChoiceStartEcho"
-                              }
+                                "part": {
+                                  "kind": "tag",
+                                  "tag": {
+                                    "name": "b: \\> *x*"
+                                  }
+                                }
+                              },
+                              " now"
                             ]
                           }
                         }

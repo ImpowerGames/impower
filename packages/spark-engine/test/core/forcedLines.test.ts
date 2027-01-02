@@ -269,6 +269,7 @@ describe("the lines a route ran only because a branch was forced", () => {
     const lineOf: Record<number, number> = { 1: 4, 10: 6, 11: 6, 12: 7 };
     const view: any = {
       scriptLocationOf: (address: number) => [0, lineOf[address], 0, lineOf[address], 1],
+      statementLineOf: () => undefined,
       scriptUri: () => URI,
     };
     const steps = [
@@ -291,6 +292,7 @@ describe("the lines a route ran only because a branch was forced", () => {
     const at: Record<number, [number, number]> = { 1: [0, 4], 20: [0, 5], 30: [1, 2] };
     const view: any = {
       scriptLocationOf: (address: number) => [at[address]![0], at[address]![1], 0, at[address]![1], 1],
+      statementLineOf: () => undefined,
       scriptUri: (script: number) => (script === 0 ? URI : LIB_URI),
     };
     const plan = {
@@ -305,6 +307,31 @@ describe("the lines a route ran only because a branch was forced", () => {
     expect(expandLineRanges(forced[URI]!).map((line: number) => line + 1)).toEqual([6]);
     expect(expandLineRanges(forced[LIB_URI]!).map((line: number) => line + 1)).toEqual([3]);
   });
+
+  test.each([
+    ["if no then", ["    Before."]],
+    ["while no do", ["    Before."]],
+    ["while no do", ["    + [Boat.]", "      You sail."]],
+  ])("a forced `%s` standing in a choose after %j forces its option, not the choose line", (header, first) => {
+    const lines = [
+      "store no = false",
+      "scene start",
+      "  choose",
+      ...first,
+      `    ${header}`,
+      "      + [Horse.]",
+      "        You ride.",
+      "    end",
+      "  end",
+      "  After.",
+      "end",
+      "",
+    ];
+    const at = lines.indexOf(`    ${header}`) + 1;
+    const { route } = preview(lines, at + 2);
+    expect(forcedVerdicts(route)).toEqual([at]);
+    expect(forcedIn(route)).toEqual([at + 1, at + 2]);
+  }, 120_000);
 
   test("a route that forced nothing reports no forced lines", () => {
     const { route } = preview(

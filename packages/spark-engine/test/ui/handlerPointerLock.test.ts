@@ -30,8 +30,10 @@ describe("handler pointer lock", () => {
     const h = createHarness(
       `store x = false
 store n = 0
-define style.locked {
-  interactable = false
+override style.main {
+  (>> locked) {
+    interactable = false
+  }
 }
 replace layout main {
   checkbox #interactable=false @change={ x = event.checked }

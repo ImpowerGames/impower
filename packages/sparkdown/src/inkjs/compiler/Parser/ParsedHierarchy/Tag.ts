@@ -1,6 +1,6 @@
 import { ParsedObject } from "./Object";
 import type { ProgramEmitter } from "../../../../program/ProgramEmitter";
-import { Op } from "../../../../program/ProgramInstructions";
+import { ConstValue, Op } from "../../../../program/ProgramInstructions";
 
 export class Tag extends ParsedObject {
   public isStart: boolean;
@@ -34,9 +34,31 @@ export class Tag extends ParsedObject {
 
 import { Wrap } from "./Wrap";
 export class LegacyTag extends Wrap {
-  constructor(text: string) {
+  public writtenLocal: number | null = null;
+  public offered = false;
+
+  constructor(public readonly text: string) {
     super({ kind: "tag", text });
   }
+
+  public emitTag(emitter: ProgramEmitter): void {
+    super.EmitProgram(emitter);
+  }
+
+  public override EmitProgram(emitter: ProgramEmitter): void {
+    if (this.offered) {
+      emitter.emit(Op.BeginTag);
+      emitter.emit(Op.Text, emitter.string(this.text));
+      emitter.emit(Op.EndTag);
+    } else {
+      this.emitTag(emitter);
+    }
+    if (this.writtenLocal !== null) {
+      emitter.emit(Op.Const, 0, ConstValue.True);
+      emitter.emit(Op.SetVar, this.writtenLocal);
+    }
+  }
+
   override get typeName(): string {
     return "Tag";
   }

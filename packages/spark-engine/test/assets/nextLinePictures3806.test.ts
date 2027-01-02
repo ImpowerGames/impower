@@ -261,7 +261,7 @@ end
     const preloading = await listed("  -> Later\n", "  [[load Other]]\n");
     expect(preloading.list[0]).toEqual({ distance: 1, ...preloading.written });
     expect(preloading.written).toEqual(single.written);
-    const several = await listed("  choose\n    + (a) On\n      -> Later\n    + (b) Off\n      -> Other\n  end\n");
+    const several = await listed("  choose\n    + label a\n      On\n      -> Later\n    + label b\n      Off\n      -> Other\n  end\n");
     expect(several.list.length).toBeGreaterThan(0);
     expect(several.list.flatMap((p) => p.plays)).toEqual([]);
   });
@@ -333,11 +333,13 @@ scene start
   [[show portrait mia]]
   Pick a face:
   choose
-    + (a) Smile
+    + label a
+      Smile
       [[show portrait mia:face.smile]]
       A smile.
       -> DONE
-    + (b) Stay
+    + label b
+      Stay
       Nothing.
       -> DONE
   end

@@ -1,5 +1,6 @@
 import { identifierAt, statementSource } from "../weave/debugMetadata";
 import { nodeAfter } from "../../syntax/cstTraversal";
+import { holdsLineUnderLabel, optionLabelLine } from "../../syntax/optionLabel";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import {
   BETWEEN_STATEMENTS,
@@ -10,10 +11,11 @@ import {
 } from "../../syntax/storyBlocks";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
+import { Choice } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
 import {
-  Choice,
-  ChoiceStartEcho,
-} from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
+  ChoiceStartValue,
+  ChoiceStartValueRead,
+} from "../../../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { ContentList } from "../../../inkjs/compiler/Parser/ParsedHierarchy/ContentList";
 import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Object";
@@ -39,7 +41,7 @@ import {
   writePartRange,
   type PartPiece,
 } from "../display/displaySpans";
-import { pieceObjects } from "../display/partObjects";
+import { PartObject, pieceObjects } from "../display/partObjects";
 import {
   inlineGluedAlternatorFrom,
   isInlineGluedAlternator,
@@ -68,10 +70,9 @@ function isInsideChoose(node: SyntaxNode): boolean {
 }
 
 interface ChoiceEchoRequest {
-  start: ContentList;
+  start: ParsedObject[];
   inner: ContentList;
   tail: ParsedObject[];
-  relowerStart: () => ContentList;
   endsFlow: boolean;
   onward: boolean;
   cue: StoryCue | undefined;
@@ -128,7 +129,9 @@ function collectChoiceDiagnostics(
     startContent.content.length === 0 && choiceOnlyContent.content.length === 0;
   const allContentEmpty =
     headerEmpty && (innerContent.content.length === 0 || onlyHasAutoNewline);
-  if (allContentEmpty && !divertNode) {
+  const labelLine = optionLabelLine(node);
+  const hasNoTextLine = labelLine !== null && !holdsLineUnderLabel(labelLine);
+  if (allContentEmpty && !divertNode && !hasNoTextLine) {
     diagnostics.push({
       report: report(messages["empty-choice"]),
       source: statementSource(node, ctx),
@@ -158,17 +161,13 @@ function populateChoiceContent(
   choiceOnlyContent: ContentList;
   innerContent: ContentList;
   carry: SyntaxNode | undefined;
-  appendStart: (list: ContentList) => void;
 } {
   const startContent = new ContentList();
   const choiceOnlyContent = new ContentList();
   const innerContent = new ContentList();
-  const appendStart = (list: ContentList): void => {
-    for (const part of text.start) {
-      appendNodeContent(part.node, ctx, list, true, part.node.from, part.to);
-    }
-  };
-  appendStart(startContent);
+  for (const part of text.start) {
+    appendNodeContent(part.node, ctx, startContent, true, part.node.from, part.to);
+  }
   const carry = text.inner ? getDescendent("Carry", text.inner) : undefined;
   if (text.inner) {
     if (text.only) {
@@ -181,7 +180,7 @@ function populateChoiceContent(
       appendNodeContent(text.inner, ctx, innerContent, false, text.inner.from + 1, text.inner.to);
     }
   }
-  return { startContent, choiceOnlyContent, innerContent, carry, appendStart };
+  return { startContent, choiceOnlyContent, innerContent, carry };
 }
 
 export function lowerChoice(
@@ -194,13 +193,14 @@ export function lowerChoice(
   const onceOnly = markText.includes("*");
   // value-level: count nesting marks in the isolated ChoiceMark token.
   const depth = (markText.match(/[*+]/g) ?? []).length || 1;
-  const labelName = getDescendent("LabelDeclarationName", nodeRef.node);
+  const labelLine = optionLabelLine(nodeRef.node);
+  const labelName = labelLine && getDescendent("LabelDeclarationName", labelLine);
   const identifier = labelName ? identifierAt(labelName, ctx) : null;
 
   const text = readChoiceText(nodeRef.node);
   const hasWeaveStyleInlineBrackets = text.inner !== null;
   const populated = populateChoiceContent(text, ctx);
-  const { startContent, choiceOnlyContent, carry, appendStart } = populated;
+  const { startContent, choiceOnlyContent, carry } = populated;
   let { innerContent } = populated;
 
   const divertNode = getDescendent("Divert", nodeRef.node);
@@ -220,15 +220,11 @@ export function lowerChoice(
   );
 
   const cue = getDescendent("ChoiceCue", nodeRef.node);
+  const start = evaluatedOnce(startContent);
   const echo = chosenTextAsDisplayCall({
-    start: startContent,
+    start: start.repeated,
     inner: innerContent,
     tail: chosenTail,
-    relowerStart: () => {
-      const fresh = new ContentList();
-      appendStart(fresh);
-      return fresh;
-    },
     endsFlow,
     onward: Boolean(carry),
     cue: (cue && echoWritesWords(text) && readCueNode(cue, ctx)) || undefined,
@@ -236,20 +232,17 @@ export function lowerChoice(
   });
   if (echo) {
     innerContent = new ContentList();
-    for (const obj of echo.inner) innerContent.AddContent(obj);
+    for (const obj of echo) innerContent.AddContent(obj);
   } else {
     for (const obj of chosenTail) innerContent.AddContent(obj);
   }
 
   const choice = new Choice(
-    confinedContent(startContent),
+    new ContentList(start.offered),
     confinedContent(choiceOnlyContent),
     innerContent,
   );
-  choice.startEcho = echo?.startEcho ?? null;
-  if (choice.startEcho) choice.startEcho.choice = choice;
   recordAlternatorSource(ctx, choice, nodeRef.node);
-  choice.repeatsStartContent = echo?.repeatsStartContent ?? true;
   choice.onceOnly = onceOnly;
   choice.hasWeaveStyleInlineBrackets = hasWeaveStyleInlineBrackets;
   choice.indentationDepth = depth;
@@ -275,24 +268,17 @@ function chosenTextAsDisplayCall({
   start,
   inner,
   tail,
-  relowerStart,
   endsFlow,
   onward,
   cue,
   ctx,
-}: ChoiceEchoRequest): {
-  inner: ParsedObject[];
-  startEcho: ChoiceStartEcho | null;
-  repeatsStartContent: boolean;
-} | null {
-  const words = endsInSpace(start.content)
+}: ChoiceEchoRequest): ParsedObject[] | null {
+  const words = endsInSpace(start)
     ? withoutLeadingSpace(inner.content.slice())
     : inner.content.slice();
-  const hasStart = start.content.length > 0;
-  if (!hasStart && words.length === 0) return null;
-  const tagged = [...start.content, ...words].some(
-    (obj) => obj instanceof Tag,
-  );
+  const body = [...start, ...words];
+  if (body.length === 0) return null;
+  const tagged = body.some((obj) => obj instanceof Tag);
   const arrow = tail.filter((obj) => !(obj instanceof Text && obj.text === "\n"));
   const open =
     endsFlow ||
@@ -302,29 +288,47 @@ function chosenTextAsDisplayCall({
       ));
   const target = cue ? "dialogue" : undefined;
   const routesIfShown = Boolean(cue);
-  let call: ParsedObject;
-  let startEcho: ChoiceStartEcho | null = null;
-  if (tagged) {
-    const startWords = hasStart ? relowerStart().content.slice() : [];
-    call = buildOrderedDisplayCall([...startWords, ...words], ctx, {
-      target,
-      cue,
-      open,
-      onward,
-      routesIfShown,
-    });
-  } else {
-    startEcho = hasStart ? new ChoiceStartEcho() : null;
-    const body = startEcho ? [startEcho, ...words] : words;
-    call = buildDisplayCall(target, cue, body, null, ctx, [], {
-      open,
-      onward,
-      routesIfShown,
-    });
+  const call = tagged
+    ? buildOrderedDisplayCall(body, ctx, {
+        target,
+        cue,
+        open,
+        onward,
+        routesIfShown,
+      })
+    : buildDisplayCall(target, cue, body, null, ctx, [], {
+        open,
+        onward,
+        routesIfShown,
+      });
+  return arrow.length > 0 ? [call, ...tail] : [call];
+}
+
+function evaluatedOnce(start: ContentList): {
+  offered: ParsedObject[];
+  repeated: ParsedObject[];
+} {
+  const offered: ParsedObject[] = [];
+  const repeated: ParsedObject[] = [];
+  let inTag = false;
+  for (const obj of start.content) {
+    if (obj instanceof Tag) {
+      inTag = obj.isStart;
+      offered.push(obj);
+      repeated.push(new Tag(obj.isStart, obj.inChoice));
+    } else if (obj instanceof Text) {
+      offered.push(obj);
+      repeated.push(new Text(obj.text));
+    } else if (obj instanceof PartObject) {
+      offered.push(obj);
+      repeated.push(new PartObject(obj.part));
+    } else {
+      const value = new ChoiceStartValue(inTag ? [obj] : displayText([obj]), inTag);
+      offered.push(value);
+      repeated.push(new ChoiceStartValueRead(value));
+    }
   }
-  const out: ParsedObject[] = [call];
-  if (arrow.length > 0) out.push(...tail);
-  return { inner: out, startEcho, repeatsStartContent: !tagged };
+  return { offered, repeated };
 }
 
 const ECHO_BLANK: ReadonlySet<string> = nodeNameSet([

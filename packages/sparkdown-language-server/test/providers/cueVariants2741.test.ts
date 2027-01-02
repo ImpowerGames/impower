@@ -70,7 +70,7 @@ describe("a word in a cue's brackets is the line's variant (#2741)", () => {
 
 describe("@variant and @speaker are states of the style's own selector (#2741)", () => {
   const styled = (selector: string) => `${DEFS}
-define style.frame {
+define style.box {
   (${selector}) {
     opacity = 1
   }
@@ -104,7 +104,7 @@ end
 
 describe("editor help for variants and speakers (#2741)", () => {
   const source = `${DEFS}
-define style.frame {
+define style.box {
   (@1) {
     opacity = 1
   }

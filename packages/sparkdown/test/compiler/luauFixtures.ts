@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { wrapConformanceSource } from "../luau-conformance/conformanceWrapper";
 import { applyUpstreamPatches } from "../luau-conformance/upstreamPatches";
+import { toSparkdown } from "../luauSpelling";
 import { coded } from "../reportText";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -60,7 +61,7 @@ export function luauInputs(): LuauInput[] {
   if (existsSync(CONFORMANCE_ROOT)) {
     for (const file of readdirSync(CONFORMANCE_ROOT).filter((f) => f.endsWith(".luau")).sort()) {
       const source = applyUpstreamPatches(file, readFileSync(join(CONFORMANCE_ROOT, file), "utf8"));
-      found.push({ name: `conformance/${file}`, text: wrapConformanceSource(source), luau: conformanceLuau(source) });
+      found.push({ name: `conformance/${file}`, text: wrapConformanceSource(toSparkdown(source, "divisions").text), luau: conformanceLuau(source) });
     }
   }
   return found;

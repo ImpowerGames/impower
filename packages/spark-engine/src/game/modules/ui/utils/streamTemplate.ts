@@ -19,7 +19,7 @@ export const streamAt = (key: string): StreamAt => {
 };
 
 export const aheadLine = (beat: Instructions): StreamAheadLine => {
-  const line: StreamAheadLine = { text: beat.text ?? {} };
+  const line: StreamAheadLine = { text: { ...beat.text } };
   if (beat.variant) line.variant = beat.variant;
   if (beat.speaker?.character) line.speaker = beat.speaker.character;
   if (beat.passedLayouts) line.passed = beat.passedLayouts;

@@ -770,7 +770,7 @@ export class Coordinator<G extends Game> {
     const assets = game.module.assets;
     const simulating = Boolean(game.context.system.simulating);
     const assetTriggerId =
-      instant || simulating ? null : assets.prepareBeat(instructions);
+      instant || simulating ? null : assets.prepareBeat(instructions, previewing);
     let loadTriggerId: number | null = null;
     let pendingLoad =
       instructions.load && !simulating && !instant ? instructions.load : null;

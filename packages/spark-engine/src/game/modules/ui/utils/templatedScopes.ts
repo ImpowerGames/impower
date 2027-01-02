@@ -247,6 +247,11 @@ export class TemplatedScopes {
     });
   }
 
+  settledReads(line: Instructions): object | undefined {
+    const known = this._lines.get(line);
+    return known?.read && this._ahead.has(known) ? known : undefined;
+  }
+
   due<T extends Instructions | undefined>(line: T): T {
     const known = line && this.readsOf(line, line.around !== undefined);
     this.drop(this._shown);
@@ -375,9 +380,9 @@ export class TemplatedScopes {
 
   *passesAt(path: LayoutTreePath, owner: number, choice: PathChoice): Generator<Pick<Frame, "env" | "pass">> {
     const outer = path.slice(0, owner);
-    const from = this.firstFrame(outer, "showing") ?? (choice === "every" ? this.firstFrame(outer, choice) : undefined);
-    if (from) {
-      yield* this.frames(path, owner, { ...from, pass: "" }, choice);
+    const around = choice === "every" && !this.showsAt(outer) ? "every" : "showing";
+    for (const frame of this.frames(outer, 0, undefined, around)) {
+      yield* this.frames(path, owner, frame, choice);
     }
   }
 
@@ -406,6 +411,27 @@ export class TemplatedScopes {
 
   showsAt(path: LayoutTreePath): boolean {
     return this.firstFrame(path, "showing") !== undefined;
+  }
+
+  drawsWithin(path: LayoutTreePath, owner: number): boolean {
+    return this._reads.trapped(() => {
+      const outer = path.slice(0, owner);
+      for (const frame of this.frames(outer, 0, undefined, this.showsAt(outer) ? "showing" : "every")) {
+        for (const _drawn of this.frames(path, owner, frame)) {
+          return true;
+        }
+      }
+      return false;
+    }).value;
+  }
+
+  drawingsAt(path: LayoutTreePath, owner: number): { pass: string; within: string[] }[] {
+    return this._reads.trapped(() =>
+      [...this.frames(path.slice(0, owner))].map((frame) => ({
+        pass: frame.pass,
+        within: [...this.frames(path, owner, frame)].map(({ pass }) => pass),
+      })),
+    ).value;
   }
 
   protected firstFrame(path: LayoutTreePath, choice: PathChoice): Frame | undefined {

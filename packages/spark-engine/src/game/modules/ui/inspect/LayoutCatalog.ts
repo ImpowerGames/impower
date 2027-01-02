@@ -186,7 +186,7 @@ const watchedConditions = (styles: Record<string, unknown> | undefined): Watched
   const showing = new Set<string>();
   const line = new Set<string>();
   const read = (key: string, afterCombinator: boolean) => {
-    const reading = readSparkleSelector(key, afterCombinator);
+    const reading = readSparkleSelector(key, { afterCombinator });
     for (const { state, name } of reading.gameWideStates) {
       if (state === SHOWING_STATE) {
         showing.add(name);
@@ -299,6 +299,17 @@ export class LayoutCatalog {
 
   nodePath(node: object): string | undefined {
     return this._nodePaths.get(node);
+  }
+
+  pathAt(place: string, node: ElementNode, calls: readonly ElementNode[]): string | undefined {
+    const components = this.sparkle?.components ?? {};
+    const root = this.rootOf(place);
+    const path = this.nodePath(node);
+    if (root === undefined || path === undefined) {
+      return undefined;
+    }
+    const base = calls.reduce((at, call) => callBase(at, this.nodePath(call) ?? "", ownEntry(components, call.tag)?.name ?? call.tag), root);
+    return `${base}${path}`;
   }
 
   isSlotPath(path: string): boolean {

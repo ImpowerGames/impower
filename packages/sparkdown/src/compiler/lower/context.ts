@@ -62,6 +62,7 @@ export interface LowerContext {
   statementMemo?: StatementMemoSession;
   chooseDepth?: number;
   inChoosePreamble?: boolean;
+  inInlineOption?: boolean;
 }
 
 export interface SiblingSubFlowInfo {

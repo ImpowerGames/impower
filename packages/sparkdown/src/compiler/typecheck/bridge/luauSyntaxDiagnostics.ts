@@ -17,6 +17,10 @@ const SPARKDOWN_SYNTAX = new Set(["LuauLabel", "LuauGotoStatement"]);
 
 const MISSING_BLOCK_CLOSER = /^Expected '(?:end|until)' \(to close '(?:then|do|repeat|function|else|elseif)' at [^)]*\), got /;
 
+const isHiddenBlockCloser = ({ malformed, atAlternator, message }: LuauSyntaxError) => !malformed && !atAlternator && MISSING_BLOCK_CLOSER.test(message);
+
+const isReportedAnywhere = ({ atAlternator, malformed, unread, ofString }: LuauSyntaxError) => !!(atAlternator || malformed || unread || ofString);
+
 function inReportOrder(unit: LuauUnit) {
   return unit.errors
     .filter(({ location }) => reportsAt(unit, location.begin))
@@ -95,8 +99,8 @@ export function luauSyntaxDiagnostics(
       if (stoppedAt && (pureLuau || topLevelAt(start) === topLevelAt(documentPosition(unit, stoppedAt.begin)))) continue;
       if (!inPureLuau) {
         if (!storeIndependent && inStoryStore(start)) continue;
-        if (!syntaxError.malformed && MISSING_BLOCK_CLOSER.test(message)) continue;
-        const owned = storeIndependent || syntaxError.malformed || syntaxError.unread || syntaxError.ofString || inBacktickString(start);
+        if (isHiddenBlockCloser(syntaxError)) continue;
+        const owned = storeIndependent || isReportedAnywhere(syntaxError) || inBacktickString(start);
         if (!owned && !isCheckedLuau(tree.resolveInner(offsetOf(start), 1), read)) continue;
       }
       const key = `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;

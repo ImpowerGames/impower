@@ -1,4 +1,4 @@
-import { optionBodyEnd } from "@impower/sparkdown/src/compiler/syntax";
+import { optionBodyEnd, optionLabelLine } from "@impower/sparkdown/src/compiler/syntax";
 import { isExplicitRuleName } from "@impower/sparkdown/src/compiler/syntax";
 import { ALTERNATOR_CANDIDATES, armLevelsUnder, opensAlternator, STORY_ALTERNATORS } from "@impower/sparkdown/src/compiler/syntax";
 import { KEYWORD_BRACE_BODY_NAMES } from "@impower/sparkdown/src/compiler/syntax";
@@ -174,18 +174,27 @@ const SIBLING_CLAUSES: Partial<Record<SparkdownNodeName, SparkdownNodeName[]>> =
   LuauSparkdownChooseBlock: ["LuauSparkdownChooseThenClause"],
 };
 
-const CHOICE_SCOPE_TERMINATORS = nodeNameSet([
-  "Scene",
-  "Branch",
+const FLOW_BLOCKS = nodeNameSet(["Scene", "Branch"]);
+
+const DECLARATIONS = nodeNameSet([
   "LuauFunctionDefinition",
   "LuauFunctionTypeDeclaration",
   "LuauDefine",
   "FrontMatter",
 ]);
 
+const endsChoiceScope = (node: SyntaxNode): boolean =>
+  FLOW_BLOCKS.has(node.name) || (DECLARATIONS.has(node.name) && isStatement(node) && flowBlockHolding(node) === null);
+
+function isUnderLabel(choice: SyntaxNode, lineStart: number): boolean {
+  const label = optionLabelLine(choice);
+  return label !== null && label.from < lineStart;
+}
+
 function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   bodyEnds: Map<number, number>,
+  lineStart: number,
 ): number {
   const bodyEndOf = (choice: SyntaxNode): number => {
     const end = bodyEnds.get(choice.from) ?? optionBodyEnd(choice);
@@ -195,11 +204,12 @@ function countChoiceBodies(
   let count = 0;
   for (const node of stack) {
     if (!node || !node.node) continue;
-    if (CHOICE_SCOPE_TERMINATORS.has(node.name)) break;
+    if (endsChoiceScope(node.node)) break;
+    if (node.name === "Choice" && isUnderLabel(node.node, lineStart)) count += 1;
 
     let sibling = nodeBefore(node.node);
     while (sibling) {
-      if (CHOICE_SCOPE_TERMINATORS.has(sibling.name)) break;
+      if (endsChoiceScope(sibling)) break;
       if (sibling.name === "Choice") {
         if (node.from < bodyEndOf(sibling)) count += 1;
         break;
@@ -292,6 +302,7 @@ function isContinuationLine(
 const COMMA_CONTINUED_CONTENT = new Set<string>([
   "LuauVariableDefinition_content",
   "LuauReassignment_content",
+  "LuauReturnStatement_content",
 ]);
 
 function isCommaContinuationLine(
@@ -1130,7 +1141,7 @@ export const getFormatting = (
       }
 
       newIndentLevel += flowLevel;
-      newIndentLevel += countChoiceBodies(stack, choiceBodyEnds);
+      newIndentLevel += countChoiceBodies(stack, choiceBodyEnds, lineStart);
 
       const frontMatterNode = stack.find(
         (n) => n && n.name === "FrontMatter",

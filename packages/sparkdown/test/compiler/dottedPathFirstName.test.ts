@@ -151,7 +151,7 @@ describe("a dotted define value whose first name is declared", () => {
       "  target = layer.self",
       "}",
       "function outer(v)",
-      "  define style.inner {",
+      "  define style.span {",
       "    corner = v.x",
       "  }",
       "end",

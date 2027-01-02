@@ -3,6 +3,7 @@ import {
   clearMarkOf,
   marksClear,
   type LayoutTreeElement,
+  type LayoutTreePath,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { ElementNode, ForNode, PropValue } from "@impower/sparkdown/src/compiler/types";
 import type { Deps } from "@impower/sparkdown/src/vm";
@@ -56,6 +57,7 @@ export interface CastMarks {
   written: boolean;
   unmarked: boolean;
   live: readonly ClearPlace[];
+  drawn: readonly ClearPlace[];
 }
 
 export const refillCast = (entry: CastEntry, written: string): void => {
@@ -77,16 +79,30 @@ const EVERY_PASS = "";
 
 const NO_PASSES: ClearReading = { on: [], off: [] };
 
-const passesUpTo = (place: PlaceLink | undefined, ends: (link: PlaceLink) => boolean): { passes: string; entry: boolean } => {
+const passesUpTo = (
+  place: PlaceLink | undefined,
+  through: "entry" | "every",
+  ends: (link: PlaceLink) => boolean = () => false,
+): { passes: string; entry: boolean } => {
   let passes = "";
   for (let at = place; at && !ends(at); at = at.outer) {
-    const inner = at.within ? passesUpTo(at.within, ({ call }) => call !== undefined) : undefined;
+    const inner = at.within ? passesUpTo(at.within, through, ({ call }) => call !== undefined) : undefined;
     passes = `${inner?.passes ?? ""}${at.pass ?? ""}${passes}`;
-    if (at.entry || inner?.entry) {
+    if (through === "entry" && (at.entry || inner?.entry)) {
       return { passes, entry: true };
     }
   }
   return { passes, entry: false };
+};
+
+const callsOf = (place: PlaceLink | undefined): ElementNode[] => {
+  const calls: ElementNode[] = [];
+  for (let at = place; at; at = at.outer) {
+    if (at.call) {
+      calls.unshift(at.call);
+    }
+  }
+  return calls;
 };
 
 const entryOf = ({ key, pass, nth }: DrawnElement): string => `${key}|~${nth}${pass}`;
@@ -230,6 +246,14 @@ export class LiveClears {
     return new Map(elements.map((other, index) => [other, drawn[index]!]));
   }
 
+  drawnEntries(target: string, emptied: readonly string[] = []): string[] {
+    const drawn = this.drawnInReplay(target);
+    const [name, index] = target.split("#");
+    return (index === undefined ? drawn : drawn.slice(Number(index), Number(index) + 1))
+      .filter((element) => !entriesOf(element).some((entry) => emptied.includes(entry)))
+      .map((element) => (element.key ? entryOf(element) : `${name}${entryOf(element)}`));
+  }
+
   protected drawnInReplay(target: string): DrawnElement[] {
     const scopes = this._reads.scopes();
     const placesIn: PlacesIn = (nodes, root, layout) => scopes.drawnPlaces(nodes, root, layout);
@@ -251,14 +275,8 @@ export class LiveClears {
     if (!mounted) {
       return undefined;
     }
-    const calls: ElementNode[] = [];
-    for (let at = mounted.place; at; at = at.outer) {
-      if (at.call) {
-        calls.unshift(at.call);
-      }
-    }
-    const place = this.places.at(mounted.node, calls, mounted.base);
-    return place && { place, passes: passesUpTo(mounted.place, () => false).passes };
+    const place = this.places.at(mounted.node, callsOf(mounted.place), mounted.base);
+    return place && { place, passes: passesUpTo(mounted.place, "every").passes };
   }
 
   names(): string[] {
@@ -335,7 +353,7 @@ export class LiveClears {
     }
     const before = entry.places?.[written] ?? [];
     const gone = [...new Set([...before, ...marks.live.flatMap((place) => this.onKeys(place))])];
-    if (!marks.unmarked && marks.live.every((place) => this.allGone(place, gone))) {
+    if (!marks.unmarked && marks.drawn.every((place) => this.allGone(place, gone))) {
       refillCast(entry, written);
       return "all";
     }
@@ -349,11 +367,37 @@ export class LiveClears {
     return marked || gone.length > before.length ? "some" : "none";
   }
 
+  emptiedAt(entry: CastEntry, written: string, element: Pick<LayoutTreeElement, "node" | "path">, showing: string, passes: readonly string[]): boolean {
+    if (clearMarkOf(element.node) !== "live") {
+      return marksClear(element.node) && (entry.emptied?.includes(written) ?? false);
+    }
+    const gone = entry.places?.[written] ?? [];
+    const [place] = this.placesOf([element], showing);
+    return place !== undefined && passes.every((pass) => gone.includes(`${place.key}${place.byPass ? pass : EVERY_PASS}`));
+  }
+
+  drawingAt(path: LayoutTreePath, pass: string): string {
+    return this.drawing(this.places.callsTo(path), pass);
+  }
+
+  drawingOf(place: PlaceLink | undefined): string {
+    return this.drawing(callsOf(place), passesUpTo(place, "every").passes);
+  }
+
+  protected drawing(calls: readonly ElementNode[], passes: string): string {
+    return `${calls.map((call) => this._reads.catalog().nodePath(call) ?? "").join(">")}${passes}`;
+  }
+
   emptiedCast(entry: CastEntry, written: string, el: Element): boolean {
     return (
       (this.written(el) && (entry.emptied?.includes(written) ?? false)) ||
-      (entry.places?.[written]?.includes(this.liveKey(el) ?? "") ?? false)
+      (entry.places?.[written]?.some((key) => key === this.liveKey(el) || key === this.everyDrawingKey(el)) ?? false)
     );
+  }
+
+  protected everyDrawingKey(el: Element): string | undefined {
+    const everyDrawing = this.placeOf(el)?.place.everyDrawing;
+    return everyDrawing && `${everyDrawing}${passesUpTo(this._mounted.get(el)?.place, "entry").passes}`;
   }
 
   noteQueued(beats: readonly Instructions[]): void {

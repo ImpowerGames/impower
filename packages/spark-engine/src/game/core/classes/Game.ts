@@ -649,7 +649,7 @@ export class Game<T extends M = {}> extends GameSurface {
       this.checkpoints.replaceModuleState(
         this.checkpoints.length - 1,
         name,
-        this._modules[name]!.state,
+        this._modules[name]!.heldState(),
       );
     }
   }

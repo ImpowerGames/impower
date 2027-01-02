@@ -9,8 +9,11 @@ import {
   type StyleSubjectTree,
 } from "@impower/sparkdown/src/compiler/syntax";
 import type { Element } from "../classes/helpers/Element";
+import { pathKey } from "../navigation/layoutPaths";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import { pictureShown } from "./pictureSequence";
+import { isPagePlace, PAGE, PAGE_SCROLLER } from "../types/PageState";
+import { pageNames } from "./pageNames";
+import { reachedPictures } from "./pictureSequence";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -83,13 +86,43 @@ const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string
   entry.written &&
   withParents(entry).every(({ waits, words, kind }) => !waits || [...words, kind].some((name) => name && filled.has(name)));
 
+export interface HolderPaths {
+  pathAt(place: string, holder: ImageHolderEntry): string | undefined;
+  drawn(target: string): readonly string[] | undefined;
+}
+
+const NO_PATHS: HolderPaths = { pathAt: () => undefined, drawn: () => undefined };
+
+const entryPath = (entry: string): string => entry.split("|")[0]!;
+
+const ownPicture = ({ words: [tag] }: ImageHolderEntry): boolean => tag === "image" || tag === "mask";
+
+const pageHolder = (
+  layouts: readonly (readonly [place: string, name: string])[],
+  holders: readonly ImageHolderEntry[],
+  paths: HolderPaths,
+): ImageHolderEntry | undefined => {
+  const places = layouts.flatMap(([place, name]) => (name === PAGE_SCROLLER ? [place] : []));
+  const pages = places.flatMap((place) =>
+    holders
+      .filter(({ root, words }) => root === `layouts:${PAGE_SCROLLER}` && isPagePlace(PAGE_SCROLLER, words.join(" ")))
+      .map((entry) => ({ entry, path: paths.pathAt(place, entry) })),
+  );
+  const drawn = pages.length > 0 ? (paths.drawn(PAGE) ?? []).map(entryPath) : [];
+  return drawn.flatMap((path) => pages.filter((page) => page.path === path))[0]?.entry;
+};
+
 export const savedShowingNames = (
   state: UIState,
   subjects: readonly StyleImageSubject[],
   holders: readonly ImageHolderEntry[],
+  paths: HolderPaths = NO_PATHS,
 ): Set<string> => {
-  const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const names = new Set<string>(layouts);
+  const layouts = new Map([
+    ...ALWAYS_OPEN_LAYOUTS.map((name) => [`layout:${name}`, name] as const),
+    ...(state.layout ?? []).flatMap(({ path }) => path.map((name, index) => [`layout:${pathKey(path.slice(0, index + 1))}`, name] as const)),
+  ]);
+  const names = new Set<string>(layouts.values());
   const filled = new Set<string>();
   for (const [target, written] of Object.entries(state.text ?? {})) {
     if (written?.some((text) => text.text)) {
@@ -97,23 +130,44 @@ export const savedShowingNames = (
       filled.add(targetElementName(target));
     }
   }
+  const drawn = new Map(
+    Object.keys(state.image ?? {}).map((target) => [target, paths.drawn(target) ?? [targetElementName(target)]]),
+  );
+  const pictures = reachedPictures(state.image, (target) => drawn.get(target)!);
   for (const [target, events] of Object.entries(state.image ?? {})) {
-    if (pictureShown(events)) {
+    if (drawn.get(target)!.some((entry) => pictures.shown.has(entry))) {
       names.add(targetElementName(target));
     }
     if (events?.some((event) => event.assets?.length)) {
       filled.add(targetElementName(target));
     }
   }
-  const roots = new Set(layouts.map((name) => `layouts:${name}`));
-  const mounted = holders.filter((entry) => !entry.branch && roots.has(entry.root));
+  const standing = [...layouts].map(([place, name]) => ({
+    place,
+    entries: holders.filter((entry) => !entry.branch && entry.root === `layouts:${name}`),
+  }));
+  const mounted = standing.flatMap(({ entries }) => entries);
   const always = subjects.filter(({ conditions }) => conditions.always);
   for (const name of elementNames(mounted.filter((entry) => showsStylePicture(entry, always)))) {
     names.add(name);
     filled.add(name);
   }
-  for (const name of elementNames(mounted.filter((entry) => showsWrittenContent(entry, filled)))) {
+  const hidden = new Set([...pictures.hidden].map(entryPath));
+  const hides = (place: string, entry: ImageHolderEntry) =>
+    ownPicture(entry) && [entry, entry.parent].some((holder) => {
+      const path = holder && paths.pathAt(place, holder);
+      return path !== undefined && hidden.has(path);
+    });
+  const written = standing.flatMap(({ place, entries }) =>
+    entries.filter((entry) => showsWrittenContent(entry, filled) && !hides(place, entry)),
+  );
+  for (const name of elementNames(written)) {
     names.add(name);
+  }
+  const onPage = pageNames(state.page);
+  const page = onPage.length > 0 ? pageHolder([...layouts], holders, paths) : undefined;
+  if (page) {
+    [...onPage, ...elementNames([page])].forEach((name) => names.add(name));
   }
   return names;
 };

@@ -135,13 +135,24 @@ const TARGETED: Record<string, string> = {
   "front-matter": "---\ntitle: Test\n---\n\nAction line.\n",
   "choice": "scene main\n  + a choice -> END\n  + another -> END\nend\n",
   "choice-header-newline-blank-line":
-    "scene s\n  * (k)\n\n  * B\nend\n",
+    "scene s\n  * label k\n\n  * B\nend\n",
   "choice-header-newline-suppressed-label":
-    "scene s\n  * (k)\n  Go [now] on -> END\n  * B\nend\n",
-  "choice-header-newline-next-choice": "scene s\n  * (k)\n  * B\nend\n",
+    "scene s\n  * label k\n  Go [now] on -> END\n  * B\nend\n",
+  "choice-header-newline-next-choice": "scene s\n  * label k\n  * B\nend\n",
+  "option-label-comments-and-blanks":
+    "scene s\n  * label k // a note\n\n  // another\n    \n    ADA [send]: Go [now] on # tag\n  body\nend\n",
+  "option-label-incomplete": "scene s\n  * label\n  Go\n  * label 3 things\n  * label k of doom\n  Go\nend\n",
+  "option-label-comment-kinds": "scene s\n  * label k /* a\n  b */ c\n  Go\n  * label k -- c\n  Go\nend\n",
+  "option-label-then-lines":
+    "scene s\n  choose\n    * label a\n      if x then\n        Hi.\n      end\n    * label b\n      & y = 1\n    * label c\n      label d\n    * label e\n      -> s\n    * label f\n      match: Hi.\n    * label g\n  then\n    label h\n  end\nend\n",
+  "option-label-in-arm": "scene s\n  choose\n    match 1\n      | 1 => * label a\n        Go\n      | * label b\n      | 2 => * B\n    end\n  end\nend\n",
+  "choice-bare-mark-menu-lines":
+    "scene s\n  choose\n    if a then\n      *\n    elseif b then\n      *\n    else if c then // n\n      *\n    else\n      * A\n    end\n    cycle\n      | *\n      | * B\n    end\n    *\n    * C\n    +\n  then // n\n    D\n  end\n  choose\n    *\n  end // n\nend\n",
+  "choice-bare-mark-text-lines":
+    "scene s\n  choose\n*\nlabel a\n    *\n      label b c\n    *\n      if you dare\n    *\n      end of the road\n    *\n      then we run\n    *\n      else -- n\n    *\n      & x\n    *\n      <- y\n  end\nend\n",
   "choice-bare-mark-newline": "scene s\n  *\n  Label\nend\n",
-  "choice-header-newline-at-end": "* (k)\n",
-  "choice-header-at-end-no-break": "* (k)",
+  "choice-header-newline-at-end": "* label k\n",
+  "choice-header-at-end-no-break": "* label k",
   "if-then-block": "if x > 0 then\n  Positive.\nend\n",
   "if-then-blank-lines": "if x > 0 then\n  Positive.\n\n  More.\nend\n",
   "do-block": "do\n  Inside the block.\nend\n",
@@ -150,21 +161,21 @@ const TARGETED: Record<string, string> = {
   "plain-action": "Just a line of action.\n\nAnother paragraph.\n",
 
   "struct-scalar-props":
-    "define style.panel {\n  position = \"absolute\"\n  font_size = \"3.4cqh\"\n}\n",
+    "define style.box {\n  position = \"absolute\"\n  font_size = \"3.4cqh\"\n}\n",
   "struct-scalar-dash-value":
-    "define style.panel {\n  margin = \"-3px\"\n  aspect_ratio = \"4/3\"\n}\n",
+    "define style.box {\n  margin = \"-3px\"\n  aspect_ratio = \"4/3\"\n}\n",
   "struct-object-headers":
     "override style.dialogue {\n  @screen_size(sm):\n    width = \"100%\"\n  > text:\n    color = \"black\"\n}\n",
   "struct-attr-selector-with-equals":
-    "define style.shadow {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
+    "define style.span {\n  > #image^=raffles_:\n    background_color = \"#E5323E\"\n}\n",
   "struct-bare-markers":
     "replace layout main {\n  portrait:\n    mask shadow_1\n    image\n}\n",
   "struct-array-items":
     "override style.list {\n  items:\n    - \"first\"\n    - \"second\"\n}\n",
   "struct-comment-line":
-    "define style.panel {\n  position = \"absolute\"\n  -- background_color = rgba(0,0,0,0.8)\n  font_size = \"3.4cqh\"\n}\n",
+    "define style.box {\n  position = \"absolute\"\n  -- background_color = rgba(0,0,0,0.8)\n  font_size = \"3.4cqh\"\n}\n",
   "struct-brace-quoted-selector":
-    "define style.panel {\n  (&[data-label=\"a b;{\"]) { color = \"red\" }\n  (&[data-label=\"x\" i], &.on) { color = \"blue\" }\n  (&[data-label='a;b']) { opacity = 0.5 }\n  (&[data-label='space ; { --'], &[data-kind=\"x\"]) = { opacity = 0.25 }\n}\n",
+    "define style.box {\n  (&[data-label=\"a b;{\"]) { color = \"red\" }\n  (&[data-label=\"x\" i], &.on) { color = \"blue\" }\n  (&[data-label='a;b']) { opacity = 0.5 }\n  (&[data-label='space ; { --'], &[data-kind=\"x\"]) = { opacity = 0.25 }\n}\n",
   "struct-brace-quoted-container":
     'define theme.t {\n  ("quoted key") { v = 1 }\n  ("other") = { w = 2 }\n  outer {\n    accents:,\n      v = 1\n  }\n}\n',
   "struct-brace-value-starts-with-comment-mark":

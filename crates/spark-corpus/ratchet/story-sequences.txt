@@ -3,7 +3,9 @@ a-cycle-goes-through-its-arms-in-the-order-they-are-written
 a-queue-goes-through-its-arms-in-the-order-they-are-written
 a-round-whose-generator-would-begin-at-0-is-dealt-in-an-order-of-its-own
 a-shuffle-chain-picks-the-same-arms-each-time-the-story-is-made-8974eae3
+a-shuffle-cycle-deals-each-round-in-an-order-of-its-own
 a-shuffle-cycle-picks-the-same-arms-each-time-the-story-is-made-a233cb3c
+a-shuffle-deals-each-round-in-an-order-of-its-own
 a-shuffle-picks-the-same-arms-each-time-the-story-is-made-anew-bb6ec79e
 a-shuffle-queue-picks-the-same-arms-each-time-the-story-is-made-9cb83cc9
 a-story-made-with-no-seed-takes-one-from-the-host-s-time

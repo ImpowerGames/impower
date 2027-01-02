@@ -11,10 +11,10 @@ const compileDefine = (kind: string, name: string, body: string) => {
   return { struct, diagnostics };
 };
 
-const style = (body: string) => compileDefine("style", "actor", body);
+const style = (body: string) => compileDefine("style", "box", body);
 
 const css = (body: string): string =>
-  getStyleContent({ actor: style(body).struct }, { breakpoints: { sm: 640 }, theme: new Set<string>() });
+  getStyleContent({ box: style(body).struct }, { breakpoints: { sm: 640 }, theme: new Set<string>() });
 
 const TICKET = `  left = "62%"
   (#variant=left) { left = "24%", scale = "-1 1" }
@@ -77,7 +77,7 @@ describe("a style that writes one selector in two blocks (I-2859)", () => {
   (@hovered) { top = "1" }`);
     expect(struct["@hovered"]).toEqual({ top: "1" });
     const content = JSON.stringify(
-      compileSource(`define style.actor {\n  (@hovered) { left = side }\n  (@hovered) { top = "1" }\n}\n`)
+      compileSource(`define style.box {\n  (@hovered) { left = side }\n  (@hovered) { top = "1" }\n}\n`)
         .flatMap(({ block }) => block?.content ?? []),
       (key, value) => (key === "parent" || key === "_parent" ? undefined : value),
     );

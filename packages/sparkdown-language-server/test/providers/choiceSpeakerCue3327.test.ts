@@ -127,7 +127,7 @@ end
 
   const CHOICE_POSITIONS: Record<string, string[]> = {
     mark: ["* @1"],
-    label: ["* (lb@1) Pick", "* (lbl) @1"],
+    label: ["* label lb@1\n      Pick", "* label lbl\n      @1"],
     cue: ["* BUN@1: Pick", "* MASKED MAN as r@1: Pick", "* BUNNY [send]: @1"],
     "start text": ["* RA@1", "* MASKED MAN as r@1", "* MASKED MAN as @1", "* BUNNY: RA@1", "* BUNNY: Pick RA@1", "* if ready @1", "* if ready RA@1"],
     "only text": ["* Pick [@1]", "* Pick [Wa@1]", "* [Wait@1]", "* BUNNY [send]: Pick [Wa@1]"],
@@ -215,7 +215,7 @@ end
     for (const [line, other] of [
       ["* if re@1 Pick", "* we re@1 Pick"],
       ["* if (re@1) Pick", "* we (re@1) Pick"],
-      ["* (lbl) if not re@1 Pick", "* (lbl) we not re@1 Pick"],
+      ["* label lbl\n      \\if not re@1 Pick", "* label lbl\n      we not re@1 Pick"],
       ["* if ready @1", "* we ready @1"],
     ]) {
       expect(complete(topScene(line!), { program }).labels, line).toEqual(complete(topScene(other!), { program }).labels);

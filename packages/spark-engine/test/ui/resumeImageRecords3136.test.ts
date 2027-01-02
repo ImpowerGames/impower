@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { createHarness, flushMicrotasks } from "./harness/uiTestHarness";
+import { withTravels } from "./harness/pictureTravels";
 
 type Harness = ReturnType<typeof createHarness>;
 
@@ -308,7 +309,7 @@ const imageWrites = (h: Harness, target: string, from = 0) =>
     .slice(from)
     .flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m]))
     .filter((m: any) => m.method === "ui/write-image" && m.params.target === target)
-    .map((m: any) => m.params.instructions);
+    .map((m: any): any[] => withTravels(m.params).instructions);
 
 const lastShow = (h: Harness, target = "picture") =>
   imageWrites(h, target)
@@ -323,7 +324,7 @@ const framingByHolder = (h: Harness, from = 0, previous = new Map<string, unknow
     .slice(from)
     .flatMap((m: any) => ((m.method === "ui/batch" && m.params?.beat !== undefined) ? m.params.messages : [m]))
     .filter((m: any) => m.method === "ui/write-image" && m.params.target === "picture")
-    .map((m: any) => m.params);
+    .map((m: any): any => withTravels(m.params));
   for (const write of writes) {
     for (const id of write.elements ?? pictureIds(h)) {
       if (write.instructions.length === 0) {

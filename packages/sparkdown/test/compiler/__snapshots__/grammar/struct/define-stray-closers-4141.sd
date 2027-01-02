@@ -28,7 +28,7 @@ define gadget.mine {
     print(a); local c = 1
   end
 }
-define style.mine {
+define style.span {
   hover {
     margin = {
       "1px"

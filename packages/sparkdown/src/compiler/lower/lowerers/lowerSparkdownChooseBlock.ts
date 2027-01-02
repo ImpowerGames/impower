@@ -1,4 +1,3 @@
-import { identifierAt } from "../weave/debugMetadata";
 import { type SyntaxNode } from "@lezer/common";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { Choice } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Choice";
@@ -22,12 +21,12 @@ import {
   recordChoiceBody,
   type BodyShape,
 } from "../memo/statementShape";
-import { wrapInWeave } from "../weave/blockWrappers";
+import { unwrapBlockContent, wrapInWeave } from "../weave/blockWrappers";
 import { statementSource } from "../weave/debugMetadata";
 import {
   chooseOptions,
   holdsOption,
-  labelsBeforeNextBlockOption,
+  labelsBeforeNextOption,
   optionBodyEnd,
 } from "../../syntax/alternators";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
@@ -104,19 +103,7 @@ function lowerChooseChildStatement(
       markCaption(state.weaveContent);
       state.sawChoice = true;
     }
-    for (const obj of block?.content ?? []) {
-      if (!(obj instanceof Weave)) {
-        items.push(obj);
-        continue;
-      }
-      const wrapperMetadata = state.currentBody ? obj.ownDebugMetadata : null;
-      for (const inner of obj.content as ParsedObject[]) {
-        if (wrapperMetadata && !inner.ownDebugMetadata) {
-          inner.debugMetadata = wrapperMetadata;
-        }
-        items.push(inner);
-      }
-    }
+    items.push(...unwrapBlockContent(block));
     if (!state.currentChoice) {
       inlineChoiceBranches(
         ctx,
@@ -159,7 +146,7 @@ function reportLabelsBetweenOptions(
 ): InkDiagnostic[] {
   return options
     .flatMap((option) => {
-      const found = labelsBeforeNextBlockOption(option);
+      const found = labelsBeforeNextOption(option);
       if (!found || found.labels.length === 0) return [];
       const levelIndent = indentOf(option, ctx) ?? indentOf(found.next, ctx);
       return found.labels.filter((label) => standsAtOptionLevel(label, levelIndent, ctx));
@@ -191,7 +178,6 @@ function attachChooseGather(
       ? null
       : new Gather(null, state.depth);
   if (!gather) return;
-  gather.endsChooseBlock = !inPreamble;
   const closing = findChildByName(nodeRef.node, "LuauSparkdownChooseBlock_end");
   const lastBody = currentStatement(ctx)?.bodies.at(-1);
   if (closing) {
@@ -304,16 +290,11 @@ function buildGatherFromThenClause(
     thenClause,
     "LuauSparkdownChooseThenClause_begin",
   );
-  const label = header
-    ? getDescendent("LabelDeclarationName", header)
-    : null;
-  const identifier = label ? identifierAt(label, ctx) : null;
-
   const body = findChildByName(
     thenClause,
     "LuauSparkdownChooseThenClause_content",
   );
-  const gather = new Gather(identifier, depth);
+  const gather = new Gather(null, depth);
   const shape = openBody(
     ctx,
     thenClause.from,

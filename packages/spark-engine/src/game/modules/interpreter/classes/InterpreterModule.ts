@@ -6,6 +6,7 @@ import type {
   Value,
 } from "@impower/sparkdown/src/vm";
 import { Module } from "../../../core/classes/Module";
+import type { HeldState } from "../../../core/saves/checkpointBody";
 import type { Instructions } from "../../../core/types/Instructions";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import {
@@ -23,6 +24,7 @@ import {
   type InterpreterState,
   type ShownBox,
 } from "../queue/BeatQueueStore";
+import { QueueCopies } from "../queue/QueueCopies";
 import { BeatTimelineCompiler } from "../timeline/BeatTimelineCompiler";
 import type { Chunk } from "../types/Chunk";
 import type { InstructionOptions } from "../types/InstructionOptions";
@@ -66,6 +68,8 @@ export class InterpreterModule extends Module<
   });
 
   protected readonly _timeline = new BeatTimelineCompiler(this._contextView);
+
+  protected readonly _copies = new QueueCopies();
 
   protected readonly _queueStore = new BeatQueueStore({
     contextView: this._contextView,
@@ -134,6 +138,14 @@ export class InterpreterModule extends Module<
     } finally {
       this._presenting = presenting;
     }
+  }
+
+  override heldState(): HeldState {
+    return this._copies.heldState(this._state);
+  }
+
+  copyState(): InterpreterState {
+    return this._copies.copyState(this._state);
   }
 
   shouldFlush(): boolean {

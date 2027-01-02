@@ -13,6 +13,7 @@ import {
   onPage,
   openWordsPage,
   play,
+  PORTRAIT,
   resizedAt,
   SHORT,
   SOURCE,
@@ -53,18 +54,24 @@ layout notes {
 
   const SHEET = `store lines = 1
 
-define style.sheet {
-  position = "absolute"
-  top = "300px"
-  left = "0"
-  padding = "4px"
-  transition = "layout 0.6s linear"
+define style.notes {
+  (>> sheet) {
+    position = "absolute"
+    top = "300px"
+    left = "0"
+    padding = "4px"
+    transition = "layout 0.6s linear"
+  }
+  (>> extra) {
+    position = "static"
+    height = "60px"
+  }
 }
 
-define style.extra {
-  position = "static"
-  height = "60px"
-}`;
+override style.stage {
+  ${PORTRAIT("0.6s")}
+}
+`;
 
   test.each([
     [0, 0],
@@ -103,18 +110,22 @@ layout talk {
   box { content.said #kind=dialogue #clear { text } }
 }
 
-define style.handset {
-  position = "absolute"
-  left = "0"
-  width = "600px"
-  transition = "layout 0.2s linear"
+define style.phone {
+  (>> handset) {
+    position = "absolute"
+    left = "0"
+    width = "600px"
+    transition = "layout 0.2s linear"
+  }
 }
 
-define style.sheet {
-  position = "absolute"
-  left = "700px"
-  width = "300px"
-  transition = "layout 0.5s linear"
+define style.tablet {
+  (>> sheet) {
+    position = "absolute"
+    left = "700px"
+    width = "300px"
+    transition = "layout 0.5s linear"
+  }
 }
 
 define style.box {
@@ -122,8 +133,10 @@ define style.box {
   display = "block"
 }
 
-define style.said {
-  position = "static"
+define style.talk {
+  (>> said) {
+    position = "static"
+  }
 }
 
 scene start
@@ -164,20 +177,21 @@ layout phone {
   }
 }
 
-define style.thread {
-  position = "absolute"
-  left = "100px"
-  top = "0"
-  width = "300px"
-  transition = "layout 0.2s linear"
-}
-
-define style.bubble {
-  position = "static"
-  width = "300px"
-  height = "40px"
-  transition = "translate 0.5s linear, width 0.5s linear"
-  (@initial) { ${initial} }
+define style.phone {
+  (>> thread) {
+    position = "absolute"
+    left = "100px"
+    top = "0"
+    width = "300px"
+    transition = "layout 0.2s linear"
+  }
+  (>> bubble) {
+    position = "static"
+    width = "300px"
+    height = "40px"
+    transition = "translate 0.5s linear, width 0.5s linear"
+    (@initial) { ${initial} }
+  }
 }
 
 scene start
@@ -221,28 +235,28 @@ layout phone {
   }
 }
 
-define style.backdrop {
-  position = "absolute"
-  left = "0"
-  top = "200px"
-  width = "100px"
-  height = "100px"
-}
-
-define style.thread {
-  position = "absolute"
-  left = "100px"
-  top = "0"
-  width = "300px"
-  ${thread}
-}
-
-define style.bubble {
-  position = "static"
-  width = "300px"
-  height = "40px"
-  opacity = 1
-  ${bubble}
+define style.phone {
+  (>> backdrop) {
+    position = "absolute"
+    left = "0"
+    top = "200px"
+    width = "100px"
+    height = "100px"
+  }
+  (>> thread) {
+    position = "absolute"
+    left = "100px"
+    top = "0"
+    width = "300px"
+    ${thread}
+  }
+  (>> bubble) {
+    position = "static"
+    width = "300px"
+    height = "40px"
+    opacity = 1
+    ${bubble}
+  }
 }
 
 scene start
@@ -298,14 +312,16 @@ end
     ["slides in while the page is busy", SLIDES, { gap: { before: 0, after: 200 } }],
     ["grows while the page is busy", GROWS, { gap: { before: 0, after: 200 } }],
     ["is still growing after the page was busy", GROWS, { gap: { before: 70, after: 130 } }],
+    ["is still growing after the page was busy in the frame before it starts", GROWS, { gap: { before: 70, after: 130, inFrame: true } }],
   ])("a new entry that %s waits for the sound's delay once", async (_, { bubble, lasts, done }, fault) => {
     const { seen, told, typed, moves, moved, heard, at } = read(await follow(PHONE({ thread: 'transition = "layout 0.2s linear"', bubble }), 250, undefined, fault), 250);
     const came = seen.findIndex(({ places }) => places.length > 1);
     const played = (i: number) => lasts * done(seen[i]!.places[1]!, seen.at(-1)!.places[1]!);
-    const unseen = moves.reduce((ms, i) => ms + Math.max(0, played(i) - played(i - 1) - longest(seen, i, i)), played(came));
+    const unseen = moves.reduce((ms, i) => ms + Math.max(0, played(i) - played(i - 1) - longest(seen, i, i)), 0);
     const starts = moves[0] ?? came;
-    expect(unseen, told).toBeLessThan(longest(seen, came, came) + FRAME_MS);
-    expect(moved, told).toBeGreaterThan(lasts - unseen - 50);
+    expect(played(came), told).toBeLessThan(longest(seen, came, came) + FRAME_MS);
+    expect(unseen, told).toBeLessThan(FRAME_MS);
+    expect(moved, told).toBeGreaterThan(lasts - played(came) - unseen - 50);
     expect(typed, told).toBeGreaterThan(starts);
     expect(shortest(seen, starts, typed - 1), told).toBeLessThan(250 + 50);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
@@ -393,18 +409,19 @@ define style.box {
   transition = "layout 0.2s linear"
 }
 
-define style.said {
-  position = "static"
-  width = "280px"
-  height = "40px"
-}
-
-define style.backdrop {
-  position = "absolute"
-  left = "0"
-  top = "300px"
-  width = "100px"
-  height = "100px"
+define style.desk {
+  (>> said) {
+    position = "static"
+    width = "280px"
+    height = "40px"
+  }
+  (>> backdrop) {
+    position = "absolute"
+    left = "0"
+    top = "300px"
+    width = "100px"
+    height = "100px"
+  }
 }
 
 scene start
@@ -425,7 +442,7 @@ end
     expect(seen[pictured]!.at - seen[whole]!.at, told).toBeLessThan(200);
   }, 120_000);
 
-  const BOX = ({ box = "", shape = "", words = "", main = "" }) => `override config.ui {
+  const BOX = ({ box = "", shape = "", shapeAtDialogue = "", words = "", main = "" }) => `override config.ui {
   layouts_initial = { }
 }
 
@@ -474,13 +491,16 @@ define style.box {
   ${box}
 }
 
-define style.shape {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "100px"
-  height = "80px"
-  ${shape}
+override style.textbox {
+  (>> shape) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "100px"
+    height = "80px"
+    ${shape}
+  }
+  (@showing(dialogue)) { (>> shape) { ${shapeAtDialogue} } }
 }
 
 override style.dialogue {
@@ -506,6 +526,8 @@ end
     .map(([name, d]) => `<g data-name="shape.${name}"><path data-name="shape" d="${d}" fill="#204060"/></g>`)
     .join("")}</svg>`;
 
+  const BENDS = { shape: 'image = "ui_box:shape.speech"', shapeAtDialogue: 'image = "ui_box:shape.action"' };
+
   const FADES_IN = 'transition = "opacity 0.5s linear"\n  (@initial) { opacity = 0 }';
 
   const GROWS_IN = 'transition = "width 0.5s linear"\n  (@initial) { width = "60px" }';
@@ -514,17 +536,16 @@ end
 
   const MOVES_LATER = 'transition = "layout 0.2s linear"';
 
-  const SWAPS_LATER = `image = "sam"
-  (@showing(dialogue)) { image = "mia" }`;
+  const SWAPS_LATER = { shape: 'image = "sam"', shapeAtDialogue: 'image = "mia"' };
 
   describe.each([0, 250])("with %i ms of sound delay", (latency) => {
     test.each([
       ["opens its own box", { main: OPENED }, ".box"],
       ["opens its own box, which fades in,", { main: OPENED, box: FADES_IN }, ".box"],
       ["opens its own box, which moves on later lines,", { main: OPENED, box: MOVES_LATER }, ".box"],
-      ["opens its own box, whose picture is another on later lines,", { main: OPENED, box: MOVES_LATER, shape: SWAPS_LATER }, ".box"],
+      ["opens its own box, whose picture is another on later lines,", { main: OPENED, box: MOVES_LATER, ...SWAPS_LATER }, ".box"],
       ["turns the text box's slot", {}, ".dialogue > .content"],
-      ["turns the text box's slot and swaps the box's picture for another", { box: MOVES_LATER, shape: SWAPS_LATER }, ".dialogue > .content"],
+      ["turns the text box's slot and swaps the box's picture for another", { box: MOVES_LATER, ...SWAPS_LATER }, ".dialogue > .content"],
       ["turns the text box's slot to a layout that moves on later lines", { words: MOVES_LATER }, ".dialogue > .content"],
       ["turns the text box's slot to a layout that fades in", { words: FADES_IN }, ".dialogue > .content"],
     ])("a line that %s types from its first frame", async (_, look, places) => {
@@ -575,9 +596,7 @@ end
     [250, 0, 40],
     [250, 70, 130],
   ])("a line that turns the text box's slot and bends the box's picture types once that has its shape (%i ms of sound delay, the page busy for %i ms as it shows the line and %i ms after)", async (latency, before, after) => {
-    const shape = `image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }`;
-    const { seen, told, typed, appears, heard, at } = read(await follow(BOX({ shape }), latency, undefined, { gap: { before, after } }, ".dialogue > .content", { ui_box: UI_BOX }), latency);
+    const { seen, told, typed, appears, heard, at } = read(await follow(BOX(BENDS), latency, undefined, { gap: { before, after } }, ".dialogue > .content", { ui_box: UI_BOX }), latency);
     expect(appears, told).toBeGreaterThan(0);
     expect(longest(seen, appears, typed), told).toBeGreaterThan(290 - FRAME_MS);
     expect(shortest(seen, appears, typed - 1), told).toBeLessThan(360);
@@ -586,8 +605,7 @@ end
   }, 120_000);
 
   const BENDS_AND_GROWS = {
-    shape: `image = "ui_box:shape.speech"
-  (@showing(dialogue)) { image = "ui_box:shape.action" }`,
+    ...BENDS,
     words: `transition = "width 0.2s linear"
   (@initial) { width = "60px" }`,
   };
@@ -633,17 +651,21 @@ layout notes {
   }
 }
 
-define style.sheet {
-  position = "absolute"
-  top = "300px"
+define style.notes {
+  (>> sheet) {
+    position = "absolute"
+    top = "300px"
+  }
 }
 
-define style.shape {
-  position = "absolute"
-  width = "100px"
-  height = "80px"
-  image = "ui_box:shape.speech"
-  (@showing(notes)) { image = "ui_box:shape.action" }
+override style.main {
+  (>> shape) {
+    position = "absolute"
+    width = "100px"
+    height = "80px"
+    image = "ui_box:shape.speech"
+  }
+  (@showing(notes)) { (>> shape) { image = "ui_box:shape.action" } }
 }`;
     const source = SOURCE({ box: 'transition = "layout 0.1s linear"', layouts, extra, line: `MIA: [[open notes]] ${text}` });
     const { seen } = await follow(source, latency, undefined, { gap: { before, after } }, ".box .said", { ui_box: UI_BOX });
@@ -680,7 +702,11 @@ define style.shape {
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
-  test.each([0, 250])("an entry that travels from another element types with its sounds while it still travels (%i ms of sound delay)", async (latency) => {
+  test.each([
+    [0, 0],
+    [250, 0],
+    [250, 60],
+  ])("an entry that travels from another element types with its sounds while it still travels (%i ms of sound delay, the page busy for %i ms before the line comes)", async (latency, stall) => {
     const source = `override config.ui {
   layouts_initial = { "phone" }
 }
@@ -692,29 +718,29 @@ layout phone {
   draft
 }
 
-define style.thread {
-  position = "absolute"
-  left = "0"
-  top = "0"
-  width = "300px"
-  display = "flex"
-  flex_direction = "row"
-}
-
-define style.draft {
-  position = "absolute"
-  left = "400px"
-  top = "0"
-  width = "60px"
-  height = "40px"
-}
-
-define style.bubble {
-  position = "static"
-  width = "100px"
-  flex_shrink = "0"
-  height = "40px"
-  transition = "layout 0.5s linear"
+define style.phone {
+  (>> thread) {
+    position = "absolute"
+    left = "0"
+    top = "0"
+    width = "300px"
+    display = "flex"
+    flex_direction = "row"
+  }
+  (>> draft) {
+    position = "absolute"
+    left = "400px"
+    top = "0"
+    width = "60px"
+    height = "40px"
+  }
+  (>> bubble) {
+    position = "static"
+    width = "100px"
+    flex_shrink = "0"
+    height = "40px"
+    transition = "layout 0.5s linear"
+  }
 }
 
 scene start
@@ -722,13 +748,15 @@ scene start
   SAM: ${SHORT}
 end
 `;
-    const followed = await follow(source, latency, undefined, undefined, ".bubble:last-child");
+    const followed = await follow(source, latency, undefined, stall > 0 ? { stall } : undefined, ".bubble:last-child");
     const { told, typed, appears, heard, busy, at } = read(followed, latency);
     const left = (i: number) => followed.seen[i]!.places[0]!.left;
+    const answered = followed.told.find(({ method }) => method === "answer")!.at - followed.start;
+    const late = followed.seen.reduce((ms, { at: shown }, i) => ms + (i > 0 && at(i - 1) < answered ? Math.max(0, shown - at(i - 1) - FRAME_MS) : 0), 0);
     expect(appears, told).toBeGreaterThan(0);
     expect(typed, told).toBeGreaterThan(0);
     expect(left(typed) - left(followed.seen.length - 1), told).toBeGreaterThan(30);
-    expect(at(typed - 1), told).toBeLessThan(latency + busy + 70);
+    expect(at(typed - 1), told).toBeLessThan(latency + late + busy + 70);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + busy + TOGETHER_MS);
   }, 120_000);
@@ -781,33 +809,32 @@ layout phone {
   }
 }
 
-define style.panel {
-  position = "absolute"
-  left = "0"
-  top = "300px"
-  width = "300px"
-  padding = "4px"
-  transition = "layout 0.1s linear"
-}
-
-define style.note {
-  position = "static"
-}
-
-define style.thread {
-  position = "absolute"
-  left = "100px"
-  top = "0"
-  width = "300px"
-  transition = "layout 0.5s linear"
-}
-
-define style.bubble {
-  position = "static"
-  width = "300px"
-  height = "40px"
-  transition = "width 0.3s linear"
-  (@initial) { width = "60px" }
+define style.phone {
+  (>> panel) {
+    position = "absolute"
+    left = "0"
+    top = "300px"
+    width = "300px"
+    padding = "4px"
+    transition = "layout 0.1s linear"
+  }
+  (>> note) {
+    position = "static"
+  }
+  (>> thread) {
+    position = "absolute"
+    left = "100px"
+    top = "0"
+    width = "300px"
+    transition = "layout 0.5s linear"
+  }
+  (>> bubble) {
+    position = "static"
+    width = "300px"
+    height = "40px"
+    transition = "width 0.3s linear"
+    (@initial) { width = "60px" }
+  }
 }
 
 scene start

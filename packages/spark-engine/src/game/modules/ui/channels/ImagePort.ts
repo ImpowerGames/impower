@@ -14,6 +14,7 @@ export interface ImagePort {
   withoutEmptiedLive(target: string): Element[] | undefined;
   holdsRoom(element: Element): boolean;
   keptHidden(element: Element): boolean;
+  showsPicture(target: string): boolean;
   noteHidden(element: Element, hidden: boolean): void;
   noteTaken(elements: readonly Element[]): void;
   updateElementUncounted(element: Element, state: ElementState): void;

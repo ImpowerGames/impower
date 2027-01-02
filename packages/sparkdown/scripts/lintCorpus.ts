@@ -6,6 +6,7 @@ import { defineReader } from "../src/compiler/lower/define/defineReader";
 import { isLuauFile } from "../src/compiler/syntax/parser";
 import type { SparkDiagnostic } from "../src/compiler/types/diagnosticTypes";
 import { repositoryScripts } from "../test/corpus/repositoryScripts";
+import { toSparkdown } from "../test/luauSpelling";
 
 export interface Script {
   label: string;
@@ -28,7 +29,7 @@ function uriOf(script: Script) {
 }
 
 export function conformanceScript(label: string, fileText: string): Script {
-  return { label, text: `function run()\n${fileText}\nend\n`, offset: 1 };
+  return { label, text: `function run()\n${toSparkdown(fileText, "divisions").text}\nend\n`, offset: 1 };
 }
 
 function quietly<T>(fn: () => T): T {
