@@ -862,7 +862,7 @@ The grammar decides this from the `return`'s own line, and narrative code reache
 
 ### A block of a scene takes a line for each part
 
-In Luau, `if rich then gold = 0 end` may stand on one line. In a function's body, in braces and after an `&` it does in Sparkdown too. On a line of a scene or a branch that starts with the keyword, or that has it right after an arm's `|` or `=>`, only a `//` comment may follow the header, a clause or the closing word, so that the first word of a line tells whether it is text ([the guide's Keywords chapter](../guide/Keywords.md)).
+In Luau, `if rich then gold = 0 end` may stand on one line. In a function's body, in braces and after an `&` it does in Sparkdown too. On a line of a scene or a branch that starts with the keyword, or that has it right after an arm's `|` or `=>`, only a comment may follow the header, a clause or the closing word, so that the first word of a line tells whether it is text ([the guide's Keywords chapter](../guide/Keywords.md)).
 
 ### An if expression continues on a line that begins its next clause
 

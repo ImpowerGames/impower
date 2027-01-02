@@ -761,9 +761,8 @@ repository:
     ]
     stopBefore: '{{SPARKLE_CLOSURE_ATTR_STOP}}'
 
-  # lookaround: LuauSparklePropClosure reads any other value in braces, a table in braces over several lines among them. Only the comment right after the call brings it here (SPARKLE_WHOLE_CALL).
   LuauSparklePropLineCall:
-    match: (?<#LuauFunctionCallShorthand>{{SPARKLE_LINE_CALL}})(?={{BLOCK_COMMENT_RUNS_ON}})
+    match: (?<#LuauFunctionCallShorthand>{{SPARKLE_LINE_CALL}})
 
   LuauSparklePropClosure:
     tag: meta

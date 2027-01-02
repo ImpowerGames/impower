@@ -54,9 +54,12 @@ variables:
   # and only the colon after it tells the two apart.
   CHOICE_LINE_KEYWORD: '{{LUAU_STORY_LINE_KEYWORDS}}(?![:])'
 
-  CHOICE_LINE_ENDS:
-    - '{{WS}}*$'
-    - '{{WS}}*{{LINE_COMMENT_MARK}}'
+  CHOICE_LINE_END:
+    - $
+    - '{{LINE_COMMENT_MARK}}'
+    - '{{BLOCK_COMMENT_RUNS_ON}}'
+
+  CHOICE_LINE_ENDS: '{{BLOCK_COMMENT_ON_LINE}}*{{WS}}*{{CHOICE_LINE_END}}'
 
   CHOICE_BLOCK_WORDS:
     words: [end, then, else]
@@ -92,8 +95,11 @@ variables:
   # lookaround: `ChoiceLabelLine` reads the empty lines and the comment lines
   # under an option's label, and leaves the first line that holds anything else
   # to `Choice` from its first character. An end is tried before the patterns, so
-  # this one refuses a comment's line itself.
-  CHOICE_LINE_UNDER_LABEL: ^(?!{{WS}}*{{LINE_COMMENT_MARK}})(?={{WS}}*\S)
+  # this one refuses a comment's line itself. A comment over lines may close before
+  # that text, on its line.
+  CHOICE_LINE_UNDER_LABEL:
+    - ^(?!{{CHOICE_LINE_ENDS}})
+    - (?<=[*][/])(?!{{CHOICE_LINE_ENDS}})
 
   CHOICE_ONLY_TEXT_END:
     - \]

@@ -242,6 +242,29 @@ describe("a comment inside or beside an arm's styled text", () => {
   });
 });
 
+describe("a comment under an option's mark or label", () => {
+  test.each(["// note", "/* note */", "/* note\n      more */", "/* a */ // b"])("`%s` is no option text", (comment) => {
+    const labelled = scene("choose", "  * label inn", `    ${comment}`, "    Stay.", "  * Leave.", "end");
+    expect(play(labelled).choices).toEqual(["Stay.", "Leave."]);
+  });
+
+  test("text after a comment that closes on its line is the option's", () => {
+    for (const comment of ["/* note */", "/* note\n      more */"]) {
+      expect(play(scene("choose", "  * label inn", `    ${comment} Stay.`, "    Gone.", "end")).choices, comment).toEqual(["Stay."]);
+    }
+  });
+
+  test.each([
+    ["end", ["choose", "  *", "end@"]],
+    ["then", ["choose", "  *", "then@", "  After.", "end"]],
+    ["else", ["choose", "  if true then", "    *", "  else@", "    * B", "  end", "end"]],
+  ])("`%s` with a comment closes an option with no text", (_word, lines) => {
+    const reports = (comment: string) => compile(scene(...lines.map((line) => line.replace("@", comment)))).diagnostics;
+    expect(reports("")).toHaveLength(1);
+    for (const comment of [" // note", " /* note */", "/* note */", " /* note\n  more */"]) expect(reports(comment), comment).toEqual(reports(""));
+  });
+});
+
 describe("a comment after a tag", () => {
   test.each([
     ["Hello. # pause // note", ["pause"]],

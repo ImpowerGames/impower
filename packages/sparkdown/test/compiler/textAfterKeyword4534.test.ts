@@ -388,6 +388,9 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a division by a negative name", ["repeat", "  Once.", "until n \\ -n Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment over lines before the text", ["repeat", "  Once.", "until x --[[", "  note", "]] Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
     ["a comment over lines before the text of a `match`", ["match n --[[", "  note", "]] Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["a `/* */` over lines before the text", ["repeat", "  Once.", "until x /*", "  note", "*/ Hello."], "Hello.", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello.`" })],
+    ["a `/* */` over lines before the text of a `match`", ["match n /*", "  note", "*/ Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
+    ["two comments over lines around the text", ["match n /*", "  note */ Hello. /* more", "  note */", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
     ["an open bracket in a comment after the text", ["repeat", "  Once.", "until x Hello. -- (note"], "Hello. -- (note", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello. -- (note`" })],
     ["a comment of each sign and no text", ["if x then /* a */ --[[ b ]]", ...YES], "/* a */ --[[ b ]]", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
     ["a name in brackets after a `then`", ["choose", "  * One", "then (spot)", "  Hello.", "end"], "(spot)", coded("text-after-keyword", { header: "then", text: "`(spot)`" })],
@@ -580,5 +583,15 @@ describe("the guide's chapter on keywords (I-4534)", () => {
     expect([first, inArms, escaped, cue].map((code) => errorsIn(code!))).toEqual([[], [], [], []]);
     expect(shownBy(escaped!, context)).toEqual(["do not go.", "if you dare, come in.", "This is the end.", "Done."]);
     expect(shownBy(cue!, context)).toEqual(["do not go."]);
+  });
+});
+
+describe("a comment left open after the text of a keyword line", () => {
+  test.each([
+    ["then", ["if x then Hello. /* open", "  Yes.", "end"]],
+    ["match", ["match n Hello. /* open", "  | 0 => One.", "end"]],
+    ["until", ["repeat", "  Once.", "until x Hello. /* open"]],
+  ])("is reported beside the text after `%s`", (_keyword, lines) => {
+    expect(errorsIn(inScene(...lines)).map(({ message }) => message)).toEqual(expect.arrayContaining([expect.stringMatching(/^text-after-/), expect.stringMatching(/^unclosed-block-comment/)]));
   });
 });

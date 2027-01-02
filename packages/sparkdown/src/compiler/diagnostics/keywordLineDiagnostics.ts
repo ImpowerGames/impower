@@ -19,6 +19,7 @@ import {
 import type { DiagnosticDocument } from "../types/documentTypes";
 import sceneStructure from "../validators/script/sceneStructure.diagnostics.ts";
 import keywordLines from "../validators/syntax/keywordLines.diagnostics.ts";
+import storyTextSyntax from "../validators/syntax/storyTextSyntax.diagnostics.ts";
 
 export const KEYWORD_LINE_CODES: ReadonlySet<unknown> = new Set(Object.keys(keywordLines));
 
@@ -101,7 +102,7 @@ export function oneReportPerKeywordLine(
   const scenes = tree ? scenesWithOpenedBlock(diagnostics, document, tree) : [];
   return diagnostics.filter((diagnostic) => {
     const { code, severity, range } = diagnostic;
-    if (KEYWORD_LINE_CODES.has(code)) return true;
+    if (KEYWORD_LINE_CODES.has(code) || code === storyTextSyntax["unclosed-block-comment"].code) return true;
     if (lines.has(range.start.line)) return !isOnKeywordLine(diagnostic, lines);
     if (severity !== DiagnosticSeverity.Error) return true;
     const at = document.offsetAt(range.start);

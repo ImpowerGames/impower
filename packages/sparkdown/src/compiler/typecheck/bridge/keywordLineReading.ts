@@ -312,15 +312,19 @@ function withoutSlashComment(written: string): string {
 
 function valueLineEnd(from: number, read: ReadText): number {
   const first = lineEndOf(from, read);
-  const goesOn = (to: number): boolean => isUnbalanced(withoutSlashComment(read(from, to)));
-  if (!goesOn(first)) return first;
-  let end = first;
-  for (let lines = 1; lines < MOST_VALUE_LINES && goesOn(end); lines++) {
+  let whole: { to: number; end: number } | undefined;
+  for (let end = first, lines = 0; lines < MOST_VALUE_LINES; lines++) {
+    const written = read(from, end);
+    const code = withoutSlashComment(written);
+    if (!isUnbalanced(code)) {
+      whole ??= { to: from + code.length, end };
+      if (!isUnbalanced(written)) return isBlank(whole.to, end, read) ? whole.end : end;
+    }
     const next = lineEndOf(end + 1, read);
     if (next <= end) break;
     end = next;
   }
-  return goesOn(end) ? first : end;
+  return whole?.end ?? first;
 }
 
 function readHeldValue(node: SyntaxNodeLike, from: number, read: ReadText): Header | null {
