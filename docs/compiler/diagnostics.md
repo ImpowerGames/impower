@@ -31,7 +31,7 @@ validationDiagnostic(report(diagnostics["unknown-mark"], { mark, marks: ["show",
 
 The published diagnostic has the entry's key as its `code` and the values of its blanks as `data.values`, beside whatever else the check puts in `data`. The language server chooses a quick fix by that code and reads what it needs from `data`, never from the message: a client may receive the message stripped of its Markdown, and a rewording must not lose a fix. A code with a fix has an entry in `QUICK_FIXES` (`packages/sparkdown-language-server/src/utils/providers/getCodeActions.ts`), unless a typed field of `data` carries the fix.
 
-Code that decides something by a diagnostic reads its code and its values. Two diagnostics are the same report when those are equal, which `reportKey` answers for a `Reported` and `publishedKey` for a published diagnostic. Both compare the text of a diagnostic whose wording is Luau's or ink's, because nothing else tells two of those apart. A diagnostic whose text names a line of another script carries that script's address in `data.namedScript`.
+Code that decides something by a diagnostic reads its code and its values. Two diagnostics are the same report when those are equal, which `reportKey` answers for a `Reported` and `publishedKey` for a published diagnostic. Both compare the text of a diagnostic whose wording is Luau's or ink's, because nothing else tells two of those apart. When the text of a diagnostic in a Luau file names a line of another script, `data.namedScript` holds that script's address, and the language server compiles the file again when the script's lines move.
 
 ## Rules for an entry
 
