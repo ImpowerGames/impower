@@ -84,8 +84,8 @@ describe("an `image` element's `#src` takes a picture reference (I-4768)", () =>
       const range = { start: { line: 1, character: 2 }, end: { line: 1, character: 2 + before.length } };
       compiler.updateDocument({ textDocument: { uri, version }, contentChanges: [{ range, text: after }] });
       const edited = reportsOf(textOf(after), compiler.compile({ textDocument: { uri } }).program);
-      expect(edited).toHaveLength(count);
       expect(edited).toEqual(reportsOf(textOf(after)));
+      expect(edited).toHaveLength(count);
     }
   });
 
@@ -97,6 +97,7 @@ describe("an `image` element's `#src` takes a picture reference (I-4768)", () =>
 
   test.each([
     ["image.mia.face.sad", ".face.sad", coded("dot-before-picture-options")],
+    ["image.mia-extra", "-extra", coded("unread-picture-text", { text: "-extra" })],
     ["image.mia:face.sad.extra", ".", coded("second-dot-in-picture-option", { option: "face.sad" })],
     ["image.mia::face.sad", ":", coded("unfinished-picture-option", { mark: ":" })],
     ["image.mia:face.sad-extra", "-extra", coded("unread-picture-text", { text: "-extra" })],
@@ -107,10 +108,35 @@ describe("an `image` element's `#src` takes a picture reference (I-4768)", () =>
 });
 
 describe("`#src` on another element is an attribute's text (I-4768)", () => {
-  test.each(["image.paper", "image.mia:face.sad", "image.example.com/a.png", "image.min.png", "image.example:8080/a.png"])("`%s`", (source) => {
-    const text = inLayout(`picture #src=${source}`);
-    expect(propsOf(text)).toEqual({ src: { kind: "literal", value: source } });
-    expect(reportsOf(text)).toEqual([]);
+  const ADDRESSES = [
+    "image.paper",
+    "image.mia:face.sad",
+    "image.min.png",
+    "image.foo:bar-baz",
+    "image.example.com/a.png",
+    "image.example:8080/a.png",
+  ];
+
+  test.each(ADDRESSES)("`%s`", (source) => {
+    for (const rows of [[`picture #src=${source}`], ["picture", `  #src=${source}`], [`picture #opacity={1} #src=${source}`]]) {
+      const text = inLayout(...rows);
+      expect(propsOf(text)).toMatchObject({ src: { kind: "literal", value: source } });
+      expect(reportsOf(text), rows.join("\n")).toEqual([]);
+      expect(Object.keys(compile(text).context?.["filteredimage"] ?? {})).not.toContain("foo:bar");
+    }
+  });
+
+  test("a file called `image.png`", () => {
+    for (const rows of [["picture #src=image.png"], ["picture", "  #src=image.png"]]) {
+      expect(propsOf(inLayout(...rows))).toEqual({ src: { kind: "literal", value: "image.png" } });
+    }
+    expect(reportsOf(inLayout("picture", "  #src=image.png"))).toEqual([]);
+  });
+
+  test("so is it on an element whose name begins with `image`", () => {
+    for (const element of ["images", "image_box"]) {
+      expect(propsOf(inLayout(`${element} #src=image.png`)), element).toEqual({ src: { kind: "literal", value: "image.png" } });
+    }
   });
 
   test("so is it on an element inside an `image`", () => {

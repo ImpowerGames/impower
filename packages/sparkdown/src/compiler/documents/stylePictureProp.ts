@@ -68,8 +68,6 @@ const INLINE_REFERENCE = new Set(["LuauSparklePictureReference"]);
 
 const INLINE_LITERAL = new Set(["InlinePropLiteralValue"]);
 
-const INLINE_WORD = new Set(["InlinePropWordValue"]);
-
 const firstDescendantIn = (node: SyntaxNodeLike, names: ReadonlySet<string>): SyntaxNodeLike | null => {
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (names.has(child.name)) return child;
@@ -235,29 +233,26 @@ const owningElementName = (
   return name ? read(name.from, name.to).trim() : undefined;
 };
 
-const DOTTED_PICTURE = /^image\.[A-Za-z_][\w@]*(?=\.)/;
+const isImageSource = (attribute: SyntaxNode, read: (from: number, to: number) => string): boolean => {
+  const key = sparkleAttributeName(attribute);
+  return !!key && read(key.from, key.to).trim() === IMAGE_SOURCE_PROP;
+};
 
-export interface ImageSourceMistake {
-  kind: "options" | "dot";
-  from: number;
-  to: number;
-}
+export const namesPicture = (reference: SyntaxNode, read: (from: number, to: number) => string): boolean => {
+  let attribute: SyntaxNode | null = reference;
+  while (attribute && attribute.name !== "LuauSparklePropAttribute") attribute = attribute.parent;
+  return !attribute || !isImageSource(attribute, read) || drawsSource(owningElementName(attribute, read) ?? "", IMAGE_SOURCE_PROP);
+};
 
-export const readImageSourceMistake = (
+export const readImageSourceOptions = (
   node: SyntaxNode,
   read: (from: number, to: number) => string,
-): ImageSourceMistake | undefined => {
-  const key = node.name === "LuauSparklePropAttribute" ? sparkleAttributeName(node) : null;
-  if (!key || read(key.from, key.to).trim() !== IMAGE_SOURCE_PROP) return undefined;
+): { from: number; to: number } | undefined => {
+  if (node.name !== "LuauSparklePropAttribute" || !isImageSource(node, read)) return undefined;
   const picture = pictureReferenceParts(firstDescendantIn(node, INLINE_REFERENCE));
-  const word = picture ? null : firstDescendantIn(node, INLINE_WORD);
-  const dotted = word && DOTTED_PICTURE.exec(read(word.from, word.to));
-  const mistake: ImageSourceMistake | undefined = picture?.options.length
-    ? { kind: "options", from: picture.name.from, to: picture.optionsEnd }
-    : word && dotted
-      ? { kind: "dot", from: word.from + dotted[0].length, to: word.to }
-      : undefined;
-  return mistake && drawsSource(owningElementName(node, read) ?? "", IMAGE_SOURCE_PROP) ? mistake : undefined;
+  return picture?.options.length && namesPicture(node, read)
+    ? { from: picture.name.from, to: picture.optionsEnd }
+    : undefined;
 };
 
 const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent"]);

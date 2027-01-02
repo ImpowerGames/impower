@@ -135,6 +135,8 @@ const READS_HEADER_PATH: readonly (keyof SparkdownAnnotators)[] = ["references"]
 
 const READS_HEADER_KIND: readonly (keyof SparkdownAnnotators)[] = ["colors", "semantics"];
 
+const READS_CONTINUED_ELEMENT: readonly (keyof SparkdownAnnotators)[] = ["implicits", "semantics"];
+
 export interface SparkdownCombinedAnnotatorSnapshot {
   annotators: Map<string, SparkdownAnnotatorSnapshot>;
   defineTypeNames: DefineTypeNameIndexSnapshot;
@@ -353,8 +355,9 @@ export class SparkdownCombinedAnnotator {
   ): number | undefined {
     if (!before || to == null) return to;
     const ends = changedHeaderEnds(before, after, from, to);
-    const referencesTo = Math.max(ends.path, changedContinuationsEnd(before, after, to));
-    this.reannotateBody(after.tree, to, referencesTo, READS_HEADER_PATH, annotate);
+    const continuationsTo = changedContinuationsEnd(before, after, to);
+    this.reannotateBody(after.tree, to, Math.max(ends.path, continuationsTo), READS_HEADER_PATH, annotate);
+    this.reannotateBody(after.tree, to, continuationsTo, READS_CONTINUED_ELEMENT, annotate);
     this.reannotateBody(after.tree, to, ends.kind, READS_HEADER_KIND, annotate);
     return ends.kind;
   }

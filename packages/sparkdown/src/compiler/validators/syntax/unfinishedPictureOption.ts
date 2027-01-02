@@ -1,4 +1,6 @@
+import type { SyntaxNode } from "@lezer/common";
 import { report } from "../../diagnostics/defineDiagnostics.ts";
+import { namesPicture } from "../../documents/stylePictureProp";
 import { pictureReferenceAround, pictureReferenceParts, unfinishedPictureColon } from "../../syntax/luauTreeHelpers";
 import type { LocalSyntaxRule } from "../contracts";
 import diagnostics from "./unfinishedPictureOption.diagnostics.ts";
@@ -26,6 +28,7 @@ export const UNFINISHED_PICTURE_OPTION: LocalSyntaxRule = {
       const from = node.from + colon;
       return [validationDiagnostic(report(diagnostics["unfinished-picture-option"], { mark: ":" }), from, from + 1)];
     }
+    if (!node.inTree((tree, read) => namesPicture(tree as SyntaxNode, read))) return [];
     const text = node.text();
     const mark = text.slice(0, 1);
     if (mark !== "." && mark !== ":") {

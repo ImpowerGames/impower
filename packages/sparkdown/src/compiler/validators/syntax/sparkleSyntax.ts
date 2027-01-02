@@ -1,7 +1,7 @@
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import {
   isPictureWithOptions,
-  readImageSourceMistake,
+  readImageSourceOptions,
   readStyleImageSliceProps,
   readStylePictureProps,
   STYLE_IMAGE_SLICE_HOSTS,
@@ -21,7 +21,6 @@ import unreadDiagnostics from "../../syntax/unreadSyntax.diagnostics.ts";
 import type { LocalSyntaxRule, NodeView, Outcome, ScriptPlace } from "../contracts";
 import { documentOrStatementReader, statementReader } from "../viewReader";
 import diagnostics from "./sparkleSyntax.diagnostics.ts";
-import pictureDiagnostics from "./unfinishedPictureOption.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
 const TREE_DECLARATIONS: ReadonlySet<string> = nodeNameSet(["LuauLayout", "LuauComponent"]);
@@ -123,15 +122,11 @@ function checkPropClosure(node: NodeView): Outcome[] {
 
 function checkImageSource(node: NodeView): Outcome[] {
   const found = node.inTree((tree, text) => {
-    const mistake = readImageSourceMistake(tree as SyntaxNode, text);
-    return mistake && { kind: mistake.kind, from: mistake.from - tree.from, to: mistake.to - tree.from };
+    const options = readImageSourceOptions(tree as SyntaxNode, text);
+    return options && { from: options.from - tree.from, to: options.to - tree.from };
   });
   if (!found) return [];
-  const reported =
-    found.kind === "options"
-      ? report(diagnostics["options-on-background-image"])
-      : report(pictureDiagnostics["dot-before-picture-options"]);
-  return [validationDiagnostic(reported, node.from + found.from, node.from + found.to)];
+  return [validationDiagnostic(report(diagnostics["options-on-background-image"]), node.from + found.from, node.from + found.to)];
 }
 
 function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {

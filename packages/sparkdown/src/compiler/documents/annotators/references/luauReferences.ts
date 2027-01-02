@@ -13,6 +13,7 @@ import { isExplicitRuleName, isLuauName, nodeNameSet } from "../../../syntax/rul
 import { pictureReferenceAround, pictureReferenceParts } from "../../../syntax/luauTreeHelpers";
 import type { SparkdownSyntaxNodeRef } from "../../../types/documentTypes";
 import { SparkdownAnnotation } from "../../SparkdownAnnotation";
+import { namesPicture } from "../../stylePictureProp";
 import type { Reference } from "../ReferenceAnnotator";
 
 type ReadText = (from: number, to: number) => string;
@@ -275,7 +276,9 @@ export function collectLuauHeaderReference(
 function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] {
   const name = read(nodeRef.from, nodeRef.to);
   if (isPropertyAssignmentName(nodeRef.node)) return [];
-  if (pictureReferenceParts(pictureReferenceAround(nodeRef.node))?.options.length) {
+  const picture = pictureReferenceAround(nodeRef.node);
+  if (picture && !namesPicture(picture, read)) return [];
+  if (pictureReferenceParts(picture)?.options.length) {
     return [SparkdownAnnotation.mark<Reference>({ symbolIds: ["." + name], kind: "read", linkable: true }).range(nodeRef.from, nodeRef.to)];
   }
   const definition = declaredVariableDefinition(nodeRef.node);
@@ -322,6 +325,7 @@ const PICTURE_TYPES = ["filteredimage", "layeredimage", "image"];
 function collectPictureReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] | undefined {
   const picture = pictureReferenceParts(pictureReferenceAround(nodeRef.node));
   if (!picture) return undefined;
+  if (!namesPicture(nodeRef.node, read)) return [];
   const { from } = picture.name;
   const to = picture.optionsEnd;
   const look = read(from, to);
