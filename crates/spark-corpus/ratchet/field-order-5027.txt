@@ -1,6 +1,7 @@
 a-block-over-a-reference
 a-definition-that-starts-from-another
 a-kind-s-property-with-the-name-of-a-definition
+a-property-cleared-and-written-again
 a-property-with-the-name-of-another-definition
 an-override
 an-override-of-a-stored-property

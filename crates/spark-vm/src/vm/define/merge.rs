@@ -180,12 +180,11 @@ impl Story {
         value: Value,
         active: &mut Vec<TableId>,
     ) {
-        if !self.heap.gives_field(kind, key)
-            && let Some(listed) = self.heap.held(kind, key)
-        {
+        if !self.heap.gives_field(kind, key) {
+            let mut entries = self.heap.own_entries(kind);
+            entries.sort_by_key(|(held, _)| *held == key);
             self.writes(kind);
-            self.take_out(kind, key);
-            self.hold(kind, key, listed);
+            self.refill(kind, &entries);
         }
         let held = self.heap.shadowed(kind, key);
         let held = held.and_then(|held| self.heap.as_mergeable(held));

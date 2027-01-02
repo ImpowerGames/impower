@@ -174,6 +174,7 @@ describe("`pairs` reads a definition's properties in that order", () => {
     ["a block over a reference", `${HELD}override look.base ${HELD_BLOCK}`, ["look.base", "look.base.held"], ["first held last", "reach power"]],
     ["a property with the name of another definition", `${LISTED}${HERO}`, ["look.hero"], ["second axe"]],
     ["a kind's property with the name of a definition", `${LISTED}${HERO}override look {\n  second = 2\n  axe = 3\n}\n`, ["look.hero"], ["second axe"]],
+    ["a property cleared and written again", `${BASE}override look.base {\n  word = nil\n  num = 5\n}\noverride look.base {\n  word = 'again'\n  num = 6\n}\n`, ["look.base"], ["num block list ref last word"]],
     ["the rules of a style", "store tint = 'red'\ndefine style.crate {\n  (@hovered) { color = tint }\n  (@pressed) { color = tint }\n}\noverride style.crate {\n  (@focused) { color = tint }\n  (@hovered) { opacity = tint, color = tint }\n}\n", ["style.crate", "style.crate['@hovered']"], ["@hovered @pressed @focused", "color opacity"]],
   ])("%s", ([_name, declarations, reads, expected], context) => {
     expect(readInStory(declarations, reads, context as unknown as RecordingContext)).toEqual(expected);
