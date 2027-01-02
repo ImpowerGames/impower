@@ -3,12 +3,14 @@ finds-a-watch-s-variable-again-when-a-save-is-loaded-that-hands-a57a143e
 follows-a-captured-local-that-no-frame-holds-into-a-save-and-ou-b119da02
 follows-a-watched-local-from-its-declaration-in-each-scope-that-54490c2d
 hands-a-watch-of-a-captured-local-back-with-a-save-that-is-load-a2d673e5
+hands-a-watch-of-a-captured-local-back-with-a-save-whose-values-c1337841
 keeps-a-callback-that-calls-its-own-function-again-in-one-instr-77f3b281
 keeps-a-watch-to-the-scope-it-found-while-runs-check-none-whate-bf149796
 keeps-in-a-save-what-a-caller-set-right-after-a-choice
 logs-the-instructions-a-run-executes-and-each-beat-s-addresses
 passes-over-a-table-that-is-assigned-to-the-variable-that-held-2e8e7842
 reports-what-a-callback-hit-once-the-library-function-that-call-a2bd01d4
+sets-a-global-and-a-local-to-the-definition-that-a-literal-names
 sets-a-local-and-a-global-at-a-stop-and-reads-them-back
 shows-a-scene-s-local-in-a-tunnel-of-the-scene-and-in-a-functio-0f6341d3
 shows-the-frames-and-the-variables-of-a-thread-that-waits-and-o-85d3326f

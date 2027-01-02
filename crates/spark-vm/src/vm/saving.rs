@@ -757,7 +757,7 @@ impl Story {
         watched: &[WatchedCapture],
     ) -> Result<(Plan, Vec<String>), ReadError> {
         self.check(save)?;
-        self.take_from(save, watched, |story, reader, beats| {
+        self.take_from(save, Some(watched), |story, reader, beats| {
             let plan = reader.plan()?;
             for beat in 0..=plan.beat {
                 story.end_threads();
@@ -787,7 +787,7 @@ impl Story {
     pub(super) fn load_values(&mut self, save: &Save) -> Result<(), SaveReadError> {
         let loaded = self.check_values(save);
         let loaded = loaded.and_then(|()| {
-            self.take_from(save, &[], |story, reader, _| {
+            self.take_from(save, None, |story, reader, _| {
                 let mut newest = None;
                 for beat in 0..reader.beats()? {
                     story.end_threads();
@@ -818,11 +818,11 @@ impl Story {
         })
     }
 
-    /// Has `take` read `save` and make the story what the save says, and gives its answer with what the reader had to tell. `take` is given the list of the beats it captures, which hold their snapshots until it is done. The watches go on as `watched` says. Where it fails, the story is what it was.
+    /// Has `take` read `save` and make the story what the save says, and gives its answer with what the reader had to tell. `take` is given the list of the beats it captures, which hold their snapshots until it is done. The watches go on as `watched` says. Where it is `None`, each finds its variable anew and keeps the lineage of the one it followed, which a save that is loaded next can bring back. Where `take` fails, the story is what it was.
     fn take_from<T>(
         &mut self,
         save: &Save,
-        watched: &[WatchedCapture],
+        watched: Option<&[WatchedCapture]>,
         take: impl FnOnce(
             &mut Self,
             &mut Reader<'_>,
@@ -882,8 +882,12 @@ impl Story {
         self.note_gone_back();
         self.let_go_of_freed();
         self.refs.begin_story();
-        self.watches
-            .follow_loaded(watched, |number| reader.cell_numbered(number));
+        match watched {
+            Some(watched) => self
+                .watches
+                .follow_loaded(watched, |number| reader.cell_numbered(number)),
+            None => self.watches.leave_story(),
+        }
         let warnings = reader.warnings();
         self.lost = reader.into_lost();
         self.collect_when_wanted();

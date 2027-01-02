@@ -159,12 +159,12 @@ impl<H: Host> Vm<H> {
                     SetGlobalError::UnknownGlobal => SetVariableError::UnknownVariable,
                     SetGlobalError::Constant => SetVariableError::Constant,
                 })?;
-                let value = story.heap.value_of_literal(value);
+                let value = story.value_of_literal(value);
                 story.assign_global(slot, value);
             }
             VariableScope::Frame { thread, frame } => {
                 let place = story.settable_local(thread, frame, name)?;
-                let value = story.heap.value_of_literal(value);
+                let value = story.value_of_literal(value);
                 story.assign_local(thread, place, value);
             }
         }

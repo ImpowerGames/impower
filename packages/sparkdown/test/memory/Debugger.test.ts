@@ -224,6 +224,24 @@ const CHOSEN = lines(
   "end",
 );
 
+const ARMED = lines(
+  "define weapon { power = 1 }",
+  "define weapon.axe { power = 9 }",
+  "store held = 0",
+  "scene start",
+  "  & local own = 0",
+  "  Ready.",
+  "  Holds {held.power} {own.power}.",
+  "end",
+);
+
+const AXE = {
+  entries: [
+    { key: "$type", value: "weapon" },
+    { key: "$name", value: "axe" },
+  ],
+};
+
 const DEEP = "main.sd:26:1";
 const NESTED = "main.sd:11:1";
 const RAISE = "main.sd:3:30";
@@ -529,6 +547,27 @@ describe("a debugged run", () => {
     expect([runText(story), runText(story)]).toEqual(["Deeper 1.", "Back 1."]);
     expect(story.perform({ op: "run", options: { watches: "check" } }).breaks).toEqual(HIT);
     expect(runText(story)).toBe("Again 2.");
+  });
+
+  test("hands a watch of a captured local back with a save whose values alone were taken before it is loaded", (context) => {
+    const story = memoryStory(CAPTURED, context);
+    const check = watchRaise(story);
+    story.perform({ op: "toSave", gameVersion: "", as: "saved" });
+    expect(story.perform({ op: "loadSaveValues", save: "saved" })).toMatchObject({ ok: true });
+    story.perform({ op: "loadSave", save: "saved", watched: true });
+    expect(check().breaks).toEqual(HIT);
+    expect(runText(story)).toBe("Second b2c3.");
+  });
+
+  test("sets a global and a local to the definition that a literal names", (context) => {
+    const story = memoryStory(ARMED, context);
+    expect(runText(story)).toBe("Ready.");
+    story.perform({ op: "threads" });
+    const scopes = [[{ kind: "globals" }, "held"], [{ kind: "frame", thread: 0, frame: 0 }, "own"]] as const;
+    for (const [scope, name] of scopes) {
+      expect(story.perform({ op: "setVariable", scope, name, value: AXE })).toMatchObject({ ok: true });
+    }
+    expect(runText(story)).toBe("Holds 9 9.");
   });
 
   test("keeps in a save what a caller set right after a choice", (context) => {
