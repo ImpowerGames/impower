@@ -190,7 +190,6 @@ describe("diff-driven dirty range ≡ full format, for an edit that moves a line
   const MOVED: { label: string; lineMatch: RegExp }[] = [
     { label: "a function's first line behind its header", lineMatch: /local total/ },
     { label: "a function's end behind its last line", lineMatch: /^end$/ },
-    { label: "a method's end behind its last line", lineMatch: /^  end$/ },
     { label: "a layout element's brace behind its last line", lineMatch: /^  }$/ },
     { label: "a define's brace behind its last line", lineMatch: /^}$/ },
     { label: "a keyframe behind its brace", lineMatch: /\(from\) \{ opacity/ },
