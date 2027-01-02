@@ -146,11 +146,17 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
     });
   }, 60_000);
 
-  test("bends with the frame when the editor replays the beat, before the page has reported the picture it bends from", async () => {
+  test.each([
+    ["before the page has reported the picture it bends from", true],
+    ["from a checkpoint made without a page, which holds no picture (I-5208)", false],
+  ])("bends with the frame when the editor replays the beat, %s", async (_, reported) => {
     const source = `${FRAME(CHOICE)}${LINES}`;
     await played(
       source,
       async (probe) => {
+        if (!reported) {
+          await probe("leaveReportsOut");
+        }
         const frames = fromTheBeatsStart(await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900));
         expectBendsWithSize(frames);
         await expectEnds(probe, frames, "action");

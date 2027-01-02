@@ -265,6 +265,12 @@ export class StyleBends implements PresenceTurns {
     });
   }
 
+  chooseStarting(page: HiddenPage | undefined, ops: IMessage[], op: IMessage): RequestMessage<string, WriteImageParams>[] {
+    const writes = closesStartingScreen(op) ? this.chooseSettled(page, op.params?.openingPictures ?? []) : [];
+    ops.splice(ops.indexOf(op), 0, ...writes);
+    return writes;
+  }
+
   chose(op: IMessage): boolean {
     return this._chosen.has(op);
   }

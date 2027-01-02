@@ -2926,7 +2926,7 @@ export default class UIManager extends Manager {
     const waiting = params.waitsForPictures ?? [];
     const settled = params.settledPictures ?? [];
     const bends = carriesStyleBends(ops);
-    const styled = settled.length > 0 || bends || (params.openingPictures?.length ?? 0) > 0;
+    const styled = settled.length > 0 || bends || ops.some(closesStartingScreen) || (params.openingPictures?.length ?? 0) > 0;
     const all = [...ops, ...waiting];
     const page = this.batchPage(styled);
     const pictures = new Map<MorphLayer, string>();
@@ -2964,11 +2964,14 @@ export default class UIManager extends Manager {
         }
       }
     };
-    for (const op of ops) {
+    for (const op of [...ops]) {
       if (plan.get(op) === "skip") {
         continue;
       }
       page?.apply(op);
+      for (const { params } of this._styleBends.chooseStarting(page, ops, op)) {
+        stagePrepared(params);
+      }
       const write = plan.get(op) !== "same" ? writeOf(op) : undefined;
       if (write) {
         stagePrepared(write.params);
@@ -3071,15 +3074,16 @@ export default class UIManager extends Manager {
     plan: Map<IMessage, WriteDecision>,
   ): void {
     const settles = params.settled && params.settledPictures?.length;
-    if (!settles && !params.openingPictures?.length) {
+    if (!settles && !params.openingPictures?.length && !ops.some(closesStartingScreen)) {
       return;
     }
     const page = this.batchPage(true);
-    for (const op of ops) {
+    for (const op of [...ops]) {
       if (plan.get(op) === "skip") {
         continue;
       }
       page?.apply(op);
+      this._styleBends.chooseStarting(page, ops, op);
     }
     if (params.sweep) {
       page?.sweep();
