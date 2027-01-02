@@ -39,7 +39,6 @@ const historyOf = (
       return state;
     },
     scopes: { due: (shown: Instructions) => shown },
-    joinPassing: () => false,
     setMotion: (motion: boolean) => void calls.push(`motion ${motion}`),
     onRestore: () =>
       held.restoring

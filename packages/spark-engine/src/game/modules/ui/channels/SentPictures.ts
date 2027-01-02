@@ -52,10 +52,10 @@ export class SentPictures {
     this._sent.clear();
   }
 
-  retime(from: number, to: number): void {
+  retime(requests: ReadonlySet<string | number>, time: number): void {
     for (const event of [...this._sent.values()].flatMap(({ events }) => events)) {
-      if (event.params.time === from) {
-        event.params = { ...event.params, time: to };
+      if (event.id !== undefined && requests.has(event.id) && (event.params.time ?? time) < time) {
+        event.params = { ...event.params, time };
       }
     }
   }

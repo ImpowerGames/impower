@@ -301,6 +301,10 @@ export class Game<T extends M = {}> extends GameSurface {
     };
   }
 
+  presents(line: Coordinator<any>): boolean {
+    return this._coordinator === line;
+  }
+
   protected dropCoordinator(): void {
     const dropped = this._coordinator;
     this._coordinator = null;

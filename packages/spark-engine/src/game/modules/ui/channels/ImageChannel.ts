@@ -245,8 +245,8 @@ export class ImageChannel {
     return recordPictures(previous, sequence);
   }
 
-  retimeSent(from: number, to: number): void {
-    this._sent.retime(from, to);
+  retimeSent(requests: ReadonlySet<string | number>, time: number): void {
+    this._sent.retime(requests, time);
   }
 
   settleSent(): void {

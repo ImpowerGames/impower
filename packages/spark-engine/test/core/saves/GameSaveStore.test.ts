@@ -43,6 +43,7 @@ const storeOf = (options: { savesSceneEntries?: boolean; host?: Partial<SaveHost
     },
     ui: {
       carryReportedStyleImages: () => void calls.push("carry"),
+      joinPassing: () => false,
       keepThroughConnect: (targets) => void calls.push(`keep ${targets.join(",")}`),
       trackStyleReports: () => void calls.push("track"),
       untrackStyleReports: () => void calls.push("untrack"),

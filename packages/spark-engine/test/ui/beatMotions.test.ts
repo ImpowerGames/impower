@@ -73,7 +73,7 @@ function motionsOf() {
       flush: () => {},
       leave: (messages) => left.push(...messages),
       holds: { release: () => {} },
-      lines: { passing: false },
+      lines: { passing: false, startAt: () => {} },
       waitingText: (write) => waiting.get(write),
       entersWithWords: () => now.entersWithWords,
       enterWithWords: (beat, start, line, time) => {
@@ -97,7 +97,6 @@ function motionsOf() {
       transitionsLayout: () => now.transitionsLayout,
       retiring: () => now.retiring,
       endAnimations: (ended) => log.push(`end animations ${ended.map(({ id }) => id)}`),
-      retimePictures: (from, to) => log.push(`pictures: ${from} ${to}`),
       dropExits: (drops) => log.push(`drop exits ${["a", "b"].filter((id) => drops(elements[id]!))}`),
       emitSettled: async (request: RequestMessage<string, any>) => {
         requests.push(request);

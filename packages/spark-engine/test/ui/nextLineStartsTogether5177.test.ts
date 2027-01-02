@@ -41,6 +41,7 @@ define image.dawn {
 
 replace layout stage {
   backdrop { image }
+  portrait { image }
 }
 
 replace layout main {
@@ -140,6 +141,16 @@ class LinePage {
   get layouts(): string[] {
     const ui = this.page.h.game.module.ui as any;
     return ["menu", "home", "settings", "phone"].filter((name) => ui.findIds(name).length === 1);
+  }
+
+  writesTo(place: string, from = this._from): [boolean, string[]][] {
+    return wire(this.page.h.messages.slice(from)).flatMap(({ method, params }) =>
+      method === "ui/write-image" && params.target === place ? [[params.instant, params.instructions.map(({ control }: any) => control)]] : [],
+    );
+  }
+
+  settledPictures(): string[] {
+    return wire(this.messages).flatMap(({ method, params }) => (method === "ui/write-image" && params.settles ? [params.target] : []));
   }
 
   failLoads(): number {
@@ -424,7 +435,7 @@ describe("the files of the next line (#5177)", () => {
   });
 
   test("a picture of the directives starts once the wait is over, and a click then finishes its motion", async () => {
-    const line = await LinePage.open(`${PHONE} [[show backdrop dawn with shake over 1s]]\n[[show backdrop dusk]] ${LONG}`, { holdAssets: true });
+    const line = await LinePage.open(`${PHONE} [[show backdrop dawn with shake over 1s]]\n[[show portrait dusk]] ${LONG}`, { holdAssets: true });
     await line.click();
     line.page.h.releaseAssets();
     await line.page.run(3000);
@@ -512,6 +523,69 @@ describe("the files of the next line (#5177)", () => {
     expect(line.motion("fadein").start).toBe(params.time);
   });
 
+  const sentAlone = async (show: string, words = LONG, last = "Next."): Promise<LinePage> => {
+    const line = await LinePage.open(`${PHONE} [[${show}]]\n[[show portrait dusk]] ${words}\n${last}`, { holdAssets: true });
+    await line.click();
+    line.page.h.releaseAssets();
+    await line.page.run(1500);
+    line.page.h.game.module.ui.style.update("narrated", { opacity: "0.9" });
+    await flushMicrotasks(30);
+    expect(line.sent("dawn.png")).toBe(true);
+    line.page.h.releaseAssets();
+    await line.page.run(700);
+    expect(line.page.line).toBe(words);
+    return line;
+  };
+
+  test("a click finishes the motion of a picture that went alone during the wait", async () => {
+    const line = await sentAlone("show backdrop dawn with shake over 1s");
+    await line.page.click();
+    expect(line.settledPictures()).toEqual(["backdrop", "portrait"]);
+  });
+
+  test("a picture that went alone during the wait is taken back by a hide that comes before its delay is over", async () => {
+    const line = await sentAlone("show backdrop dawn after 1s", "Words.", "[[hide backdrop]] Next.");
+    expect(line.page.finished).toBe(true);
+    const from = line.page.h.messages.length;
+    await line.page.click();
+    await line.page.run(50);
+    expect(line.page.line).toBe("Next.");
+    expect(line.writesTo("backdrop", from)).toEqual([
+      [true, []],
+      [false, ["hide"]],
+    ]);
+  });
+
+  test("a picture with a delay is taken back by a hide in the line that kept it waiting", async () => {
+    const line = await LinePage.open("[[open phone]] [[show backdrop dawn after 1s]]\n[[hide backdrop]] [[show portrait dusk]] Words.", { holdAssets: true });
+    await line.click();
+    line.page.h.releaseAssets();
+    await line.page.run(1500);
+    expect(line.sent("dawn.png")).toBe(false);
+    line.page.h.releaseAssets();
+    await line.page.run(50);
+    expect(line.batchWith("dawn.png")).toBe(line.batchWith("Words."));
+    expect(line.writesTo("backdrop")).toEqual([
+      [false, ["show"]],
+      [true, []],
+      [false, ["hide"]],
+    ]);
+  });
+
+  test("a picture whose line went ahead of the wait is not finished again once it has ended", async () => {
+    const line = await LinePage.open(`[[open phone]] [[show backdrop dawn with shake over 1s]]\n[[close phone using fade over 1s]]\n[[show portrait dusk]] ${LONG}`, { holdAssets: true });
+    await line.click();
+    line.page.h.releaseAssets();
+    await line.page.run(1500);
+    expect(line.sent("dawn.png")).toBe(true);
+    expect(line.sent("fadeout")).toBe(false);
+    line.page.h.releaseAssets();
+    await line.page.run(50);
+    expect(line.batchWith("fadeout")).toBe(line.batchWith("Many"));
+    await line.page.click();
+    expect(line.settledPictures()).toEqual(["portrait"]);
+  });
+
   test("what has left the screen during the wait is removed at once, and the directives still wait for the line", async () => {
     const line = await LinePage.open(`[[close menu using fade over 2s]]\nOn.\n${PHONE}\n[[show backdrop dusk]] Words.`, { before: "[[open menu]]", holdAssets: true });
     await line.click();
@@ -560,6 +634,32 @@ describe("the files of the next line (#5177)", () => {
     ]);
   });
 
+  test("a save loaded during the wait sends the directives before it", async () => {
+    const line = await waiting();
+    const { game } = line.page.h;
+    expect(game.load(game.saveHere()!.data)).toBe(true);
+    expect(line.sent("fadein")).toBe(true);
+  });
+
+  test.each([
+    ["moved on by itself", (line: LinePage) => line.page.h.game.continue()],
+    ["been destroyed", (line: LinePage) => line.page.h.game.destroy()],
+  ])("a story that has just %s is not moved on by the line before", async (_, act) => {
+    const line = await LinePage.open(`${PHONE}\n[[show backdrop dusk]] Words.\nNext.`, { holdAssets: true });
+    const { game } = line.page.h;
+    const { lines } = (game.module.ui as any).composer;
+    const moves = vi.spyOn(game, "autoAdvancedToContinue");
+    const send = lines.sendLine.bind(lines);
+    const sending = vi.spyOn(lines, "sendLine").mockImplementation((...sent: unknown[]) => {
+      sending.mockRestore();
+      send(...sent);
+      act(line);
+    });
+    await line.click();
+    await flushMicrotasks(30);
+    expect(moves).not.toHaveBeenCalled();
+  });
+
   test("a skip during the wait shows the next words with every motion finished", async () => {
     const line = await waiting();
     await line.page.h.game.skipForward("beat");
@@ -574,27 +674,31 @@ describe("a batch kept while the next line waits (#5177)", () => {
   const kept = (...messages: any[]) => {
     const sent: any[] = [];
     const cancelled: (string | number)[] = [];
+    const moved: [string, (string | number)[], number][] = [];
+    const now = { starts: 2000 };
     const lines = new PassingLines((message) => sent.push(message), {
       composing: () => false,
       groupsWait: () => false,
       pinned: () => false,
       cancel: (id) => cancelled.push(id),
-      startsNow: () => 2000,
-      retime: () => {},
+      startsNow: () => now.starts,
+      retime: (requests, time) => moved.push(["pictures", [...requests], time]),
+      linesSent: (numbers, time) => moved.push(["lines", [...numbers], time]),
       settledBy: () => undefined,
     });
     lines.sendLine({ beat: 1, time: 1000, messages }, { number: 1, time: 1000, passes: true, asks: [], held: [], motions: [] } as never, false);
     lines.claim();
     expect(lines.releaseUnclaimed()).toBe(false);
     expect(sent).toEqual([]);
-    return { lines, sent, cancelled };
+    return { lines, sent, cancelled, moved, now };
   };
-  const create = (element: string) => CreateElementMessage.type.request({ parent: "e", element, type: "div", name: "box" } as never);
+  const create = (element: string) => CreateElementMessage.type.request({ parent: "e", element, type: "div", name: "box", content: { text: "Phone" } } as never);
   const batch = (...messages: any[]) => BatchElementsMessage.type.notification({ messages });
 
   test.each([
     ["removes an element whose name begins another's", DestroyElementMessage.type.request({ element: "e-menu-1", retired: true })],
     ["hides an element", UpdateElementMessage.type.request({ element: "e-box-0", style: { display: "none" }, retired: true } as never)],
+    ["empties words in a place with a common name", WriteTextMessage.type.request({ target: "content", elements: ["e-main-0"], instructions: [], instant: true, retired: true } as never)],
     ["counts a layout as closed", ShowingMessage.type.notification({ changes: { menu: -1 }, retired: true })],
   ])("does not hold back a change that %s", (_, change) => {
     const { lines, sent } = kept(create("e-menu-10"));
@@ -618,6 +722,26 @@ describe("a batch kept while the next line waits (#5177)", () => {
     const removal = batch(DestroyElementMessage.type.request({ element: "e-menu-10", retired: true }));
     lines.sendRemovals(removal);
     expect(sent.map(({ params }) => params.messages[0].method)).toEqual(["ui/create", "ui/destroy"]);
+  });
+
+  test("moves what the engine recorded for it each time it starts later", () => {
+    const made = create("e-menu-0");
+    const { lines, sent, moved, now } = kept(made);
+    lines.startAt(1500);
+    now.starts = 1700;
+    lines.send(batch(create("e-menu-1")));
+    expect(sent[0].params.time).toBe(1700);
+    expect(moved).toEqual([
+      ["pictures", [made.id], 1500],
+      ["pictures", [made.id], 1700],
+      ["lines", [1], 1700],
+    ]);
+  });
+
+  test("is reported as sent alone when no line took it up", () => {
+    const { lines } = kept(create("e-menu-0"));
+    lines.sendLine({ messages: [create("e-menu-1")] }, undefined, false);
+    expect(lines.releaseAlone()).toBe(true);
   });
 
   test("leaves no request outstanding when it is dropped, also in a batch within it", () => {

@@ -96,7 +96,8 @@ export class BeatComposer {
       pinned: (element) => Boolean(_store.state.styleImage?.[element]?.held),
       cancel: (id) => this.cancel(id),
       startsNow: () => (_port.context()?.system?.now() ?? 0) + BEAT_LEAD_MS,
-      retime: (from, to) => _port.retimeBeat(from, to),
+      retime: (requests, time) => _port.retimePictures(requests, time),
+      linesSent: (lines, time) => _port.linesSent(lines, time),
       settledBy: (beats) => settledMessages(_port, this._marks, beats),
     });
     this._words = new WordWaits({
