@@ -497,6 +497,13 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(encodeStartPreset({ seed: 1e300, values: [] }).slice(0, 8)).toEqual(bytes(before.slice(1), 0x7f));
   });
 
+  test("a seed or a turn of a preset that is no number is 0", () => {
+    const preset = (number: number) => encodeStartPreset({ seed: number, values: [], turn: number, visitedAt: { hi: number } });
+
+    expect(preset(NaN)).toEqual(preset(0));
+    expect(preset(-Infinity)).toEqual(preset(-(2 ** 63)));
+  });
+
   test("a limit that is no number is no limit", () => {
     expect(encodeRunOptions({ steps: NaN, callbackSteps: NaN, callDepth: NaN })).toEqual(encodeRunOptions({}));
   });

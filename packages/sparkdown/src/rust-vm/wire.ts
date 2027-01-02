@@ -805,7 +805,8 @@ class WireWriter {
 
   i64(value: number): void {
     const most = Number(LARGEST_WHOLE);
-    const held = value >= most ? LARGEST_WHOLE : BigInt(Math.max(Math.floor(value), -most));
+    const whole = Number.isNaN(value) ? 0 : Math.floor(value);
+    const held = whole >= most ? LARGEST_WHOLE : BigInt(Math.max(whole, -most));
     this.view(8, (view) => view.setBigInt64(0, held, true));
   }
 

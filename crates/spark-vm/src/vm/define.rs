@@ -870,7 +870,7 @@ impl Story {
                 } else {
                     Beside::Restated
                 };
-                self.heap.keep_loaded_beside(table, beside, key, value);
+                self.heap.keep_edited_beside(table, beside, key, value);
             } else {
                 self.set_field(table, key, value);
             }
