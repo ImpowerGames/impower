@@ -70,10 +70,14 @@ export class Cutscenes {
     return id;
   }
 
-  keepFor(cutscene: CutsceneInstruction | undefined): void {
-    if (cutscene && this._pictures.getVideoSrcByName(cutscene.name) && (this.movesAtOnce(cutscene) || !this._screen.arrivesByStyle)) {
+  keepFor(cutscene: CutsceneInstruction | undefined): boolean {
+    if (!cutscene || !this._pictures.getVideoSrcByName(cutscene.name)) {
+      return false;
+    }
+    if (this.movesAtOnce(cutscene) || !this._screen.arrivesByStyle) {
       this._screen.keep();
     }
+    return true;
   }
 
   skip(): void {

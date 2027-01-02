@@ -60,17 +60,17 @@ function cutscenesOf() {
 
 describe("the layout that stands when a cutscene is played again", () => {
   test.each([
-    ["is kept for the play", { name: "intro" }, {}, ["keep"]],
-    ["is not kept for a beat without a cutscene", undefined, {}, []],
-    ["is not kept for a video that is not defined", { name: "lost" }, {}, []],
-    ["is not kept when its own style makes it arrive", { name: "intro" }, { arrivesByStyle: true }, []],
-    ["is kept when `using` replaces that arrival", { name: "intro", using: "fade" }, { arrivesByStyle: true }, ["keep"]],
-    ["is kept when transitions are off", { name: "intro" }, { arrivesByStyle: true, system: { transitions: false } }, ["keep"]],
-  ])("%s", (_what, cutscene, state, expected) => {
+    ["is kept for the play", { name: "intro" }, {}, ["keep"], true],
+    ["is not kept for a beat without a cutscene", undefined, {}, [], false],
+    ["is not kept for a video that is not defined", { name: "lost" }, {}, [], false],
+    ["is not kept when its own style makes it arrive", { name: "intro" }, { arrivesByStyle: true }, [], true],
+    ["is kept when `using` replaces that arrival", { name: "intro", using: "fade" }, { arrivesByStyle: true }, ["keep"], true],
+    ["is kept when transitions are off", { name: "intro" }, { arrivesByStyle: true, system: { transitions: false } }, ["keep"], true],
+  ])("%s, and says whether a video will play", (_what, cutscene, state, expected, plays) => {
     const { cutscenes, now, taken } = cutscenesOf();
     now.system = { transitions: true };
     Object.assign(now, state);
-    cutscenes.keepFor(cutscene);
+    expect(cutscenes.keepFor(cutscene)).toBe(plays);
     expect(taken()).toEqual(expected);
   });
 });

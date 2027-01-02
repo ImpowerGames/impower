@@ -135,6 +135,17 @@ class Cutscene {
     this._settle();
   }
 
+  freeze(): void {
+    this._ended = true;
+    this.stopListening();
+    this.halt();
+  }
+
+  halt(): void {
+    delete (this.video as { __sdMovie?: boolean }).__sdMovie;
+    this.video.pause();
+  }
+
   listen(): void {
     this.root.addEventListener("pointerdown", this.onPointerDown);
     this.root.ownerDocument.addEventListener("keydown", this.onKeyDown);
@@ -197,6 +208,8 @@ export class CutscenePlayback implements CutsceneOwner {
 
   protected _heldReplay?: PreviewReplay;
 
+  protected _outgoing?: Cutscene;
+
   constructor(protected readonly _host: CutsceneHost) {}
 
   beginReplay(playId?: number): void {
@@ -216,8 +229,9 @@ export class CutscenePlayback implements CutsceneOwner {
     pending.cutscene?.end(true);
   }
 
-  confirmDisplay(playId: number | undefined, repeating: boolean): void {
-    const previous = this._heldReplay;
+  confirmDisplay(playId: number | undefined, repeating: boolean, playsCutscene = false): void {
+    const previous = this._heldReplay?.cutscene ?? this._outgoing;
+    let placed = true;
     if (playId != null) {
       const pending = this._pendingReplay;
       if (pending?.id !== playId) {
@@ -227,6 +241,8 @@ export class CutscenePlayback implements CutsceneOwner {
       this._heldReplay = pending;
       if (pending.cutscene) {
         this._host.confirmMovie(pending.cutscene.video);
+      } else {
+        placed = !playsCutscene;
       }
     } else {
       if (repeating) {
@@ -234,7 +250,12 @@ export class CutscenePlayback implements CutsceneOwner {
       }
       this._heldReplay = undefined;
     }
-    previous?.cutscene?.end(true);
+    this._outgoing = previous;
+    if (placed) {
+      this.endOutgoing();
+    } else {
+      previous?.freeze();
+    }
   }
 
   clearReplays(): void {
@@ -243,6 +264,7 @@ export class CutscenePlayback implements CutsceneOwner {
   }
 
   end(immediate = false): void {
+    this.endOutgoing();
     this.current?.end(immediate);
   }
 
@@ -281,13 +303,14 @@ export class CutscenePlayback implements CutsceneOwner {
   }
 
   async play(params: PlayCutsceneParams): Promise<void> {
+    const replay = this.replayOf(params.playId);
+    if (params.playId != null && this._tracksReplays && !replay) {
+      return;
+    }
+    this.endOutgoing();
     const overlay = this._host.overlay() as OverlayWithCutscene | undefined;
     const root = this._host.element(params.element);
     if (!overlay || !root || this._host.disposed()) {
-      return;
-    }
-    const replay = this.replayOf(params.playId);
-    if (params.playId != null && this._tracksReplays && !replay) {
       return;
     }
     const source: MovieSource = {
@@ -336,6 +359,12 @@ export class CutscenePlayback implements CutsceneOwner {
     } else if (!overlay.__sdCutscene) {
       overlay.style.removeProperty(CUTSCENE_SHOWN);
     }
+  }
+
+  protected endOutgoing(): void {
+    const outgoing = this._outgoing;
+    this._outgoing = undefined;
+    outgoing?.end(true);
   }
 
   protected get current(): Cutscene | undefined {
@@ -403,8 +432,7 @@ export class CutscenePlayback implements CutsceneOwner {
     if (!this._shown.has(cutscene)) {
       return;
     }
-    delete (video as { __sdMovie?: boolean }).__sdMovie;
-    video.pause();
+    cutscene.halt();
     if (this._shown.size > 1) {
       this.release(cutscene);
     } else if (exit && this.isCurrent(cutscene)) {

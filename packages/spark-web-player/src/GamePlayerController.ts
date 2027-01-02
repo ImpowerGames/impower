@@ -4351,6 +4351,7 @@ export class GamePlayerController {
           refused?: string;
           ending?: GameEnding;
           playing?: boolean;
+          playsCutscene?: boolean;
           beatRefusal?: string;
           shownBeatDescription?: GameState["shownBeatDescription"];
           shownAddress?: number;
@@ -4421,7 +4422,7 @@ export class GamePlayerController {
       if (displayedApp && displayedApp === this._previewOutputApp &&
           (!destination || (destination.uri === file && destination.line === line && !options?.speculative))) {
         accepted = true;
-        ui?.cutscenes.confirmDisplay(replay, result.path === "repeat");
+        ui?.cutscenes.confirmDisplay(replay, result.path === "repeat", result.playsCutscene);
         this._previewBeat = { ...this._previewPosition, program, app: displayedApp, confirmed: true };
         if (destination) this.setPreviewOutputIntent({ kind: "beat" });
         else this.updateStoppedPreviewOutput();

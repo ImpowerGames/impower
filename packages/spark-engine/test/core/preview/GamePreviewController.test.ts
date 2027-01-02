@@ -33,7 +33,10 @@ const previewOf = (options: { shows?: Instructions | null; loads?: boolean; host
       openLayoutsAfter: () => [],
       streams: { end: () => {} },
       setBeatPlaying: call("beat playing"),
-      holdForPlay: (cutscene?: { name: string }) => call(cutscene ? `hold screen for ${cutscene.name}` : "hold screen")(),
+      holdForPlay: (cutscene?: { name: string }) => {
+        call(cutscene ? `hold screen for ${cutscene.name}` : "hold screen")();
+        return cutscene?.name === "intro";
+      },
       afterCompose: (run: () => void) => run(),
       beatOnlyRefusal: () => null,
       standing: null,
@@ -229,11 +232,24 @@ describe("a beat played in the preview", () => {
     expect(empty.calls).not.toContain("hold screen");
   });
 
-  test("holds the screen for the cutscene that the beat plays", async () => {
+  test("holds the screen for the cutscene that the beat plays, and says so until it has played", async () => {
     const shows = { ...beat("Watch."), cutscene: [{ name: "intro" }] } as unknown as Instructions;
-    const { preview, calls } = previewOf({ shows });
+    const { preview, calls, finishPlay } = previewOf({ shows });
     await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
     expect(calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen for intro", "present Watch."]);
+    expect(preview.playingBeatCutscene).toBe(true);
+    finishPlay();
+    expect(preview.playingBeatCutscene).toBe(false);
+  });
+
+  test.each([
+    ["has none", beat("Hello.")],
+    ["names a video that is not defined", { ...beat("Watch."), cutscene: [{ name: "lost" }] } as unknown as Instructions],
+  ])("plays no cutscene when the beat %s", async (_what, shows) => {
+    const { preview } = previewOf({ shows });
+    await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
+    expect(preview.playingBeat).toBe(true);
+    expect(preview.playingBeatCutscene).toBe(false);
   });
 
   test("shows the story's ending once it has played, and a still shows it at once", async () => {

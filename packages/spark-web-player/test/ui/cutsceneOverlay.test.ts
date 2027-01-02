@@ -970,6 +970,55 @@ describe("a cutscene whose beat is played again in the stopped preview", () => {
     expect(cutsceneOf(h.overlay)).toBeNull();
   });
 
+  async function confirmedAhead(playsCutscene: boolean) {
+    const { h, media, replay, holdRequest } = await previewed();
+    await replay(1);
+    h.ui.cutscenes.confirmDisplay(1, false, true);
+    const first = videoOf(h.overlay)!;
+    const arrive = holdRequest();
+    await replay(2);
+    const pauses = media.of(first, "pause");
+    h.ui.cutscenes.confirmDisplay(2, false, playsCutscene);
+    return { h, media, first, arrive, paused: media.of(first, "pause") - pauses };
+  }
+
+  const gone = (first: HTMLVideoElement) => !first.isConnected && !first.hasAttribute("src");
+
+  test("stands as a stopped picture once the next is taken up, until that one's video comes", async () => {
+    const { h, media, first, arrive, paused } = await confirmedAhead(true);
+    expect(videoOf(h.overlay)).toBe(first);
+    expect(paused).toBe(1);
+    h.ui.onPause();
+    h.ui.onUnpause();
+    expect(media.of(first, "play")).toBe(1);
+    expect(keyDown(h.overlay, "Enter").defaultPrevented).toBe(false);
+    expect(videoOf(h.overlay)).toBe(first);
+    await arrive();
+    expect(gone(first)).toBe(true);
+    expect(h.overlay.querySelectorAll(".cutscene video")).toHaveLength(1);
+    expect(media.of(videoOf(h.overlay)!, "play")).toBe(1);
+  });
+
+  test("goes at once when the next is taken up and has no video", async () => {
+    const { first, paused } = await confirmedAhead(false);
+    expect(paused).toBe(1);
+    expect(gone(first)).toBe(true);
+  });
+
+  test.each<[string, (cutscenes: any) => void]>([
+    ["another display is taken up", (cutscenes) => cutscenes.confirmDisplay(undefined, false)],
+    ["a beat with no video is taken up after it", (cutscenes) => (cutscenes.beginReplay(3), cutscenes.confirmDisplay(3, false, false))],
+    ["the preview lets go of the page", (cutscenes) => cutscenes.clearReplays()],
+    ["the cutscene is ended", (cutscenes) => cutscenes.end()],
+    ["the page is taken down", (cutscenes) => cutscenes.takeDown()],
+  ])("goes at once from under a video that has not come, when %s", async (_when, happens) => {
+    const { h, first } = await confirmedAhead(true);
+    expect(gone(first)).toBe(false);
+    happens(h.ui.cutscenes);
+    expect(gone(first)).toBe(true);
+    expect(h.overlay.style.getPropertyValue("--cutscene-shown")).toBe("");
+  });
+
   test("leaves nothing of either behind when a page is built for the next run", async () => {
     const { h, first } = await replayed();
     const next = new (h.ui.constructor as any)(appOf(h));
