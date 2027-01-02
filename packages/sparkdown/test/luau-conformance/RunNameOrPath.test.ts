@@ -103,7 +103,7 @@ describe("run by name", () => {
     expect(diagnostics(MAIN)).toEqual([
       {
         message:
-          coded("ambiguous-run-name", { name: "helpers", paths: "'lib/helpers.sdm'", path_last: "scripts/helpers.sdm" }),
+          coded("ambiguous-run-name", { name: "helpers", paths: ["lib/helpers.sdm", "scripts/helpers.sdm"] }),
         severity: 1,
         range: operandRange("helpers"),
       },
@@ -152,8 +152,8 @@ describe("run by name", () => {
   });
 
   test.for([
-    ["Helpers", "'helpers'"],
-    ["helpers.SDM", "'helpers'"],
+    ["Helpers", "helpers"],
+    ["helpers.SDM", "helpers"],
   ])("says the spelling of a name that differs only by case: run %s", ([operand, meant], context) => {
     const files = {
       "main.sd": mainRunning(operand!),
@@ -162,7 +162,7 @@ describe("run by name", () => {
     const { diagnostics } = compileProject(files);
     expect(diagnostics(MAIN)).toEqual([
       {
-        message: coded("unknown-run-name-with-matches", { name: operand!, matches: meant! }),
+        message: coded("unknown-run-name-with-matches", { name: operand!, matches: [meant!] }),
         severity: 1,
         range: operandRange(operand!),
       },
@@ -177,7 +177,7 @@ describe("run by name", () => {
       "b/HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      coded("unknown-run-name-with-matches", { name: "Helpers", matches: "'helpers' or 'HELPERS'" }),
+      coded("unknown-run-name-with-matches", { name: "Helpers", matches: ["helpers", "HELPERS"] }),
     ]);
   });
 
@@ -190,7 +190,7 @@ describe("run by name", () => {
       "scripts/util.sdm": "harness_record(2)\n",
     });
     expect(errors).toEqual([
-      coded("ambiguous-run-name", { name: "util", paths: "'lib/O'Brien/util.sdm'", path_last: "scripts/util.sdm" }),
+      coded("ambiguous-run-name", { name: "util", paths: ["lib/O'Brien/util.sdm", "scripts/util.sdm"] }),
     ]);
     const [diagnostic] = (result.program.diagnostics?.[CHAPTER] ?? []).filter(
       (d) => d.severity === 1,
@@ -233,7 +233,7 @@ describe("run by name", () => {
       asWritten,
     );
     expect(ambiguous.errors).toEqual([
-      coded("ambiguous-run-name", { name: "helpers", paths: `'${folder}/helpers.sdm'`, path_last: "scripts/helpers.sdm" }),
+      coded("ambiguous-run-name", { name: "helpers", paths: [`${folder}/helpers.sdm`, "scripts/helpers.sdm"] }),
     ]);
     const [error] = (ambiguous.result.program.diagnostics?.[MAIN] ?? []).filter(
       (d) => d.severity === 1,
@@ -316,7 +316,7 @@ describe("run by quoted path", () => {
       const { diagnostics } = compileProject(files);
       expect(diagnostics(MAIN)).toEqual([
         {
-          message: coded("unknown-run-path-with-matches", { path: written!, matches: `'${meant}'` }),
+          message: coded("unknown-run-path-with-matches", { path: written!, matches: [meant!] }),
           severity: 1,
           range: operandRange(operand!),
         },
@@ -335,7 +335,7 @@ describe("run by quoted path", () => {
       ...files,
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      coded("unknown-run-path-with-matches", { path: "other/Helpers.sdm", matches: "'other/helpers.sdm'" }),
+      coded("unknown-run-path-with-matches", { path: "other/Helpers.sdm", matches: ["other/helpers.sdm"] }),
     ]);
     const [error] = (result.program.diagnostics?.[MAIN] ?? []).filter((d) => d.severity === 1);
     expect(error!.data).toMatchObject({
@@ -354,7 +354,7 @@ describe("run by quoted path", () => {
       "HELPERS.sdm": "harness_record(2)\n",
     });
     expect(diagnostics(MAIN).map((d) => d.message)).toEqual([
-      coded("unknown-run-path-with-matches", { path: "Helpers.sdm", matches: "'HELPERS.sdm' or 'helpers.sdm'" }),
+      coded("unknown-run-path-with-matches", { path: "Helpers.sdm", matches: ["HELPERS.sdm", "helpers.sdm"] }),
     ]);
   });
 

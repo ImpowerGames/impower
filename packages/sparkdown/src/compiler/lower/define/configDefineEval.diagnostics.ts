@@ -3,7 +3,7 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "unreadable-property-value": {
     severity: "error",
-    text: "Initial value must be a number, string, boolean, or reference",
+    text: "Initial value must be a number, string, boolean, or reference.",
   },
   "logic-in-property-string": {
     severity: "error",
