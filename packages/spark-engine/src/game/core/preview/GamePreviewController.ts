@@ -387,8 +387,7 @@ export class GamePreviewController {
     return previewAddress;
   }
 
-  protected showPreviewEnding(): void {
-    const ending = this._previewEnding;
+  protected showPreviewEnding(ending: GameEnding | null): void {
     this._host.showEndingOnPage(ending?.kind ?? null);
     if (!ending) {
       return;
@@ -413,7 +412,7 @@ export class GamePreviewController {
     executed: GameExecutedParams,
   ): void {
     const host = this._host;
-    this.showPreviewEnding();
+    this.showPreviewEnding(this._beatPlay ? null : this._previewEnding);
     host.reporter.executed(executed);
     if (!this._beatPlay) {
       host.previewShown();
@@ -458,6 +457,7 @@ export class GamePreviewController {
 
   protected beatPlayed(): void {
     this._host.replaceCheckpoint();
+    this.showPreviewEnding(this._previewEnding);
     this.stopBeatPlay();
   }
 

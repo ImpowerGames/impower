@@ -29,6 +29,9 @@ const previewOf = (options: { shows?: Instructions | null; loads?: boolean; host
   const module = {
     ui: {
       reveal: call("reveal"),
+      setWaitingIndicator: () => {},
+      openLayoutsAfter: () => [],
+      streams: { end: () => {} },
       setBeatPlaying: call("beat playing"),
       holdForPlay: call("hold screen"),
       afterCompose: (run: () => void) => run(),
@@ -224,6 +227,18 @@ describe("a beat played in the preview", () => {
     const empty = previewOf({ shows: null });
     await empty.preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
     expect(empty.calls).not.toContain("hold screen");
+  });
+
+  test("shows the story's ending once it has played, and a still shows it at once", async () => {
+    const endings: unknown[] = [];
+    const { preview, finishPlay } = previewOf({ host: { showEndingOnPage: (kind) => void endings.push(kind) } });
+    preview.previewEnding = { kind: "out", location: null };
+    await preview.preview("main.sd", 3);
+    expect(endings).toEqual(["out"]);
+    await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
+    expect(endings).toEqual(["out", null]);
+    finishPlay();
+    expect(endings).toEqual(["out", null, "out"]);
   });
 
   test("is ended by a newer preview", async () => {
