@@ -11,6 +11,7 @@ import {
   nodeNameSet,
   opensAlternator,
   optionBodyEnd,
+  optionLabelLine,
 } from "@impower/sparkdown/src/compiler/syntax";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
 import { GrammarSyntaxNode } from "@impower/textmate-grammar-tree/src/tree/types/GrammarSyntaxNode";
@@ -87,9 +88,15 @@ const DECLARATIONS = nodeNameSet([
 const endsChoiceScope = (node: SyntaxNode): boolean =>
   FLOW_BLOCKS.has(node.name) || (DECLARATIONS.has(node.name) && isStatement(node) && flowBlockHolding(node) === null);
 
+function isUnderLabel(choice: SyntaxNode, lineStart: number): boolean {
+  const label = optionLabelLine(choice);
+  return label !== null && label.from < lineStart;
+}
+
 export function countChoiceBodies(
   stack: GrammarSyntaxNode<SparkdownNodeName>[],
   bodyEnds: Map<number, number>,
+  lineStart: number,
 ): number {
   const bodyEndOf = (choice: SyntaxNode): number => {
     const end = bodyEnds.get(choice.from) ?? optionBodyEnd(choice);
@@ -100,6 +107,7 @@ export function countChoiceBodies(
   for (const node of stack) {
     if (!node || !node.node) continue;
     if (endsChoiceScope(node.node)) break;
+    if (node.name === "Choice" && isUnderLabel(node.node, lineStart)) count += 1;
 
     let sibling = nodeBefore(node.node);
     while (sibling) {

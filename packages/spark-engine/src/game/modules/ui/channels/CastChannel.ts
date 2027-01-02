@@ -507,6 +507,9 @@ export class CastChannel {
       );
       return;
     }
+    if (write.text) {
+      void text.writeElements(first.id, elements, null, true);
+    }
     void text.writeElements(
       first.id,
       elements,

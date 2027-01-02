@@ -179,7 +179,7 @@ export class LineIndentation {
       computeBlockIndent(this.document, stack) +
       (isContinuationLine(stack, from, this.listSource) ? 1 : 0) +
       flowLevel +
-      countChoiceBodies(stack, this.choiceBodyEnds)
+      countChoiceBodies(stack, this.choiceBodyEnds, from)
     );
   }
 

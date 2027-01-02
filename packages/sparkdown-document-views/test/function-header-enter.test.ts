@@ -84,3 +84,15 @@ describe.each([
     expect(pressEnter(header + whitespace, "end")).toEqual({ line: 2, column: 0, rest: "end" });
   });
 });
+
+describe("Enter after an option's label", () => {
+  it.each([
+    ["    * label sore", 6],
+    ["    + label sore", 6],
+    ["    * label sore // note", 6],
+    ["    * label sore text", 4],
+    ["    * Ask", 4],
+  ])("after %j the next line starts at column %i", (before, column) => {
+    expect(pressEnter(before, "\n  end\n")).toMatchObject({ line: 2, column });
+  });
+});

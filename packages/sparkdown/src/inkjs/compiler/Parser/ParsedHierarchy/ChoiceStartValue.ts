@@ -5,7 +5,7 @@ import { Expression } from "./Expression/Expression";
 import { ParsedObject } from "./Object";
 import { LegacyTag } from "./Tag";
 
-const tagsWrittenBy = (obj: ParsedObject): LegacyTag[] => {
+export const tagsWrittenBy = (obj: ParsedObject): LegacyTag[] => {
   if (obj instanceof LegacyTag) return [obj];
   if (obj instanceof Expression) return [];
   return (obj.content ?? []).flatMap(tagsWrittenBy);

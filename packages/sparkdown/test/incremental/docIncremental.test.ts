@@ -92,7 +92,7 @@ describe("doc-input incremental — in-block edits", () => {
     const incTree = parser.parse(doc(newText) as any, fragmentsFor(warmTree, edit));
     expectIdentical("boundedness", newText, incTree);
 
-    const blockFrom = newText.indexOf("  then (greeting)");
+    const blockFrom = newText.indexOf("  then\n    label greeting");
     const blockTo = newText.indexOf("  end", blockFrom) + "  end".length;
     const blockLen = blockTo - blockFrom;
     const span = reparsedSpan(incTree);

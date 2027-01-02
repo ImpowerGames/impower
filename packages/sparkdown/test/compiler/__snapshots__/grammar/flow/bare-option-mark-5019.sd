@@ -1,0 +1,28 @@
+scene start
+  choose
+    *
+    + Other
+    if a then
+      +
+    elseif b then
+      *
+    else
+      *
+      if you dare
+    end
+    match 1
+      | 1 => *
+      | 2 =>
+        *
+        end of the road
+    end
+    *
+    then
+      Joined.
+  end
+  choose
+    *
+    & gold
+    *
+  end
+end

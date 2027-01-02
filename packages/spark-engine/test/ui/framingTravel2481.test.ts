@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type File } from "@impower/sparkdown/src/compiler/types";
 import { createHarness, flattenMessages, flushMicrotasks } from "./harness/uiTestHarness";
+import { withTravels } from "./harness/pictureTravels";
 import { partsOf } from "../harness/markedParts";
 
 const ASSETS: File[] = [
@@ -44,9 +45,14 @@ const LEFT = { x: 0, y: 0.5, zoom: 1 };
 type Harness = ReturnType<typeof createHarness>;
 
 const writes = (h: Harness, target: string) =>
-  h.messages.filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target);
+  h.messages
+    .filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target)
+    .map((m: any) => ({ ...m, params: withTravels(m.params) }));
 
 const lastWrite = (h: Harness, target: string) => writes(h, target).at(-1)?.params;
+
+const travelsSent = (h: Harness, target: string) =>
+  h.messages.filter((m: any) => m?.method === "ui/write-image" && m.params?.target === target).at(-1)?.params.travels;
 
 const framingsSent = (h: Harness, target: string) =>
   lastWrite(h, target)
@@ -216,7 +222,40 @@ end
     const tied = await after(3, false, createHarness(source, 0, { assets: ASSETS }));
     expect(await restored(tied, "backdrop")).toEqual([LEFT]);
     const instant = await after(2, true, createHarness(source, 0, { assets: ASSETS }));
-    expect(lastWrite(instant, "backdrop")!.instructions.map((i: any) => i.travel.framing)).toEqual([LEFT, LEFT]);
+    const landed = travelsSent(instant, "backdrop");
+    expect(landed).toHaveLength(1);
+    expect(lastWrite(instant, "backdrop")!.instructions.map(() => landed[0].framing)).toEqual([LEFT, LEFT]);
+  });
+
+  it.each([
+    ["in the order they start, whatever the order they are written in", "to left over 2s after 4s", "to sofa over 4s after 2s", [[1, SOFA], [0, LEFT]]],
+    ["with the later-written one alone when two start together", "to sofa over 1s after 1s", "to left over 1s after 1s", [[1, LEFT]]],
+    ["with a move of no length that a longer one starting with it leaves from", "to sofa after 1s", "to left over 1s after 1s", [[0, SOFA], [1, LEFT]]],
+    ["with no move that one of no length starting with it replaces", "to sofa over 1s", "to left", [[1, LEFT]]],
+  ] as const)("sends a line's travels as one list %s (I-2568)", async (_, first, second, expected) => {
+    const source = `${SOFA_FRAMING}
+scene start
+  [[show backdrop bg at right]]
+  One.
+  [[animate backdrop ${first}]][[animate backdrop ${second}]]
+  Two.
+end
+`;
+    const h = await after(2, false, createHarness(source, 0, { assets: ASSETS }));
+    expect(travelsSent(h, "backdrop").map((t: any) => [t.instruction, t.framing])).toEqual(expected);
+  });
+
+  it("keeps two travels that start together when a show written between them holds the first one's framing (I-2568)", async () => {
+    const source = `${SOFA_FRAMING}
+scene start
+  [[show backdrop bg at right]]
+  One.
+  [[animate backdrop with shake over 1s wait]][[animate backdrop to left over 2s]][[show backdrop]][[animate backdrop to sofa over 2s]]
+  Two.
+end
+`;
+    const h = await after(2, false, createHarness(source, 0, { assets: ASSETS }));
+    expect(travelsSent(h, "backdrop").map((t: any) => [t.instruction, t.framing])).toEqual([[1, LEFT], [3, SOFA]]);
   });
 
   it("the framing the layer is going to survives as the layer's state", async () => {
