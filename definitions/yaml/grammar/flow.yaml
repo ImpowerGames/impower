@@ -7,9 +7,9 @@ variables:
     - '".*?"'
     - '''.*?'''
 
-  SCENE_HEADER: ^{{WS}}*scene{{EOK}}
+  SCENE_HEADER: ^{{WS}}*scene{{FLOW_HEADER_KEYWORD_END}}
 
-  BRANCH_HEADER: ^{{WS}}*branch{{EOK}}
+  BRANCH_HEADER: ^{{WS}}*branch{{FLOW_HEADER_KEYWORD_END}}
 
   BRANCH_END_HEADER:
     - '{{SCENE_HEADER}}'
@@ -223,7 +223,7 @@ repository:
     stopBefore: (?!\G){{SCENE_HEADER}}
 
   Scene:
-    begin: ^{{#OptionalWhitespace}}{{#SceneKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    begin: ^{{#OptionalWhitespace}}{{#SceneKeyword}}(?<#RequiredWhitespace>{{FLOW_HEADER_KEYWORD_END}})
     patterns: [
       SceneWithParametersDeclaration, SceneWithoutParametersDeclaration, SparkdownLineComment, Annotation,
       LuauLineComment, Unknown
@@ -268,7 +268,7 @@ repository:
     stopBefore: (?!\G){{BRANCH_END_HEADER}}
 
   Branch:
-    begin: ^{{#OptionalWhitespace}}{{#BranchKeyword}}(?<#RequiredWhitespace>{{EOK}})
+    begin: ^{{#OptionalWhitespace}}{{#BranchKeyword}}(?<#RequiredWhitespace>{{FLOW_HEADER_KEYWORD_END}})
     patterns: [
       SparkdownLineComment, Annotation, BranchWithParametersDeclaration, BranchWithoutParametersDeclaration,
       LuauLineComment, Unknown

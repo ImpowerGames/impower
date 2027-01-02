@@ -1,7 +1,7 @@
 sparkdown [0..56]
- ├─ SceneBlock [0..31]
+ ├─ SceneBlock [0..55]
  │   ├─ SceneBlock_begin 0
- │   ├─ SceneBlock_content [0..31]
+ │   ├─ SceneBlock_content [0..52]
  │   │   ├─ Scene [0..13]
  │   │   │   ├─ Scene_begin [0..6]
  │   │   │   │   ├─ Scene_begin_c1 0
@@ -37,23 +37,33 @@ sparkdown [0..56]
  │   │   │   │       │       └─ TextChunk_end 30
  │   │   │   │       └─ ActionLineEnd_end 30
  │   │   │   └─ ImplicitAction_end 30
- │   │   └─ Newline [30..31]: "\n"
- │   └─ SceneBlock_end 31
- │       └─ SceneBlock_end_c1 31
- ├─ SceneBlock [31..55]
- │   ├─ SceneBlock_begin 31
- │   ├─ SceneBlock_content [31..52]
- │   │   ├─ Scene [31..40]
- │   │   │   ├─ Scene_begin [31..37]
- │   │   │   │   ├─ Scene_begin_c1 31
+ │   │   ├─ Newline [30..31]: "\n"
+ │   │   ├─ LuauSparkdownReassignment [31..40]
+ │   │   │   ├─ LuauSparkdownReassignment_begin [31..36]
+ │   │   │   │   ├─ LuauSparkdownReassignment_begin_c1 31
  │   │   │   │   │   └─ OptionalWhitespace 31
- │   │   │   │   ├─ Scene_begin_c2 [31..36]
- │   │   │   │   │   └─ SceneKeyword [31..36]: "scene"
- │   │   │   │   └─ Scene_begin_c3 [36..37]
- │   │   │   │       └─ RequiredWhitespace [36..37]: " "
- │   │   │   ├─ Scene_content [37..40]
- │   │   │   │   └─ Unknown [37..40]: "= 1"
- │   │   │   └─ Scene_end 40
+ │   │   │   │   └─ LuauSparkdownReassignment_begin_c2 [31..36]
+ │   │   │   │       └─ LuauVariable [31..36]
+ │   │   │   │           └─ LuauVariable_c1 [31..36]
+ │   │   │   │               └─ LuauVariableName [31..36]: "scene"
+ │   │   │   ├─ LuauSparkdownReassignment_content [36..40]
+ │   │   │   │   └─ LuauSparkdownAssignmentOperation [36..40]
+ │   │   │   │       ├─ LuauSparkdownAssignmentOperation_begin [36..37]
+ │   │   │   │       │   └─ LuauSparkdownAssignmentOperation_begin_c1 [36..37]
+ │   │   │   │       │       └─ OptionalWhitespace [36..37]: " "
+ │   │   │   │       ├─ LuauSparkdownAssignmentOperation_content [37..40]
+ │   │   │   │       │   ├─ LuauAssignmentOperator [37..39]
+ │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [37..39]
+ │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [37..38]: "="
+ │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [38..39]
+ │   │   │   │       │   │   │       └─ OptionalWhitespace [38..39]: " "
+ │   │   │   │       │   │   └─ LuauAssignmentOperator_end 39
+ │   │   │   │       │   └─ LuauNumericDecimal [39..40]
+ │   │   │   │       │       ├─ LuauNumericDecimal_c1 [39..40]: "1"
+ │   │   │   │       │       └─ LuauNumericDecimal_c2 40
+ │   │   │   │       └─ LuauSparkdownAssignmentOperation_end 40
+ │   │   │   └─ LuauSparkdownReassignment_end 40
+ │   │   │       └─ LuauSparkdownReassignment_end_c1 40
  │   │   ├─ Newline [40..41]: "\n"
  │   │   ├─ ImplicitAction [41..51]
  │   │   │   ├─ ImplicitAction_begin [41..43]

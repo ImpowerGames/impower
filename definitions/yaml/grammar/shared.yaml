@@ -697,11 +697,28 @@ variables:
     - \.\.=
     - =(?!=)
 
-  # lookaround: LuauReassignment reads a variable named `scene` or `branch`
-  # that a line assigns to (`scene = 1`), so such a line opens no scene or
-  # branch. A rule left open by a missing closer ends at this pattern, and only
-  # what follows the word tells the two lines apart.
-  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}{{EOK}}(?!{{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})
+  # lookaround: LuauReassignment and LuauSparkdownReassignment read a variable
+  # named `scene` or `branch` that a line assigns to (`scene = 1`,
+  # `scene .x = 1`), so such a line opens no scene or branch. Putting them
+  # before the header's rules cannot do this: SceneBlock and BranchBlock also
+  # end at a header (`stopBefore`), and a block's end is tried before any of its
+  # patterns. Only what follows the word tells the two lines apart.
+  FLOW_HEADER_KEYWORD_END: (?!{{LUAU_REASSIGNMENT_AFTER_NAME}}){{EOK}}
+
+  LUAU_NAME_GOES_ON_IN_CODE:
+    - '{{LUAU_ASSIGNMENT_OPERATORS}}'
+    - '[.,:\[]'
+    - '{{LUAU_FUNCTION_CALL_START}}'
+
+  # lookaround: as FLOW_HEADER_KEYWORD_END, for a rule left open by a missing
+  # closer, which ends at this pattern, and for a call too (`scene:play()`),
+  # which LuauFunctionCall reads. Hundreds of rules hold it, and an
+  # assignment's whole target written into each would make the grammar half as
+  # large again, so it asks only for what a variable's name goes on with. No
+  # finished header has that right after its keyword. It asks for no operator
+  # after the target, since LuauReassignmentTargets reads the target's text
+  # without one.
+  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_GOES_ON_IN_CODE}}){{EOK}}
 
   LUAU_CLOSING_WORD:
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
@@ -1946,9 +1963,13 @@ variables:
   # again, empty, at the same position until the parser's empty-match limit stops it.
   LUAU_EXPRESSION_START: (?={{LUAU_EXPRESSION_FIRST_TEXT}})(?!{{LUAU_NON_EXPRESSION_KEYWORDS}})
 
-  LUAU_REASSIGNMENT_START: '{{LUAU_REASSIGNMENT_TARGETS}}{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNMENT_OPERATORS}}'
+  LUAU_REASSIGNMENT_START: '{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_AFTER_NAME}}'
 
-  LUAU_REASSIGNMENT_TARGETS: '{{LUAU_IDENTIFIER}}({{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_TARGET_PART}})*'
+  LUAU_REASSIGNMENT_AFTER_NAME: '{{LUAU_REASSIGNMENT_TARGETS_REST}}{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNMENT_OPERATORS}}'
+
+  LUAU_REASSIGNMENT_TARGETS: '{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_TARGETS_REST}}'
+
+  LUAU_REASSIGNMENT_TARGETS_REST: ({{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_TARGET_PART}})*
 
   LUAU_REASSIGNMENT_TARGET_PART:
     - '{{LUAU_REASSIGNMENT_LISTED_PART}}'

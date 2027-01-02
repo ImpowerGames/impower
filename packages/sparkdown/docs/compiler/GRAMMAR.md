@@ -383,7 +383,7 @@ Walk-through:
 - **`begin:`** fires when the parser sees `do` at a valid position. It names three rules: `OptionalWhitespace` reads the leading whitespace (the formatter detects the line-start position and treats it as indent), `LuauDoKeyword` the keyword, and `OptionalWhitespace` again the whitespace after it, which the formatter makes one space. These named children are what the formatter, highlighter, and lowerer address.
 - **`patterns:`** is the set of rules the parser tries inside the body, in the order they are listed, until one matches.
 - **`end:`** is the rule's own closer, the `end` keyword with the whitespace before it.
-- **`stopBefore:`** lists the places where the rule ends without its closer and takes no text. `BEAT` is a grammar variable meaning "start of the next scene or branch" — see the worked use in §11.
+- **`stopBefore:`** lists the places where the rule ends without its closer and takes no text. `BEAT` is a grammar variable meaning "start of the next scene or branch" — see the worked use in §11. A line that assigns to a variable named `scene` or `branch` (`scene = 1`, `scene .x = 1`) or calls it (`scene:play()`) is no such start.
 
 > **About the auto-named `_begin` / `_content` / `_end` wrappers in the tree.** These are structural wrappers the parser adds: `_begin` and `_end` for what those patterns took, `_content` for the body between them, and `_begin_cN` for the Nth part of a pattern that a rule reads. `printTree` shows them, but **they are not a stable contract**. Don't reference the `_cN` ones from the lowerer. The lowerer should reach for `LuauDoKeyword` or `OptionalWhitespace`, not `LuauDoBlock_begin_c2`. See §6.4 for the rationale.
 
@@ -1605,6 +1605,7 @@ SceneBlock:
 - **The header is the first node of the block's `_content`, and `_begin` is empty.** `Scene` reads the header, and its parameter list can take several lines. A begin that took the header line and read it again through a capture would cut the list at the line's end, since a capture's rules see only the captured text.
 - **`(?!\G)` keeps the block from closing where it opened.** Its own header matches the lookahead that ends the block. A block that opens and closes at one position without taking text makes both engines stop the line there. `\G` holds only at that position, so the next `scene` line ends the block and the block's own does not.
 - **An unclosed block ends where the next one begins.** A scene ends at the next `scene` header, a branch at the next `scene` or `branch` header, and both at the end of the file. At a `scene` header inside an unclosed branch the branch closes first, then the scene, at the same position.
+- **A line that assigns to a variable named `scene` or `branch` is no header.** `FLOW_HEADER_KEYWORD_END`, which `SCENE_HEADER`, `BRANCH_HEADER` and both headers' begins share, refuses the word where an assignment's operator follows it, or the rest of its target and then the operator.
 - **Neither block has a scope name**, so VS Code colours the text as if the block were not there.
 - **Its statements stay the script's.** `topLevelNodes` lists the header, the statements of the body and the `end` beside the nodes at the root, and `nodeAfter`, `nodeBefore` and `statementHolding` step over the block's own nodes. The compiler therefore lowers each statement of a scene as one unit, and never the scene.
 
@@ -1614,7 +1615,7 @@ A `branch` header or a stray `end` typed near the top of a long scene re-reads t
 
 ```yaml
 Scene:
-  begin: ^{{#OptionalWhitespace}}(?<#SceneKeyword>scene)(?<#RequiredWhitespace>{{EOK}}) # opens at the `scene` keyword
+  begin: ^{{#OptionalWhitespace}}{{#SceneKeyword}}(?<#RequiredWhitespace>{{FLOW_HEADER_KEYWORD_END}}) # opens at the `scene` keyword
   # After the two declarations the list tiles the REST of the line (a trailing
   # comment or annotation, then `Unknown` for anything else), so stray text is
   # read as `Unknown` instead of passed over unread — see §17.2.
