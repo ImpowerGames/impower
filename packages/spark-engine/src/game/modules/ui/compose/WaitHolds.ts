@@ -45,6 +45,11 @@ export class WaitHolds {
     if (!beat) {
       return;
     }
+    const gathering = this._hold;
+    if (gathering?.beat === beat && gathering.state === "gathering") {
+      this._hold = { ...gathering, words: gathering.words || words, clears: new Set([...gathering.clears, ...clears]) };
+      return;
+    }
     let tell: LineHold["tell"] = () => {};
     const told = new Promise<AnsweredStarts | undefined>((resolve) => {
       tell = resolve;

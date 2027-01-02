@@ -10,8 +10,7 @@ import type { Instructions } from "../../types/Instructions";
 import { pageKey } from "../../utils/pageKey";
 import type { Game } from "../Game";
 import type { PresentOptions, Presenter } from "./Presenter";
-import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
-import { changesTextLayout } from "./textLayouts";
+import { applyLayoutsBeforeClear, clearStage, writeStage } from "./stage";
 import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 
 export const SPEAKER_TARGETS = ["speakername", "speakerparen"];
@@ -78,10 +77,9 @@ export class InteractiveFictionPresenter implements Presenter {
     ui.page.onChoose(this._options.choose);
     if (this._options.stage) {
       const textOnly = Boolean(this._options.textOnly);
-      const layoutsFirst = !textOnly && changesTextLayout(game, this._instructions);
-      if (layoutsFirst) {
-        applyLayoutDirectives(game, this._instructions, this._options.instant);
-      }
+      const layoutsAfter = textOnly
+        ? undefined
+        : applyLayoutsBeforeClear(game, this._instructions, this._options.instant);
       const cleared = ui.getTransientTargets();
       if (!textOnly) {
         clearStage(game, this._instructions, cleared, this._options);
@@ -96,7 +94,7 @@ export class InteractiveFictionPresenter implements Presenter {
       prepareBeatWrites(ui, writePlan);
       ui.reveal();
       writeBeatWrites(ui, this._instructions, this._options.instant, time);
-      writeStage(game, this._instructions, this._options.instant, time, layoutsFirst, textOnly);
+      writeStage(game, this._instructions, this._options.instant, time, layoutsAfter, textOnly);
     }
     ui.page.show(Boolean(this._options.instant), time);
     if (composed) {
