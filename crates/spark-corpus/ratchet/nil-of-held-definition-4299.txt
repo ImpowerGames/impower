@@ -1,1 +1,11 @@
 comes-and-goes-with-the-line-in-a-running-story
+is-kept-by-a-save-and-its-load-above-the-definitions
+is-kept-by-a-save-and-its-load-after-a-second-one
+is-kept-by-a-save-and-its-load-below-the-definitions
+is-kept-by-a-save-and-its-load-for-a-definition-that-inherits-t-9f17361d
+is-kept-by-a-save-and-its-load-when-a-scene-gave-another-proper-c9cc7237
+is-kept-by-a-save-and-its-load-when-a-scene-gave-the-property-a-value
+is-kept-by-a-save-and-its-load-when-a-scene-wrote-to-the-definition
+is-kept-by-a-save-and-its-load-when-the-property-is-a-store
+is-kept-by-a-save-and-its-load-with-the-definitions-in-another-file
+removes-an-item-for-good-in-a-table-that-a-store-keeps

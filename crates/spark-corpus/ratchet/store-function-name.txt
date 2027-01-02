@@ -6,3 +6,4 @@ holds-the-function-the-function-below-the-store
 holds-the-function-the-name-in-parentheses
 holds-the-function-the-store-below-the-scene
 keeps-the-function-when-a-scene-assigns-the-function-s-own-name
+takes-another-function-by-assignment-and-a-save-keeps-the-one-it-holds

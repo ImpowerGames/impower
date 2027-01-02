@@ -4,17 +4,22 @@ import {
   decodeAssignedGlobal,
   decodeCalled,
   decodeChanges,
+  decodeCheckedSave,
   decodeCursors,
   decodeDeclared,
   decodeDiagnostics,
   decodeGlobal,
   decodeHistory,
+  decodeLoadedSave,
   decodeLoadedSnapshot,
   decodeMade,
   decodeNeeds,
+  decodeParsedSave,
   decodeProgramSet,
   decodeRestored,
   decodeRun,
+  decodeSaved,
+  decodeSavedAt,
   decodeStack,
   decodeStanding,
   decodeStarted,
@@ -27,6 +32,7 @@ import {
   encodeChanges,
   encodeEntry,
   encodeRunOptions,
+  encodeSaveHistory,
   encodeStartTarget,
   encodeValues,
   encodeVerdicts,
@@ -50,6 +56,12 @@ const READY: Standing = {
 };
 
 const text = (value: string): number[] => [...new TextEncoder().encode(value)];
+
+const counted = (value: string): number[] => [text(value).length, 0, 0, 0, ...text(value)];
+
+const HEADER_BYTES = [3, 0, 0, 0, 0, 0, 0, 0, ...counted("program"), ...counted("2"), ...counted("1.0")];
+
+const HEADER = { format: 3, engine: "program", engineVersion: "2", gameVersion: "1.0" };
 
 const bytes = (...parts: (number | number[])[]): Uint8Array => Uint8Array.from(parts.flat());
 
@@ -113,6 +125,48 @@ describe("the wire form of the Rust VM's results, read as crates/spark-wire/src/
     expect(decodeHistory(bytes(1, 0, 0, 0, id, 1, 0, 1, 1, 0, 0, 0, AT))).toEqual([
       { snapshot: 2 ** 32 + 9, waited: true, rewindFloor: false, decisionsFixed: true, decisions: [ADDRESS] },
     ]);
+  });
+
+  test("a save is the flag and its text or why none was written", () => {
+    expect(decodeSaved(bytes(1, counted("{}")))).toEqual({ ok: true, save: "{}" });
+    expect(decodeSaved(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "noBeatStart" } });
+    expect(decodeSaved(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "outOfMemory" } });
+    expect(decodeSavedAt(bytes(1, counted("{}")))).toEqual({ ok: true, save: "{}" });
+    expect(decodeSavedAt(bytes(0, 0))).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+    expect(decodeSavedAt(bytes(0, 1))).toEqual({ ok: false, failure: { kind: "unrestorable" } });
+    expect(decodeSavedAt(bytes(0, 2))).toEqual({ ok: false, failure: { kind: "outOfMemory" } });
+    expect((["beat", "history", "reached"] as const).map(encodeSaveHistory)).toEqual([0, 1, 2]);
+  });
+
+  test("a read save is the flag and its header or why it was refused", () => {
+    const newer = { ok: false, failure: { kind: "newerFormat", format: 4, message: "Hm." } };
+    const unplaced = { ok: false, failure: { kind: "unplaced", flow: "side", message: "No." } };
+
+    expect(decodeParsedSave(bytes(1, HEADER_BYTES))).toEqual({ ok: true, header: HEADER });
+    expect(decodeParsedSave(bytes(0, 0, counted("No.")))).toEqual({ ok: false, failure: { kind: "unreadable", message: "No." } });
+    expect(decodeParsedSave(bytes(0, 1, 4, 0, 0, 0, 0, 0, 0, 0, counted("Hm.")))).toEqual(newer);
+    expect(decodeCheckedSave(bytes(1))).toEqual({ ok: true });
+    expect(decodeCheckedSave(bytes(0, 2, counted("side"), counted("No.")))).toEqual(unplaced);
+    expect(decodeLoadedSave(bytes(0, 2, counted("side"), counted("No.")))).toEqual(unplaced);
+    expect(() => decodeParsedSave(bytes(0, 2, counted("side"), counted("No.")))).toThrow("reading a save places nothing");
+    expect(() => decodeCheckedSave(bytes(0, 3))).toThrow("a save's failure of kind 3");
+  });
+
+  test("a loaded save is its report, the menu it passed and what was raised", () => {
+    const start = [1, ...HEADER_BYTES, 1, 0, 0, 0, 2, 0, 0, 0, 1, 1, 0, 0, 0, ...counted("Hm.")];
+    const report = { header: HEADER, beat: 1, beats: 2, exact: true, warnings: ["Hm."], chosen: null };
+    const menu = [1, 1, ...AT, 0, 1, 0, 0, 0, ...AT, ...new Array<number>(12).fill(0)];
+    const raised = [1, 0, 0, 0, 1, ...counted("Mind."), 0];
+
+    expect(decodeLoadedSave(bytes(start, 0, 0, 0, 0, 0, 0))).toEqual({ ok: true, report, chose: null, diagnostics: [] });
+    for (const [kind, chosen] of [[1, "taken"], [2, "unplaced"]] as const) {
+      expect(decodeLoadedSave(bytes(start, kind, menu, raised))).toEqual({
+        ok: true,
+        report: { ...report, chosen },
+        chose: { site: ADDRESS, caption: null, choices: [{ index: 0, address: ADDRESS, parts: [], tags: [] }], index: 0 },
+        diagnostics: [{ severity: "warning", message: "Mind.", address: null }],
+      });
+    }
   });
 
   test("a failure is its kind and what the kind holds", () => {

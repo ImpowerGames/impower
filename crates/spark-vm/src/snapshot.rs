@@ -15,8 +15,8 @@ use spark_program::Address;
 
 use crate::heap::Key;
 
-pub(crate) use history::{BeatHistory, Still};
-pub(crate) use store::Snapshots;
+pub(crate) use history::{BeatHistory, Still, ToSave};
+pub(crate) use store::{Beat, Snapshots};
 
 /// A snapshot of a VM's story. It names nothing in any other VM.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -73,6 +73,17 @@ pub enum History {
     Record,
     /// It does neither.
     Skip,
+}
+
+/// How much of the beat history a save of a snapshot holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveHistory {
+    /// The snapshot's beat alone, with the choices made at it until now.
+    Beat,
+    /// The beat history up to the snapshot's beat.
+    History,
+    /// The snapshot's beat alone, without the choices made from it after the snapshot was taken.
+    Reached,
 }
 
 /// One point of the beat history that a story can go back to.

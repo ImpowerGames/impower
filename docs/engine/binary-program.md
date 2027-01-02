@@ -440,6 +440,83 @@ A save holds the last `saveHistory` beats the player passed (16 by default, a `G
 
 Two things a released game needs beside the format are author-facing and so belong to a Feature of their own: a hook run after a load with the version the game saved under, so that a script can migrate its variables, and a hook that names where to start when no beat of a save can be placed, which Ren'Py has as its `_after_load` label with the `_version` field of a save and as `config.load_failed_label`. Until it exists, a load that cannot be placed is refused and names the flow (section 8).
 
+### What the Rust VM writes
+
+The Rust VM writes the same format, version 3, and a save that either VM writes loads in the other, where the story goes on alike. `crates/spark-vm/src/save.rs` and its modules are the only code of that VM that knows the text. The two texts of one story differ, since the two VMs hold numbers, table keys, functions and iterators differently, and a reader is not to compare them. This section gives the text as the Rust VM writes it. What the section above says of a beat, a delta, a position, a listing and a count holds of both.
+
+The header is that of the format with one member more, `"vm": "rust"`. It says that the members below that belong to the Rust VM are there and that the name of a member of a table is read by [the Rust VM's rule](rust-vm.md#table-keys-in-a-save). A save without it is read as the TypeScript VM writes one: a function with captured variables is a table with the fields `__closure_fn`, `__closure_upvals` and `__closure_user_arity`, a number can be written with an `f` after it (`3.0f`), and a table's key is the number whose text it is. The TypeScript VM passes over a member that it does not know, so what the Rust VM writes for itself stands in members of its own names.
+
+#### What a save holds of a story
+
+| Of the story | In a save |
+| --- | --- |
+| Where it stands, the values on its stack, its line with what waits for the next one, the turn, the seed, the last draw and the flow it was in last | Each beat, whole. The turn is counted from 0 and is -1 before the first |
+| The call stacks of the thread that runs, of the threads that wait and of each choice that was raised, with their locals | Each beat, whole, in `frames`, `threads` and `choices` |
+| A line that a limit stopped, for a snapshot that was taken inside one | `paused`, `lineCut` and `heldAddresses`, which are the Rust VM's. The TypeScript VM loads such a beat as one that stands between two lines |
+| The visits and the turn of each counted symbol | The oldest beat holds those above 0, and each later one those that changed |
+| The globals | The oldest beat holds every one that was assigned, and each later one those that hold another value and, in `gone`, those that are assigned no longer. A constant is left out, and so is a global that holds the definition it was declared as, where that stores no field |
+| Tables, functions, iterators, userdata and captured variables | Those that the beat's values reach, each once and then by its number. A later beat writes again each one that changed, in `tables` and `cells` |
+| What a script did to the globals as a whole | `globalsTable`, which is the Rust VM's, where a script read them as a table: that table's metatable, whether a script gave it one and whether one gave the story's functions an environment |
+| The program's definitions | The fields each stores, as [Definitions in a save](#definitions-in-a-save) says |
+| The beat history | The newest `saveHistory` records, each with its flags and the choices taken from it |
+
+Left out are the fields a host wrote, the tables the library is read through, which are written by their names, the numbers that text names tables by, the instruction that was executed last, the holds of the caller, a table or a function that the caller alone holds, and the captured variables that a caller watches, which the Rust VM has none of until I-3050.
+
+#### Values
+
+| Value | Text |
+| --- | --- |
+| Nil, and no value | `"nil"`, `"void"` |
+| A boolean | `true`, `false` |
+| A number | A JSON number, in the digits Luau writes for it. Minus zero is `"-0.0f"`, and `"inff"`, `"-inff"` and `"nanf"` are the others that JSON has no number for |
+| A string | `"^"` and the string, or a line end alone. A byte that is no part of UTF-8 is the surrogate that [Strings that are not UTF-8](rust-vm.md#strings-that-are-not-utf-8) gives it |
+| Story text | `{"^runs": …}`, the text of its parts |
+| Several values held at once | `{"tuple": […]}` |
+| A function of the script | `{"^symsave": …}`, the text of its symbol's saved form. One that the program does not have is its name, `{"n": …}`, or its label where it has no name, `{"gone": …}` |
+| A function of the library | `{"stdfn": …}`, its name |
+| A reference to a variable | `{"^var": …, "ci": …, "cell": …}`: its name, the number of the frame it is declared in and the number of its cell. A global has a name and the frame 0 alone |
+| A table | `{"objid": …, "obj": {…}}`, with `mt`, `frz`, `cap` and `bnd` for its metatable, whether it is frozen, the slots of its array part and the border it keeps |
+| A function with captured variables | A table with the fields that the TypeScript VM gives one, and `"is": "closure"` |
+| The table of globals, `_G` | A table with the field `__globals_proxy`, and `"is": "globals"`. What it holds is the globals |
+| A function of the library that takes the steps of `pairs`, `ipairs` or `utf8.codes` | An iterator without a number and without values, since that is what the TypeScript VM's calls give |
+| An iterator | A table with the fields that the TypeScript VM steps, and beside them `__iter_step` and `__iter_state`, the name of the library's function that takes the steps and the values it takes them over, and `"is": "iterator"` |
+| A userdata | A table with the field `__userdata`, and `"is": "userdata"` |
+| An object that the text holds already | `{"objref": …}`, its number |
+
+`is` is the Rust VM's, so that a table of a script's that has a field of one of those names is still a table. A table has two members more of the Rust VM's: `hash`, the places of its hash part, since a table that has grown visits its keys as one of its size does, and `unnamed`, the entries that no name of a member says. Those are the entries whose key is a table, a function, a userdata or another object, and the keys that were cleared and still have a place. Each is a list of its place among all of the table's entries, its key, and its value where it has one. The TypeScript VM's tables have text keys alone, so a table loads there without its entries under objects.
+
+A table with the member `library` is one that the library is read through, by the name that leads to it: `math`, the empty string for the table that holds all of them, and `getmetatable("")` for the metatable of every string. A script of the TypeScript VM reads `math` as nil, so its own stories never hold such a table, but a story it loads can, and it reads and writes the member too (`libraryTables.ts`). A frame of a function that was called through a closure has the member `closure`, which `debug.info` gives again after a load.
+
+Several cells can be one variable: two functions that captured a thread's local through different threads share it once a choice of that thread is taken. While a frame holds the variable, `upvalues` lists each of its cells, as the TypeScript VM's text does. Once none does, an entry of `cells` for such a cell gives the value and, as a sixth item that the Rust VM alone reads, the reference to the cell it shares the variable with, so the two stay one there. The TypeScript VM gives each its own value at that point.
+
+An object that is written first inside a member of the Rust VM's is written again where the TypeScript VM reads it, under the same number, since that VM has not come across it.
+
+#### Definitions in a save
+
+Everything a program's declarations made has an `anchor`: the way to it from a global, as `["$item_axe", ".stats"]`. A load gives what a save says of such a table to the table that the program's own declarations made there, and so the definitions that hold it, and the save, go on holding one table. What belongs to a constant keeps what it holds. A kind or a definition that a constant is or leads to does not belong to it, and takes what the save says of the fields it stores.
+
+| Table | Text |
+| --- | --- |
+| A kind or a definition | `defself`, its name, with the fields it stores alone. A field that bears the name of one of the kind's definitions is the field, and not the definition |
+| An instance, which is any table whose metatable holds an `__index` that is a definition and nothing else | `defref`, the definition's name with its kind's and a dot before it, with the fields it stores alone |
+| A changed definition | `defref` and `changed`, the keys that lead to each field that was stated, with everything it holds. A nil of its own is a member that holds `"nil"` |
+| A block | `within`, the name of the definition that its holder inherits from and the keys that lead to the block from there, with the fields it holds itself |
+| A block that a script gave no metatable in the place of its own | An empty `within` |
+
+What a script writes to a field of a definition that it does not store is no part of a save, in either VM, so a loaded story reads what the declarations gave it. What it does to a definition's metatable is none either, unless the story holds that metatable, as `store meta = getmetatable(weapon.axe)` does. Then it is a table like any other, and a load gives the program's own what the save says. What is said of a field goes for an instance as well, and a table that a script makes an instance with `setmetatable` is one from then on.
+
+A program can lack a definition that a save names, where an edit removed it. The definition and a changed one of it then load as plain tables of the saved fields, with the kind and the name as the fields `$type` and `$name`. An instance and a block that the program's own declarations made at that place go on reading from what they read from there, and any other reads from nothing.
+
+#### Where the two texts differ
+
+- A save spells a story text out wherever the story holds it, with nothing to say that two are one. The Rust VM makes one of those that are spelled alike as it loads, so a text stays the key of a table that it was. The TypeScript VM makes each anew. A script sees it in `rawequal`, which is false for two texts that show the same, and in the Rust VM in a table's key.
+- The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both. Minus zero keeps its sign in the Rust VM's text and is 0 in the other.
+- A string key that could be read as a number or a boolean has a `"` before it in a Rust VM's save. The TypeScript VM reads that as part of the key, so a story that keys one table by a number and by the string of its digits keeps the two apart in the Rust VM alone.
+- A stored field that a definition does not hold any longer has no member in the oldest beat. The Rust VM takes it out of the definition as it loads a save of its own. The TypeScript VM leaves the value that the declarations gave it, and so does the Rust VM with a save of the TypeScript VM's, which can write a field under another name than the definition stores it by.
+- `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut` and `heldAddresses` are the Rust VM's.
+
+The Rust VM reads version 3 alone, and refuses an earlier version as it refuses any text it does not read. It places a beat where every statement around it reads as it did when the save was written, and has a place for no other until I-3048.
+
 ### Rewind and roll forward
 
 A rewind of the kind Ren'Py gives players (`renpy/rollback.py`) is a Feature of its own, and what it needs is what a save already needs, so the state design carries it and the format owes it four things beyond what the sections above give.

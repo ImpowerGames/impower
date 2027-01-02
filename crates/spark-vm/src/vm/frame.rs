@@ -24,7 +24,7 @@ pub(crate) const MOST_SCOPES: usize = 1_000_000;
 
 /// Whether a local is a variable that a closure captured, which lives in a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Captured {
+pub(crate) enum Captured {
     /// It is none: it holds its value, or refers to a variable that is declared elsewhere.
     No,
     /// It is one, and a closure or a tunnel may refer to its cell.
@@ -43,7 +43,7 @@ pub(crate) struct LocalSlot {
     /// What the variable holds.
     pub(crate) value: Value,
     /// Whether the variable lives in a cell, which is then what `value` refers to.
-    captured: Captured,
+    pub(crate) captured: Captured,
 }
 
 /// A block a frame is inside: the statement whose code entered it, and which of the statement's blocks it is.
@@ -101,6 +101,32 @@ pub(crate) struct Frame {
     locals: usize,
     scopes: usize,
     blocks: usize,
+}
+
+impl Frame {
+    /// The call of the kind `kind` that was entered at `symbol` and returns to `return_to`, off any call stack, above a stack of `stack` values. A function that has shown nothing began to write at `output`, and `called_at` is the instruction that made the call.
+    pub(crate) const fn new(
+        kind: FrameKind,
+        symbol: Option<SymbolId>,
+        return_to: Option<Position>,
+        stack: usize,
+        output: Option<usize>,
+        called_at: Option<Address>,
+    ) -> Self {
+        Self {
+            kind,
+            symbol,
+            closure: None,
+            return_to,
+            stack,
+            output,
+            called_at,
+            answer: Answer::Awaited,
+            locals: 0,
+            scopes: 0,
+            blocks: 0,
+        }
+    }
 }
 
 /// One frame with everything it holds, off its call stack.
