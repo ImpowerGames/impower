@@ -159,6 +159,7 @@ variables:
   LUAU_LINE_ALTERNATOR_KEYWORDS:
     words: [queue, cycle, chain, shuffle, match, plural]
 
+  # lookaround: `LuauSparkdownReassignment` reads a call's target that is assigned (`f().x = 1`). It can't come before `LuauSparkdownFollowingStatement`, since it would also read `queue = 5`, whose first word opens `LuauSparkdownSequentialAlternatorBlock`. A block that goes over lines is `LuauSparkdownControlBlock`'s, and only the rest of its line tells it from one that ends there.
   LUAU_STORY_FOLLOWING_START:
     - '(?={{LUAU_CALL_START}})(?![^\s()=]*((\([^()\n=]*\){{WS}}*)+[.:\[][^()\n=;{]*)+=(?!=))(?!{{LUAU_STORY_BLOCK_OVER_LINES}})'
     - (?={{LUAU_FLOW_BLOCK_KEYWORDS}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})

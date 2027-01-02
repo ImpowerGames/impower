@@ -74,10 +74,9 @@ function firstLineEnd(node: SyntaxNode, arm: AlternatorArm, ctx: LowerContext): 
   return arm.from + ctx.read(arm.from, end).trimEnd().length;
 }
 
-function holdsArmOnItsLine(node: SyntaxNode, ctx: LowerContext): boolean {
+function holdsTextOnItsLine(node: SyntaxNode): boolean {
   const head = getDescendent(STORY_CONDITIONAL_HEAD, node);
-  const text = head && getDescendent("TextAfterKeyword", head);
-  return !!text && ctx.read(text.from, text.to).startsWith("|");
+  return !!head && !!getDescendent("TextAfterKeyword", head);
 }
 
 function collectAlternatorDiagnostics(
@@ -95,8 +94,8 @@ function collectAlternatorDiagnostics(
       source: statementSource(keywordNode ?? node, ctx),
     });
   }
-  const hasArmOnItsLine = holdsArmOnItsLine(node, ctx);
-  if (node.name === "LuauSparkdownConditionalAlternatorBlock" && !hasArmOnItsLine) {
+  const hasTextOnItsLine = holdsTextOnItsLine(node);
+  if (node.name === "LuauSparkdownConditionalAlternatorBlock" && !hasTextOnItsLine) {
     for (
       let child = content?.firstChild ?? null;
       child && child.name !== "LuauAlternatorSeparator";
@@ -109,7 +108,7 @@ function collectAlternatorDiagnostics(
       });
     }
   }
-  if (name === "match" && !hasArmOnItsLine) {
+  if (name === "match" && !hasTextOnItsLine) {
     for (const arm of arms) {
       if (arm.key !== null) continue;
       diagnostics.push({
