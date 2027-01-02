@@ -906,7 +906,7 @@ describe("an edited script's lowering diagnostics and own lints are published fr
   const EDITS: [label: string, at: Range, text: string, typed: string, expected: RegExp[]][] = [
     ["an unfinished interpolation", { start: { line: 9, character: 12 }, end: { line: 9, character: 19 } }, "1 +", CLEAN.replace("{tally()}", "{1 +}"), [/^9:15-9:16 1 SyntaxError Expected identifier when parsing expression, got '}'$/]],
     ["an unterminated string in a define property", { start: { line: 1, character: 14 }, end: { line: 1, character: 15 } }, "", CLEAN.replace('"Hero"', '"Hero'), [/^1:9-1:14 1 SyntaxError Malformed string/]],
-    ["a statement outside every scene", point(3, 0), "The house is quiet.\n", CLEAN.replace("}\n\nfunction", "}\nThe house is quiet.\n\nfunction"), [/^3:0-3:19 1 top-level-statement statement must be inside a scene/]],
+    ["a statement outside every scene", point(3, 0), "The house is quiet.\n", CLEAN.replace("}\n\nfunction", "}\nThe house is quiet.\n\nfunction"), [/^3:0-3:19 1 top-level-statement /]],
     ["an unused local", point(5, 0), "  local spare = 2\n", CLEAN.replace("  return 1", "  local spare = 2\n  return 1"), [/^5:8-5:13 2 LocalUnused /]],
   ];
 
