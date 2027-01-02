@@ -637,7 +637,7 @@ mod tests {
 
     #[test]
     fn a_function_that_binds_its_arguments_in_a_scene_whose_parameters_changed_goes_on_there() {
-        let story = |parameters: &[&str]| {
+        let story = |parameters: &[&str], before: usize| {
             let entry = 4;
             let code = [
                 Code::sym("\0f"),
@@ -657,8 +657,8 @@ mod tests {
             let defining = Statement::new(&code).export("\0f", entry).block(body);
             let call = [Code::get("f"), Code::Int(5), Code::call_value(1), Code::Pop];
             let inside = [defining, Statement::new(&[Code::jump_sym("caller")])];
-            let mut story = Packed::new();
-            story.scene(&[Statement::new(&[Code::Int(7), Code::jump_sym("s")])]);
+            let start = Statement::new(&[Code::Int(7), Code::jump_sym("s")]);
+            let mut story = after_others(before, &[start]);
             story.add_scene(Scene::named("s", &inside).parameters(parameters));
             story.add_scene(Scene::named(
                 "caller",
@@ -667,7 +667,8 @@ mod tests {
             story.declare(Statement::new(&[Code::Nil, Code::global("f")]));
             story
         };
-        let mut vm = vm(&story(&["a"]));
+        let was = story(&["a"], 40);
+        let mut vm = vm(&was);
         let options = RunOptions {
             steps: Some(1),
             ..RunOptions::default()
@@ -678,7 +679,7 @@ mod tests {
         vm.run(&options);
         let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-        let now = story(&["a", "b"]).pack_anew(&story(&["a"]));
+        let now = story(&["a", "b"], 0).pack_anew(&was);
         vm.set_program(&now).unwrap();
         vm.restore(snapshot, Placement::Translated).unwrap();
 
