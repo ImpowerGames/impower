@@ -143,7 +143,6 @@ export const inheritDefaults = (base: any, override: any, styled = false, ofStyl
     }
     const bv = inherited !== null ? base[inherited] : undefined;
     if (isStructMap(bv) && isStructMap(v)) {
-      delete result[k];
       setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled, ofStyle), ofStyle));
     } else {
       setStructField(result, k, v);

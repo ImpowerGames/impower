@@ -93,13 +93,13 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
             }
             respell(&mut result, *key, &others);
         }
-        if let (Some(Property::Block(above)), Property::Block(own)) = (inherited, value) {
-            result.retain(|(held, _)| held != key);
-            let block = joined(heap, above, own);
-            result.push((*key, Property::Block(block)));
-        } else {
-            place(&mut result, *key, value.clone());
-        }
+        let value = match (inherited, value) {
+            (Some(Property::Block(above)), Property::Block(own)) => {
+                Property::Block(joined(heap, above, own))
+            }
+            _ => value.clone(),
+        };
+        place(&mut result, *key, value);
     }
     yield_schemes(heap, base, given, &mut result);
     result
@@ -376,10 +376,17 @@ impl Story {
             put_in(&mut fields, *key, *member);
         }
         self.refill(kind, &fields);
-        for (key, _) in members {
-            let value = found_in(&joined, key);
-            if value.is_some() || found_in(&defaults, key).is_some() {
-                self.set_field(kind, key, value.unwrap_or(Value::Nil));
+        for (key, _) in &members {
+            let value = found_in(&joined, *key);
+            if value.is_some() || found_in(&defaults, *key).is_some() {
+                self.set_field(kind, *key, value.unwrap_or(Value::Nil));
+            }
+        }
+        for (_, member) in members {
+            if let Value::Table(member) = member
+                && self.heap.above(member).contains(&kind)
+            {
+                self.keep_inherited_places(member);
             }
         }
     }

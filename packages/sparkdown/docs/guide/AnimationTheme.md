@@ -511,6 +511,10 @@ override animation.show {
 - A block inside the block is merged key by key, so `animation.show` above keeps
   its other `timing` settings.
 - A list, such as `keyframes` or `tags = { "a", "b" }`, is replaced whole.
+- A property you change keeps its place among the others, and a new one goes after
+  them. The same holds for a definition that starts from another with `as`. So a
+  changed layer of a `layeredimage` stays as deep as it was, and a changed
+  `(@hovered)` rule still comes before the `(@pressed)` rule written below it.
 
 `replace KIND.NAME { … }` **starts again**: everything the definition set is
 dropped. What you don't write comes from the kind's defaults.

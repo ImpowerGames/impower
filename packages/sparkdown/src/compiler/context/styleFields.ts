@@ -11,6 +11,20 @@ export const blockIn = (fields: Struct, key: string): Struct | undefined => {
 
 export const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
 
+export function inPlacesOf(places: Struct, fields: Struct, rulesLast = false): Struct {
+  const keys = Object.keys(fields);
+  const placed = Object.keys(places).filter((key) => Object.hasOwn(fields, key));
+  const isFieldRule = (key: string) => isRule(fields[key]);
+  const order = new Set(rulesLast ? [...keys.filter((key) => !isFieldRule(key)), ...placed.filter(isFieldRule), ...keys] : [...placed, ...keys]);
+  const ordered: Struct = {};
+  for (const key of order) {
+    const [rule, place] = [isFieldRule(key) ? blockIn(fields, key) : undefined, blockIn(places, key)];
+    setStructField(ordered, key, rule ? inPlacesOf(place ?? {}, rule, rulesLast) : fields[key]);
+  }
+  const isSame = [...order].every((key, i) => key === keys[i] && ordered[key] === fields[key]);
+  return isSame ? fields : ordered;
+}
+
 const plainSpellings = (fields: Struct): Set<string> =>
   new Set(Object.entries(fields).flatMap(([key, field]) => (isRule(field) ? [] : [styleSpelling(key) ?? key])));
 

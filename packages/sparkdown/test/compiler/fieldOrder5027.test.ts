@@ -1,0 +1,180 @@
+import { describe, expect, test } from "vitest";
+import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
+import { compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
+import type { RecordingContext } from "../corpus/recordedStory";
+import { compileScript, errorsOf, recordedScript, storyBeats } from "../program/programHarness";
+
+type Struct = Record<string, any>;
+
+const isMap = (value: unknown): value is Struct => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const orderOf = (value: Struct): string =>
+  Object.entries(value)
+    .filter(([name]) => !name.startsWith("$"))
+    .map(([name, field]) => (isMap(field) && orderOf(field) ? `${name}(${orderOf(field)})` : name))
+    .join(" ");
+
+const WEAPONS = `define weapon { power = 1 }
+define weapon.axe { power = 2 }
+define weapon.bow { power = 3 }
+`;
+
+const FIELDS = `{
+  num = 1
+  word = 'a'
+  block {
+    x = 1
+    y = 2
+    z = 3
+  }
+  list = { 1, 2 }
+  ref = weapon.axe
+  last = 9
+}
+`;
+
+const WRITTEN = `{
+  ref = weapon.bow
+  list = { 3 }
+  fresh = 1
+  block {
+    w = 9
+    y = 5
+    x = 4
+  }
+  word = 'b'
+  num = 2
+}
+`;
+
+const BASE = `${WEAPONS}define look { }
+define look.base ${FIELDS}`;
+
+const ALL = "num word block(x y z w) list ref last fresh";
+
+const DUO = `define layeredimage.duo {
+  assets {
+    coat = image.coat_blue
+    badge = image.badge
+  }
+}
+`;
+
+const HELD = `define weapon {
+  power = 1
+  reach = 1
+}
+define weapon.axe {
+  power = 2
+  reach = 3
+}
+define look { }
+define look.base {
+  first = 1
+  held = weapon.axe
+  last = 1
+}
+`;
+
+const HELD_BLOCK = `{
+  last = 2
+  held {
+    reach = 5
+    power = 6
+  }
+}
+`;
+
+const SCENE = "scene start\n  Hello.\nend\n";
+
+const ordersOf = (text: string, type: string, name: string) => {
+  const { program, compiler } = compileScript(text + SCENE, { seedBuiltinsIntoStory: true });
+  expect(errorsOf(program)).toEqual([]);
+  const live = buildDefinesContext(compiler.chunkStore!.runtimeDefines(program.chunks!)) as Struct;
+  return { compiled: orderOf((program.context as Struct)[type][name]), live: orderOf(live[type][name]) };
+};
+
+describe("a property written again keeps its place, and a new one goes after those already there", () => {
+  test.each<[string, string, string, string, string]>([
+    ["a definition that starts from another", `${BASE}define look.child as base ${WRITTEN}`, "look", "child", ALL],
+    ["an `override`", `${BASE}override look.base ${WRITTEN}`, "look", "base", ALL],
+    ["an `override` of a definition that starts from another", `${BASE}define look.child as base {\n  last = 1\n  num = 4\n}\noverride look.child ${WRITTEN}`, "look", "child", ALL],
+    ["an `override` of the definition another starts from", `${BASE}define look.child as base {\n  fresh = 4\n  last = 1\n  num = 4\n}\noverride look.base ${WRITTEN}`, "look", "child", ALL],
+    ["a definition over the values of its kind", `${WEAPONS}define look ${FIELDS}define look.child ${WRITTEN}`, "look", "child", ALL],
+    ["an `override` of the kind", `${WEAPONS}define look ${FIELDS}define look.child {\n  fresh = 1\n  last = 2\n}\noverride look ${WRITTEN}`, "look", "child", ALL],
+    ["a second `override`", `${BASE}override look.base ${WRITTEN}override look.base {\n  last = 1\n  fresh = 2\n  newer = 1\n}\n`, "look", "base", `${ALL} newer`],
+    ["a property cleared and written again, which is new", `${BASE}override look.base {\n  word = nil\n  num = 5\n}\noverride look.base {\n  word = 'again'\n  num = 6\n}\n`, "look", "base", "num block(x y z) list ref last word"],
+    ["a block over a reference", `${HELD}override look.base ${HELD_BLOCK}`, "look", "base", "first held(reach power) last"],
+    ["a block over a reference of the definition it starts from", `${HELD}define look.child as base ${HELD_BLOCK}`, "look", "child", "first held(reach power) last"],
+    ["a layer of a picture that starts from another", `${DUO}define layeredimage.trio as duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "trio", "assets(coat badge)"],
+    ["a layer of an `override`", `${DUO}override layeredimage.duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "duo", "assets(coat badge)"],
+  ])("%s", (_name, text, type, name, expected) => {
+    expect(ordersOf(text, type, name)).toEqual({ compiled: expected, live: expected });
+  });
+
+  test("a value from the story", () => {
+    const text = `store q = 5\n${BASE}override look.base {\n  last = q\n  block {\n    z = q\n    x = 7\n  }\n  word = q\n}\n`;
+    expect(ordersOf(text, "look", "base").live).toBe("num word block(x y z) list ref last");
+  });
+
+  test("the kind's properties that the story keeps for each definition", () => {
+    const text = "define look {\n  a = 1\n  store b = 2\n  c = 3\n}\ndefine look.base {\n  c = 4\n  d = 5\n}\n";
+    expect(ordersOf(text, "look", "base").live).toBe("a b c d");
+  });
+});
+
+const ORDER = `function order(t)
+  local names = ''
+  for name, _ in pairs(t) do names = names .. name .. ' ' end
+  return names
+end
+`;
+
+const readInStory = (declarations: string, reads: readonly string[], context: RecordingContext) =>
+  storyBeats(recordedScript(`${declarations}${ORDER}scene start\n${reads.map((read) => `  {order(${read})}\n`).join("")}  end\nend\n`, context)).beats.map(({ text }) => text.trim());
+
+describe("`pairs` reads a definition's properties in that order", () => {
+  test.for<[string, string, string[], string[]]>([
+    ["an override", `${BASE}override look.base ${WRITTEN}`, ["look.base", "look.base.block"], ["num word block list ref last fresh", "x y z w"]],
+    ["a definition that starts from another", `${BASE}define look.child as base ${WRITTEN}`, ["look.child", "look.child.block"], ["num word block list ref fresh", "x y z w"]],
+    ["an override of the kind", `${WEAPONS}define look ${FIELDS}define look.child {\n  fresh = 1\n  last = 2\n}\noverride look ${WRITTEN}`, ["look.child", "look.child.block"], ["last fresh", "x y z w"]],
+    ["an override of a stored property", "define look {\n  a = 1\n  store b = 2\n  c = 3\n}\ndefine look.base {\n  c = 4\n  d = 5\n}\noverride look.base {\n  d = 1\n  b = 3\n  a = 7\n}\n", ["look.base"], ["a b c d"]],
+    ["a block over a reference", `${HELD}override look.base ${HELD_BLOCK}`, ["look.base", "look.base.held"], ["first held last", "reach power"]],
+  ])("%s", ([_name, declarations, reads, expected], context) => {
+    expect(readInStory(declarations, reads, context as unknown as RecordingContext)).toEqual(expected);
+  });
+});
+
+describe("a rule of a style keeps its place, whether its values are fixed or from the story", () => {
+  const TINT = "store tint = 'red'\n";
+
+  const PANEL = `define animation.sway {
+  keyframes {
+    (from) { translate = "0 0" }
+    (to) { translate = "8px 0" }
+  }
+}
+define style.panel {
+  (>> plain) { background_color = "red" }
+  (>> swaying) { background_color = "red", animation = animation.sway }
+  (@showing(panel)) { (>> plain, >> swaying) { background_color = "green" } }
+}
+`;
+
+  const rulesOf = (text: string, name: string) => {
+    const layout = `layout ${name} {\n  text "A"\n}\n`;
+    const { program, compiler } = compileScript(layout + text + SCENE, { seedBuiltinsIntoStory: true });
+    expect(errorsOf(program)).toEqual([]);
+    const declared = declaredStylesOf(compiler.chunkStore!.runtimeDefines(program.chunks!));
+    return Object.keys((mergedStyles(compiledStylesOf(program), declared ?? {}) as Struct)[name]).filter((key) => !key.startsWith("$"));
+  };
+
+  test.each<[string, string, string, string[]]>([
+    ["a rule that names a definition", PANEL, "panel", [">> plain", ">> swaying", "@showing(panel)"]],
+    ["an `override` of the first of two rules", "define style.crate {\n  (@hovered) { color = 'red' }\n  (@pressed) { color = 'blue' }\n}\noverride style.crate {\n  (@hovered) { color = 'green' }\n}\n", "crate", ["@hovered", "@pressed"]],
+    ["an `override` from the story", `${TINT}define style.crate {\n  (@hovered) { color = 'red' }\n  (@pressed) { color = 'blue' }\n}\noverride style.crate {\n  (@hovered) { color = tint }\n}\n`, "crate", ["@hovered", "@pressed"]],
+    ["a style that starts from another", `${TINT}define style.crate {\n  (@hovered) { color = 'green' }\n  (@pressed) { color = tint }\n  (@focused) { color = 'blue' }\n}\ndefine style.kid as crate {\n  (@checked) { color = tint }\n  (@focused) { color = tint }\n}\n`, "kid", ["@hovered", "@pressed", "@focused", "@checked"]],
+  ])("%s", (_name, text, name, expected) => {
+    expect(rulesOf(text, name)).toEqual(expected);
+  });
+});

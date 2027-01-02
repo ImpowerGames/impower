@@ -2,7 +2,7 @@ import { setStructField } from "../../program/StructDefinition";
 import { inheritDefaults, isStructMap, styleSpelling } from "../syntax/inheritDefaults";
 import type { StyleOrigins, StyleTable } from "../types/programTypes";
 import { amendedByAll, inheritParent, withoutGivenLists, withoutGivenTables, type TargetAmendments } from "./contextAmendments";
-import { without, type Struct } from "./styleFields";
+import { blockIn, inPlacesOf, without, type Struct } from "./styleFields";
 
 export interface StyleSources {
   builtin: StyleTable | undefined;
@@ -73,6 +73,12 @@ function withParents(styles: StyleTable, merged: StyleTable, inherit: (parent: S
     if (style) setStructField(inheriting, name, style);
   }
   return inheriting;
+}
+
+export function originsInPlacesOf(styles: StyleTable, origins: StyleOrigins): StyleOrigins {
+  const placed = (table: StyleTable): StyleTable =>
+    Object.fromEntries(Object.entries(table).map(([name, style]) => [name, isStructMap(style) ? inPlacesOf(blockIn(styles, name) ?? {}, style) : style]));
+  return { ...origins, builtin: placed(origins.builtin), authored: placed(origins.authored) };
 }
 
 export function styleOriginsOf({ builtin = {}, contributed, merged, amendmentsOf, unread }: StyleSources): StyleOrigins {

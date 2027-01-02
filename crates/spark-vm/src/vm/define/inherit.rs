@@ -112,6 +112,50 @@ impl Story {
             .filter_map(|(key, _)| found_in(&own, key).is_none().then_some(key))
             .collect();
         self.heap.note(table, |notes| notes.copies = Some(copied));
+        self.keep_inherited_places(table);
+    }
+
+    /// Gives each entry of `definition` that a table above it holds too the place it has there, the farthest table first, before the entries that only `definition` holds.
+    pub(super) fn keep_inherited_places(&mut self, definition: TableId) {
+        let own = self.heap.own_entries(definition);
+        let mut places = Vec::new();
+        for level in self.heap.above(definition).into_iter().skip(1).rev() {
+            let mut shared: Vec<Value> = own
+                .iter()
+                .map(|(key, _)| *key)
+                .filter(|key| {
+                    !places.contains(key) && self.heap.inherited_entry(level, *key).is_some()
+                })
+                .collect();
+            if shared.is_empty() {
+                continue;
+            }
+            for (key, _) in self.heap.own_entries(level) {
+                if let Some(at) = shared.iter().position(|held| *held == key) {
+                    shared.swap_remove(at);
+                    places.push(key);
+                }
+            }
+        }
+        self.keep_places(definition, &places);
+    }
+
+    /// Puts the entries of `table` that `places` names first, in that order, before the others.
+    pub(super) fn keep_places(&mut self, table: TableId, places: &[Value]) {
+        let own = self.heap.own_entries(table);
+        let mut placed = Vec::with_capacity(own.len());
+        for key in places {
+            if let Some(value) = found_in(&own, *key) {
+                put_in(&mut placed, *key, value);
+            }
+        }
+        for (key, value) in &own {
+            put_in(&mut placed, *key, *value);
+        }
+        if placed != own {
+            self.writes(table);
+            self.refill(table, &placed);
+        }
     }
 
     /// The keys whose values `table` got as copies.

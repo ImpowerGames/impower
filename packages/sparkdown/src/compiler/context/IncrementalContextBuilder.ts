@@ -22,7 +22,7 @@ import type { VariableFields } from "../syntax/contextEntries";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields, withoutGivenLists } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
-import { parentNameOf, styleOriginsOf } from "./styleOrigins";
+import { originsInPlacesOf, parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -339,7 +339,7 @@ export class IncrementalContextBuilder {
       contributions,
       amendments,
       definedEntries,
-      ...(styleOrigins ? { styleOrigins } : {}),
+      ...(styleOrigins ? { styleOrigins: originsInPlacesOf(ownTable(base, "style") ?? {}, styleOrigins) } : {}),
       files: sources.files,
       bindings,
       unread: JSON.stringify(unread),

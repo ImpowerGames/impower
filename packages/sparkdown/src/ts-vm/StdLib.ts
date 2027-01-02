@@ -2354,6 +2354,39 @@ export function inheritStored(story: any, table: ObjectValue, key: string, value
   settleWritten(value);
 }
 
+function inheritedPlaces(own: ReadonlyMap<string, AbstractValue>, above: readonly ObjectValue[]): Set<string> {
+  const places = new Set<string>();
+  for (const level of above.toReversed()) {
+    const shared = new Set<string>();
+    for (const key of own.keys()) {
+      if (!places.has(key) && inheritedEntry(level, key) !== undefined) shared.add(key);
+    }
+    if (shared.size === 0) continue;
+    for (const key of level.value!.keys()) {
+      if (!shared.delete(key)) continue;
+      places.add(key);
+      if (shared.size === 0) break;
+    }
+  }
+  return places;
+}
+
+function keepPlaces(table: ObjectValue, places: Iterable<string>, written: Written): void {
+  const fields = table.value!;
+  const order = new Set<string>();
+  for (const key of places) if (fields.has(key)) order.add(key);
+  for (const key of fields.keys()) order.add(key);
+  const keys = [...order];
+  if ([...fields.keys()].every((key, i) => key === keys[i])) return;
+  const entries = keys.map((key): [string, AbstractValue] => [key, fields.get(key)!]);
+  written(table);
+  fields.clear();
+  for (const [key, value] of entries) fields.set(key, value);
+}
+
+const keepInheritedPlaces = (definition: ObjectValue, written: Written): void =>
+  keepPlaces(definition, inheritedPlaces(definition.value!, defineChain(definition).slice(1)), written);
+
 function copyStructuralStoreDefaults(
   block: ObjectValue,
   definitions: NamedDefinitions,
@@ -2370,6 +2403,7 @@ function copyStructuralStoreDefaults(
     block,
     [...map.keys()].filter((key) => !own.has(key)),
   );
+  keepInheritedPlaces(block, written);
   for (const child of structuralChildren.get(block) ?? []) {
     copyStructuralStoreDefaults(child, definitions, written);
   }
@@ -2732,7 +2766,18 @@ function fillMissingEntries(
       map.set(key, keptInPlace(filled, value));
     }
   }
+  keepPlaces(into, from.value!.keys(), written);
 }
+
+const isListedMember = (kind: ObjectValue, key: string, member: AbstractValue): member is ObjectValue => {
+  const meta = metatableMap(member);
+  return (
+    member instanceof ObjectValue &&
+    meta?.get(DEFINE_PARENT_MARKER) != null &&
+    coerceString(meta.get(DEFINE_MARKER) ?? null) === key &&
+    defineChain(member).includes(kind)
+  );
+};
 
 function mergeIntoRootTable(
   story: any,
@@ -2746,20 +2791,12 @@ function mergeIntoRootTable(
   markDeclared(target, written);
   const into = target.value!;
   for (const [key, member] of into) {
-    const meta = metatableMap(member);
-    if (
-      !(member instanceof ObjectValue) ||
-      meta?.get(DEFINE_PARENT_MARKER) == null ||
-      coerceString(meta.get(DEFINE_MARKER) ?? null) !== key
-    ) {
-      continue;
-    }
-    const chain = defineChain(member);
-    if (!chain.includes(target)) continue;
+    if (!isListedMember(target, key, member)) continue;
     if (storeCopies.has(member)) {
       copyStructuralStoreDefaults(member, story.namedDefinitions, written);
     } else {
-      copyStoreDefaults(chain.slice(1), member, written);
+      copyStoreDefaults(defineChain(member).slice(1), member, written);
+      keepInheritedPlaces(member, written);
     }
   }
   return target;
@@ -3045,6 +3082,7 @@ function mergeStyleDefaults(
       setOwnField(root, key, value ?? new NullValue(), written);
     }
   }
+  for (const [key, member] of members) if (isListedMember(root, key, member)) keepInheritedPlaces(member, written);
 }
 
 const defineStyle = (story: any, name: string, table: ObjectValue): void => {

@@ -2,10 +2,11 @@ import { own } from "../../morph/own";
 import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
+import { styleSpelling } from "../syntax/inheritDefaults";
 import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
-import { blockIn, isRule, without, withoutSpellingsOf, type Struct } from "./styleFields";
+import { blockIn, inPlacesOf, isRule, without, type Struct } from "./styleFields";
 import { builtinBeneath, parentNameOf } from "./styleOrigins";
 
 export interface DeclaredStyle {
@@ -59,21 +60,29 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Pic
   return left;
 }
 
+function placesOver(lower: Struct, upper: Struct): Set<string> {
+  const respelled = new Map(Object.keys(upper).flatMap((key) => (isRule(upper[key]) ? [] : [[styleSpelling(key) ?? key, key]])));
+  const places = new Set<string>();
+  for (const key of Object.keys(lower)) {
+    const isKept = Object.hasOwn(upper, key) || isRule(lower[key]);
+    places.add(isKept ? key : (respelled.get(styleSpelling(key) ?? key) ?? key));
+  }
+  for (const key of Object.keys(upper)) places.add(key);
+  return places;
+}
+
 function laidOver(lower: Struct, upper: Struct): Struct {
-  const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
-  const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
-    const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
-    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block), true) : field];
-  });
-  const laid = [...beneath, ...above];
   const fields: Struct = {};
-  for (const [key, field] of [...laid.filter(([, value]) => !isRule(value)), ...laid.filter(([, value]) => isRule(value))]) {
-    setStructField(fields, key, field);
+  for (const key of placesOver(lower, upper)) {
+    const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
+    const given = Object.hasOwn(upper, key) ? upper[key] : lower[key];
+    setStructField(fields, key, block && under ? mergedBlock(under, block, () => laidOver(under, block), true) : given);
   }
   return fields;
 }
 
-const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct): Struct => laidOver(laidOver(kind, parents), laidOver(written, given));
+const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct, places: Struct): Struct =>
+  inPlacesOf(places, laidOver(laidOver(kind, parents), laidOver(written, given)), true);
 
 function picturesIn(fields: Struct): Struct {
   const pictures: Struct = {};
@@ -100,18 +109,18 @@ export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: Co
   const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
   return withDeclared(styles, declared, (name, style) => {
     const fields = blockIn(styles, name) ?? {};
-    if (name === KIND_DEFAULTS) return layered(style, fields);
+    if (name === KIND_DEFAULTS) return layered(style, fields, fields);
     const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
     const parents = withParentPictures(style.parents, own(all, parentNameOf(fields) ?? ""));
     const given = { own: deepMerge(parents, style.own, true), kind: style.kind };
-    return layered({ ...style, parents, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind, true) }, without(fields, without(compiledKind, written)));
+    return layered({ ...style, parents, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind, true) }, without(fields, without(compiledKind, written)), fields);
   });
 }
 
 export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
   if (!declared) return compiled;
   const authored = withDeclared(compiled.authored, declared, (name, style) => {
-    return layered({ ...style, kind: without(style.kind, blockIn(compiled.builtin, name) ?? {}, true) }, blockIn(compiled.authored, name) ?? {});
+    return layered({ ...style, kind: without(style.kind, blockIn(compiled.builtin, name) ?? {}, true) }, blockIn(compiled.authored, name) ?? {}, blockIn(styles, name) ?? {});
   });
   const names = new Set([...Object.keys(styles), ...Object.keys(declared)]);
   return {

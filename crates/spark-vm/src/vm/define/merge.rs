@@ -199,7 +199,7 @@ impl Story {
         }
     }
 
-    /// Gives `into` what `from` holds and it does not, inside the tables that both hold too. `holder` is the table that the fields of `from` stand in, where `from` is a copy of its stated ones.
+    /// Gives `into` what `from` holds and it does not, inside the tables that both hold too, with each entry of `from` in the place it has there. `holder` is the table that the fields of `from` stand in, where `from` is a copy of its stated ones.
     pub(super) fn fill(&mut self, into: TableId, from: TableId, holder: Option<TableId>) {
         let holder = holder.unwrap_or(from);
         let is_styled = self.heap.is_in_style(holder);
@@ -242,6 +242,13 @@ impl Story {
                 self.hold(into, key, Value::Table(joined));
             }
         }
+        let places: Vec<Value> = self
+            .heap
+            .own_entries(from)
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+        self.keep_places(into, &places);
     }
 
     /// The table that `own` makes with the field `field` of `from` beneath it, or `None` where the two do not join.
@@ -306,6 +313,7 @@ impl Story {
                 self.copy_stored_down(member);
             } else {
                 self.copy_stored(levels.get(1..).unwrap_or_default(), member);
+                self.keep_inherited_places(member);
             }
         }
         Some(kind)

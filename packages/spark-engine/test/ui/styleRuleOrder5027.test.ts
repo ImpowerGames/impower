@@ -1,0 +1,59 @@
+import { describe, expect, test } from "vitest";
+import { createHarness } from "./harness/uiTestHarness";
+
+type Struct = Record<string, any>;
+
+const SWAY = `define animation.sway {
+  keyframes {
+    (from) { translate = "0 0" }
+    (to) { translate = "8px 0" }
+  }
+  timing { duration = 1 }
+}
+`;
+
+const PANEL = `${SWAY}layout panel {
+  plain { text "PLAIN" }
+  swaying { text "SWAYING" }
+}
+define style.panel {
+  color = "white"
+  (>> plain) { background_color = "red" }
+  (>> swaying) { background_color = "red", animation = animation.sway }
+  (@showing(panel)) {
+    (>> plain) { background_color = "green" }
+    (>> swaying) { background_color = "green" }
+  }
+}
+`;
+
+const PANEL_ORDER = ["color", ">> plain", ">> swaying", "@showing(panel)"];
+
+const STATES = `store tint = 'red'
+define style.box {
+  (@hovered) { color = 'green' }
+  (@pressed) { color = 'blue' }
+}
+`;
+
+const keysOf = (style: Struct): string[] => Object.keys(style).filter((key) => !key.startsWith("$"));
+
+async function drawnRules(declarations: string, name: string): Promise<string[]> {
+  const harness = createHarness(`${declarations}scene start\n  One.\nend\n`);
+  await harness.ready;
+  expect(harness.errors).toEqual([]);
+  const sheets = harness.snapshotFiltered("ui/create") as Struct[];
+  return keysOf(sheets.findLast(({ params }) => params?.name === "style-styles")!["params"].content.styles[name]);
+}
+
+describe("the rules of a style are drawn in the order that its definition has them", () => {
+  test.each<[string, string, string, string[]]>([
+    ["a rule that names an animation stays before the later rule for the same element", PANEL, "panel", PANEL_ORDER],
+    ["and in a style that starts from that one", `${PANEL}layout kid {\n  plain { text "KID" }\n}\ndefine style.kid as panel {\n  (>> plain) { color = 'blue' }\n}\n`, "kid", PANEL_ORDER],
+    ["and under an `override` of the last rule, then the first", `store tint = 'red'\n${PANEL}override style.panel {\n  (@showing(panel)) { (>> plain) { color = tint } }\n  (>> plain) { color = tint }\n}\n`, "panel", PANEL_ORDER],
+    ["an `override` of `(@hovered)` with a fixed value stays before `(@pressed)`", `${STATES}override style.box {\n  (@hovered) { color = 'yellow' }\n}\n`, "box", ["@hovered", "@pressed"]],
+    ["an `override` of `(@hovered)` with a value from the story stays before `(@pressed)`", `${STATES}override style.box {\n  (@hovered) { color = tint }\n}\n`, "box", ["@hovered", "@pressed"]],
+  ])("%s", async (_name, declarations, name, expected) => {
+    expect(await drawnRules(declarations, name)).toEqual(expected);
+  });
+});
