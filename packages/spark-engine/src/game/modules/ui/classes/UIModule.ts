@@ -616,6 +616,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.image.settleSent();
   }
 
+  get passing(): boolean {
+    return this.composer.lines.passing;
+  }
+
+  joinPassing(joins: boolean): void {
+    if (joins) {
+      this.composer.lines.claim();
+    } else {
+      this.composer.lines.release();
+    }
+  }
+
+  endPassing(): boolean {
+    return this.composer.lines.releaseUnclaimed();
+  }
+
   get turning(): boolean {
     return this.motions.turning;
   }

@@ -76,14 +76,20 @@ export class BeatMotions {
     number = this._composer.startBeat(),
     wordsAfter = 0,
     wordless = false,
+    passes = false,
   ): Promise<number | null> | undefined {
     const unstarted = this._beat && !this._beat.started;
     this.abandonBeat();
-    this.leavePictures(unstarted ? this.leadTime() : 0);
+    const { passing } = this._composer.lines;
+    if (passing && this._lineClock) {
+      this._port.retimePictures(this._lineClock.time, time);
+    } else {
+      this.leavePictures(unstarted ? this.leadTime() : 0);
+    }
     this._composer.holds.release();
     const hold = wordsAfter * 1000;
     this._lineClock = { time, words: time + hold, lag: this._port.settledStoryLag() };
-    this._beatPictures = [];
+    this._beatPictures = (passing && this._beatPictures) || [];
     this._collectingBeatPictures = true;
     if (!this._port.context()?.system?.composeBeats || !this._port.moving()) {
       return undefined;
@@ -99,6 +105,7 @@ export class BeatMotions {
         lag: this._port.settledStoryLag(),
         number,
         wordless,
+        ...(passes ? { passes } : {}),
         asks: [],
         held: [],
         motions: [],

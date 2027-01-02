@@ -52,6 +52,14 @@ export class SentPictures {
     this._sent.clear();
   }
 
+  retime(from: number, to: number): void {
+    for (const event of [...this._sent.values()].flatMap(({ events }) => events)) {
+      if (event.params.time === from) {
+        event.params = { ...event.params, time: to };
+      }
+    }
+  }
+
   restart(target: string): void {
     this._sent.delete(target);
   }

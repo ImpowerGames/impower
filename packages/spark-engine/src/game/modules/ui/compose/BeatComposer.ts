@@ -1,23 +1,19 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { SUPERSEDED } from "../../../core/classes/Connection";
-import { SWAP_STATE_ATTRIBUTE } from "@impower/sparkdown/src/compiler/syntax";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage, type BatchElementsParams } from "../classes/messages/BatchElementsMessage";
 import { BeginReconcileMessage } from "../classes/messages/BeginReconcileMessage";
-import { DestroyElementMessage } from "../classes/messages/DestroyElementMessage";
 import { LayoutMotionMessage } from "../classes/messages/LayoutMotionMessage";
 import { ObserveElementMessage } from "../classes/messages/ObserveElementMessage";
 import { PresenceElementsMessage } from "../classes/messages/PresenceElementsMessage";
-import { ShowingMessage } from "../classes/messages/ShowingMessage";
 import { SpeechMessage } from "../classes/messages/SpeechMessage";
 import type { WaitingText } from "../classes/messages/StartWordsMessage";
 import { StyleBendsMessage } from "../classes/messages/StyleBendsMessage";
 import { StyleImagesMessage } from "../classes/messages/StyleImagesMessage";
 import { UnobserveElementMessage } from "../classes/messages/UnobserveElementMessage";
-import { UpdateElementMessage } from "../classes/messages/UpdateElementMessage";
 import { WriteImageMessage, type WriteImageParams } from "../classes/messages/WriteImageMessage";
 import { WriteTextMessage, type WriteTextParams } from "../classes/messages/WriteTextMessage";
 import type { LayoutCatalog } from "../inspect/LayoutCatalog";
@@ -32,6 +28,8 @@ import type { BeatWait, Composition, CompositionKind, TakenMessage } from "./Com
 import { carriedBends, type SettledPictures } from "./SettledPictures";
 import { GroupTurn } from "./GroupTurn";
 import { LeftWrites } from "./LeftWrites";
+import { PassingLines } from "./PassingLines";
+import { settledMessages } from "./settledMessages";
 import { ShowingMarks } from "./ShowingMarks";
 import { WaitHolds } from "./WaitHolds";
 import { WordWaits } from "./WordWaits";
@@ -76,6 +74,8 @@ export class BeatComposer {
 
   readonly holds: WaitHolds;
 
+  readonly lines: PassingLines;
+
   protected readonly _left = new LeftWrites();
 
   constructor(
@@ -89,6 +89,10 @@ export class BeatComposer {
     protected readonly _port: ComposePort,
   ) {
     this._marks = new ShowingMarks(_store, catalog, _port);
+    this.lines = new PassingLines((message) => _port.wire.send(message), {
+      groupsWait: () => _port.swaps().waiting.length > 0,
+      settledBy: (beats) => settledMessages(_port, this._marks, beats),
+    });
     this._words = new WordWaits({
       mayResize: _port.mayResize,
       resizesOnArrival: _port.resizesOnArrival,
@@ -200,7 +204,7 @@ export class BeatComposer {
   sendAlone(work: () => void): void {
     const sent = this.collect(work);
     if (sent.length > 0) {
-      this._port.wire.send(
+      this.lines.send(
         this.directBatch(
           sent.map((m) => ({ ...m, params: { ...(m as { params?: object }).params, retired: true } }) as IMessage),
         ),
@@ -252,7 +256,7 @@ export class BeatComposer {
         this.emit(batch);
       } else {
         this._uiOps += 1;
-        this._port.wire.send(batch);
+        this.lines.send(batch);
       }
     }
   }
@@ -264,16 +268,18 @@ export class BeatComposer {
     return answered;
   }
 
-  sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void {
+  sendBatch(
+    params: Omit<BatchElementsParams, "beat">,
+    beat: number,
+    send = (batch: BatchElementsParams) => this.lines.send(BatchElementsMessage.type.notification(batch)),
+  ): void {
     const swaps = this._port.swaps();
     const messages = swaps.keep(params.messages);
     const pictures = swaps.keptPictures().filter((message) => !this._named.has(message));
     pictures.forEach((message) => this._named.add(message));
     const waitsForPictures = [...(params.waitsForPictures ?? []), ...structuredClone(pictures)];
     if (messages.length > 0 || params.messages.length === 0 || pictures.length > 0) {
-      this._port.wire.send(
-        BatchElementsMessage.type.notification({ ...params, messages, beat, ...(waitsForPictures.length > 0 ? { waitsForPictures } : {}) }),
-      );
+      send({ ...params, messages, beat, ...(waitsForPictures.length > 0 ? { waitsForPictures } : {}) });
     }
   }
 
@@ -285,7 +291,11 @@ export class BeatComposer {
       return { by: "alone" };
     }
     const c = this._compose;
-    return c ? this.capture(c, msg) : this.keepDirect(msg);
+    const taken = c ? this.capture(c, msg) : this.keepDirect(msg);
+    if (!taken && !BatchElementsMessage.type.isNotification(msg as never)) {
+      this.lines.release();
+    }
+    return taken;
   }
 
   onBeat<T extends IMessage>(msg: T, timed: boolean): T {
@@ -546,6 +556,7 @@ export class BeatComposer {
   }
 
   discard(): void {
+    this.lines.drop();
     const c = this._compose;
     if (c) {
       if (c.beat) {
@@ -669,7 +680,7 @@ export class BeatComposer {
 
   protected emit(msg: IMessage): void {
     if (!this.take(msg)) {
-      this._port.wire.send(msg);
+      this.lines.send(msg);
     }
   }
 
@@ -789,7 +800,8 @@ export class BeatComposer {
     const ask = holder && this._words.askWith(c, holder, this.holds.holdsWords(holder));
     const waits = holder != null && (holder.motions.length > 0 || ask !== undefined || holder.asks.length > 0 || swaps.holdsWords(holder));
     const batch = this.batchOf(c, beat, waits ? holder : undefined);
-    this.sendBatch({ ...batch, messages: [...batch.messages, ...(ask ? [ask] : []), ...holds] }, c.number);
+    const asks = ask !== undefined || holds.length > 0;
+    this.sendBatch({ ...batch, messages: [...batch.messages, ...(ask ? [ask] : []), ...holds] }, c.number, (params) => this.lines.sendLine(params, beat, asks));
     this.keepStanding(c);
     this.runAfterSent(c);
     if (beat) {
@@ -812,7 +824,7 @@ export class BeatComposer {
     const settled = c.settled ?? this._port.endsTransitions();
     const styled = !settling && settled ? this.settledStyleElements(c) : [];
     const settledPictures = this.settledPictures(c, settling, styled);
-    const settledBy = settling && settledPictures.length > 0 ? this.settledBy(settling) : undefined;
+    const settledBy = settling && settledPictures.length > 0 ? settledMessages(this._port, this._marks, [settling]) : undefined;
     if (waiting) {
       waiting.settledBySent = true;
     }
@@ -885,26 +897,6 @@ export class BeatComposer {
     const instructions = openingOnly(params.instructions);
     const held = !instructions || this._words.textOf(write) !== undefined;
     return { ...write, params: { ...params, ...(instructions ? { instructions } : {}), ...(held ? { held } : {}) } };
-  }
-
-  protected settledBy(beat: BeatWait): IMessage[] | undefined {
-    const { gone, hidden } = this._port.settlingElements(beat);
-    const claims = this._port.showingClaims(true);
-    const { waiting } = this._port.swaps();
-    if (gone.length === 0 && hidden.length === 0 && waiting.length === 0 && this._marks.matches(claims)) {
-      return undefined;
-    }
-    const breakpoints = this._port.breakpoints();
-    return [
-      ...gone.map((element) => DestroyElementMessage.type.request({ element: element.id, retired: true })),
-      ...hidden.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, style: { display: "none" }, breakpoints }),
-      ),
-      ...waiting.map((element) =>
-        UpdateElementMessage.type.request({ element: element.id, attributes: { [SWAP_STATE_ATTRIBUTE]: null }, breakpoints }),
-      ),
-      ShowingMessage.type.notification({ changes: Object.fromEntries(claims), reset: true }),
-    ];
   }
 
   protected runAfterSent(c: Composition): void {

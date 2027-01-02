@@ -54,19 +54,29 @@ export class TimedPage {
 
   protected read = 0;
 
-  protected last?: unknown;
-
   protected readonly due: { id: string | number; motion: Motion }[] = [];
 
-  constructor(readonly h: UIHarness) {}
+  constructor(readonly h: UIHarness) {
+    let standing = coordinator(h);
+    Object.defineProperty(h.game, "_coordinator", {
+      get: () => standing,
+      set: (next: any) => {
+        standing = next;
+        if (next) {
+          this.turns.push({ line: lineOf(next._instructions), at: this.now });
+        }
+      },
+    });
+  }
 
-  static async open(source: string, { transitions = true, assets = [], holdWordsPainted = false, composeBeats = true }: { transitions?: boolean; assets?: File[]; holdWordsPainted?: boolean; composeBeats?: boolean } = {}): Promise<TimedPage> {
+  static async open(source: string, { transitions = true, assets = [], holdWordsPainted = false, holdAssets = false, composeBeats = true }: { transitions?: boolean; assets?: File[]; holdWordsPainted?: boolean; holdAssets?: boolean; composeBeats?: boolean } = {}): Promise<TimedPage> {
     let page: TimedPage | undefined;
     const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
       holdAnimations: true,
       holdWordsPainted,
+      holdAssets,
       assets,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
@@ -171,11 +181,6 @@ export class TimedPage {
         this.motions.push(motion);
         this.due.push({ id: message.id, motion });
       }
-    }
-    const standing = coordinator(this.h);
-    if (standing && standing !== this.last) {
-      this.last = standing;
-      this.turns.push({ line: this.line, at: this.now });
     }
   }
 }

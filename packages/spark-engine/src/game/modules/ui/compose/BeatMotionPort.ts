@@ -8,6 +8,7 @@ import type { OwnedMotion } from "../types/OwnedMotion";
 import type { LineClock } from "../utils/lineClock";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
+import type { PassingLines } from "./PassingLines";
 import type { Retirement } from "./Presence";
 import type { WaitHolds } from "./WaitHolds";
 
@@ -27,6 +28,7 @@ export interface BeatMotionComposer {
   flush(): void;
   leave(messages: readonly IMessage[]): void;
   readonly holds: Pick<WaitHolds, "release">;
+  readonly lines: Pick<PassingLines, "passing">;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
 }
 
@@ -39,6 +41,7 @@ export interface BeatMotionPort {
   transitionsLayout(): boolean;
   retiring(): Iterable<Retirement>;
   endAnimations(elements: readonly Element[]): void;
+  retimePictures(from: number, to: number): void;
   dropExits(drops: (element: Element) => boolean): void;
   emitSettled<R>(request: RequestMessage<string, unknown, R>): Promise<R | undefined>;
   retimeWords(time: number, clock: LineClock): void;
