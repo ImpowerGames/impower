@@ -657,7 +657,7 @@ export default class UIManager extends Manager {
 
   protected _hold = new AnimationHold();
 
-  protected _layoutMotion = new LayoutMotion(this._hold);
+  protected _layoutMotion = new LayoutMotion(this._hold, () => this.holdFollowedPlaces());
 
   protected _originBoxes = new WeakMap<HTMLElement, LayoutBox | null>();
 
@@ -1320,6 +1320,7 @@ export default class UIManager extends Manager {
     (this.app.assets?.cache ?? this.app.assetCache)?.forgetDrawings(this.morphs);
     this._drawAhead.dispose();
     this.endSpeech();
+    this._followed.clear();
     this._layoutMotion.settle();
     this._presence.endAll();
     this._styleBends.dispose();
@@ -1338,7 +1339,6 @@ export default class UIManager extends Manager {
     }
     this._listeners = {};
     this._elements.clear();
-    this._followed.clear();
     this._unslicedPictures.clear();
     this._disposed = true;
     this._unsettledMovies.clear();
@@ -3799,6 +3799,7 @@ export default class UIManager extends Manager {
       this._leaving.take(ops);
       this._leaving.pin();
       const applied = apply();
+      this._layoutMotion.rest();
       this._leaving.follow();
       return applied;
     } finally {
