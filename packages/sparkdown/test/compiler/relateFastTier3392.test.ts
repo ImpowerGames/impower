@@ -77,9 +77,9 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
     const toLowering = diagnostic("store-syntax", range(4, 8));
     const toRule = diagnostic("store-syntax", range(4, 8, 1));
     const alone = diagnostic("store-syntax", range(4, 8, 2));
-    const lowering = diagnostic("lowering", range(0, 11));
+    const lowering = diagnostic("bare-value", range(0, 11));
     const rule = diagnostic("unclosed-loop", range(0, 12, 1));
-    const yielding = { suppressedBy: ["lowering", "unclosed-loop"] };
+    const yielding = { suppressedBy: ["bare-value", "unclosed-loop"] };
     const found = settled(PLAIN, fast([toLowering, yielding], [toRule, yielding], [alone, yielding], [rule]), [lowering]);
     expect(found.diagnostics).toEqual([lowering, alone, rule]);
   });
@@ -91,21 +91,30 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
     expect(settled(PLAIN, fast([local, { supersedes: ["top-level-statement"] }]), [statement, elsewhere]).diagnostics).toEqual([elsewhere, local]);
   });
 
-  test("two diagnostics with one range and message are reported once, and those with another range or message are kept", () => {
+  test("two of Luau's diagnostics with one range and message are reported once, and those with another range or message are kept", () => {
     const named = (code: string, message: string, at: Range) => ({ ...diagnostic(code, at), message });
-    const mark = named("validation", "Malformed string", range(0, 5));
-    const copy = named("lowering", "Malformed string", range(0, 5));
-    const moved = named("lowering", "Malformed string", range(0, 6));
-    const other = named("lowering", "Unexpected word", range(0, 5));
+    const mark = named("unexpected-end", "Malformed string", range(0, 5));
+    const copy = named("SyntaxError", "Malformed string", range(0, 5));
+    const moved = named("SyntaxError", "Malformed string", range(0, 6));
+    const other = named("SyntaxError", "Unexpected word", range(0, 5));
     const lint = named("LocalUnused", "Unused", range(2, 5, 1));
     expect(settled(PLAIN, fast([mark]), [copy, moved, other], [lint, { ...lint }]).diagnostics).toEqual([moved, other, mark, lint]);
+  });
+
+  test("two diagnostics from a table are one report by their code and values, whatever their text", () => {
+    const said = (code: string, mark: string, message: string) => ({ ...diagnostic(code, range(0, 5)), message, data: { values: { mark } } });
+    const first = said("unknown-mark", "shwo", "Unknown mark");
+    const reworded = said("unknown-mark", "shwo", "No such mark");
+    const otherValue = said("unknown-mark", "hdie", "Unknown mark");
+    const otherCode = said("stray-mark", "shwo", "Unknown mark");
+    expect(settled(PLAIN, fast([first]), [reworded, otherValue, otherCode]).diagnostics).toEqual([otherValue, otherCode, first]);
   });
 
   test("a rule's diagnostic yields to a Luau syntax error a lowering error holds back, and the syntax error is not reported", () => {
     const BROKEN = "function f(t)\n  store x = 1 +\nend\n";
     const [read] = settled(BROKEN, fast()).luauSyntax;
     expect(read).toMatchObject({ held: false, diagnostic: { code: "SyntaxError", range: range(0, 3, 2) } });
-    const lowering = diagnostic("lowering", { start: { line: 1, character: 2 }, end: { line: 2, character: 3 } });
+    const lowering = diagnostic("bare-value", { start: { line: 1, character: 2 }, end: { line: 2, character: 3 } });
     const rule = diagnostic("store-syntax", range(0, 3, 2));
     const found = settled(BROKEN, fast([rule, { suppressedBy: ["SyntaxError"] }]), [lowering]);
     expect(found.luauSyntax.map(({ held }) => held)).toEqual([true]);
@@ -115,7 +124,7 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
   test("a lowering error with a Luau syntax error's message is replaced by it", () => {
     const BROKEN = "function f(t)\n  store x = 1 +\nend\n";
     const [read] = settled(BROKEN, fast()).luauSyntax;
-    const lowering = { ...diagnostic("lowering", range(2, 15, 1)), message: read!.diagnostic.message };
+    const lowering = { ...diagnostic("SyntaxError", range(2, 15, 1)), message: read!.diagnostic.message };
     const found = settled(BROKEN, fast(), [lowering]);
     expect(found.diagnostics).toEqual([read!.diagnostic]);
   });
@@ -123,19 +132,19 @@ describe("the relations among one script's fast-tier diagnostics are settled by 
   test("a rule's diagnostic a Luau syntax error replaced suppresses and supersedes nothing, and a lowering error it replaced still suppresses", () => {
     const BROKEN = "function f(t)\n  store x = 1 +\nend\n";
     const [read] = settled(BROKEN, fast()).luauSyntax;
-    const copy = (code: string) => ({ ...diagnostic(code, range(2, 15, 1)), message: read!.diagnostic.message });
+    const copy = { ...diagnostic("SyntaxError", range(2, 15, 1)), message: read!.diagnostic.message };
     const yielding = diagnostic("store-syntax", range(4, 8, 1));
     const statement = diagnostic("top-level-statement", range(2, 10, 1));
-    const ofRule = fast([copy("validation"), { supersedes: ["top-level-statement"] }], [yielding, { suppressedBy: ["validation", "lowering"] }]);
+    const ofRule = fast([copy, { supersedes: ["top-level-statement"] }], [yielding, { suppressedBy: ["SyntaxError"] }]);
     expect(settled(BROKEN, ofRule, [statement]).diagnostics).toEqual([statement, yielding, read!.diagnostic]);
-    expect(settled(BROKEN, fast([yielding, { suppressedBy: ["lowering"] }]), [copy("lowering")]).diagnostics).toEqual([read!.diagnostic]);
+    expect(settled(BROKEN, fast([yielding, { suppressedBy: ["SyntaxError"] }]), [copy]).diagnostics).toEqual([read!.diagnostic]);
   });
 
   test("a rule's diagnostic that yielded in its own script supersedes no project diagnostic, as in the compile", () => {
     const rule: SparkDiagnostic = { ...diagnostic("local-outside-flow", range(2, 5, 1)), origin: FAST_TIER_ORIGIN };
-    const lowering: SparkDiagnostic = { ...diagnostic("lowering", range(0, 6, 1)), origin: FAST_TIER_ORIGIN };
+    const lowering: SparkDiagnostic = { ...diagnostic("bare-value", range(0, 6, 1)), origin: FAST_TIER_ORIGIN };
     const project: SparkDiagnostic = { ...diagnostic("unknown-name", range(2, 5, 1)), origin: "references" };
-    const found = settled(PLAIN, fast([rule, { suppressedBy: ["lowering"], supersedes: ["unknown-name"] }]), [lowering]);
+    const found = settled(PLAIN, fast([rule, { suppressedBy: ["bare-value"], supersedes: ["unknown-name"] }]), [lowering]);
     expect(found.diagnostics).toEqual([lowering]);
     expect(relateFastTier(found, [project]).superseded.size).toBe(0);
     const document = { offsetAt: () => 0, read: () => "" } as unknown as SparkdownDocument;

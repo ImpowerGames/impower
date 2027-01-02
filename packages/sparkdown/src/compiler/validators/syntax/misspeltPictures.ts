@@ -2,13 +2,12 @@ import { report } from "../../diagnostics/defineDiagnostics.ts";
 import valueDiagnostics from "../../lower/define/configDefineEval.diagnostics.ts";
 import luauSyntaxDiagnostics from "../../syntax/luauSyntax.diagnostics.ts";
 import { misspeltPicture } from "../../syntax/misspeltPicture";
-import { LOWERING_CODE, SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import diagnostics from "./misspeltPictures.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
 const SUPERSEDED: readonly string[] = [
-  LOWERING_CODE,
   SYNTAX_ERROR_CODE,
   ...Object.keys(luauSyntaxDiagnostics),
   valueDiagnostics["logic-in-property-string"].code,
