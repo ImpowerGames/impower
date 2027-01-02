@@ -513,11 +513,14 @@ function inInlineOption(inline: boolean, ctx: LowerContext, lowerBody: () => Par
 }
 
 function refusingExits(refused: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
-  const around = ctx.loopStack?.[ctx.loopStack.length - 1];
-  if (!refused || !around) return lowerBody();
-  ctx.loopStack?.push({ ...around, refusesExits: true });
+  if (!refused) return lowerBody();
+  const loop = ctx.loopStack?.[ctx.loopStack.length - 1];
+  const returnDepth = ctx.refusedReturnDepth;
+  if (loop) ctx.loopStack?.push({ ...loop, refusesExits: true });
+  ctx.refusedReturnDepth = ctx.functionScopeStack?.length;
   const body = lowerBody();
-  ctx.loopStack?.pop();
+  ctx.refusedReturnDepth = returnDepth;
+  if (loop) ctx.loopStack?.pop();
   return body;
 }
 

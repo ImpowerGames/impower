@@ -64,6 +64,7 @@ export interface LowerContext {
   chooseDepth?: number;
   inChoosePreamble?: boolean;
   inInlineOption?: boolean;
+  refusedReturnDepth?: number;
   refusedTargets?: ReadonlySet<number>;
 }
 

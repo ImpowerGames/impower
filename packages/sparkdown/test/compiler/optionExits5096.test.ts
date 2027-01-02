@@ -69,6 +69,7 @@ describe("a return in an option used as a value is one error (I-5085)", () => {
     ["an if in a scene", scene(`if ${VALUE} then`, "  Hi.", "end"), inScene],
     ["an option's text", scene("choose", "  + Go {cycle | return 5 | 1 end} now", "    Ok.", "end"), inScene],
     ["braces on a story line", scene("Row {cycle | return 5 | 1 end} more."), inScene],
+    ["an option with a bare return", scene("Row {cycle | 1 | return end} more."), inScene],
     ["a divert's argument", scene(`-> b${VALUE}`) + text("scene b(x)", "  Hi.", "end"), inScene],
     ["a branch", text("scene start", "  After.", "  branch b", `    & local v = "p" .. ${VALUE}`, "    Hi.", "  end", "end"), coded("return-in-branch", { name: "b" })],
     ["a store", text(`store s = "p" .. ${VALUE}`) + scene(), coded("return-at-file-scope")],
@@ -78,7 +79,7 @@ describe("a return in an option used as a value is one error (I-5085)", () => {
     ["a layout's text", text("layout hud {", '  box "{cycle | return 5 | 1 end}"', "}") + scene(), fromValue],
     ["a layout's if", text("layout hud {", `  if ${VALUE} then`, '    box "a"', "  end", "}") + scene(), fromValue],
   ])("in %s", (_name, source, message) => {
-    expect(errors(source)).toEqual(errorAt(source, message === fromValue ? "return" : "return 5", message));
+    expect(errors(source)).toEqual(errorAt(source, message !== fromValue && source.includes("return 5") ? "return 5" : "return", message));
   });
 
   test.each(["match 1 | 1 => return 5 | other => 1 end", "queue | return 5 | 1 end", "chain | return 5 | 1 end", "shuffle | return 5 | 1 end", "plural 1 | one => return 5 | other => 1 end"])(
@@ -88,6 +89,24 @@ describe("a return in an option used as a value is one error (I-5085)", () => {
       expect(errors(source)).toEqual(errorAt(source, "return 5", inScene));
     },
   );
+
+  test.each([
+    ["in braces on a story line in a scene", (arm: string) => scene(`Row {cycle | ${arm} | 1 end} more.`)],
+    ["in a value in a scene", (arm: string) => scene(`Row {tostring(cycle | ${arm} | 1 end)} more.`)],
+    ["in a function", (arm: string) => text("function f()", `  local v = "p" .. tostring(cycle | ${arm} | 1 end)`, "  return v", "end") + scene("Row {f()}.")],
+  ])("the program built beside the error goes on as with an option that does nothing: %s", (_name, source) => {
+    const listing = (arm: string) => programListing(compileScript(source(arm)).program.chunks);
+    for (const exit of ["return 5", "return (queue | 2 | 3 end)", "return 1, 2", "if true then return 5 end", "if true then return end"]) {
+      expect(listing(exit)).toEqual(listing(exit.startsWith("if") ? "if true then end" : "do end"));
+    }
+  });
+
+  test("a function written in the option keeps its own return", () => {
+    const source = scene("Row {cycle | local function g() return 3 end g() | 1 end} more.");
+    const { program } = compileScript(source);
+    expect(placedErrorsOf(program)).toEqual([]);
+    expect(programListing(program.chunks).join()).toContain("Return");
+  });
 
   test("in a .sdm file's own code", () => {
     expect(collectDiagnostics(text(`local v = "p" .. ${VALUE}`), "inmemory:///util.sdm").errorMessages).toEqual([fromValue]);
