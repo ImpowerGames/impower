@@ -30,7 +30,7 @@ import type { TextChannel } from "./TextChannel";
 export interface StreamParts {
   readonly recorder: StreamRecorder;
   readonly views: StreamEntryViews;
-  readonly rooms: Pick<HeldRooms, "hold" | "keeps" | "rewriteNext">;
+  readonly rooms: Pick<HeldRooms, "hold" | "holdEachLine" | "holdOnce" | "keeps" | "rewriteNext">;
   readonly layouts: Pick<MountedLayouts, "get">;
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "insideStream">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "removeGroup">;
@@ -227,6 +227,14 @@ export class StreamChannel {
 
   hold(settled?: Element): void {
     this._parts.rooms.hold(settled);
+  }
+
+  holdOnce(): void {
+    this._parts.rooms.holdOnce();
+  }
+
+  holdEachLine(): void {
+    this._parts.rooms.holdEachLine();
   }
 
   waits(el: Element): boolean {

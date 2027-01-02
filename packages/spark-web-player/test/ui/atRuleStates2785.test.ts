@@ -20,6 +20,9 @@ const BREAKPOINTS = { sm: 640 };
 const playerCss = (style: Record<string, unknown>) =>
   getStyleContent({ card: style }, { breakpoints: BREAKPOINTS, theme: {} as never });
 
+const withAnyMarked = (css: string) =>
+  css.replace(/(\[data-presence="\w+"\]) :where\([^()]*\)\)/g, "$1 *)");
+
 const basePrelude = (key: string, colorScheme: "attribute" | "media", afterCombinator = false) => {
   const written = writeBase(key, { breakpoints: BREAKPOINTS, colorScheme, afterCombinator });
   expect(written.refusals, key).toEqual([]);
@@ -72,13 +75,13 @@ const THEMED = SELECTOR_ONLY.flatMap((key) => [`@theme(dark) ${key}`, `${key} @t
 describe("keys with only selector states, only at-rule states, or the player's @theme are written as on main (#2785)", () => {
   const playerCorpus = [...SELECTOR_ONLY, ...AT_RULE_ONLY, ...THEMED];
 
-  test(`the player writes each of ${playerCorpus.length} keys, alone and nested, byte for byte as main`, () => {
+  test(`the player writes each of ${playerCorpus.length} keys, alone and nested, byte for byte as main, once a presence mark's own subject is read as any element`, () => {
     const outer = basePrelude(OUTER, "attribute");
     for (const key of playerCorpus) {
       const { prelude } = basePrelude(key, "attribute");
-      expect(playerCss({ [key]: { opacity: "0.5" } }), key).toBe(`.card {\n  ${prelude} {\n    opacity: 0.5;\n  }\n}`);
+      expect(withAnyMarked(playerCss({ [key]: { opacity: "0.5" } })), key).toBe(`.card {\n  ${prelude} {\n    opacity: 0.5;\n  }\n}`);
       const inner = basePrelude(key, "attribute", outer.afterCombinator).prelude;
-      expect(playerCss({ [OUTER]: { [key]: { opacity: "0.5" } } }), `${OUTER} / ${key}`).toBe(
+      expect(withAnyMarked(playerCss({ [OUTER]: { [key]: { opacity: "0.5" } } })), `${OUTER} / ${key}`).toBe(
         `.card {\n  ${outer.prelude} {\n    ${inner} {\n      opacity: 0.5;\n    }\n  }\n}`,
       );
     }

@@ -5,7 +5,7 @@ import type { ImageRecords, StyleImageRecords } from "../../modules/ui/classes/U
 import type { Event } from "../types/Event";
 import type { AudioInstruction } from "../types/Instruction";
 import type { Instructions } from "../types/Instructions";
-import { drawsSettled } from "../utils/drawsSettled";
+import { drawsSettled, playsSound } from "../utils/drawsSettled";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
 import { pageKey } from "../utils/pageKey";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
@@ -152,6 +152,8 @@ export class Coordinator<G extends Game> {
 
   protected _whole = false;
 
+  protected _joinsRun = false;
+
   protected _carriedAudio?: Record<string, AudioInstruction[]>;
 
   protected _executes = false;
@@ -190,6 +192,10 @@ export class Coordinator<G extends Game> {
     this._playId = options?.playId;
     this._carriedAudio = options?.audio;
     this._instructions = instructions;
+    this._joinsRun =
+      this._whole &&
+      drawsSettled(instructions) &&
+      !playsSound(this._carriedAudio);
     this._reportsShown =
       !game.context.system.previewing &&
       !game.context.system.simulating &&
@@ -554,6 +560,18 @@ export class Coordinator<G extends Game> {
     this.finishExecution();
   }
 
+  protected joinRun(assetTriggerId: number | null): true {
+    if (assetTriggerId != null) {
+      this._game.module.assets.trigger(assetTriggerId);
+    }
+    this._whole = false;
+    this._shownWhole = true;
+    this._startedExecution = true;
+    this._onTick = () => {};
+    this.display({ instant: true, presented: true });
+    return true;
+  }
+
   finishAtOnce(): void {
     const ui = this._game.module.ui;
     if (this._cutscenePlaying) {
@@ -733,7 +751,7 @@ export class Coordinator<G extends Game> {
     const ownAudio = new Map(Object.entries(instructions.audio ?? {}));
     const carriedAudio = new Map(Object.entries(this._carriedAudio ?? {}));
     const audioTriggerIds =
-      instant || silent
+      instant || silent || this._joinsRun
         ? []
         : Array.from(
             new Set([...ownAudio.keys(), ...carriedAudio.keys()]),
@@ -839,6 +857,9 @@ export class Coordinator<G extends Game> {
         return false;
       }
       ready = true;
+      if (this._joinsRun) {
+        return this.joinRun(assetTriggerId);
+      }
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;

@@ -1,6 +1,7 @@
 import { timeValue } from "../../display/storyParts";
 import type { ElementNode, PropValue } from "../types/sparkleTypes";
 import { directiveValueKind } from "./directives";
+import { isPictureValue } from "./pictureReference";
 
 export interface StreamSettings {
   advance: "click" | "auto";
@@ -84,7 +85,7 @@ export const writtenStreamProp = (
   name: StreamPropName | EntryPropName,
 ): string | number | boolean | undefined => {
   const prop = streamPropOf(node, name);
-  return prop?.kind === "literal" ? prop.value : undefined;
+  return prop?.kind === "literal" && !isPictureValue(prop.value) ? prop.value : undefined;
 };
 
 const isLive = (node: ElementNode, name: StreamPropName | EntryPropName): boolean =>

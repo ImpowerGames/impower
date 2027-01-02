@@ -446,7 +446,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       }
     }
     const picture = pictureReferenceAround(node);
-    if (picture && isWholeFieldValue(picture)) {
+    if (picture && (picture.name === "LuauSparklePictureReference" || isWholeFieldValue(picture))) {
       return node.name === "LuauVariableName" ? REFERENCE_KIND : REFERENCE_NAME;
     }
     const parts = referenceParts(node);

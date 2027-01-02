@@ -210,98 +210,104 @@ sparkdown [0..253]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [157..158]
  │   │   │   │       └─ RequiredWhitespace [157..158]: " "
  │   │   │   ├─ LuauSparkdownExplicitStatement_content [158..208]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [158..164]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 158
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [158..163]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [158..163]
- │   │   │   │   │   │       └─ LuauVariable [158..163]
- │   │   │   │   │   │           └─ LuauVariable_c1 [158..163]
- │   │   │   │   │   │               └─ LuauVariableName [158..163]: "looks"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [163..164]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [163..164]
- │   │   │   │   │           └─ OptionalWhitespace [163..164]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [164..208]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 164
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 164
- │   │   │   │       │       └─ OptionalWhitespace 164
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [164..208]
- │   │   │   │       │   ├─ LuauAssignmentOperator [164..166]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [164..166]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [164..165]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [165..166]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [165..166]: " "
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 166
- │   │   │   │       │   └─ LuauTable [166..208]
- │   │   │   │       │       ├─ LuauTable_begin [166..167]
- │   │   │   │       │       │   └─ LuauTable_begin_c1 [166..167]
- │   │   │   │       │       │       └─ PunctuationBraceOpen [166..167]: "{"
- │   │   │   │       │       ├─ LuauTable_content [167..207]
- │   │   │   │       │       │   ├─ ExtraWhitespace [167..168]: " "
- │   │   │   │       │       │   ├─ LuauPictureReference [168..181]
- │   │   │   │       │       │   │   ├─ LuauPictureReference_c1 [168..173]
- │   │   │   │       │       │   │   │   └─ LuauVariableName [168..173]: "image"
- │   │   │   │       │       │   │   ├─ LuauPictureReference_c2 [173..174]
- │   │   │   │       │       │   │   │   └─ LuauAccessorOperator [173..174]: "."
- │   │   │   │       │       │   │   ├─ LuauPictureReference_c3 [174..177]
- │   │   │   │       │       │   │   │   └─ LuauPropertyName [174..177]: "mia"
- │   │   │   │       │       │   │   ├─ LuauPictureReference_c4 [177..181]
- │   │   │   │       │       │   │   │   └─ AssetCommandFilter [177..181]
- │   │   │   │       │       │   │   │       ├─ AssetCommandFilter_c1 [177..178]
- │   │   │   │       │       │   │   │       │   └─ AssetCommandFilterOperator [177..178]: ":"
- │   │   │   │       │       │   │   │       └─ AssetCommandFilter_c2 [178..181]
- │   │   │   │       │       │   │   │           └─ AssetCommandFilterName [178..181]: "sad"
- │   │   │   │       │       │   │   ├─ LuauPictureReference_c5 181
- │   │   │   │       │       │   │   ├─ LuauPictureReference_c6 181
- │   │   │   │       │       │   │   └─ LuauPictureReference_c7 181
- │   │   │   │       │       │   ├─ LuauCommaSeparator [181..183]
- │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c1 181
- │   │   │   │       │       │   │   ├─ LuauCommaSeparator_c2 [181..182]: ","
- │   │   │   │       │       │   │   └─ LuauCommaSeparator_c3 [182..183]
- │   │   │   │       │       │   │       └─ OptionalWhitespace [182..183]: " "
- │   │   │   │       │       │   ├─ LuauAccessPath [183..189]
- │   │   │   │       │       │   │   ├─ LuauAccessPath_begin 183
- │   │   │   │       │       │   │   ├─ LuauAccessPath_content [183..188]
- │   │   │   │       │       │   │   │   └─ LuauAccessPart [183..188]
- │   │   │   │       │       │   │   │       └─ LuauVariable [183..188]
- │   │   │   │       │       │   │   │           └─ LuauVariable_c1 [183..188]
- │   │   │   │       │       │   │   │               └─ LuauVariableName [183..188]: "cover"
- │   │   │   │       │       │   │   └─ LuauAccessPath_end [188..189]
- │   │   │   │       │       │   │       └─ LuauAccessPath_end_c1 [188..189]
- │   │   │   │       │       │   │           └─ OptionalWhitespace [188..189]: " "
- │   │   │   │       │       │   ├─ LuauAssignmentOperation [189..206]
- │   │   │   │       │       │   │   ├─ LuauAssignmentOperation_begin 189
- │   │   │   │       │       │   │   │   └─ LuauAssignmentOperation_begin_c1 189
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace 189
- │   │   │   │       │       │   │   ├─ LuauAssignmentOperation_content [189..206]
- │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator [189..191]
- │   │   │   │       │       │   │   │   │   ├─ LuauAssignmentOperator_begin [189..191]
- │   │   │   │       │       │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 [189..190]: "="
- │   │   │   │       │       │   │   │   │   │   └─ LuauAssignmentOperator_begin_c2 [190..191]
- │   │   │   │       │       │   │   │   │   │       └─ OptionalWhitespace [190..191]: " "
- │   │   │   │       │       │   │   │   │   └─ LuauAssignmentOperator_end 191
- │   │   │   │       │       │   │   │   └─ LuauPictureReference [191..206]
- │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c1 [191..196]
- │   │   │   │       │       │   │   │       │   └─ LuauVariableName [191..196]: "image"
- │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c2 [196..197]
- │   │   │   │       │       │   │   │       │   └─ LuauAccessorOperator [196..197]: "."
- │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c3 [197..200]
- │   │   │   │       │       │   │   │       │   └─ LuauPropertyName [197..200]: "mia"
- │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c4 [200..206]
- │   │   │   │       │       │   │   │       │   └─ AssetCommandFilter [200..206]
- │   │   │   │       │       │   │   │       │       ├─ AssetCommandFilter_c1 [200..201]
- │   │   │   │       │       │   │   │       │       │   └─ AssetCommandFilterOperator [200..201]: ":"
- │   │   │   │       │       │   │   │       │       └─ AssetCommandFilter_c2 [201..206]
- │   │   │   │       │       │   │   │       │           └─ AssetCommandFilterName [201..206]: "happy"
- │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c5 206
- │   │   │   │       │       │   │   │       ├─ LuauPictureReference_c6 206
- │   │   │   │       │       │   │   │       └─ LuauPictureReference_c7 206
- │   │   │   │       │       │   │   └─ LuauAssignmentOperation_end 206
- │   │   │   │       │       │   └─ ExtraWhitespace [206..207]: " "
- │   │   │   │       │       └─ LuauTable_end [207..208]
- │   │   │   │       │           ├─ LuauTable_end_c1 [207..208]
- │   │   │   │       │           │   └─ PunctuationBraceClose [207..208]: "}"
- │   │   │   │       │           └─ LuauTable_end_c2 208
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 208
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [158..208]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [158..163]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 158
+ │   │   │   │       │   │   └─ OptionalWhitespace 158
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [158..163]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [158..163]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 158
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [158..163]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [158..163]
+ │   │   │   │       │           │       └─ LuauVariable [158..163]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [158..163]
+ │   │   │   │       │           │               └─ LuauVariableName [158..163]: "looks"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 163
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 163
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [163..208]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [163..208]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [163..164]
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [163..164]
+ │   │   │   │       │       │       └─ OptionalWhitespace [163..164]: " "
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [164..208]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [164..166]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [164..166]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [164..165]: "="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [165..166]
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [165..166]: " "
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 166
+ │   │   │   │       │       │   └─ LuauTable [166..208]
+ │   │   │   │       │       │       ├─ LuauTable_begin [166..167]
+ │   │   │   │       │       │       │   └─ LuauTable_begin_c1 [166..167]
+ │   │   │   │       │       │       │       └─ PunctuationBraceOpen [166..167]: "{"
+ │   │   │   │       │       │       ├─ LuauTable_content [167..207]
+ │   │   │   │       │       │       │   ├─ ExtraWhitespace [167..168]: " "
+ │   │   │   │       │       │       │   ├─ LuauPictureReference [168..181]
+ │   │   │   │       │       │       │   │   ├─ LuauPictureReference_c1 [168..173]
+ │   │   │   │       │       │       │   │   │   └─ LuauVariableName [168..173]: "image"
+ │   │   │   │       │       │       │   │   ├─ LuauPictureReference_c2 [173..174]
+ │   │   │   │       │       │       │   │   │   └─ LuauAccessorOperator [173..174]: "."
+ │   │   │   │       │       │       │   │   ├─ LuauPictureReference_c3 [174..177]
+ │   │   │   │       │       │       │   │   │   └─ LuauPropertyName [174..177]: "mia"
+ │   │   │   │       │       │       │   │   ├─ LuauPictureReference_c4 [177..181]
+ │   │   │   │       │       │       │   │   │   └─ AssetCommandFilter [177..181]
+ │   │   │   │       │       │       │   │   │       ├─ AssetCommandFilter_c1 [177..178]
+ │   │   │   │       │       │       │   │   │       │   └─ AssetCommandFilterOperator [177..178]: ":"
+ │   │   │   │       │       │       │   │   │       └─ AssetCommandFilter_c2 [178..181]
+ │   │   │   │       │       │       │   │   │           └─ AssetCommandFilterName [178..181]: "sad"
+ │   │   │   │       │       │       │   │   ├─ LuauPictureReference_c5 181
+ │   │   │   │       │       │       │   │   ├─ LuauPictureReference_c6 181
+ │   │   │   │       │       │       │   │   └─ LuauPictureReference_c7 181
+ │   │   │   │       │       │       │   ├─ LuauCommaSeparator [181..183]
+ │   │   │   │       │       │       │   │   ├─ LuauCommaSeparator_c1 181
+ │   │   │   │       │       │       │   │   ├─ LuauCommaSeparator_c2 [181..182]: ","
+ │   │   │   │       │       │       │   │   └─ LuauCommaSeparator_c3 [182..183]
+ │   │   │   │       │       │       │   │       └─ OptionalWhitespace [182..183]: " "
+ │   │   │   │       │       │       │   ├─ LuauAccessPath [183..189]
+ │   │   │   │       │       │       │   │   ├─ LuauAccessPath_begin 183
+ │   │   │   │       │       │       │   │   ├─ LuauAccessPath_content [183..188]
+ │   │   │   │       │       │       │   │   │   └─ LuauAccessPart [183..188]
+ │   │   │   │       │       │       │   │   │       └─ LuauVariable [183..188]
+ │   │   │   │       │       │       │   │   │           └─ LuauVariable_c1 [183..188]
+ │   │   │   │       │       │       │   │   │               └─ LuauVariableName [183..188]: "cover"
+ │   │   │   │       │       │       │   │   └─ LuauAccessPath_end [188..189]
+ │   │   │   │       │       │       │   │       └─ LuauAccessPath_end_c1 [188..189]
+ │   │   │   │       │       │       │   │           └─ OptionalWhitespace [188..189]: " "
+ │   │   │   │       │       │       │   ├─ LuauAssignmentOperation [189..206]
+ │   │   │   │       │       │       │   │   ├─ LuauAssignmentOperation_begin 189
+ │   │   │   │       │       │       │   │   │   └─ LuauAssignmentOperation_begin_c1 189
+ │   │   │   │       │       │       │   │   │       └─ OptionalWhitespace 189
+ │   │   │   │       │       │       │   │   ├─ LuauAssignmentOperation_content [189..206]
+ │   │   │   │       │       │       │   │   │   ├─ LuauAssignmentOperator [189..191]
+ │   │   │   │       │       │       │   │   │   │   ├─ LuauAssignmentOperator_begin [189..191]
+ │   │   │   │       │       │       │   │   │   │   │   ├─ LuauAssignmentOperator_begin_c1 [189..190]: "="
+ │   │   │   │       │       │       │   │   │   │   │   └─ LuauAssignmentOperator_begin_c2 [190..191]
+ │   │   │   │       │       │       │   │   │   │   │       └─ OptionalWhitespace [190..191]: " "
+ │   │   │   │       │       │       │   │   │   │   └─ LuauAssignmentOperator_end 191
+ │   │   │   │       │       │       │   │   │   └─ LuauPictureReference [191..206]
+ │   │   │   │       │       │       │   │   │       ├─ LuauPictureReference_c1 [191..196]
+ │   │   │   │       │       │       │   │   │       │   └─ LuauVariableName [191..196]: "image"
+ │   │   │   │       │       │       │   │   │       ├─ LuauPictureReference_c2 [196..197]
+ │   │   │   │       │       │       │   │   │       │   └─ LuauAccessorOperator [196..197]: "."
+ │   │   │   │       │       │       │   │   │       ├─ LuauPictureReference_c3 [197..200]
+ │   │   │   │       │       │       │   │   │       │   └─ LuauPropertyName [197..200]: "mia"
+ │   │   │   │       │       │       │   │   │       ├─ LuauPictureReference_c4 [200..206]
+ │   │   │   │       │       │       │   │   │       │   └─ AssetCommandFilter [200..206]
+ │   │   │   │       │       │       │   │   │       │       ├─ AssetCommandFilter_c1 [200..201]
+ │   │   │   │       │       │       │   │   │       │       │   └─ AssetCommandFilterOperator [200..201]: ":"
+ │   │   │   │       │       │       │   │   │       │       └─ AssetCommandFilter_c2 [201..206]
+ │   │   │   │       │       │       │   │   │       │           └─ AssetCommandFilterName [201..206]: "happy"
+ │   │   │   │       │       │       │   │   │       ├─ LuauPictureReference_c5 206
+ │   │   │   │       │       │       │   │   │       ├─ LuauPictureReference_c6 206
+ │   │   │   │       │       │       │   │   │       └─ LuauPictureReference_c7 206
+ │   │   │   │       │       │       │   │   └─ LuauAssignmentOperation_end 206
+ │   │   │   │       │       │       │   └─ ExtraWhitespace [206..207]: " "
+ │   │   │   │       │       │       └─ LuauTable_end [207..208]
+ │   │   │   │       │       │           ├─ LuauTable_end_c1 [207..208]
+ │   │   │   │       │       │           │   └─ PunctuationBraceClose [207..208]: "}"
+ │   │   │   │       │       │           └─ LuauTable_end_c2 208
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 208
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 208
  │   │   │   └─ LuauSparkdownExplicitStatement_end 208
  │   │   ├─ Newline [208..209]: "\n"
  │   │   ├─ LuauSparkdownExplicitStatement [209..248]
@@ -313,67 +319,73 @@ sparkdown [0..253]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [212..213]
  │   │   │   │       └─ RequiredWhitespace [212..213]: " "
  │   │   │   ├─ LuauSparkdownExplicitStatement_content [213..248]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [213..218]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 213
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [213..217]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [213..217]
- │   │   │   │   │   │       └─ LuauVariable [213..217]
- │   │   │   │   │   │           └─ LuauVariable_c1 [213..217]
- │   │   │   │   │   │               └─ LuauVariableName [213..217]: "look"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [217..218]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [217..218]
- │   │   │   │   │           └─ OptionalWhitespace [217..218]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [218..248]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 218
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 218
- │   │   │   │       │       └─ OptionalWhitespace 218
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [218..248]
- │   │   │   │       │   ├─ LuauAssignmentOperator [218..220]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [218..220]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [218..219]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [219..220]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [219..220]: " "
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 220
- │   │   │   │       │   ├─ LuauSparkdownExplicitAccessPath [220..226]
- │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 220
- │   │   │   │       │   │   ├─ LuauSparkdownExplicitAccessPath_content [220..225]
- │   │   │   │       │   │   │   └─ LuauSparkdownExplicitAccessPart [220..225]
- │   │   │   │       │   │   │       └─ LuauVariable [220..225]
- │   │   │   │       │   │   │           └─ LuauVariable_c1 [220..225]
- │   │   │   │       │   │   │               └─ LuauVariableName [220..225]: "ready"
- │   │   │   │       │   │   └─ LuauSparkdownExplicitAccessPath_end [225..226]
- │   │   │   │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [225..226]
- │   │   │   │       │   │           └─ OptionalWhitespace [225..226]: " "
- │   │   │   │       │   └─ LuauSparkdownExplicitLogicalOperation [226..248]
- │   │   │   │       │       ├─ LuauSparkdownExplicitLogicalOperation_begin 226
- │   │   │   │       │       │   └─ LuauSparkdownExplicitLogicalOperation_begin_c1 226
- │   │   │   │       │       ├─ LuauSparkdownExplicitLogicalOperation_content [226..248]
- │   │   │   │       │       │   ├─ LuauSparkdownExplicitLogicalOperator [226..230]
- │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin [226..230]
- │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin_c1 226
- │   │   │   │       │       │   │   │   │   └─ OptionalWhitespace 226
- │   │   │   │       │       │   │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin_c2 [226..229]: "and"
- │   │   │   │       │       │   │   │   └─ LuauSparkdownExplicitLogicalOperator_begin_c3 [229..230]
- │   │   │   │       │       │   │   │       └─ OptionalWhitespace [229..230]: " "
- │   │   │   │       │       │   │   └─ LuauSparkdownExplicitLogicalOperator_end 230
- │   │   │   │       │       │   └─ LuauPictureReference [230..248]
- │   │   │   │       │       │       ├─ LuauPictureReference_c1 [230..235]
- │   │   │   │       │       │       │   └─ LuauVariableName [230..235]: "image"
- │   │   │   │       │       │       ├─ LuauPictureReference_c2 [235..236]
- │   │   │   │       │       │       │   └─ LuauAccessorOperator [235..236]: "."
- │   │   │   │       │       │       ├─ LuauPictureReference_c3 [236..239]
- │   │   │   │       │       │       │   └─ LuauPropertyName [236..239]: "mia"
- │   │   │   │       │       │       ├─ LuauPictureReference_c4 [239..248]
- │   │   │   │       │       │       │   └─ AssetCommandFilter [239..248]
- │   │   │   │       │       │       │       ├─ AssetCommandFilter_c1 [239..240]
- │   │   │   │       │       │       │       │   └─ AssetCommandFilterOperator [239..240]: ":"
- │   │   │   │       │       │       │       └─ AssetCommandFilter_c2 [240..248]
- │   │   │   │       │       │       │           └─ AssetCommandFilterName [240..248]: "face.sad"
- │   │   │   │       │       │       ├─ LuauPictureReference_c5 248
- │   │   │   │       │       │       ├─ LuauPictureReference_c6 248
- │   │   │   │       │       │       └─ LuauPictureReference_c7 248
- │   │   │   │       │       └─ LuauSparkdownExplicitLogicalOperation_end 248
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 248
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [213..248]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [213..217]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 213
+ │   │   │   │       │   │   └─ OptionalWhitespace 213
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [213..217]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [213..217]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 213
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [213..217]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [213..217]
+ │   │   │   │       │           │       └─ LuauVariable [213..217]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [213..217]
+ │   │   │   │       │           │               └─ LuauVariableName [213..217]: "look"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 217
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 217
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [217..248]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [217..248]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [217..218]
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [217..218]
+ │   │   │   │       │       │       └─ OptionalWhitespace [217..218]: " "
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [218..248]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [218..220]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [218..220]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [218..219]: "="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [219..220]
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [219..220]: " "
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 220
+ │   │   │   │       │       │   ├─ LuauSparkdownExplicitAccessPath [220..226]
+ │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_begin 220
+ │   │   │   │       │       │   │   ├─ LuauSparkdownExplicitAccessPath_content [220..225]
+ │   │   │   │       │       │   │   │   └─ LuauSparkdownExplicitAccessPart [220..225]
+ │   │   │   │       │       │   │   │       └─ LuauVariable [220..225]
+ │   │   │   │       │       │   │   │           └─ LuauVariable_c1 [220..225]
+ │   │   │   │       │       │   │   │               └─ LuauVariableName [220..225]: "ready"
+ │   │   │   │       │       │   │   └─ LuauSparkdownExplicitAccessPath_end [225..226]
+ │   │   │   │       │       │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [225..226]
+ │   │   │   │       │       │   │           └─ OptionalWhitespace [225..226]: " "
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitLogicalOperation [226..248]
+ │   │   │   │       │       │       ├─ LuauSparkdownExplicitLogicalOperation_begin 226
+ │   │   │   │       │       │       │   └─ LuauSparkdownExplicitLogicalOperation_begin_c1 226
+ │   │   │   │       │       │       ├─ LuauSparkdownExplicitLogicalOperation_content [226..248]
+ │   │   │   │       │       │       │   ├─ LuauSparkdownExplicitLogicalOperator [226..230]
+ │   │   │   │       │       │       │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin [226..230]
+ │   │   │   │       │       │       │   │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin_c1 226
+ │   │   │   │       │       │       │   │   │   │   └─ OptionalWhitespace 226
+ │   │   │   │       │       │       │   │   │   ├─ LuauSparkdownExplicitLogicalOperator_begin_c2 [226..229]: "and"
+ │   │   │   │       │       │       │   │   │   └─ LuauSparkdownExplicitLogicalOperator_begin_c3 [229..230]
+ │   │   │   │       │       │       │   │   │       └─ OptionalWhitespace [229..230]: " "
+ │   │   │   │       │       │       │   │   └─ LuauSparkdownExplicitLogicalOperator_end 230
+ │   │   │   │       │       │       │   └─ LuauPictureReference [230..248]
+ │   │   │   │       │       │       │       ├─ LuauPictureReference_c1 [230..235]
+ │   │   │   │       │       │       │       │   └─ LuauVariableName [230..235]: "image"
+ │   │   │   │       │       │       │       ├─ LuauPictureReference_c2 [235..236]
+ │   │   │   │       │       │       │       │   └─ LuauAccessorOperator [235..236]: "."
+ │   │   │   │       │       │       │       ├─ LuauPictureReference_c3 [236..239]
+ │   │   │   │       │       │       │       │   └─ LuauPropertyName [236..239]: "mia"
+ │   │   │   │       │       │       │       ├─ LuauPictureReference_c4 [239..248]
+ │   │   │   │       │       │       │       │   └─ AssetCommandFilter [239..248]
+ │   │   │   │       │       │       │       │       ├─ AssetCommandFilter_c1 [239..240]
+ │   │   │   │       │       │       │       │       │   └─ AssetCommandFilterOperator [239..240]: ":"
+ │   │   │   │       │       │       │       │       └─ AssetCommandFilter_c2 [240..248]
+ │   │   │   │       │       │       │       │           └─ AssetCommandFilterName [240..248]: "face.sad"
+ │   │   │   │       │       │       │       ├─ LuauPictureReference_c5 248
+ │   │   │   │       │       │       │       ├─ LuauPictureReference_c6 248
+ │   │   │   │       │       │       │       └─ LuauPictureReference_c7 248
+ │   │   │   │       │       │       └─ LuauSparkdownExplicitLogicalOperation_end 248
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 248
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 248
  │   │   │   └─ LuauSparkdownExplicitStatement_end 248
  │   │   └─ Newline [248..249]: "\n"
  │   └─ SceneBlock_end [249..252]
