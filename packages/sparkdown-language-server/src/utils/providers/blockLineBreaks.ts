@@ -15,11 +15,8 @@ import { KEYWORD_LINES, readKeywordLine } from "@impower/sparkdown/src/compiler/
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { ChangeSet } from "@codemirror/state";
 import { type SyntaxNode, type Tree } from "@lezer/common";
-
-interface Span {
-  from: number;
-  to: number;
-}
+import { elseIfInside } from "./formatting/elseIfInside";
+import { type Span } from "./formatting/formattingEdits";
 
 interface LineBreak extends Span {
   indent: string;
@@ -28,8 +25,6 @@ interface LineBreak extends Span {
 const COMMENT = /Comment$/;
 
 const DISPLAY_BLOCK = /^Block[A-Z][a-z]+$/;
-
-const ELSE_IFS: Readonly<Record<string, string>> = { LuauElseBlock: "LuauIfBlock" };
 
 const IF_BLOCKS: Readonly<Record<string, readonly string[]>> = {
   LuauIfBlock: ["LuauElseifBlock", "LuauElseBlock"],
@@ -254,18 +249,6 @@ class BlockLines {
     if (enclosing(last, (name) => STORY_CODE.has(name))) this.breakBeforeCloser(blockFrom, closer, blockFrom);
   }
 
-  protected isElseIf(clause: SyntaxNode): boolean {
-    const inner = ELSE_IFS[clause.name];
-    let child = inner ? (findChildByName(clause, `${clause.name}_content`)?.firstChild ?? null) : null;
-    let holdsIf = false;
-    for (; child; child = child.nextSibling) {
-      if (this.read(child.from, child.to).trim() === "") continue;
-      if (child.name !== inner || holdsIf) return false;
-      holdsIf = true;
-    }
-    return holdsIf;
-  }
-
   protected layOutIf(node: SyntaxNode, clauseNames: readonly string[]): void {
     const end = endKeywordOf(node);
     const content = findChildByName(node, `${node.name}_content`);
@@ -279,7 +262,7 @@ class BlockLines {
       const headerTo = part === node || /Elseif/.test(part.name) ? condition?.to : begin?.to;
       const closer = clauses[i] ? this.textFrom(clauses[i]!.from) : end.from;
       if (headerTo === undefined) return;
-      if (!this.isElseIf(part)) this.breakAfterHeader(headerTo, closer);
+      if (!elseIfInside(part.name, partContent)) this.breakAfterHeader(headerTo, closer);
       this.breakBeforeCloser(headerTo, closer, blockFrom);
     });
   }

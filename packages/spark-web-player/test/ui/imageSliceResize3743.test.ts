@@ -522,7 +522,7 @@ end
           }
           return new Promise(() => {});
         }
-        if (width === 890 && height === 340) {
+        if (width === 900 && height === 434) {
           return new Promise((resolve) => {
             pendingStill.push({
               width,

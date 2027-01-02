@@ -16,8 +16,13 @@ export type ContentPart =
   | { kind: "literal"; text: string }
   | { kind: "binding"; binding: Binding };
 
+export interface PictureValue {
+  $type: string;
+  $name: string;
+}
+
 export type PropValue =
-  | { kind: "literal"; value: string | number | boolean }
+  | { kind: "literal"; value: string | number | boolean | PictureValue }
   | { kind: "binding"; binding: Binding }
   | { kind: "content"; content: ContentPart[] };
 

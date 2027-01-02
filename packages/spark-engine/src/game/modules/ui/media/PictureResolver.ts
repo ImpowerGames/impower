@@ -349,6 +349,10 @@ export class PictureResolver {
     return named ? "none" : this.getBackgroundImageFromLiteral(value);
   }
 
+  getBackgroundImageFromPicture(name: string): string {
+    return this.pictureLook("", name) ? this.getBackgroundImageFromString(name) : "none";
+  }
+
   getBackgroundImageFromValue(value: unknown): string | undefined {
     const name = nameOf(value);
     return name === undefined ? undefined : this.getBackgroundImageFromString(name);
