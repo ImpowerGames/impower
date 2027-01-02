@@ -283,6 +283,10 @@ export class DrawAhead {
     await this.wait(0, run);
   }
 
+  protected keeps(picture: DrawAheadPicture, known: { drawings: Map<string, AskedDrawing>; finished: boolean }, morphs: MorphPlayback | undefined): boolean {
+    return !paintsAgain(picture) && known.finished && morphs?.retain(known.drawings, picture.distance) === true;
+  }
+
   protected async drawAll(run: number) {
     await this.painted(run);
     if (run !== this.run) return;
@@ -298,7 +302,7 @@ export class DrawAhead {
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
-      if (!paintsAgain(picture) && known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
+      if (known?.box === box && known.kinds === kinds && this.keeps(picture, known, morphs)) continue;
       const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new WeakMap() };
       const recording = new Map<string, AskedDrawing>();
       if (morphs) {
