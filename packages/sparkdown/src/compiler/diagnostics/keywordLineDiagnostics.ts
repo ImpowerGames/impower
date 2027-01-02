@@ -9,9 +9,7 @@ import { UNCLOSED_BLOCK_CODES } from "../syntax/storyBlocks";
 import unassignedFields from "../syntax/unassignedFields.diagnostics.ts";
 import {
   DiagnosticSeverity,
-  LOWERING_CODE,
   SYNTAX_ERROR_CODE,
-  VALIDATION_CODE,
   type KeywordLineData,
   type Position,
   type SparkDiagnostic,
@@ -21,8 +19,6 @@ import sceneStructure from "../validators/script/sceneStructure.diagnostics.ts";
 import keywordLines from "../validators/syntax/keywordLines.diagnostics.ts";
 
 export const KEYWORD_LINE_CODES: ReadonlySet<unknown> = new Set(Object.keys(keywordLines));
-
-const READING_CODES: ReadonlySet<unknown> = new Set([SYNTAX_ERROR_CODE, VALIDATION_CODE, LOWERING_CODE]);
 
 const EXPECTED_CODES: ReadonlySet<unknown> = new Set([
   unassignedFields["colon-in-field"].code,
@@ -79,7 +75,7 @@ const GOES_ON_FROM_ABOVE = /^Expected (?!<eof>)/;
 const UNCLOSED_CODES: ReadonlySet<unknown> = new Set([...UNCLOSED_BLOCK_CODES, sceneStructure["unclosed-scene"].code, sceneStructure["unclosed-branch"].code]);
 
 const goesOnFromAbove = ({ code, message }: SparkDiagnostic): boolean =>
-  EXPECTED_CODES.has(code) || (READING_CODES.has(code) && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value));
+  EXPECTED_CODES.has(code) || (code === SYNTAX_ERROR_CODE && GOES_ON_FROM_ABOVE.test(typeof message === "string" ? message : message.value));
 
 function scenesWithOpenedBlock(diagnostics: readonly SparkDiagnostic[], document: DiagnosticDocument, tree: Tree): Scene[] {
   return diagnostics.flatMap((d) => {

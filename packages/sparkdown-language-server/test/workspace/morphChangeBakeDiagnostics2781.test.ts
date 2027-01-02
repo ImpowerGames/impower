@@ -1,4 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
+import { report as reportOf } from "@impower/sparkdown/src/compiler/diagnostics";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
 import { getContextEntry } from "@impower/sparkdown/src/compiler/syntax";
 import { channelRefs, morphRefsForStruct } from "@impower/sparkdown/src/morph/channel";
@@ -176,10 +177,9 @@ describe("a change morph's bake diagnostics", () => {
     const handle = await host.resolve(ref!);
     expect(handle.artifact.status).toBe("live");
     handle.release();
-    const problem = (path: string | undefined, message: string) => ({
-      code: "unsupported-element",
-      severity: "warning" as const,
-      message,
+    const worded = (label: string) => reportOf(bakeDiagnostics["pairing-count"], { label, drawings_fewer: 2, drawings_more: 3 });
+    const problem = (path: string | undefined, label: string) => ({
+      report: worded(label),
       morphs: ["bend"],
       ...(path === undefined ? {} : { path }),
     });
@@ -194,14 +194,14 @@ describe("a change morph's bake diagnostics", () => {
           layered: true,
           source: ref!.source,
           variant: changeLookName(ref!),
-          diagnostics: [problem("/0/1", "on the smile"), problem("/0/2", "on the frown"), problem(undefined, "on the picture")],
+          diagnostics: [problem("/0/1", "smile"), problem("/0/2", "frown"), problem(undefined, "picture")],
         },
       ],
     });
     const messages = (uri: string) => (published(uri).at(-1) ?? []).map((d: any) => d.message);
-    expect(messages("file:///project/smile.svg")).toEqual(["Morph `bend` on `pip:mouth.frown`: on the smile"]);
-    expect(messages("file:///project/frown.svg")).toEqual(["Morph `bend` on `pip:mouth.frown`: on the frown"]);
-    expect(messages("file:///project/head.svg")).toEqual(["Morph `bend` on `pip:mouth.frown`: on the picture"]);
+    expect(messages("file:///project/smile.svg")).toEqual([`Morph \`bend\` on \`pip:mouth.frown\`: ${worded("smile").message.value}`]);
+    expect(messages("file:///project/frown.svg")).toEqual([`Morph \`bend\` on \`pip:mouth.frown\`: ${worded("frown").message.value}`]);
+    expect(messages("file:///project/head.svg")).toEqual([`Morph \`bend\` on \`pip:mouth.frown\`: ${worded("picture").message.value}`]);
   }, 60_000);
 
   it("a report of a bake from artwork since changed is ignored, however late it arrives", async () => {
