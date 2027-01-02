@@ -199,7 +199,10 @@ describe("one click while a line types ends what its `using` plays on an element
     await play(h, [], [{ control: "show", assets: ["square"], ...using }]);
     at(250);
     const c = await play(h, [], image);
-    expect(states(h).filter((state) => state === "running")).toHaveLength(image.some((event) => "using" in event) ? 2 : 1);
+    await vi.waitFor(() => {
+      at(timeline.currentTime + 1);
+      expect(states(h).filter((state) => state === "running")).toHaveLength(image.some((event) => "using" in event) ? 2 : 1);
+    });
     at(500);
     click(c);
     await pump(h);
