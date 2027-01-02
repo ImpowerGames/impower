@@ -512,6 +512,13 @@ describe("a layout attribute's value", () => {
   });
 });
 
+describe("a comment in the target of an assignment", () => {
+  test.each(["t[1 /* ] */] = 2", "t[value(1 /* ) */)] = 2", "t /* = */ [1] = 2", "t[4 / 2 /* ] */] = 2"])("`%s` assigns", (line) => {
+    const code = `store t: any = {}\nfunction value(n)\n  return n\nend\nfunction fill()\n  ${line}\nend\n`;
+    expect(compile(`${code}${scene("& fill()", `& ${line}`, "Hi {value(1)}.")}`).diagnostics).toEqual([]);
+  });
+});
+
 describe("a comment sign that is text in code", () => {
   test.each([
     ['"a // b /* c"', "a // b /* c"],
