@@ -25,7 +25,7 @@ import { replacedComponents, withoutLooksOf } from "./replacedComponents";
 import { parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { namesRootStyle } from "../syntax/uniqueNames";
 import { declaresRootStyle, withoutRootStyle } from "./rootStyle";
-import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
+import { publishedReport } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
 type Diagnostics = { [uri: string]: SparkDiagnostic[] };
@@ -678,7 +678,7 @@ export class IncrementalContextBuilder {
           ...entry,
           attribute_vocabulary: {
             ...vocabulary,
-            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => wordedCode(diagnostic) !== vocabularyEntries["rare-attribute-option"].code), ...own],
+            diagnostics: [...vocabulary.diagnostics.filter((diagnostic) => diagnostic.report.code !== vocabularyEntries["rare-attribute-option"].code), ...own],
           },
         }));
         if (Object.hasOwn(layered, name) && layered[name] === entry) layered[name] = adjusted;

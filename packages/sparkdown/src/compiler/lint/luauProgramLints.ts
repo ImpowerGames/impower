@@ -63,7 +63,7 @@ export function lintGlobalShadows(
       const own = first.own.get(uri);
       const reference = own ?? first.any;
       if (!reference) continue;
-      found.push({ uri, lint: { code: "LocalShadow", from: candidate.from, to: candidate.to, message: message(candidate.name, reference, !!own) } });
+      found.push({ uri, lint: { code: "LocalShadow", from: candidate.from, to: candidate.to, message: message(candidate.name, reference, !!own), ...(own ? {} : { namedScript: reference.uri }) } });
     }
   }
   return found;
@@ -202,7 +202,7 @@ export function lintDuplicateGlobalMembers(
     const ordered = [...byScript].sort(([a, x], [b, y]) => (normalizedUri(a) < normalizedUri(b) ? -1 : normalizedUri(a) > normalizedUri(b) ? 1 : x.from - y.from));
     const [originalUri, original] = ordered[0]!;
     for (const [uri, definition] of ordered.slice(1)) {
-      found.push({ uri, lint: { code: "DuplicateFunction", from: definition.from, to: definition.to, message: message(name, { uri: originalUri, from: original.from }) } });
+      found.push({ uri, lint: { code: "DuplicateFunction", from: definition.from, to: definition.to, message: message(name, { uri: originalUri, from: original.from }), namedScript: originalUri } });
     }
   }
   return found;
