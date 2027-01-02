@@ -20,6 +20,7 @@ export interface RedrawSweepParts {
 export interface RedrawSweepPort {
   epoch(): number;
   presentation(): number;
+  endsTransitions(): boolean;
   composeWait(work: Promise<unknown>): void;
   emit(message: NotificationMessage): void;
 }
@@ -45,11 +46,18 @@ export class RedrawSweep {
     this._port.emit(BeginReconcileMessage.type.notification(contentOnly ? { content: true } : {}));
   }
 
-  sweepBeforePlay(playsCutscene = false): void {
+  holdForPlay(playsCutscene = false): void {
+    const { composer, cutscenes, standing } = this._parts;
     if (playsCutscene) {
-      void this._parts.cutscenes.open(true);
+      void cutscenes.open(true);
     }
-    this.sweepReconcile();
+    if (composer.composing) {
+      this.reconcileRoutedLayouts();
+      const closing = SweepReconcileMessage.type.notification({ beforeBeat: true, settled: this._port.endsTransitions() });
+      composer.hold(standing.screen(), closing);
+    } else {
+      this.sweepReconcile();
+    }
     this._swept = true;
   }
 

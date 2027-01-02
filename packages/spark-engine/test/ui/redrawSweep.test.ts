@@ -9,6 +9,7 @@ function sweepOf() {
     kind: "display" as string | undefined,
     epoch: 1,
     presentation: 1,
+    endsTransitions: true,
     strays: [] as string[],
     unmounted: [] as string[],
     screens: 0,
@@ -29,7 +30,7 @@ function sweepOf() {
           return now.kind;
         },
         noteStanding: (screen: unknown) => did.push(["note", screen]),
-        hold: (screen: unknown) => did.push(["hold", screen]),
+        hold: (screen: unknown, closing?: { method: string; params: unknown }) => did.push(["hold", screen, ...(closing ? [closing.method, closing.params] : [])]),
         flush: () => did.push("flush"),
         end: async (options: unknown) => void did.push(["end", options]),
       } as never,
@@ -72,6 +73,7 @@ function sweepOf() {
     {
       epoch: () => now.epoch,
       presentation: () => now.presentation,
+      endsTransitions: () => now.endsTransitions,
       composeWait: (work) => void waits.push(work),
       emit: ({ method, params }) => void did.push([method, params]),
     },
@@ -107,18 +109,18 @@ describe("sweeping what a redraw did not draw again", () => {
 
   test("a sweep made before the play is not made again after it, unless another redraw begins", () => {
     const { sweep, now, taken } = sweepOf();
-    sweep.sweepBeforePlay();
+    sweep.holdForPlay();
     taken();
     sweep.sweepReconcile();
     expect(taken()).toEqual(["flush", ["stand", "screen 2"]]);
     sweep.sweepReconcile();
     expect(taken()).toEqual(["flush", ["ui/reconcile-sweep", {}], ["stand", "screen 3"]]);
-    sweep.sweepBeforePlay();
+    sweep.holdForPlay();
     taken();
     now.composing = true;
     sweep.sweepReconcile();
     expect(taken()).toEqual([["note", "screen 5"]]);
-    sweep.sweepBeforePlay();
+    sweep.holdForPlay();
     sweep.begin(false);
     taken();
     sweep.sweepReconcile();
@@ -138,15 +140,45 @@ describe("the cutscene that stood before a redraw", () => {
     expect(did.indexOf("close the cutscene")).toBeLessThan(did.indexOf("flush"));
   });
 
-  test("stays through the sweep when the beat about to play has one", () => {
+  test.each([
+    ["swept at once", false, "flush"],
+    ["held for the beat", true, "hold"],
+  ])("is open before the screen is %s, and stays, when the beat about to play has one", (_what, composing, next) => {
     const { sweep, now, taken } = sweepOf();
     now.drawsCutscenes = true;
+    now.composing = composing;
     sweep.begin(true);
-    sweep.sweepBeforePlay(true);
+    taken();
+    sweep.holdForPlay(true);
     sweep.sweepReconcile();
-    const did = taken();
-    expect(did).toContain("open the cutscene");
+    const did = taken().map((each) => [each].flat()[0]);
+    expect(did[0]).toBe("open the cutscene");
+    expect(did).toContain(next);
     expect(did).not.toContain("close the cutscene");
+  });
+
+  test("is closed on a screen held for a beat that has none", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.drawsCutscenes = true;
+    now.composing = true;
+    sweep.begin(true);
+    taken();
+    sweep.holdForPlay();
+    expect(taken().map((each) => [each].flat()[0])).toEqual(["close the cutscene", "close", "hold"]);
+  });
+});
+
+describe("the screen redrawn for a beat to play", () => {
+  test("is held for the beat, and the sweep after the play leaves it held", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.composing = true;
+    sweep.holdForPlay();
+    expect(taken()).toEqual([["hold", "screen 1", "ui/reconcile-sweep", { beforeBeat: true, settled: true }]]);
+    sweep.sweepReconcile();
+    expect(taken()).toEqual([["note", "screen 2"]]);
+    now.endsTransitions = false;
+    sweep.holdForPlay();
+    expect(taken()).toEqual([["hold", "screen 3", "ui/reconcile-sweep", { beforeBeat: true, settled: false }]]);
   });
 });
 
