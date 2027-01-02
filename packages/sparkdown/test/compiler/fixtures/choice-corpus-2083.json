@@ -30001,13 +30001,13 @@
    ],
    "runs": [
     {
-     "out": "Go a /* Next.\n",
+     "out": "Go a /*\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:33-4:42 text-after-divert-target {\"text\":\"*/ b| now\"}"
+    "1@4:25-4:32 divert-in-choice-text {\"target\":\"next\"}"
    ],
    "scopes": "6aadacbd"
   },
@@ -30020,13 +30020,13 @@
    ],
    "runs": [
     {
-     "out": "Go a /* Next.\n",
+     "out": "Go a /*\nBody.\n",
      "errs": []
     }
    ],
    "rt": [],
    "diags": [
-    "1@4:33-4:42 text-after-divert-target {\"text\":\"*/ b .. x\"}"
+    "1@4:25-4:32 divert-in-choice-text {\"target\":\"next\"}"
    ],
    "scopes": "6aadacbd"
   },
