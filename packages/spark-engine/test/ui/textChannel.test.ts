@@ -105,6 +105,7 @@ function channelOf(places: Record<string, string[]>) {
       storyLag: () => now.lag,
       textFor: (target) => store.state.text?.[target],
       emptyClear: (_target, el) => now.emptyClears.has(el.id),
+      noteCleared: () => {},
       lineHeld: () => true,
       keepLineText: (target) => log.push(`keep line ${target}`),
       replaceLineText: (target) => log.push(`replace line ${target}`),

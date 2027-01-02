@@ -14,7 +14,7 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { ClearReading, Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
 import type { ContentKind, ElementPlace, LayoutCatalog, PlacesIn } from "../inspect/LayoutCatalog";
-import type { LineText, OpenLayout, UIState } from "../state/UIStateStore";
+import type { ClearShownBy, LineText, OpenLayout, UIState } from "../state/UIStateStore";
 import type { CastEntry } from "../types/CastState";
 import { isStoryRef } from "../reactive/storyValues";
 import { ClearPlaces, type ClearPlace } from "./liveClearPlaces";
@@ -264,9 +264,22 @@ export class LiveClears {
     return this._reads.catalog().contentSlots;
   }
 
-  waits({ path }: ElementPlace, inSlot: boolean): boolean {
+  waits({ path }: ElementPlace, inSlot: boolean, shown?: ClearShownBy): boolean {
     const catalog = this._reads.catalog();
-    return path !== undefined && (catalog.isMarked(path) || (inSlot && catalog.isSlotPath(path)));
+    const slot = path !== undefined && inSlot && catalog.isSlotPath(path);
+    return shown ? slot && shown === "open" : slot || (path !== undefined && catalog.isMarked(path));
+  }
+
+  passKeys(path: string): string[] {
+    const place = this.places.get(path);
+    const { on, off } = (place && this.reading(place)) ?? { on: [EVERY_PASS], off: [] };
+    return place ? [...on, ...off].map((pass) => `${path}${pass}`) : [];
+  }
+
+  drawnEntry(target: string): string | undefined {
+    const el = this._reads.mounted() ? this._reads.elements(target)[0] : undefined;
+    const drawn = this._reads.mounted() ? el && this.alike(el).get(el) : this.drawnInReplay(target)[Number(target.split("#")[1])];
+    return drawn && entryOf(drawn);
   }
 
   protected drawnElements(places: readonly ElementPlace[]): DrawnElement[] {

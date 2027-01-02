@@ -32,8 +32,8 @@ import { SentPictures, type PictureRequest } from "./SentPictures";
 export interface ImageParts {
   readonly store: UIStateStore;
   readonly tree: Pick<ElementTree, "clearReach" | "findElements" | "insideLeaving" | "textElements">;
-  readonly catalog: Pick<LayoutCatalog, "contentPlaces" | "markedPaths">;
-  readonly clears: Pick<LiveClears, "fully" | "keysOf" | "livePaths" | "paths" | "refilled">;
+  readonly catalog: Pick<LayoutCatalog, "contentPlaces" | "isMarked" | "markedPaths">;
+  readonly clears: Pick<LiveClears, "drawnEntry" | "fully" | "keysOf" | "livePaths" | "paths" | "refilled">;
   readonly pictures: PictureResolver;
   readonly morphs: Pick<MorphCoordinator, "content">;
   readonly styleImages: Pick<
@@ -303,19 +303,21 @@ export class ImageChannel {
     await Promise.all(
       targets.map(async (target) => {
         const rendering = !this.simulating();
-        const keeping = keepStylePictures && !!this._state.styleImage;
-        const reached = rendering || keeping ? this._parts.tree.clearReach(target, "marked", this._state.line, "keep") : [];
+        const styled = !!this._state.styleImage;
+        const keeping = keepStylePictures && styled;
+        const reached = rendering || styled ? this._parts.tree.clearReach(target, "marked", this._state.line, "keep") : [];
         const kept = new Set(keeping ? reached.filter((element) => this._parts.styleImages.showsOwnStylePicture(element)) : []);
         const elements = rendering ? reached.filter((element) => !kept.has(element) && !this._parts.tree.insideLeaving(element)) : [];
         const keptPaths = new Set([...kept].flatMap((element) => this._parts.clears.keysOf(element)));
         const fully = this._parts.clears.fully(target);
+        this._port.noteCleared(target);
         if (fully) {
           for (const saved of new Set([...targetsNamed(this._state.image, [target]), target])) {
             this._sent.takeBack(saved, undefined, (element) => kept.has(element));
             this._sent.forget(saved);
             delete this._state.image?.[saved];
           }
-          this._parts.styleImages.forgetStyleImageShows(target, kept);
+          this._parts.styleImages.forgetStyleImageShows(target, (element) => kept.has(element) || !reached.includes(element));
         }
         const marked = fully ? this._parts.clears.livePaths("image", target) : this._parts.clears.paths("image", target);
         const paths = marked.filter((path) => !keptPaths.has(path));
@@ -788,6 +790,7 @@ export class ImageChannel {
   async clear(target: string) {
     this._sent.forget(target);
     this.saveState(target, null);
+    this._port.noteCleared(target);
     this._parts.styleImages.forgetStyleImageShows(target);
     if (!this.simulating()) {
       await this.applyChanges(target, null, true);
@@ -853,7 +856,10 @@ export class ImageChannel {
     } else {
       this._parts.styleImages.followStyleImageShows(target, sequence);
     }
-    this.refill(target, replaces);
+    if (!onlyAnimates(sequence)) {
+      this.refill(target, replaces);
+    }
+    this._port.noteWrote(target, sequence);
     if (!this.simulating()) {
       const exits = onScreen && !showsPicture();
       if (replaces || !styled) {
@@ -883,16 +889,18 @@ export class ImageChannel {
     }
     const indexed = target.includes("#");
     const numbered = indexed ? this._port.picturePlace(target) : undefined;
+    const drawn = indexed && numbered === undefined ? this._parts.clears.drawnEntry(target)?.split("|")[0] : numbered;
+    const fills = replaces || (indexed && typeof drawn === "string" && this._parts.catalog.isMarked(drawn));
     const places = new Set(
-      !replaces
-        ? this._parts.catalog.markedPaths(target)
-        : indexed
-          ? [numbered]
-          : [...this._parts.catalog.contentPlaces(target, "all").values()].flat(),
+      indexed
+        ? fills ? [numbered] : []
+        : replaces
+          ? [...this._parts.catalog.contentPlaces(target, "all").values()].flat()
+          : this._parts.catalog.markedPaths(target),
     );
     const cleared = this._state.pictureCleared.filter((path) => !places.has(path.split("|")[0]));
     this._state.pictureCleared =
-      replaces && indexed && numbered === undefined ? this._parts.clears.refilled(cleared, target) : cleared;
+      fills && indexed && numbered === undefined ? this._parts.clears.refilled(cleared, target) : cleared;
     if (this._state.pictureCleared.length === 0) {
       delete this._state.pictureCleared;
     }

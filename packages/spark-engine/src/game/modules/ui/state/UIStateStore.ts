@@ -73,6 +73,8 @@ export interface StyleImageNameState {
   holds: Record<string, string[]>;
 }
 
+export type ClearShownBy = "open" | "hide" | "show";
+
 export interface UIState {
   text?: Record<string, TextState[]>;
   writtenTexts?: Record<string, true>;
@@ -83,6 +85,7 @@ export interface UIState {
   textWritten?: Record<string, number>;
   textCleared?: Record<string, number>;
   pictureCleared?: string[];
+  clearShown?: Record<string, ClearShownBy>;
   loopItems?: LoopItemsState;
   image?: Record<string, ImageState[]>;
   styleImage?: Record<string, StyleImageRecord>;
@@ -110,6 +113,7 @@ export type ContentStateKey =
   | "textWritten"
   | "textCleared"
   | "pictureCleared"
+  | "clearShown"
   | "loopItems"
   | "image";
 
@@ -177,6 +181,7 @@ const screenStateOf = (state: UIState): ScreenState => {
     textWritten,
     textCleared,
     pictureCleared,
+    clearShown,
     loopItems,
     image,
     page,
@@ -188,7 +193,7 @@ const screenStateOf = (state: UIState): ScreenState => {
 };
 
 const contentRecordsOf = (state: UIState): ContentRecords => {
-  const { text, writtenTexts, lineText, line, textLine, textPassed, textWritten, textCleared, pictureCleared, loopItems, image } =
+  const { text, writtenTexts, lineText, line, textLine, textPassed, textWritten, textCleared, pictureCleared, clearShown, loopItems, image } =
     state;
   return {
     text,
@@ -200,6 +205,7 @@ const contentRecordsOf = (state: UIState): ContentRecords => {
     textWritten,
     textCleared,
     pictureCleared,
+    clearShown,
     loopItems,
     image,
   };

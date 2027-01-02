@@ -313,6 +313,11 @@ export class LayoutCatalog {
     return this._allMarkedPaths.has(path);
   }
 
+  markedIn(root: string): string[] {
+    this.isMarked(root);
+    return [...this._allMarkedPaths!].filter((path) => path.startsWith(`${root}/`));
+  }
+
   rebuild(): void {
     this._contentSlots = new Set();
     for (const structName of Object.keys(this.context?.layout || {})) {

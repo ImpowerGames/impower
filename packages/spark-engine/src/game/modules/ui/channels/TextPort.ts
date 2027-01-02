@@ -11,6 +11,7 @@ export interface TextPort {
   storyLag(): number;
   textFor(target: string, element: Element): TextState[] | undefined;
   emptyClear(target: string, element: Element): boolean;
+  noteCleared(target: string): void;
   lineHeld(target: string, line: LineLabels, unmarked: boolean): boolean;
   keepLineText(target: string, keep: (line: LineText) => boolean): void;
   replaceLineText(target: string): void;

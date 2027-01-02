@@ -44,6 +44,7 @@ export const wireWords = (host: UIHost, ui: UICollaborators): void => {
     storyLag: () => game().settledStoryLag(),
     textFor: (target, element) => ui.savedContent.textFor(target, element),
     emptyClear: (target, element) => ui.savedContent.emptyClear(target, element),
+    noteCleared: (target) => ui.shownClears.cleared(target, "text"),
     lineHeld: (target, line, unmarked) => ui.lineTexts.held(target, line, unmarked),
     keepLineText: (target, keep) => ui.lineTexts.keep(target, keep),
     replaceLineText: (target) => ui.lineTexts.replace(target),
@@ -101,6 +102,8 @@ export const wireImage = (host: UIHost, ui: UICollaborators): void => {
       placedElements: (target, within) =>
         ui.elementTree.placedElements(target, within && ((indexed) => ui.openShowings.picturePlace(indexed))),
       picturePlace: (target) => ui.openShowings.picturePlace(target),
+      noteCleared: (target) => ui.shownClears.cleared(target, "image"),
+      noteWrote: (target, sequence) => ui.shownClears.wrote(target, sequence),
       pictureEmptied: (element, emptied) => ui.savedContent.pictureEmptied(element, emptied),
       withoutEmptiedLive: (target) => ui.savedContent.withoutEmptiedLive(target),
       holdsRoom: (element) => ui.heldRooms.holds(element),

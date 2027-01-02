@@ -14,7 +14,7 @@ import type { ElementNode } from "@impower/sparkdown/src/compiler/types";
 import { ownEntry } from "../../../core/utils/ownEntry";
 import type { ContentKind, ElementPlace } from "../inspect/LayoutCatalog";
 import { pathKey } from "../navigation/layoutPaths";
-import { sameLabels, type LineText, type UIState } from "../state/UIStateStore";
+import { sameLabels, type ClearShownBy, type LineText, type UIState } from "../state/UIStateStore";
 import type { ImageState } from "../types/ImageState";
 import { isPagePlace } from "../types/PageState";
 import type { TextState } from "../types/TextState";
@@ -167,6 +167,7 @@ const scriptPictureOn = (
   { image = {}, styleImageNames }: UIState,
   drawn: readonly DrawnPlace[],
   rules: readonly StyleImageRule[],
+  isIn: IsIn,
 ): ImageState[] | "ended" | undefined => {
   const [name = ""] = wordsOf(one);
   const reaches = (target: string): boolean => reachedBy(target, "image", drawn).includes(one);
@@ -178,7 +179,7 @@ const scriptPictureOn = (
     return undefined;
   }
   const written = Object.entries(image).filter(([target]) => target.split("#")[0] === name && reaches(target));
-  if (written.length === 0 || rules.some(({ tested }) => tested.some((condition) => latest.changed.includes(condition)))) {
+  if (written.length === 0 || rules.some(({ tested }) => tested.some((condition) => latest.changed.includes(condition))) || isIn(one, latest.changed)) {
     return "ended";
   }
   return written.reduce<ImageState[]>(
@@ -213,7 +214,7 @@ export const contentNames = (
     if (own.length === 0) {
       continue;
     }
-    const shows = isIn(one, state.pictureCleared) ? undefined : scriptPictureOn(one, state, drawn, own);
+    const shows = isIn(one, state.pictureCleared) ? undefined : scriptPictureOn(one, state, drawn, own, isIn);
     if (shows) {
       scripted.set(one, shows === "ended" ? [] : shows);
     }
@@ -234,17 +235,22 @@ export const contentNames = (
   const { shown } = reachedPictures(state.image, (target) => pictured(target).filter((one) => !scripted.has(one)));
   const page = onPage.length > 0 ? drawn.find(({ place: { name = "" }, layouts }) => isPagePlace(layouts.at(-1) ?? "", name)) : undefined;
   const texts = filledByText(state, drawn, isIn);
+  const clearShown = Object.entries(state.clearShown ?? {});
+  const shownBy = (one: DrawnPlace): ClearShownBy | undefined => clearShown.find(([key]) => isIn(one, [key]))?.[1];
+  const taken = reachedPictures(state.image, pictured).hidden;
+  const marked = ({ place: { node } }: DrawnPlace): boolean => Boolean(node && clearMarkOf(node));
   const filled = new Set([
     ...texts,
     ...styled,
-    ...Object.entries(state.image ?? {}).flatMap(([target, events]) => (onlyAnimates(events) ? [] : pictured(target))),
+    ...Object.entries(state.image ?? {}).flatMap(([target, events]) => (onlyAnimates(events) ? [] : pictured(target).filter((one) => !(marked(one) && taken.has(one))))),
   ]);
   const cleared = [...(state.pictureCleared ?? []), ...Object.keys(state.textCleared ?? {})];
   const slots = new Set([...clears.contentSlots()].flatMap((slot) => reachedBy(slot, "text", drawn)));
   const waits = (one: DrawnPlace): boolean => {
     const { node } = one.place;
     const live = node !== undefined && clearMarkOf(node) === "live";
-    return clears.waits(one.place, slots.has(one)) || (live && (isIn(one, cleared) || (isLimited(one) && node.children.some(isEmptyContent))));
+    const shown = shownBy(one);
+    return clears.waits(one.place, slots.has(one), shown) || (live && !shown && (isIn(one, cleared) || (isLimited(one) && node.children.some(isEmptyContent))));
   };
   const isOpen = (one: DrawnPlace): boolean => (!waits(one) || filled.has(one)) && (!one.around || isOpen(one.around));
   const written = drawn.filter((one) => one.place.node && writesContent(one.place.node) && !hidden.has(one));

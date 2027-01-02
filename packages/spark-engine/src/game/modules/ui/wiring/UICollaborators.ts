@@ -62,6 +62,7 @@ import type { ElementTree } from "../tree/ElementTree";
 import type { RootElements } from "../tree/RootElements";
 import type { ScreenElements } from "../tree/ScreenElements";
 import type { LiveClears } from "../utils/liveClears";
+import type { ShownClears } from "../utils/ShownClears";
 import type { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { TemplatedScopes } from "../utils/templatedScopes";
 
@@ -99,6 +100,7 @@ export interface UICollaborators {
   elementTree: ElementTree;
   streamSettings: LiveStreamSettings;
   stateStore: UIStateStore;
+  shownClears: ShownClears;
   openShowings: OpenShowings;
   replayedBranches: ReplayedBranches;
   lineClaims: LineClaims;

@@ -175,6 +175,9 @@ export class TextChannel {
           }
           this.#presented.delete(target);
         }
+        if (rule.reach === "marked") {
+          this._port.noteCleared(target);
+        }
         if (rule.reach === "line" || rule.reach === "marked") {
           this._clears.empty(ownEntry(this._state.lineText, target), target);
         }

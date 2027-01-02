@@ -10,6 +10,8 @@ export interface ImagePort {
   showsMovieStill(): boolean;
   placedElements(target: string, within?: (element: Element) => boolean): Element[];
   picturePlace(target: string): string | null | undefined;
+  noteCleared(target: string): void;
+  noteWrote(target: string, sequence: readonly ImageInstruction[]): void;
   pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
   withoutEmptiedLive(target: string): Element[] | undefined;
   holdsRoom(element: Element): boolean;
