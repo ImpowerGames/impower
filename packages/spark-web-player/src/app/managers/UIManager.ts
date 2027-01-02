@@ -3749,6 +3749,7 @@ export default class UIManager extends Manager {
     this._applying += 1;
     try {
       moves = this.applyBatchOps(params, ops, plan);
+      this.morphs?.look();
       if (params.swap && this._leaveCut) {
         this._leaveCut = false;
         this._layoutMotion.settle();

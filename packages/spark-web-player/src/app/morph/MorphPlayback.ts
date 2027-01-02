@@ -58,6 +58,7 @@ import {
 } from "./departingDrawing";
 import { computedMotionPose, type MotionBox, type MotionPose } from "./motionPose";
 import { fadeBegun } from "./fadeBegun";
+import { pictureHider, type PictureHider } from "./pictureHider";
 import { FRAME_SECONDS, ToldStart } from "./ToldStart";
 import { Holders } from "./Holders";
 import { cssLength, layerPaint, splitTopLevel, type LayerBoxes, type LayerPaint } from "./pictureLayers";
@@ -424,6 +425,8 @@ const SETTLE_MS = 250;
 
 const SLICE_POSE_SETTLE_MS = 120;
 
+const LOOK_SECONDS = 0.1;
+
 interface StillPaint {
   plans: LayerPaint[];
   layers: number[];
@@ -474,6 +477,7 @@ interface StillCanvas {
   segment: StillSegment;
   smooth?: boolean;
   painted?: string;
+  owed?: boolean;
   still?: StillPaint;
   boxSize?: string;
 }
@@ -483,6 +487,7 @@ interface CanvasView {
   canvas: HTMLCanvasElement;
   context: PictureCanvasContext;
   painted?: string;
+  owed?: boolean;
   files: MorphPictureFiles;
   drawn: LayeredMorphDrawn[];
   standIns: Map<string, StandIn>;
@@ -1294,16 +1299,26 @@ export class MorphPlayback {
     if (this.watching !== undefined || ![...this.layers].some((layer) => layer.watched)) return;
     this.watching = this.requestFrame(() => {
       this.watching = undefined;
+      const rendered = this.rendered;
+      this.rendered = false;
       for (const layer of [...this.layers]) {
         if (!layer.watched) continue;
         if (!layer.span.isConnected) {
           layer.dispose();
           continue;
         }
+        if (!rendered) layer.catchUp();
         if (layer.restyled()) layer.layout();
       }
       this.watchShown();
     });
+  }
+
+  protected rendered = false;
+
+  look() {
+    for (const layer of this.layers) layer.look(true);
+    for (const layer of this.layers) layer.paintOwed();
   }
 
   protected relayoutQueued = false;
@@ -1313,6 +1328,7 @@ export class MorphPlayback {
     this.relayoutQueued = true;
     queueMicrotask(() => {
       this.relayoutQueued = false;
+      this.look();
       for (const layer of this.layers) layer.layout();
     });
     this.watchShown();
@@ -1682,7 +1698,10 @@ export class MorphPlayback {
   }
 
   freezeWithin(root: Element) {
-    for (const layer of this.layersWithin(root)) layer.freeze();
+    for (const layer of this.layersWithin(root)) {
+      layer.paintOwed(true);
+      layer.freeze();
+    }
   }
 
   releaseWithin(root: Element) {
@@ -1729,12 +1748,15 @@ export class MorphPlayback {
   }
 
   render() {
+    this.rendered = true;
     for (const layer of [...this.layers]) {
       if (!layer.span.isConnected) {
         layer.dispose();
         continue;
       }
+      layer.look();
       layer.render();
+      layer.paintOwed();
     }
   }
 
@@ -2933,6 +2955,43 @@ export class MorphLayer {
     );
   }
 
+  protected hider?: PictureHider;
+
+  protected lookAt = -Infinity;
+
+  look(anew = false) {
+    if (this.frozen || this.disposed || this.kind !== "background") return;
+    if (this.holdsChange()) {
+      this.hider = undefined;
+      return;
+    }
+    if (this.hider?.hides()) return;
+    const { now } = this.playback;
+    if (!this.hider && !anew && now < this.lookAt) return;
+    this.hider = this.live ? pictureHider(this.span) : undefined;
+    this.lookAt = now + LOOK_SECONDS;
+  }
+
+  catchUp() {
+    if (!this.hider) return;
+    this.look();
+    this.paintOwed();
+  }
+
+  protected putsOff(view: StillCanvas | CanvasView): boolean {
+    view.owed = !!this.hider && view.painted !== undefined;
+    return view.owed;
+  }
+
+  paintOwed(unseen = false) {
+    if ((this.hider && !unseen) || this.frozen || this.disposed) return;
+    this.hider = undefined;
+    for (const still of this.stills) {
+      for (const view of still.canvases ?? []) if (view.owed && view.still) this.paintStill(view, view.still, still);
+    }
+    for (const { canvas } of this.images) if (canvas?.owed) this.paint(canvas);
+  }
+
   protected hidden(): boolean {
     if (!this.span.isConnected) return true;
     const view = this.span.ownerDocument.defaultView;
@@ -3618,7 +3677,7 @@ export class MorphLayer {
     const sliceSpec = this.imageSlice();
     const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
     const pieces = this.stillPieces(view, still, picture);
-    if (!pieces) return;
+    if (!pieces || this.putsOff(view)) return;
     const { sources, sizes, reslices, drawn } = pieces;
     if (canvas.width !== still.backing.w || canvas.height !== still.backing.h) {
       canvas.width = still.backing.w;
@@ -4612,6 +4671,7 @@ export class MorphLayer {
   }
 
   protected paint(view: CanvasView) {
+    if (this.putsOff(view)) return;
     const inner = this.images.find((entry) => entry.canvas === view)?.inner ?? [];
     const sliceSpec = this.imageSlice();
     const sliceSig = sliceSpec ? formatImageSlice(sliceSpec) : "";
