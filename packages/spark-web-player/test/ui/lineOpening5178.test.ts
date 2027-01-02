@@ -75,7 +75,7 @@ describe("everything a line starts opens with its first frame, whatever comes be
       _wordStarts: WordStarts;
       _unfired: PreparedStart<unknown>;
       applyBatch: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>, veil?: boolean, now?: boolean, atOnce?: boolean) => void;
-      applyBatchOps: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
+      applyBatchOps: (params: { beat?: number }, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
     };
     internals._elements.set("frame", frame);
     internals._elements.set("content", content);
@@ -143,7 +143,7 @@ describe("everything a line starts opens with its first frame, whatever comes be
       _wordStarts: WordStarts;
       _unfired: PreparedStart<unknown>;
       applyBatch: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>, veil?: boolean, now?: boolean, atOnce?: boolean) => void;
-      applyBatchOps: (params: unknown, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
+      applyBatchOps: (params: { beat?: number }, ops: unknown[], plan: Map<unknown, unknown>) => boolean;
     };
 
     let ask1Resolved = false;
