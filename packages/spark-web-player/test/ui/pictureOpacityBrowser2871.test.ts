@@ -518,7 +518,7 @@ override animation.hide {
   ${LAYER}`;
     const AFTER_BACKDROP = "[[show portrait raffles after 0.1s]] [[show backdrop bunny over 0.5s wait]] <speed=0>Hi. [[hide portrait]]";
     const FRAMES_TO_START = 5;
-    type Turn =[from: number, to: number, look: number | "fades in" | "fades out"];
+    type Turn = [from: number, to: number, look: number | "fades in" | "fades out"];
     const turns: [name: string, layout: string, styles: string, lines: string[], turns: Turn[]][] = [
       ["a bare show whose transition names no animation", LAYER, FADES, [SHOWING, HIDDEN, "Quietly now. [[show portrait using broken]]"], [[0, 200, 0], [400, 900, "fades in"], [1300, 1600, 1]]],
       ["a show after the words that starts before a show from the line's start", CLEARED, FADES, [SHOWING, "They slip out.", "[[show portrait raffles after 1s]] Hi. [[show portrait bunny]]"], [[250, 700, "fades in"], [900, 1600, 1]]],
@@ -548,7 +548,7 @@ override animation.hide {
       const underWay = frames[FRAMES_TO_START]!.at;
       for (const [written, to, look] of expected) {
         const from = look === "fades in" ? Math.max(written, underWay) : written;
-        const drawn =frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => Math.max(0, ...looks.map((each) => each.drawn)));
+        const drawn = frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => Math.max(0, ...looks.map((each) => each.drawn)));
         const during = `from ${from} to ${to} ms: ${told}`;
         expect(drawn.length, during).toBeGreaterThan(3);
         if (typeof look === "number") {
