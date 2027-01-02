@@ -823,8 +823,7 @@ fn a_save_that_lists_one_line_or_one_option_many_times_over_is_read_soon() {
 }
 
 #[test]
-fn a_place_after_a_body_that_is_gone_is_after_the_statement_and_one_after_a_body_that_is_there_is_not()
- {
+fn a_place_after_a_body_is_exact_only_while_the_body_is_there_and_otherwise_after_the_statement() {
     let (area, case) = (
         "save-placement",
         "after-an-edit-unwrapped-the-lines-around-it-from-a-loop",
@@ -833,7 +832,8 @@ fn a_place_after_a_body_that_is_gone_is_after_the_statement_and_one_after_a_body
     for _ in 0..2 {
         vm.run(&RunOptions::default());
     }
-    let text = vm.to_save("").unwrap();
+    let here = vm.capture(SnapshotKind::Keyframe);
+    let text = vm.to_save_at(here, "", SaveHistory::Beat).unwrap();
     for (part, is_there) in [(0, true), (5, false)] {
         for body in ["after", "brk"] {
             let save = rewritten(&text, |save| {
