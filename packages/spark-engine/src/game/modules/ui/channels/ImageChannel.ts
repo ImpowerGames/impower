@@ -216,6 +216,10 @@ export class ImageChannel {
     return recordPictures(previous, sequence);
   }
 
+  retimeSent(requests: ReadonlySet<string | number>, time: number): void {
+    this._sent.retime(requests, time);
+  }
+
   settleSent(): void {
     this._sent.settle();
   }

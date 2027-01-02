@@ -124,6 +124,8 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     startMotions: (beat) => ui.motions.startMotions(beat),
     settleBeat: (beat) => ui.motions.settleBeat(beat),
     beatSent: (beat, waits) => ui.motions.beatSent(beat, waits),
+    retimePictures: (requests, time) => ui.image.retimeSent(requests, time),
+    linesSent: (lines, time) => ui.motions.linesSent(lines, time),
     stand: (standing) => ui.screenStanding.stand(standing),
     locate: (source) => game().getDocumentLocation(source),
     mayResize: (elements) => ui.timeline.mayResize(elements),
@@ -132,8 +134,9 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     swaps: () => ui.swaps,
     settledStoryLag: () => game().settledStoryLag(),
   });
+  const ordered: MessageWire = { ...wire, send: (message) => ui.composer.lines.send(message) };
   ui.motions = new BeatMotions(ui.composer, ui.elementTree, {
-    wire,
+    wire: ordered,
     context,
     storyLag: () => game().storyLag(),
     settledStoryLag: () => game().settledStoryLag(),
@@ -150,7 +153,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     },
   });
   ui.swaps = new SwapGroups(ui.composer, new RefusedProps(game), {
-    wire,
+    wire: ordered,
     read: (prop, env) => ui.bindings.trapped(() => ui.bindings.passingNil(() => ui.props.resolveProp(prop, env))),
     text: (value) => ui.props.textOf(value),
     styles: () => context()?.style as Record<string, unknown> | undefined,

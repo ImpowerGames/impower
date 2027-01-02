@@ -669,10 +669,7 @@ end
       await page.evaluate(() => window.styleRanks.until(".first"));
       const before = (await page.evaluate(() => window.styleRanks.chosen())).length;
       await page.evaluate(() => window.styleRanks.click());
-      await page.waitForFunction(async () => {
-        await window.styleRanks.run(1);
-        return document.querySelector("#game-ui .second") && !document.querySelector("#game-ui .first");
-      });
+      await page.evaluate(() => window.styleRanks.until(".panel:has(.second):not(:has(.first))"));
       expect((await page.evaluate(() => window.styleRanks.chosen())).slice(before)).toEqual(expected);
     });
   }, 120_000);

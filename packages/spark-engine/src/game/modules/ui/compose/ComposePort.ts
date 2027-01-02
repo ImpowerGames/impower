@@ -36,6 +36,8 @@ export interface ComposePort {
   startMotions(beat: BeatWait): void;
   settleBeat(beat: BeatWait): void;
   beatSent(beat: BeatWait, waits: boolean): void;
+  retimePictures(requests: ReadonlySet<string | number>, time: number): void;
+  linesSent(lines: readonly number[], time: number): void;
   stand(standing: StandingScreen): void;
   locate(source: ScriptLocation): DocumentLocation;
   mayResize(elements: readonly Element[]): boolean;

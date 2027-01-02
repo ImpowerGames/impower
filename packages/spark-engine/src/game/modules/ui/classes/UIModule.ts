@@ -245,6 +245,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this.composer.lines.drop();
     this.parts.replayedBranches.forget();
     this.bindings.refs.releaseAll();
     this.streamSettings.forgetRefused();
@@ -646,6 +647,22 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   settleBeatPictures(): void {
     this.motions.settleBeatPictures();
     this.image.settleSent();
+  }
+
+  get passing(): boolean {
+    return this.composer.lines.passing;
+  }
+
+  joinPassing(joins: boolean): boolean {
+    if (joins) {
+      this.composer.lines.claim();
+      return false;
+    }
+    return this.composer.lines.releaseAlone();
+  }
+
+  endPassing(): boolean {
+    return this.composer.lines.releaseUnclaimed();
   }
 
   get turning(): boolean {

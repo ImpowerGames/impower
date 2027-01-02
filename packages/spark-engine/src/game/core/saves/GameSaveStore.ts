@@ -81,6 +81,7 @@ export interface SaveHost {
   targetsKeptThroughMenu(shown: Instructions): string[];
   restoreExecuted(runtime: RuntimeState): void;
   cancelPreview(): void;
+  sendPassingLines(): void;
   discardOpenStoryLine(): void;
   awaitLastExecuted(): void;
   noteChoiceTaken(menu: readonly Choice[], index: number): void;
@@ -534,6 +535,7 @@ export class GameSaveStore {
     if (!this._vm.restore(entry.snapshot).ok) {
       return false;
     }
+    this._host.sendPassingLines();
     const saveData = readCheckpointBody(entry.body);
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);
@@ -561,6 +563,7 @@ export class GameSaveStore {
   }
 
   protected finishLoad(saveData: SaveData, runtime: RuntimeState): void {
+    this._host.sendPassingLines();
     this._host.cancelPreview();
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);
