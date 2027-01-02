@@ -39,6 +39,7 @@ if-n-1-then-add-else-add-end-n-9
 if-n-1-then-cycle-n-2-n-3-end-end-n-9
 if-n-1-then-local-a-number-string-5-n-a-end-n-9
 if-n-1-then-n-if-n-2-then-1-else-8-end-n-9
+if-n-2-then-add-else-n-add-6-add-end-n-9
 if-n-2-then-n-5-else-n-6-end-n-9
 in-a-function-cycle-2-if-true-then-1-else-ok-end
 in-a-function-cycle-3-if-true-then-tostring-1-else-tostring-2-e-071c98a5
@@ -105,6 +106,8 @@ in-braces-match-2-1-one-2-local-a-5-a-end
 in-story-braces-after-a-lone-quote-with-a-long-string-that-holds-another
 in-story-braces-after-text-that-holds-an-open-bracket-and-an-apostrophe
 local-const-0-return-4-5-const-cycle-1-2
+local-n-1-return-cycle-if-n-2-then-type-n-else-n-3
+local-n-1-return-cycle-if-n-2-then-type-n-else-n-x-3
 local-store-1-return-store-cycle-1-2
 local-store-1-return-tostring-store-cycle-1-2
 local-y-cycle-1-break-end
@@ -116,6 +119,7 @@ match-n-0-return-1-n-6-end-5b34110b
 match-n-0-return-5-1-return-6-end
 match-n-1-return-n-0-return-6-end
 n-7-if-n-1-then-n-2-elseif-n-2-then-n-2-else-n-1-end
+n-9-if-n-2-then-add-else-add-n-c-add-6-add-end
 n-9-if-n-2-then-n-5-elseif-n-1-then-n-8-else-n-6-end
 on-an-line-cycle-2-if-true-then-1-else-ok-end
 on-an-line-cycle-3-if-true-then-tostring-1-else-tostring-2-end-32b2af59
@@ -176,5 +180,6 @@ return-tostring-cycle-dd65417d
 return-tostring-cycle-e55455cb
 return-tostring-cycle-tostring-cycle-5-6-3
 with-a-comment-to-the-line-s-end-that-holds-a-or-an-else
+with-an-assignment-to-a-list-after-its-else-that-goes-on-over-a-4abad732
 with-each-option-on-a-line-of-its-own-48bcb943
 with-each-option-on-a-line-of-its-own-8e964cf6

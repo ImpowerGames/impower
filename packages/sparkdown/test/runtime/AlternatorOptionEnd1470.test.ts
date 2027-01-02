@@ -91,6 +91,8 @@ describe("an `if` with its own `end` stays a statement of the option (I-1465)", 
     ["| if n == 1 then n = if n == 2 then 1 else 8 end | n = 9", "8", "9"],
     ["| if n == 1 then add() else add() --[[ | ]] end | n = 9", "2", "9"],
     ["| n = 7 | if n == 1 then n \\= 2 elseif n == 2 then n %= 2 else n -= 1 end", "7", "0"],
+    ["| if n == 2 then add() else n, add = 6, add end | n = 9", "6", "9"],
+    ["| n = 9 | if n == 2 then add() else add() n --[[c]] , add = 6, add end", "9", "6"],
   ])("%s", ([options, first, second], context) => {
     expect(run(counted(options), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
@@ -147,6 +149,12 @@ describe("an `if` with its own `end` stays a statement of an alternator that beg
       ["cycle", "  | if n == 1 then -- add | add", "      n = 5", "    end", "  | if n == 1 then add() -- else 1", "      add()", "    end", "end"],
       "5",
       "3",
+    ],
+    [
+      "with an assignment to a list after its `else` that goes on over a line break",
+      ["cycle", "  | if n == 2 then add() else n,", "      add = 6, add end", "  | if n == 2 then add() else n, add = 9,", "      add", "    end", "end"],
+      "6",
+      "9",
     ],
   ])("%s", ([, lines, first, second], context) => {
     const source = ["function f()", "  local n = 1", "  local function add() n += 1 end", ...lines.map((line) => `  ${line}`), "  return n", "end", "scene start", "  Value {f()} {f()}.", "end"];
@@ -273,6 +281,8 @@ describe("a closer that closes the bracket around an alternator ends it, with or
     ["return ({ 4, 5 })[cycle | #'(' | #'\\'\\'']", "4", "5"],
     ["return #({ cycle | ({})[{ [[}]] }] | 3 })", "0", "1"],
     ["return #({ cycle | ({})[{ 'a', --[[}]] 1 }] | 3 })", "0", "1"],
+    ["local n = 1 return #({ cycle | if n == 2 then type(n) else n, x = 3 })", "1", "1"],
+    ["local n = 1 return #({ cycle | if n == 2 then type(n) else n,\n    3 })", "2", "2"],
   ])("%s", ([statement, first, second], context) => {
     expect(run(inFunction(statement), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
