@@ -1,4 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
+import { BatchElementsMessage } from "../../src/game/modules/ui/classes/messages/BatchElementsMessage";
+import { CreateElementMessage } from "../../src/game/modules/ui/classes/messages/CreateElementMessage";
+import { DestroyElementMessage } from "../../src/game/modules/ui/classes/messages/DestroyElementMessage";
+import { ShowingMessage } from "../../src/game/modules/ui/classes/messages/ShowingMessage";
+import { UpdateElementMessage } from "../../src/game/modules/ui/classes/messages/UpdateElementMessage";
+import { WriteTextMessage } from "../../src/game/modules/ui/classes/messages/WriteTextMessage";
+import { PassingLines } from "../../src/game/modules/ui/compose/PassingLines";
 import { TimedPage } from "./harness/timedPage";
 import { flushMicrotasks } from "./harness/uiTestHarness";
 import { wire } from "./harness/wireMessages";
@@ -275,6 +282,7 @@ describe("what keeps its own start (#5177)", () => {
   test.each([
     ["words that come after a pause", "<wait=1> Words."],
     ["a sound, and words that come after a pause", "((play sound beep)) <wait=1> Words."],
+    ["a picture and words that both come after a pause", "<wait=1> [[show backdrop dusk]] Words."],
   ])("the directives do not wait for %s", async (_, next) => {
     const line = await LinePage.open(`${PHONE}\n${next}`);
     const from = line.page.now;
@@ -463,12 +471,13 @@ describe("the files of the next line (#5177)", () => {
 
   test("a page that connects during the wait leaves no answer outstanding", async () => {
     const line = await waiting();
-    const { connection, module } = line.page.h.game as any;
-    const asked: string[] = module.ui.composer.lines._passing.params.messages.flatMap(({ id }: any) => (id in connection._outgoingRequestResolveCallbacks ? [id] : []));
+    const pending = () => Object.keys((line.page.h.game.connection as any)._outgoingRequestResolveCallbacks);
+    const sent = wire(line.page.h.messages).map(({ id }) => id);
+    const asked = pending().filter((id) => !sent.includes(id));
     expect(asked.length).toBeGreaterThan(0);
-    module.ui.composer.discard();
+    void line.page.h.reconnect();
     await flushMicrotasks(30);
-    expect(asked.filter((id) => id in connection._outgoingRequestResolveCallbacks)).toEqual([]);
+    expect(asked.filter((id) => pending().includes(id))).toEqual([]);
   });
 
   test("a debugger's step during the wait sends the directives", async () => {
@@ -476,6 +485,31 @@ describe("the files of the next line (#5177)", () => {
     line.page.h.game.step("over");
     await line.page.run(50);
     expect(line.sent("fadein")).toBe(true);
+  });
+
+  const WAITS = "[[show backdrop dusk]] Words.";
+
+  test.each([
+    ["words that come after a pause", `<wait=1> ${WAITS}`, (line: LinePage) => line.page.h.releaseAssets()],
+    ["a line that closes what they opened", `[[close phone using fade over 1s]] ${WAITS}`, (line: LinePage) => line.page.h.releaseAssets()],
+    ["another change", WAITS, (line: LinePage) => line.page.h.game.module.ui.style.update("narrated", { opacity: "0.9" })],
+    ["a debugger's step", WAITS, (line: LinePage) => line.page.h.game.step("over")],
+  ])("directives that go alone after the wait, for %s, start when they go and not when they were kept", async (_, next, goes) => {
+    const line = await LinePage.open(`${PHONE} [[show backdrop dawn with shake over 1s]]\n${next}`, { holdAssets: true });
+    await line.click();
+    line.page.h.releaseAssets();
+    await line.page.run(1500);
+    expect(line.sent("fadein")).toBe(false);
+    const from = line.page.now;
+    goes(line);
+    await flushMicrotasks(30);
+    await line.page.run(20);
+    const { params } = line.batchWith("fadein");
+    expect(params.time).toBeGreaterThanOrEqual(from);
+    const times = wire([{ method: "ui/batch", params }]).flatMap(({ params: { time, instant } }) => (time === undefined || instant ? [] : [time]));
+    expect(times.length).toBeGreaterThan(0);
+    expect(new Set(times)).toEqual(new Set([params.time]));
+    expect(line.motion("fadein").start).toBe(params.time);
   });
 
   test("what has left the screen during the wait is removed at once, and the directives still wait for the line", async () => {
@@ -533,5 +567,63 @@ describe("the files of the next line (#5177)", () => {
     expect(line.page.line).toBe("Next.");
     expect(line.page.moving("fadein")).toEqual([]);
     expect(line.layouts).toEqual(["phone"]);
+  });
+});
+
+describe("a batch kept while the next line waits (#5177)", () => {
+  const kept = (...messages: any[]) => {
+    const sent: any[] = [];
+    const cancelled: (string | number)[] = [];
+    const lines = new PassingLines((message) => sent.push(message), {
+      composing: () => false,
+      groupsWait: () => false,
+      pinned: () => false,
+      cancel: (id) => cancelled.push(id),
+      startsNow: () => 2000,
+      retime: () => {},
+      settledBy: () => undefined,
+    });
+    lines.sendLine({ beat: 1, time: 1000, messages }, { number: 1, time: 1000, passes: true, asks: [], held: [], motions: [] } as never, false);
+    lines.claim();
+    expect(lines.releaseUnclaimed()).toBe(false);
+    expect(sent).toEqual([]);
+    return { lines, sent, cancelled };
+  };
+  const create = (element: string) => CreateElementMessage.type.request({ parent: "e", element, type: "div", name: "box" } as never);
+  const batch = (...messages: any[]) => BatchElementsMessage.type.notification({ messages });
+
+  test.each([
+    ["removes an element whose name begins another's", DestroyElementMessage.type.request({ element: "e-menu-1", retired: true })],
+    ["hides an element", UpdateElementMessage.type.request({ element: "e-box-0", style: { display: "none" }, retired: true } as never)],
+    ["counts a layout as closed", ShowingMessage.type.notification({ changes: { menu: -1 }, retired: true })],
+  ])("does not hold back a change that %s", (_, change) => {
+    const { lines, sent } = kept(create("e-menu-10"));
+    lines.sendRemovals(batch(change));
+    expect(sent).toEqual([batch(change)]);
+    expect(lines.passing).toBe(true);
+  });
+
+  test("does not wait for words that are added after a pause to the ones shown", () => {
+    const { lines, sent } = kept(create("e-menu-0"));
+    const write = WriteTextMessage.type.request({ target: "action", shown: 1, instructions: [{ control: "show", text: "Hello." }, { control: "show", text: "Second.", after: 1 }] } as never);
+    lines.sendLine({ beat: 2, time: 1500, messages: [write] }, { number: 2, time: 1500, asks: [], held: [], motions: [] } as never, false);
+    expect(sent.map(({ params }) => [params.beat, params.time, params.messages.length])).toEqual([
+      [1, 1500, 1],
+      [2, 1500, 1],
+    ]);
+  });
+
+  test("goes before a change to something inside what it makes", () => {
+    const { lines, sent } = kept(create("e-menu-10"));
+    const removal = batch(DestroyElementMessage.type.request({ element: "e-menu-10", retired: true }));
+    lines.sendRemovals(removal);
+    expect(sent.map(({ params }) => params.messages[0].method)).toEqual(["ui/create", "ui/destroy"]);
+  });
+
+  test("leaves no request outstanding when it is dropped, also in a batch within it", () => {
+    const [outer, inner] = [create("e-menu-0"), create("e-menu-1")];
+    const { lines, cancelled } = kept(outer, batch(inner));
+    lines.drop();
+    expect(cancelled).toEqual([outer.id, inner.id]);
   });
 });

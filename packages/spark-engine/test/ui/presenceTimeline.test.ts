@@ -91,6 +91,7 @@ function timelineOf(styles: Record<string, unknown> = { main: FADES }) {
       startMotions: (beat) => motions.startMotions(beat),
       settleBeat: (beat) => motions.settleBeat(beat),
       beatSent: (beat, waits) => motions.beatSent(beat, waits),
+      retimeBeat: () => {},
       stand: () => {},
       locate: () => ({}) as never,
       mayResize: (elements) => timeline.mayResize(elements),

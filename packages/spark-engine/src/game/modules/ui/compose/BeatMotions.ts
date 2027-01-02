@@ -82,7 +82,7 @@ export class BeatMotions {
     this.abandonBeat();
     const { passing } = this._composer.lines;
     if (passing && this._lineClock) {
-      this._port.retimePictures(this._lineClock.time, time);
+      this.retimeBeat(this._lineClock.time, time);
     } else {
       this.leavePictures(unstarted ? this.leadTime() : 0);
     }
@@ -114,6 +114,14 @@ export class BeatMotions {
         resolve,
       };
     });
+  }
+
+  retimeBeat(from: number, to: number): void {
+    const clock = this._lineClock;
+    if (clock?.time === from) {
+      this._port.retimePictures(from, to);
+      this._lineClock = { time: to, words: clock.words + to - from, lag: this._port.settledStoryLag() };
+    }
   }
 
   closeBeat(): void {

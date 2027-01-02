@@ -121,6 +121,7 @@ function composerOf(watched: { line?: string[]; showing?: string[] } = {}) {
       startMotions: (beat) => now.log.push(`start ${beat.number}`),
       settleBeat: (beat) => now.log.push(`settle ${beat.number}`),
       beatSent: (beat, waits) => now.log.push(`sent ${beat.number} ${waits}`),
+      retimeBeat: () => {},
       stand: (screen) => now.stood.push(screen),
       locate: ([, line]) => ({ uri: "main", range: { start: { line, character: 0 }, end: { line, character: 0 } } }),
     },

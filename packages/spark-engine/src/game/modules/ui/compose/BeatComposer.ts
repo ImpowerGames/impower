@@ -2,6 +2,7 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { SUPERSEDED } from "../../../core/classes/Connection";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
+import { BEAT_LEAD_MS } from "../../../core/utils/sharedClock";
 import type { Element } from "../classes/helpers/Element";
 import { AnimateElementsMessage } from "../classes/messages/AnimateElementsMessage";
 import { BatchElementsMessage, type BatchElementsParams } from "../classes/messages/BatchElementsMessage";
@@ -94,6 +95,8 @@ export class BeatComposer {
       groupsWait: () => _port.swaps().waiting.length > 0,
       pinned: (element) => Boolean(_store.state.styleImage?.[element]?.held),
       cancel: (id) => this.cancel(id),
+      startsNow: () => (_port.context()?.system?.now() ?? 0) + BEAT_LEAD_MS,
+      retime: (from, to) => _port.retimeBeat(from, to),
       settledBy: (beats) => settledMessages(_port, this._marks, beats),
     });
     this._words = new WordWaits({

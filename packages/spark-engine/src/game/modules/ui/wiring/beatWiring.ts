@@ -124,6 +124,7 @@ export const wireBeat = (host: UIHost, ui: UICollaborators): void => {
     startMotions: (beat) => ui.motions.startMotions(beat),
     settleBeat: (beat) => ui.motions.settleBeat(beat),
     beatSent: (beat, waits) => ui.motions.beatSent(beat, waits),
+    retimeBeat: (from, to) => ui.motions.retimeBeat(from, to),
     stand: (standing) => ui.screenStanding.stand(standing),
     locate: (source) => game().getDocumentLocation(source),
     mayResize: (elements) => ui.timeline.mayResize(elements),

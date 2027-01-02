@@ -2,7 +2,6 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { BatchElementsMessage, type BatchElementsParams } from "../classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "../classes/messages/CreateElementMessage";
-import { DestroyElementMessage } from "../classes/messages/DestroyElementMessage";
 import { StartWordsMessage } from "../classes/messages/StartWordsMessage";
 import { WriteTextMessage } from "../classes/messages/WriteTextMessage";
 import type { BeatWait } from "./Composition";
@@ -23,6 +22,8 @@ export interface PassingPort {
   groupsWait(): boolean;
   pinned(element: string): boolean;
   cancel(id: string | number): void;
+  startsNow(): number;
+  retime(from: number, to: number): void;
   settledBy(beats: readonly BeatWait[]): IMessage[] | undefined;
 }
 
@@ -34,37 +35,67 @@ const batchParams = (message: IMessage): BatchElementsParams | undefined => {
 const joins = ({ sweep, swap, settled, after, waitsForSwap }: BatchElementsParams): boolean =>
   !sweep && !swap && !settled && !after && !waitsForSwap;
 
-const opsOf = ({ messages }: BatchElementsParams): RequestMessage[] =>
-  messages.flatMap((message) => batchParams(message)?.messages ?? [message]) as RequestMessage[];
+const opsOf = (messages: readonly IMessage[]): RequestMessage[] =>
+  messages.flatMap((message) => {
+    const nested = batchParams(message)?.messages;
+    return nested ? opsOf(nested) : [message as RequestMessage];
+  });
 
-const startsLate = (params: BatchElementsParams): boolean => {
-  const ops = opsOf(params);
+const startsLate = ({ messages }: BatchElementsParams): boolean => {
+  const ops = opsOf(messages);
   if (ops.some((op) => StartWordsMessage.type.isRequest(op) || (op.params as { startsWithLine?: boolean } | undefined)?.startsWithLine)) {
     return false;
   }
   const written = ops.flatMap((op) =>
-    WriteTextMessage.type.isRequest(op) && !op.params.held ? op.params.instructions.filter(({ text }) => text == null || /\S/.test(text)) : [],
+    WriteTextMessage.type.isRequest(op) && !op.params.held ? op.params.instructions.slice(op.params.shown ?? 0).filter(({ text }) => text == null || /\S/.test(text)) : [],
   );
   return written.length > 0 && written.every(({ after }) => (after ?? 0) > 0);
 };
 
 const liftsMade = (first: BatchElementsParams, next: BatchElementsParams): boolean => {
-  const made = new Set(opsOf(first).flatMap((op) => (CreateElementMessage.type.isRequest(op) ? [op.params.element] : [])));
-  return opsOf(next).some((op) =>
+  const made = new Set(opsOf(first.messages).flatMap((op) => (CreateElementMessage.type.isRequest(op) ? [op.params.element] : [])));
+  return opsOf(next.messages).some((op) =>
     (op.params as { effects?: { element: string; lifts?: boolean }[] } | undefined)?.effects?.some(({ element, lifts }) => lifts && made.has(element)),
   );
 };
 
-const removesOthers = (kept: BatchElementsParams, removal: BatchElementsParams): boolean => {
+interface NamingParams {
+  element?: string;
+  target?: string;
+  elements?: string[];
+  effects?: { element: string }[];
+  changes?: Record<string, number>;
+}
+
+const namesOf = ({ params }: RequestMessage): string[] => {
+  const { element, target, elements = [], effects = [], changes = {} } = (params ?? {}) as NamingParams;
+  return [element, target, ...elements, ...effects.map((effect) => effect.element), ...Object.keys(changes)].filter((name) => name !== undefined);
+};
+
+const changesOthers = (kept: BatchElementsParams, { messages, openingPictures = [] }: BatchElementsParams): boolean => {
   const named = JSON.stringify(kept);
-  return opsOf(removal).every((op) => DestroyElementMessage.type.isRequest(op) && !named.includes(op.params.element));
+  return opsOf([...messages, ...openingPictures]).every((op) => {
+    const names = namesOf(op);
+    return names.length > 0 && !names.some((name) => named.includes(`"${name}"`) || named.includes(`"${name}-`));
+  });
 };
 
 const noEarlier = (messages: readonly IMessage[], time: number): IMessage[] =>
   messages.map((message) => {
     const { params } = message as { params?: { time?: number } };
-    return params?.time !== undefined && params.time < time ? ({ ...message, params: { ...params, time } } as IMessage) : message;
+    const nested = batchParams(message)?.messages;
+    const late = params?.time !== undefined && params.time < time;
+    return nested || late
+      ? ({ ...message, params: { ...params, ...(late ? { time } : {}), ...(nested ? { messages: noEarlier(nested, time) } : {}) } } as IMessage)
+      : message;
   });
+
+const startingAt = (params: BatchElementsParams, time: number): BatchElementsParams => ({
+  ...params,
+  time,
+  messages: noEarlier(params.messages, time),
+  ...(params.waitsForPictures ? { waitsForPictures: noEarlier(params.waitsForPictures, time) } : {}),
+});
 
 const elementsOf = (messages: readonly IMessage[]): Set<string> =>
   new Set(messages.flatMap((message) => (message as { params?: { elements?: string[] } }).params?.elements ?? []));
@@ -124,7 +155,7 @@ export class PassingLines {
 
   sendLine(params: BatchElementsParams, beat: BeatWait | undefined, asks: boolean): void {
     if (this._port.groupsWait() || (this._passing && (startsLate(params) || liftsMade(this._passing.params, params)))) {
-      this.release();
+      this.release(params.time);
     }
     const before = this._passing;
     const beats = [...(before?.beats ?? []), ...(beat ? [beat] : [])];
@@ -138,9 +169,10 @@ export class PassingLines {
     if (before && params.time !== undefined && joins(params)) {
       before.params = this.join(before, params, beats);
     } else {
+      this.release(params.time);
       this.send(BatchElementsMessage.type.notification(params));
     }
-    this.release();
+    this.release(params.time);
     this._wentAlone = false;
   }
 
@@ -153,11 +185,11 @@ export class PassingLines {
 
   sendRemovals(message: IMessage): void {
     const params = batchParams(message);
-    if (params && this._passing?.waits && joins(params) && removesOthers(this._passing.params, params)) {
+    if (params && this._passing?.waits && joins(params) && changesOthers(this._passing.params, params)) {
       this._send(this.numbered(message, params));
       return;
     }
-    this.sendInOrder(message);
+    this.send(message);
   }
 
   protected sendInOrder(message: IMessage): void {
@@ -172,16 +204,25 @@ export class PassingLines {
     this._send(params ? this.numbered(message, params) : message);
   }
 
-  release(): void {
+  release(time?: number): void {
     const passing = this._passing;
     this._passing = undefined;
     if (passing) {
-      const { params, beats } = passing;
+      const { beats, waits } = passing;
+      const params = this.started(passing.params, time ?? (waits ? this._port.startsNow() : undefined));
       const kept = [...this._sentAs].slice(-LINE_LIMIT);
       this._sentAs = new Map([...kept, ...beats.map(({ number }) => [number, params.beat ?? number] as const)]);
       this._wentAlone = true;
       this._send(BatchElementsMessage.type.notification(params));
     }
+  }
+
+  protected started(params: BatchElementsParams, time: number | undefined): BatchElementsParams {
+    if (time === undefined || params.time === undefined || params.time >= time) {
+      return params;
+    }
+    this._port.retime(params.time, time);
+    return startingAt(params, time);
   }
 
   releaseAlone(): boolean {
@@ -204,8 +245,9 @@ export class PassingLines {
     const passing = this._passing;
     this._passing = undefined;
     this._wentAlone = false;
+    this._passedInStep = 0;
     this._sentAs.clear();
-    for (const message of passing?.params.messages ?? []) {
+    for (const message of opsOf(passing?.params.messages ?? [])) {
       const id = idOf(message);
       if (id !== undefined) {
         this._port.cancel(id);
@@ -218,15 +260,7 @@ export class PassingLines {
   }
 
   protected join({ params, time }: PassingBatch, next: BatchElementsParams, beats: readonly BeatWait[]): BatchElementsParams {
-    const starts = next.time ?? time;
-    const { settledBy: _settledBy, ...line } = joined(
-      {
-        ...params,
-        messages: noEarlier(params.messages, starts),
-        ...(params.waitsForPictures ? { waitsForPictures: noEarlier(params.waitsForPictures, starts) } : {}),
-      },
-      next,
-    );
+    const { settledBy: _settledBy, ...line } = joined(startingAt(params, next.time ?? time), next);
     const unpinned = (pictures: readonly IMessage[] = []) => pictures.filter((picture) => ![...elementsOf([picture])].some((id) => this._port.pinned(id)));
     const { openingPictures: opening, settledPictures: settled, ...rest } = line;
     const openingPictures = unpinned(opening);
