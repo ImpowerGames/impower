@@ -26,7 +26,7 @@ class LastLineOrder extends PageOrder {
     return Array.from({ length: LINES }, (_, n) => (n < LINES - 1 ? `MIA [receive]: W${n}w one` : `W${n}w the end.`));
   }
 
-  async clickedAfter(ms: number): Promise<{ typed: boolean; finished: boolean; whole: boolean; problem: string | undefined }> {
+  async clickedAfter(ms: number, pauses = 0): Promise<{ typed: boolean; finished: boolean; whole: boolean; problem: string | undefined }> {
     const last = LINES - 1;
     await this.open();
     for (let turn = 0; turn < 1_000 && !(this.current() === last && this.lines[last]!.starts.length > 0); turn += 1) {
@@ -36,6 +36,9 @@ class LastLineOrder extends PageOrder {
       await this.step(16);
     }
     await this.step(ms);
+    for (let i = 0; i < pauses; i += 1) {
+      await this.pause();
+    }
     const typed = this.lastTyped;
     const finished = this.finished;
     await this.clickLast();
@@ -53,4 +56,8 @@ test("a click on the last line while it types shows it whole, and the story stay
 
 test("the last line is not clicked once it has typed, before the game has marked it finished", async () => {
   expect(await new LastLineOrder(0, () => {}).clickedAfter(1_000)).toEqual({ typed: true, finished: false, whole: false, problem: undefined });
+});
+
+test("the time the last line is paused does not count as typing, so a click after it shows the line whole", async () => {
+  expect(await new LastLineOrder(0, () => {}).clickedAfter(50, 25)).toEqual({ typed: false, finished: false, whole: true, problem: undefined });
 });

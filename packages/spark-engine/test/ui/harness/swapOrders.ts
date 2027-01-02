@@ -490,6 +490,9 @@ export class SwapOrder<Event extends string = SwapEvent> {
     const ms = this.pick([40, 250, 1200]);
     this.tell(`paused for ${ms}`);
     this.now += ms;
+    if (line !== undefined) {
+      this.lines[line]!.starts = this.lines[line]!.starts.map((at) => at + ms);
+    }
     for (const report of this.reports) {
       report.at += ms;
       report.fires += ms;
