@@ -774,7 +774,7 @@ export class StoryVm implements Vm {
       }
       const tally = new SnapshotTally(watched);
       const size = this.tallied(tally, snapshots);
-      watched.contentWatch = size === null ? null : tally;
+      watched.contentWatch = size !== null && this._story.reportsWrites ? tally : null;
       return size;
     });
   }

@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 import { storyVmOf } from "../tsVmInternals";
+import { testVm } from "../engineUnderTest";
+import { programSession } from "../program/programHarness";
 
 const STORY = script(
   "store gold = 1",
@@ -359,4 +361,56 @@ describe("the size of snapshots asked for within a budget", () => {
     expect(vm.snapshotsSize([...held, loose], Infinity)).toBeNull();
     expect(vm.snapshotsSize(held, Infinity)).toBe(vm.snapshotsSize(held));
   });
+
+  test("declines a released snapshot once the history that kept it moves on", () => {
+    const { vm } = vmOf(HOLDING, { rewindBeats: 2, saveHistory: 2 });
+    nextBeat(vm);
+    const first = vm.captureBeat("keyframe");
+    nextBeat(vm);
+    const second = vm.captureBeat("keyframe");
+    vm.releaseSnapshot(first);
+    expect(vm.snapshotsSize([first, second], Infinity)).not.toBeNull();
+    for (let beat = 0; beat < 4; beat += 1) {
+      nextBeat(vm);
+    }
+    expect(vm.history().some((record) => record.snapshot === first)).toBe(false);
+    expect(vm.snapshotsSize([first, second], Infinity)).toBeNull();
+  });
+
+  const afterAnEdit = (asked: "before the edit" | "after the edit") => {
+    const session = programSession(
+      script(
+        "store bag = {}",
+        "function grow()",
+        `  bag.label = string.rep('x', ${WIDE})`,
+        "end",
+        "scene start",
+        "  First.",
+        "  fin",
+        "end",
+      ),
+    );
+    const { vm } = testVm(session.root);
+    const held = [vm.capture("keyframe")];
+    const ask = () => vm.snapshotsSize(held, Infinity)!;
+    let before = asked === "before the edit" ? ask() : 0;
+    expect(storyVmOf(vm).setProgramRoot(session.edit("First.", "Changed."))).toMatchObject({
+      ok: true,
+      declarations: "carried",
+    });
+    if (asked === "after the edit") {
+      before = ask();
+    }
+    expect(vm.call("grow", [])).toMatchObject({ ok: true });
+    return { grown: ask() - before, short: vm.snapshotsSize(held)! - ask() };
+  };
+
+  test.each(["before the edit", "after the edit"] as const)(
+    "counts what a carried table gains after an edit of the program, when last asked %s",
+    (asked) => {
+      const { grown, short } = afterAnEdit(asked);
+      expect(grown).toBeGreaterThanOrEqual(WIDE * 2);
+      expect(short).toBeLessThanOrEqual(0);
+    },
+  );
 });
