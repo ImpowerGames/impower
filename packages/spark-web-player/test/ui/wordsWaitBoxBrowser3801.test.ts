@@ -312,14 +312,16 @@ end
     ["slides in while the page is busy", SLIDES, { gap: { before: 0, after: 200 } }],
     ["grows while the page is busy", GROWS, { gap: { before: 0, after: 200 } }],
     ["is still growing after the page was busy", GROWS, { gap: { before: 70, after: 130 } }],
+    ["is still growing after the page was busy in the frame before it starts", GROWS, { gap: { before: 70, after: 130, inFrame: true } }],
   ])("a new entry that %s waits for the sound's delay once", async (_, { bubble, lasts, done }, fault) => {
     const { seen, told, typed, moves, moved, heard, at } = read(await follow(PHONE({ thread: 'transition = "layout 0.2s linear"', bubble }), 250, undefined, fault), 250);
     const came = seen.findIndex(({ places }) => places.length > 1);
     const played = (i: number) => lasts * done(seen[i]!.places[1]!, seen.at(-1)!.places[1]!);
-    const unseen = moves.reduce((ms, i) => ms + Math.max(0, played(i) - played(i - 1) - longest(seen, i, i)), played(came));
+    const unseen = moves.reduce((ms, i) => ms + Math.max(0, played(i) - played(i - 1) - longest(seen, i, i)), 0);
     const starts = moves[0] ?? came;
-    expect(unseen, told).toBeLessThan(longest(seen, came, came) + FRAME_MS);
-    expect(moved, told).toBeGreaterThan(lasts - unseen - 50);
+    expect(played(came), told).toBeLessThan(longest(seen, came, came) + FRAME_MS);
+    expect(unseen, told).toBeLessThan(FRAME_MS);
+    expect(moved, told).toBeGreaterThan(lasts - played(came) - unseen - 50);
     expect(typed, told).toBeGreaterThan(starts);
     expect(shortest(seen, starts, typed - 1), told).toBeLessThan(250 + 50);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
@@ -700,7 +702,11 @@ override style.main {
     expect(at(typed - 1), told).toBeLessThan(heard + TOGETHER_MS);
   }, 120_000);
 
-  test.each([0, 250])("an entry that travels from another element types with its sounds while it still travels (%i ms of sound delay)", async (latency) => {
+  test.each([
+    [0, 0],
+    [250, 0],
+    [250, 60],
+  ])("an entry that travels from another element types with its sounds while it still travels (%i ms of sound delay, the page busy for %i ms before the line comes)", async (latency, stall) => {
     const source = `override config.ui {
   layouts_initial = { "phone" }
 }
@@ -742,13 +748,15 @@ scene start
   SAM: ${SHORT}
 end
 `;
-    const followed = await follow(source, latency, undefined, undefined, ".bubble:last-child");
+    const followed = await follow(source, latency, undefined, stall > 0 ? { stall } : undefined, ".bubble:last-child");
     const { told, typed, appears, heard, busy, at } = read(followed, latency);
     const left = (i: number) => followed.seen[i]!.places[0]!.left;
+    const answered = followed.told.find(({ method }) => method === "answer")!.at - followed.start;
+    const late = followed.seen.reduce((ms, { at: shown }, i) => ms + (i > 0 && at(i - 1) < answered ? Math.max(0, shown - at(i - 1) - FRAME_MS) : 0), 0);
     expect(appears, told).toBeGreaterThan(0);
     expect(typed, told).toBeGreaterThan(0);
     expect(left(typed) - left(followed.seen.length - 1), told).toBeGreaterThan(30);
-    expect(at(typed - 1), told).toBeLessThan(latency + busy + 70);
+    expect(at(typed - 1), told).toBeLessThan(latency + late + busy + 70);
     expect(at(typed), told).toBeGreaterThan(heard - TOGETHER_MS);
     expect(at(typed - 1), told).toBeLessThan(heard + busy + TOGETHER_MS);
   }, 120_000);

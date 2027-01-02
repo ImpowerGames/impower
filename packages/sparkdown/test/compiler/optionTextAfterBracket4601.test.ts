@@ -42,7 +42,7 @@ describe("the text after an option's `]` is named as the line it plays as", () =
 
   test.each([
     ["with only text in the brackets", "BUNNY: [Wait] for help."],
-    ["with a label", "(lock) BUNNY: Wait[] for help."],
+    ["with a label", "label lock\n      BUNNY: Wait[] for help."],
     ["with a comment that runs onto the next line", "BUNNY: Wait /* a\n b */ here[] for help."],
   ])("a cue %s names it as a dialogue line's text", async (_what, text) => {
     expect(displayScopes(await scopesOf(option(text), "help"))).toEqual([DIALOGUE, STORY]);

@@ -335,7 +335,8 @@ scene part_2
       then
         He sits down without being asked.
       end
-  then(optional_label)
+  then
+    label optional_label
     "Either way, I'm not leaving until I hear it."
   end
   ->DONE

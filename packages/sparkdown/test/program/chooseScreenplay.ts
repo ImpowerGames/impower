@@ -35,7 +35,7 @@ export function chooseScreenplay(scenes = 3): string {
     L.push("      end");
     L.push("      You wait.");
     L.push("    * ->");
-    L.push(`  then (after)`);
+    L.push(`  then`, `    label after`);
     L.push(`    You step back with {gold} gold.`);
     L.push("    if passes < 3 then");
     L.push("      -> top");

@@ -521,8 +521,6 @@ export function keywordOfValue(node: SyntaxNode | null | undefined): SyntaxNode 
   return clause ? clauseKeywordNode(clause) : null;
 }
 
-const CLAUSE_WORD_SWAPS: Readonly<Record<string, string>> = { with: "using", using: "with" };
-
 export type UsingRefusal = "sound" | "clear" | "animate";
 
 export const usingRefusalOf = (directive: {
@@ -558,37 +556,6 @@ export const usingLineReport = (control: "load" | "play", transition?: string): 
   transition
     ? report(diagnostics["using-line"], { control, transition })
     : report(diagnostics["using-line-form"], { control, line: USING_LINE_EXAMPLES[control] });
-
-const SPECIAL_CHARACTER = /[.*+?^${}()|[\]\\]/g;
-
-function readerOf(text: string): (message: string) => Readonly<Record<string, string>> | undefined {
-  const named = new Set<string>();
-  const parts = text.split(/\{\{(\w+)\}\}/).map((part, index) => {
-    if (index % 2 === 0) return part.replace(SPECIAL_CHARACTER, "\\$&");
-    if (named.has(part)) return `\\k<${part}>`;
-    named.add(part);
-    return `(?<${part}>[^\`]+)`;
-  });
-  const pattern = new RegExp(`^${parts.join("")}$`);
-  return (message) => pattern.exec(message)?.groups;
-}
-
-const readUsingLine = readerOf(diagnostics["using-line"].text);
-
-const CLAUSE_KIND_READERS = [diagnostics["transition-in-with-clause"], diagnostics["animation-in-using-clause"]].map(({ text }) => readerOf(text));
-
-export const usingLineFixOf = (message: string): { transition: string } | undefined => {
-  const transition = readUsingLine(message)?.["transition"];
-  return transition ? { transition } : undefined;
-};
-
-export const clauseWordKindFixOf = (
-  message: string,
-): { name: string; word: string; written: string } | undefined => {
-  const { name, word = "" } = CLAUSE_KIND_READERS.map((read) => read(message)).find((values) => values) ?? {};
-  const written = CLAUSE_WORD_SWAPS[word];
-  return name && written ? { name, word, written } : undefined;
-};
 
 export interface MorphClause {
   keyword: DirectiveWord;
