@@ -859,31 +859,37 @@ sparkdown [0..1523]
  │   │   │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [631..632]
  │   │   │   │   │   │       └─ RequiredWhitespace [631..632]: " "
  │   │   │   │   │   ├─ LuauSparkdownExplicitStatement_content [632..641]
- │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [632..637]
- │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 632
- │   │   │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [632..636]
- │   │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [632..636]
- │   │   │   │   │   │   │   │       └─ LuauVariable [632..636]
- │   │   │   │   │   │   │   │           └─ LuauVariable_c1 [632..636]
- │   │   │   │   │   │   │   │               └─ LuauVariableName [632..636]: "gold"
- │   │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [636..637]
- │   │   │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [636..637]
- │   │   │   │   │   │   │           └─ OptionalWhitespace [636..637]: " "
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [637..641]
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 637
- │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 637
- │   │   │   │   │   │       │       └─ OptionalWhitespace 637
- │   │   │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [637..641]
- │   │   │   │   │   │       │   ├─ LuauAssignmentOperator [637..640]
- │   │   │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [637..640]
- │   │   │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [637..639]: "+="
- │   │   │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [639..640]
- │   │   │   │   │   │       │   │   │       └─ OptionalWhitespace [639..640]: " "
- │   │   │   │   │   │       │   │   └─ LuauAssignmentOperator_end 640
- │   │   │   │   │   │       │   └─ LuauNumericDecimal [640..641]
- │   │   │   │   │   │       │       ├─ LuauNumericDecimal_c1 [640..641]: "1"
- │   │   │   │   │   │       │       └─ LuauNumericDecimal_c2 641
- │   │   │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 641
+ │   │   │   │   │   │   └─ LuauSparkdownExplicitReassignment [632..641]
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [632..636]
+ │   │   │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 632
+ │   │   │   │   │   │       │   │   └─ OptionalWhitespace 632
+ │   │   │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [632..636]
+ │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [632..636]
+ │   │   │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 632
+ │   │   │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [632..636]
+ │   │   │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [632..636]
+ │   │   │   │   │   │       │           │       └─ LuauVariable [632..636]
+ │   │   │   │   │   │       │           │           └─ LuauVariable_c1 [632..636]
+ │   │   │   │   │   │       │           │               └─ LuauVariableName [632..636]: "gold"
+ │   │   │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 636
+ │   │   │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 636
+ │   │   │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [636..641]
+ │   │   │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [636..641]
+ │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [636..637]
+ │   │   │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [636..637]
+ │   │   │   │   │   │       │       │       └─ OptionalWhitespace [636..637]: " "
+ │   │   │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [637..641]
+ │   │   │   │   │   │       │       │   ├─ LuauAssignmentOperator [637..640]
+ │   │   │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [637..640]
+ │   │   │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [637..639]: "+="
+ │   │   │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [639..640]
+ │   │   │   │   │   │       │       │   │   │       └─ OptionalWhitespace [639..640]: " "
+ │   │   │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 640
+ │   │   │   │   │   │       │       │   └─ LuauNumericDecimal [640..641]
+ │   │   │   │   │   │       │       │       ├─ LuauNumericDecimal_c1 [640..641]: "1"
+ │   │   │   │   │   │       │       │       └─ LuauNumericDecimal_c2 641
+ │   │   │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 641
+ │   │   │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 641
  │   │   │   │   │   └─ LuauSparkdownExplicitStatement_end 641
  │   │   │   │   ├─ Newline [641..642]: "\n"
  │   │   │   │   ├─ ImplicitAction [642..660]

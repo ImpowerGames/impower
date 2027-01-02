@@ -158,6 +158,7 @@ export default class AnimationHold {
     this._restarts.delete(animation);
     this._waits.delete(animation);
     this._begun.delete(animation);
+    this._gated?.delete(animation);
     const reached = this._animations.get(animation);
     const now = this.paintedTime(animation);
     if (this._gated && !this._held && reached && now !== undefined) {
@@ -172,7 +173,6 @@ export default class AnimationHold {
     }
     animation.startTime = startTime;
     if (this._held && reached) {
-      this._gated?.delete(animation);
       this.hold(animation, reached, this.position(animation));
     }
   }
