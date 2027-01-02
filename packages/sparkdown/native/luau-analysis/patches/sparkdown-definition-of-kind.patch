@@ -12,14 +12,21 @@ A definition may also add a name to a table of a written type. Any table that
 fits the written type is taken where such a table is wanted, so the name is not
 compared. definition-types.cpp marks these properties.
 
+A block that holds names and items has each item of its kind as a property of
+its own, `1`, beside the indexer. Luau gives the items of a table an indexer
+alone, so a table with items would lack the property. definition-types.cpp marks
+these properties, and a table that has items of its own satisfies each of them.
+The type of the items is compared through the indexer, except where the given
+items are `any`, which would make Luau leave out the report of a missing name.
+
 Luau is distributed under the MIT License, in LICENSE.txt beside the built
 artifact. When the pinned commit moves, carry this change over to it.
 
 diff --git a/Analysis/src/Subtyping.cpp b/Analysis/src/Subtyping.cpp
-index 024c21e..66322fb 100644
+index 024c21e..c8fc009 100644
 --- a/Analysis/src/Subtyping.cpp
 +++ b/Analysis/src/Subtyping.cpp
-@@ -2022,6 +2022,32 @@ SubtypingResult Subtyping::isCovariantWith(
+@@ -2022,6 +2022,54 @@ SubtypingResult Subtyping::isCovariantWith(
      return {*subSingleton == *superSingleton};
  }
  
@@ -38,6 +45,28 @@ index 024c21e..66322fb 100644
 +    return std::find(property.tags.begin(), property.tags.end(), "\x01new") != property.tags.end();
 +}
 +
++static bool isItemOfBlock(const Property& property)
++{
++    return std::find(property.tags.begin(), property.tags.end(), "\x01item") != property.tags.end();
++}
++
++static bool holdsItemsOfBlock(const TableType& table)
++{
++    return std::find(table.tags.begin(), table.tags.end(), "\x01item") != table.tags.end();
++}
++
++static bool hasIndexerOfItems(const TableType& table)
++{
++    const PrimitiveType* key = table.indexer ? get<PrimitiveType>(follow(table.indexer->indexType)) : nullptr;
++    return key && key->type == PrimitiveType::Number;
++}
++
++static bool givesItems(const TableType& table, const TableType& wanted)
++{
++    const bool isInferred = table.indexer && table.indexer->isReadOnly && wanted.indexer && follow(table.indexer->indexResultType) == follow(wanted.indexer->indexResultType);
++    return hasIndexerOfItems(table) && !isInferred;
++}
++
 +static bool isBlockOfBoth(const TableType& left, const TableType& right, const std::string& key, TypeId leftValue, TypeId rightValue)
 +{
 +    const std::optional<std::string> place = placeInKind(left);
@@ -52,11 +81,14 @@ index 024c21e..66322fb 100644
  SubtypingResult Subtyping::isCovariantWith(
      SubtypingEnvironment& env,
      const TableType* subTable,
-@@ -2076,12 +2102,17 @@ SubtypingResult Subtyping::isCovariantWith(
+@@ -2076,12 +2124,20 @@ SubtypingResult Subtyping::isCovariantWith(
  
      for (const auto& [name, superProp] : superTable->props)
      {
 +        if (isAddedByDefinition(superProp))
++            continue;
++
++        if (isItemOfBlock(superProp) && !subTable->props.count(name) && givesItems(*subTable, *superTable))
 +            continue;
 +
          // If the sub table has the property with the specific name: then
@@ -71,7 +103,24 @@ index 024c21e..66322fb 100644
          }
          // Otherwise, if the sub table has an indexer where the key type is a
          // super type of string, then use that as the "property" type, e.g.
-@@ -2162,7 +2193,9 @@ SubtypingResult Subtyping::isCovariantWith(
+@@ -2155,14 +2211,25 @@ SubtypingResult Subtyping::isCovariantWith(
+         }
+     }
+ 
+-    if (superTable->indexer)
++    bool comparesItems = superTable->indexer.has_value();
++    if (comparesItems && holdsItemsOfBlock(*superTable))
++    {
++        if (subTable->indexer)
++            comparesItems = hasIndexerOfItems(*subTable) && !get<AnyType>(follow(subTable->indexer->indexResultType));
++        else
++            comparesItems = std::none_of(superTable->props.begin(), superTable->props.end(), [](const auto& entry) { return isItemOfBlock(entry.second); });
++    }
++
++    if (comparesItems)
+     {
+         if (subTable->indexer)
+         {
              // We say covariant here, but the implementation of
              // isCovariantWith() properly handles variance of the index
              // result type.
