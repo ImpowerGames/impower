@@ -34,7 +34,7 @@ const previewOf = (options: { shows?: Instructions | null; loads?: boolean; host
       openLayoutsAfter: () => [],
       streams: { end: () => {} },
       setBeatPlaying: call("beat playing"),
-      holdForPlay: call("hold screen"),
+      holdForPlay: (beat: Instructions) => call("hold screen")(beat.text!["line"]![0]!.text),
       afterCompose: (run: () => void) => run(),
       beatOnlyRefusal: () => null,
       standing: null,
@@ -221,13 +221,13 @@ describe("a beat played in the preview", () => {
   test("holds the screen for the beat, and holds nothing when there is no beat to draw", async () => {
     const playing = previewOf();
     await playing.preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
-    expect(playing.calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen", "present Hello."]);
+    expect(playing.calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen Hello.", "present Hello."]);
     const still = previewOf();
     await still.preview.preview("main.sd", 3);
-    expect(still.calls).not.toContain("hold screen");
+    expect(still.calls.join()).not.toContain("hold screen");
     const empty = previewOf({ shows: null });
     await empty.preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
-    expect(empty.calls).not.toContain("hold screen");
+    expect(empty.calls.join()).not.toContain("hold screen");
   });
 
   test("shows the story's ending once it has played, and a still shows it at once", async () => {

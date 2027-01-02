@@ -322,11 +322,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.parts.unwrittenTargets.forgetCleared();
   }
 
-  clearedPictureNames(beat: Instructions, playing = false): string[] {
-    const kept = beat.choices
+  protected keptThrough(beat: Instructions): string[] {
+    return beat.choices
       ? this.scopes.apart(() => keptThroughMenu(this._game, routeLine(this._game, beat), this.getTransientTargets()))
       : [];
-    return this.image.clearedNames(beat, playing, kept);
+  }
+
+  clearedPictureNames(beat: Instructions, playing = false): string[] {
+    return this.image.clearedNames(beat, playing, this.keptThrough(beat));
   }
 
   restoreClearedText(targets: readonly string[]): void {
@@ -361,7 +364,10 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  holdForPlay() {
+  holdForPlay(beat: Instructions) {
+    const kept = this.keptThrough(beat);
+    this.restoreClearedText(kept);
+    void this.image.restoreCleared(beat, true, kept);
     this.parts.sweep.holdForPlay();
   }
 
