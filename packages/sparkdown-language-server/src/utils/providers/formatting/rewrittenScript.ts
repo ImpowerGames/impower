@@ -56,7 +56,7 @@ function keepApart(script: Script, changes: readonly TextChange[], reportOverlap
 }
 
 const applying = (onto: ChangeSet, changes: readonly TextChange[]): ChangeSet =>
-  onto.compose(ChangeSet.of(changes, onto.newLength));
+  onto.compose(ChangeSet.of(changes, onto.newLength, "\n"));
 
 export function formatRewritten(
   held: HeldScript,

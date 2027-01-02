@@ -155,16 +155,16 @@ describe("a format with a rewrite", () => {
     expect(parse).toHaveBeenCalledTimes(2);
   });
 
-  test("spaces what follows its rewrites in a document that keeps Windows line ends", () => {
+  test("keeps the Windows line ends of a document inside its rewrites and spaces what follows them", () => {
     const withLines = (...lines: string[]) =>
       [...TIDY_LINES, "", ...lines, "", "scene outro", "  Goodbye.", "  done", "end", ""].join("\r\n");
-    const source = withLines("store mood = 'calm'", "store word = 'x'", "store  gold=1");
+    const source = withLines("store mood = 'calm'", "store long = 'one \\", "two'", "store word = 'x'", "store  gold=1");
     const tree = sharedSparkdownParser().parse(source);
     const document = new SparkdownDocument("test://format.sd", "sparkdown", 1, source);
     const annotator = new SparkdownCombinedAnnotator();
     annotator.create(tree, Text.of(source.split("\n")));
     expect(applyTextEdits(document, editsOf({ document, tree, annotator }))).toBe(
-      withLines('store mood = "calm"', 'store word = "x"', "store gold = 1"),
+      withLines('store mood = "calm"', 'store long = "one \\', 'two"', 'store word = "x"', "store gold = 1"),
     );
   });
 
