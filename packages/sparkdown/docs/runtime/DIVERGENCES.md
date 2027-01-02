@@ -453,7 +453,7 @@ A `const` at a script's top level is the story's published constant: a
 global that does not change, declared with the story's globals before it
 starts. A `const` inside a scene or a branch is an error, ``const declaration
 must be at the top level``. A top-level `const` takes one name and one value
-(``A `const` takes one name and one value``), its value must be a constant
+(``A `const` takes one name and one value.``), its value must be a constant
 expression
 (``A const must be initialized to a constant expression``), a second `const`
 of its name is an error on that second name (``Duplicate identifier``), and

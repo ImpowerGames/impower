@@ -240,7 +240,7 @@ describe("a layer file beside a picture puts a space after the picture's name (#
     expect(imageFileNameOf(`${P}/ava 2.png`)).toEqual({ name: "ava", picture: "ava", alternate: null, layer: "", order: 2 });
     const program = compile([`${P}/ava.png`, `${P}/ava 2.png`], scene("[[ava]]"));
     expect(warnings(program).map(({ message }) => message)).toEqual([
-      coded("unnamed-layer-file", { file: "ava 2.png", file_plain: "ava blush.png", file_option: "ava face.happy.png" }),
+      coded("unnamed-layer-file", { file: "ava 2.png", file_plain: "ava blush.png" }),
     ]);
   });
 
@@ -254,7 +254,7 @@ describe("a layer file beside a picture puts a space after the picture's name (#
   it("spells the space form in its messages", () => {
     const defaults = compile([`${P}/bo.png`, `${P}/bo face.happy default.png`, `${P}/bo face.sad default.png`], scene("[[bo]]"));
     expect(warnings(defaults).map(({ message }) => message)).toContain(
-      coded("conflicting-picture-defaults", { picture: "bo", group: "face", files: "bo face.happy default.png, bo face.sad default.png" }),
+      coded("conflicting-picture-defaults", { picture: "bo", group: "face", files: ["bo face.happy default.png", "bo face.sad default.png"] }),
     );
     const mixed = compile([`${P}/bo.png`, `${P}/bo 10 hat.on.png`, `${P}/bo blush.png`], scene("[[bo]]"));
     expect(warnings(mixed).map(({ message }) => message)).toContain(

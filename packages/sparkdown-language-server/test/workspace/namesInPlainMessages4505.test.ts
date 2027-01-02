@@ -72,7 +72,7 @@ describe("a diagnostic names what the author wrote (I-4505)", () => {
     expect(shown({ diagnostics: { [MAIN]: [collision] } } as unknown as SparkProgram, false)).toEqual([
       [
         "0:0-0:0",
-        expect.stringMatching(/ 'a_b_c' [^]*\n'assets\/a_b_c\.png' and 'other\/a_b_c\.jpg' [^]* 'a_b_c' /),
+        expect.stringMatching(/ 'a_b_c' [^]* 'assets\/a_b_c\.png'[^]* 'other\/a_b_c\.jpg'[^]* 'a_b_c' /),
       ],
     ]);
   });

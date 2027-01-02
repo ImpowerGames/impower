@@ -12,6 +12,7 @@ use core::fmt;
 use super::MOST_ABOVE;
 use crate::heap::{Compared, HoldsTables, StringId, TableId};
 use crate::host::Host;
+use crate::refs::TableRefId;
 use crate::value::{SurfaceValue, Value};
 use crate::vm::{Story, Vm};
 
@@ -43,7 +44,7 @@ pub struct DefineName {
     pub name: Box<[u8]>,
 }
 
-/// Why [`Vm::define_of`] names nothing.
+/// Why [`Vm::define_of`] and [`Vm::define_of_table`] name nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DefineError {
     /// The story holds no global of the first name.
@@ -53,7 +54,9 @@ pub enum DefineError {
         /// How many names of the path led to a table before it.
         depth: usize,
     },
-    /// The path leads to no table, or to one that inherits from no definition.
+    /// The id of a table is stale.
+    StaleTable,
+    /// The path leads to no table, or the table inherits from no definition.
     NotDefined,
 }
 
@@ -64,7 +67,8 @@ impl fmt::Display for DefineError {
             Self::NotTable { depth } => {
                 write!(f, "The value after {depth} names of the path is no table.")
             }
-            Self::NotDefined => f.write_str("The path leads to no table of a definition."),
+            Self::StaleTable => f.write_str("The id names no table of this story."),
+            Self::NotDefined => f.write_str("There is no table of a definition there."),
         }
     }
 }
@@ -131,12 +135,20 @@ impl<H: Host> Vm<H> {
             });
             value = held.unwrap_or(Value::Nil);
         }
-        let Value::Table(table) = value else {
-            return Err(DefineError::NotDefined);
-        };
-        let define = story.heap.defined_above(table);
-        let define = define.and_then(|define| story.define_name(define));
+        let define = value.as_table().and_then(|table| story.define_above(table));
         define.ok_or(DefineError::NotDefined)
+    }
+
+    /// Names the kind or the definition that the table whose id is `table` belongs to, as [`Vm::define_of`] names that of a table a path leads to.
+    ///
+    /// # Errors
+    ///
+    /// [`DefineError::StaleTable`] for a stale id, and [`DefineError::NotDefined`] for a table that inherits from no definition.
+    pub fn define_of_table(&self, table: TableRefId) -> Result<DefineName, DefineError> {
+        let story = &self.story;
+        let table = story.refs.table(&story.heap, table);
+        let table = table.ok_or(DefineError::StaleTable)?;
+        story.define_above(table).ok_or(DefineError::NotDefined)
     }
 }
 
@@ -153,6 +165,11 @@ impl Story {
             kind: own.kind.map(|kind| self.name_bytes(kind)),
             name: self.name_bytes(own.name),
         })
+    }
+
+    /// The names of the kind or the definition that `table` is, or else of the nearest that it inherits from.
+    fn define_above(&self, table: TableId) -> Option<DefineName> {
+        self.define_name(self.heap.defined_above(table)?)
     }
 
     fn defines(&self) -> Vec<Define> {
