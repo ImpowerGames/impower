@@ -1011,7 +1011,7 @@ fn arguments() -> Vec<SurfaceValue> {
 
 /// Places a story that an error stopped at its beginning again.
 fn restart(vm: &mut Vm<Impatient>) {
-    vm.start(&StartTarget::Beginning).unwrap();
+    vm.start(&StartTarget::Beginning, None).unwrap();
 }
 
 /// Starts the story of `vm` at each flow and label of the program, with arguments, and at every fifth instruction of each statement, and gives each a run in which a tunnel's return ends the flow where no tunnel is open.
@@ -1024,7 +1024,7 @@ fn start_everywhere(vm: &mut Vm<Impatient>) {
             name,
             arguments: &arguments,
         };
-        if vm.start(&flow).is_ok() {
+        if vm.start(&flow, None).is_ok() {
             assert_eq!(vm.standing().status, Status::Ready);
             vm.run(&options);
         }
@@ -1036,7 +1036,7 @@ fn start_everywhere(vm: &mut Vm<Impatient>) {
                 address: chunk.address(index),
                 arguments: index.is_multiple_of(10).then_some(&arguments[..]),
             };
-            vm.start(&start).unwrap();
+            vm.start(&start, None).unwrap();
             assert_eq!(vm.standing().at, Some(chunk.address(index)));
             vm.run(&options);
         }

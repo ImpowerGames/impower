@@ -1,7 +1,8 @@
 import type { StoryPart } from "../../display/storyParts";
 import { PartMark, PartsValue } from "../PartsValue";
 import { ObjectValue, StringValue, VariablePointerValue } from "../Value";
-import type { ProgramSnapshot, ProgramSnapshots } from "../ProgramSnapshots";
+import type { ContentWatch, ProgramSnapshot, ProgramSnapshots } from "../ProgramSnapshots";
+import type { SnapshotId } from "../../vm";
 import type { ThreadCopy } from "../ProgramStoryState";
 
 const OBJECT_BYTES = 64;
@@ -147,30 +148,66 @@ const snapshotParts = (snapshot: ProgramSnapshot): SnapshotParts => {
   return parts;
 };
 
-export const snapshotsSize = (owner: ProgramSnapshots, snapshots: readonly ProgramSnapshot[]): number => {
-  let bytes = 0;
-  const pending: unknown[] = [];
-  for (const snapshot of new Set(snapshots)) {
-    const parts = snapshotParts(snapshot);
-    bytes += parts.bytes;
-    for (const root of parts.roots) {
-      pending.push(root);
+export class SnapshotTally implements ContentWatch {
+  protected readonly _listed: SnapshotId[] = [];
+  protected readonly _sizes = new Map<unknown, number>();
+  protected readonly _changed = new Set<unknown>();
+  protected _bytes = 0;
+  get bytes(): number {
+    return this._bytes;
+  }
+
+  constructor(protected readonly _owner: ProgramSnapshots) {}
+
+  get count(): number {
+    return this._listed.length;
+  }
+
+  isStartOf(listed: readonly SnapshotId[]): boolean {
+    return this._listed.length <= listed.length && this._listed.every((id, i) => id === listed[i]);
+  }
+
+  changing(value: ObjectValue | VariablePointerValue): void {
+    if (this._sizes.has(value)) {
+      this._changed.add(value);
     }
   }
-  const seen = new Set<unknown>();
-  while (pending.length > 0) {
-    const value = pending.pop();
-    if (seen.has(value)) {
-      continue;
+
+  add(id: SnapshotId, snapshot: ProgramSnapshot): void {
+    const parts = snapshotParts(snapshot);
+    this._listed.push(id);
+    if (!this._sizes.has(snapshot)) {
+      this._sizes.set(snapshot, parts.bytes);
+      this._bytes += parts.bytes;
+      this.reach(parts.roots);
     }
-    seen.add(value);
-    const parts = valueParts(value, owner);
-    bytes += parts.bytes;
-    for (const child of parts.children) {
-      if (!seen.has(child)) {
-        pending.push(child);
+  }
+
+  settle(): void {
+    for (const value of this._changed) {
+      const parts = valueParts(value, this._owner);
+      this._bytes += parts.bytes - this._sizes.get(value)!;
+      this._sizes.set(value, parts.bytes);
+      this.reach(parts.children);
+    }
+    this._changed.clear();
+  }
+
+  protected reach(values: Iterable<unknown>): void {
+    const pending = [...values];
+    while (pending.length > 0) {
+      const value = pending.pop();
+      if (this._sizes.has(value)) {
+        continue;
+      }
+      const parts = valueParts(value, this._owner);
+      this._sizes.set(value, parts.bytes);
+      this._bytes += parts.bytes;
+      for (const child of parts.children) {
+        if (!this._sizes.has(child)) {
+          pending.push(child);
+        }
       }
     }
   }
-  return bytes;
-};
+}

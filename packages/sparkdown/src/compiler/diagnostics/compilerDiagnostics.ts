@@ -86,13 +86,11 @@ export function buildDiagnostic(
 const FILE_START: Range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
 
 export function assetCollisionReport({ type, name, files }: AssetCollision, reportedOn?: string): { report: Reported; relatedInformation: RelatedPlace[] } {
-  const paths = files.map(({ path }) => path);
   return {
     report: report(assetDiagnostics[reportedOn === undefined ? "asset-collision" : "asset-collision-in-file"], {
       name,
       type,
-      paths: paths.slice(0, -1).map((path) => `\`${path}\``).join(", "),
-      path_last: paths.at(-1)!,
+      paths: files.map(({ path }) => path),
     }),
     relatedInformation: files.filter(({ uri }) => uri !== reportedOn).map(({ uri }) => ({ location: { uri, range: FILE_START } })),
   };

@@ -1806,7 +1806,7 @@ mod tests {
                 panic!("the story did not end");
             };
             assert_eq!(ending, Some(Ending::Error));
-            vm.start(&StartTarget::Beginning).unwrap();
+            vm.start(&StartTarget::Beginning, None).unwrap();
             assert_eq!(vm.story.line.length(), 0);
             last
         };

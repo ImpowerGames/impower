@@ -40,6 +40,21 @@ const storyEndingWith = (last: string) =>
     "end",
   );
 
+const MENU = source(
+  "define character.mia {",
+  '  name = "MIA"',
+  "}",
+  "",
+  "scene start",
+  "  Setup.",
+  "  MIA: [[show portrait hero using fade over 2s with shake]] hello",
+  "  choose",
+  "    * Left",
+  "      Went left.",
+  "  end",
+  "end",
+);
+
 vi.setConfig({ testTimeout: 300_000 });
 
 const harnesses: { dispose: () => void }[] = [];
@@ -102,6 +117,14 @@ describe("Replay beat never shows the screen without the beat (#5093)", () => {
 
   it.each(["fin", "-> END"])("a story's last line, replayed from the `%s` after it, is drawn in the batch that clears the screen", async (last) => {
     expectDrawnWhereCleared(await screensOfReplay(storyEndingWith(last), last), "portrait");
+  });
+
+  it("a menu is drawn with the line before it, which stands still, in the batch that clears the screen", async () => {
+    const screens = await screensOfReplay(MENU, "choose");
+    for (const target of ["dialogue", "speakername", "portrait"]) {
+      expectDrawnWhereCleared(screens, target);
+      expect(screens.flatMap((screen) => writesTo(screen, target)).every((m) => m.params.instant)).toBe(true);
+    }
   });
 
   it("a story's ending opens once its last line has played", async () => {

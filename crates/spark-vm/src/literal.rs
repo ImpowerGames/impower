@@ -3,9 +3,12 @@
 //! A [`Literal`] is a value a person reads and edits: a save's values, starting values, a value typed into the debugger. Where a [`SurfaceValue`](crate::SurfaceValue) holds a table as a list or as a map of text keys, a literal holds a table as its entries in order, each with its key as the kind of value it is, so the number 1 and the string `"1"` stay two keys and a table read out and written back is the same table. [`Heap::literal_of`] reads a value out and [`Heap::value_of_literal`] writes one in, by the rules `docs/engine/vm-surface.md` gives for a `Literal`.
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 
-use crate::heap::{Heap, Table};
+use crate::heap::{
+    Heap, HoldsTables, KIND_FIELD, NAME_FIELD, StringId, Table, TableId, found_in, put_in,
+};
 use crate::num::number_text;
 use crate::story_part::{MOST_LEVELS, StoryPart, append_part};
 use crate::value::{SurfaceValue, Value};
@@ -61,7 +64,8 @@ impl Heap {
     /// - Nil, a boolean, a number and a string read out as themselves.
     /// - A table reads out as its own entries. The values under the keys 1, 2 and so on, up to the first that holds none, come first and without keys, and every other entry follows in the order [`Table::next`] visits them, each with its key.
     /// - An entry with no literal form is left out, and the table is then `partial`: one whose key is neither a string, a number nor a boolean, and one whose value has none. A value left out of the run from 1 gives the values after it their keys.
-    /// - A function, an iterator, a userdata and a reference to a variable have no literal form. Neither has a table with a metatable, nor a table nested deeper than 8 tables, which is also what ends the reading of a table that holds itself.
+    /// - A definition reads out as a table of its `$type` and `$name`. A table that changes one has the fields it changes too, and the ones it stores. A block that a definition states in part reads out with the fields it reads from the definition.
+    /// - A function, an iterator, a userdata and a reference to a variable have no literal form. Neither has any other table with a metatable, nor a table nested deeper than 8 tables, which is also what ends the reading of a table that holds itself.
     /// - Story text reads out as a table whose one entry is the key `$parts`, holding its parts.
     ///
     /// ```
@@ -86,12 +90,12 @@ impl Heap {
     /// ```
     #[must_use]
     pub fn literal_of(&self, value: Value) -> Option<Literal> {
-        self.read(value, READ_DEPTH)
+        self.literal_without(value, &BTreeSet::new())
     }
 
     /// Builds the value that `literal` writes, and gives it.
     ///
-    /// Nil, a boolean, a number and a string become themselves. A table becomes a new table with its entries written in order, where an entry without a key takes the next whole-number key from 1 and a later entry replaces what an earlier one put under its key. An entry whose value is nil clears what an earlier entry put under its key, as it does in a table constructor of Luau's, and otherwise makes no entry. Neither does one whose key is nil or NaN, since no table holds such a key. A table with the one key `$parts` that holds the parts of story text becomes that story text. A table nested deeper than 64 tables makes no entry, and is nil on its own, and neither does a string there is no memory for.
+    /// Nil, a boolean, a number and a string become themselves. A table becomes a new table with its entries written in order, where an entry without a key takes the next whole-number key from 1 and a later entry replaces what an earlier one put under its key. An entry whose value is nil clears what an earlier entry put under its key, as it does in a table constructor of Luau's, and otherwise makes no entry. Neither does one whose key is nil or NaN, since no table holds such a key. A table with the one key `$parts` that holds the parts of story text becomes that story text. A table nested deeper than 64 tables makes no entry, and is nil on its own, and neither does a string there is no memory for. A heap knows no definition by its name, so a table with a `$type` and a `$name` becomes a table of its entries.
     ///
     /// ```
     /// use spark_vm::heap::Heap;
@@ -113,29 +117,88 @@ impl Heap {
     /// assert_eq!(held, Some(written));
     /// ```
     pub fn value_of_literal(&mut self, literal: &Literal) -> Value {
-        let written = self.write(literal, WRITE_DEPTH);
-        written.unwrap_or(Value::Nil)
+        write_literal(self, literal)
     }
 
-    /// `value` as a literal, where `depth` more tables may nest.
-    fn read(&self, value: Value, depth: usize) -> Option<Literal> {
-        match self.single(value) {
+    /// `value` as a literal, as [`Heap::literal_of`] gives it, where the tables `opaque` have no literal form either.
+    pub(crate) fn literal_without(
+        &self,
+        value: Value,
+        opaque: &BTreeSet<TableId>,
+    ) -> Option<Literal> {
+        let reading = Reading { heap: self, opaque };
+        reading.read(value, None, READ_DEPTH)
+    }
+
+    /// The keys of the fields that the literal of `value` names, which are those of its entries but for the values that come first and without keys. It is `None` for a value with no literal form, and no key for one that is no table and for one that a definition names. The tables `opaque` have no literal form.
+    pub(crate) fn literal_fields(
+        &self,
+        value: Value,
+        opaque: &BTreeSet<TableId>,
+    ) -> Option<Vec<Value>> {
+        let reading = Reading { heap: self, opaque };
+        if !reading.has_form(value) {
+            return None;
+        }
+        let Value::Table(table) = self.single(value) else {
+            return Some(Vec::new());
+        };
+        if self.definition_named_by(table).is_some() {
+            return Some(Vec::new());
+        }
+        let fields = reading.fields(table, None);
+        let run = (1..).map(|position: u32| Value::Number(f64::from(position)));
+        let run = run.zip(fields.run);
+        let after_gap = run.skip_while(|(_, value)| reading.has_form(*value));
+        let keyed = after_gap.chain(fields.others);
+        let keyed = keyed.filter(|(key, value)| {
+            is_literal_key(*key) && !value.is_nil() && reading.has_form(*value)
+        });
+        Some(keyed.map(|(key, _)| key).collect())
+    }
+}
+
+/// Reads the values of a heap out as literals.
+struct Reading<'heap> {
+    heap: &'heap Heap,
+    /// The tables that have no literal form, whatever they hold.
+    opaque: &'heap BTreeSet<TableId>,
+}
+
+/// The entries of a table in the order a literal has them.
+struct Fields {
+    /// The values under the keys 1, 2 and so on, up to the first that holds none.
+    run: Vec<Value>,
+    /// Every other entry.
+    others: Vec<(Value, Value)>,
+}
+
+impl Reading<'_> {
+    /// `value` as a literal, where `depth` more tables may nest. `source` is what `value` changes, where it is the field of a table that changes another: a block then reads out as what it has beside that.
+    fn read(&self, value: Value, source: Option<TableId>, depth: usize) -> Option<Literal> {
+        let heap = self.heap;
+        match heap.single(value) {
             Value::Nil | Value::Void | Value::Tuple(_) => Some(Literal::Nil),
             Value::Bool(boolean) => Some(Literal::Bool(boolean)),
             Value::Number(number) => Some(Literal::Number(number)),
-            Value::String(string) => Some(Literal::String(self.string(string)?.into())),
+            Value::String(string) => Some(Literal::String(heap.string(string)?.into())),
             Value::Text(text) => {
-                let parts = self.text(text)?.iter().map(|part| LiteralEntry {
+                let parts = heap.text(text)?.iter().map(|part| LiteralEntry {
                     key: None,
                     value: literal_of_plain(&part.plain()),
                 });
                 Some(table_holding(PARTS, list(parts.collect())))
             }
-            Value::Table(table) => {
-                let held = self
-                    .table(table)
-                    .filter(|held| held.metatable().is_none())?;
-                Some(Literal::Table(self.read_table(held, depth.checked_sub(1)?)))
+            held @ Value::Table(table) => {
+                let inside = depth.checked_sub(1)?;
+                if !self.has_form(held) {
+                    return None;
+                }
+                let read = match heap.definition_named_by(table) {
+                    Some(definition) => self.read_named(table, definition, inside),
+                    None => self.read_table(table, source, inside),
+                };
+                Some(Literal::Table(read))
             }
             Value::Closure(_)
             | Value::Symbol(_)
@@ -147,90 +210,239 @@ impl Heap {
         }
     }
 
-    fn read_table(&self, table: &Table, depth: usize) -> LiteralTable {
-        let mut read = LiteralTable::default();
-        let mut position: u32 = 1;
-        let mut gap = false;
-        loop {
-            let value = table.get(Value::Number(f64::from(position)));
-            if value.is_nil() {
-                break;
+    /// Whether `value` has a literal form where it is not nested too deep.
+    fn has_form(&self, value: Value) -> bool {
+        let heap = self.heap;
+        match heap.single(value) {
+            Value::Nil
+            | Value::Void
+            | Value::Tuple(_)
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Text(_) => true,
+            Value::Table(table) => {
+                let metatable = heap.table(table).and_then(Table::metatable);
+                !self.opaque.contains(&table)
+                    && (metatable.is_none()
+                        || heap.is_block(table)
+                        || heap.definition_named_by(table).is_some())
             }
-            match self.read(value, depth) {
-                Some(value) => read.entries.push(LiteralEntry {
-                    key: gap.then_some(Literal::Number(f64::from(position))),
-                    value,
-                }),
-                None => (gap, read.partial) = (true, true),
-            }
-            position = position.saturating_add(1);
+            Value::Closure(_)
+            | Value::Symbol(_)
+            | Value::Builtin(_)
+            | Value::Iterator(_)
+            | Value::Tag(_)
+            | Value::Userdata(_)
+            | Value::VarPtr(_) => false,
         }
-        for (key, value) in table.entries() {
-            let in_run = |number: f64| {
-                number >= 1.0 && number < f64::from(position) && f64::from(number as u32) == number
-            };
-            if matches!(key, Value::Number(number) if in_run(number)) {
-                continue;
-            }
-            let key = match key {
-                Value::String(_) | Value::Number(_) | Value::Bool(_) => self.read(key, 0),
-                Value::Nil
-                | Value::Void
-                | Value::Text(_)
-                | Value::Table(_)
-                | Value::Closure(_)
-                | Value::Tuple(_)
-                | Value::Symbol(_)
-                | Value::Builtin(_)
-                | Value::Iterator(_)
-                | Value::Tag(_)
-                | Value::Userdata(_)
-                | Value::VarPtr(_) => None,
-            };
-            match (key, self.read(value, depth)) {
-                (Some(key), Some(value)) => read.entries.push(LiteralEntry {
-                    key: Some(key),
-                    value,
-                }),
-                (None, _) | (_, None) => read.partial = true,
+    }
+
+    /// The literal of `table`, which is the definition `definition` or changes it: the names of the definition, and then the fields that `table` has in the place of the definition's.
+    fn read_named(&self, table: TableId, definition: TableId, depth: usize) -> LiteralTable {
+        let heap = self.heap;
+        let own = heap.defined(definition);
+        let text = |name: Option<StringId>| {
+            let name = name.and_then(|name| heap.string(name));
+            name.map_or(Literal::Nil, |name| Literal::String(name.into()))
+        };
+        let names = [
+            (KIND_FIELD, text(own.and_then(|own| own.kind))),
+            (NAME_FIELD, text(own.map(|own| own.name))),
+        ];
+        let names = names.into_iter().map(|(key, value)| LiteralEntry {
+            key: Some(Literal::String(key.into())),
+            value,
+        });
+        let mut read = LiteralTable {
+            entries: names.collect(),
+            partial: false,
+        };
+        if table != definition {
+            for (key, value) in heap.block_fields(table) {
+                let source = self.beneath(Some(definition), key);
+                self.add(&mut read, (key, value), source, depth);
             }
         }
         read
     }
 
-    /// The value `literal` writes, where `depth` more tables may nest, or `None` for a table nested deeper and for a string there is no memory for.
-    fn write(&mut self, literal: &Literal, depth: usize) -> Option<Value> {
-        let table = match literal {
-            Literal::Nil => return Some(Value::Nil),
-            Literal::Bool(boolean) => return Some(Value::Bool(*boolean)),
-            Literal::Number(number) => return Some(Value::Number(*number)),
-            Literal::String(bytes) => return self.try_intern(bytes).ok().map(Value::String),
-            Literal::Table(table) => table,
-        };
-        if let Some(parts) = parts_of(table) {
-            return Some(Value::Text(self.new_text(parts)));
-        }
-        let inside = depth.checked_sub(1)?;
-        let mut position: u32 = 0;
-        let mut entries = Vec::new();
-        for entry in &table.entries {
-            let key = match &entry.key {
-                Some(key) => self.write(key, inside),
-                None => {
-                    position = position.saturating_add(1);
-                    Some(Value::Number(f64::from(position)))
-                }
-            };
-            let key = key.filter(|key| {
-                !key.is_nil() && !matches!(key, Value::Number(number) if number.is_nan())
-            });
-            if let Some(key) = key
-                && let Some(value) = self.write(&entry.value, inside)
-            {
-                entries.push((key, value));
+    fn read_table(&self, table: TableId, source: Option<TableId>, depth: usize) -> LiteralTable {
+        let fields = self.fields(table, source);
+        let mut read = LiteralTable::default();
+        for (position, value) in (1_u32..).zip(fields.run) {
+            let key = Literal::Number(f64::from(position));
+            let source = self.beneath(source, Value::Number(f64::from(position)));
+            match self.read(value, source, depth) {
+                Some(value) => read.entries.push(LiteralEntry {
+                    key: read.partial.then_some(key),
+                    value,
+                }),
+                None => read.partial = true,
             }
         }
-        Some(self.table_of(entries))
+        for (key, value) in fields.others {
+            let source = self.beneath(source, key);
+            self.add(&mut read, (key, value), source, depth);
+        }
+        read
+    }
+
+    /// The table that `source` has under `key`.
+    fn beneath(&self, source: Option<TableId>, key: Value) -> Option<TableId> {
+        self.heap.field(source?, key)?.as_table()
+    }
+
+    /// Adds the entry of `value` under `key` to `read`, or notes that it has no literal form. `source` and `depth` are what [`Reading::read`] is given with the value.
+    fn add(
+        &self,
+        read: &mut LiteralTable,
+        (key, value): (Value, Value),
+        source: Option<TableId>,
+        depth: usize,
+    ) {
+        let key = is_literal_key(key).then(|| self.read(key, None, 0));
+        match (key.flatten(), self.read(value, source, depth)) {
+            (Some(key), Some(value)) => read.entries.push(LiteralEntry {
+                key: Some(key),
+                value,
+            }),
+            (None, _) | (_, None) => read.partial = true,
+        }
+    }
+
+    /// The entries of `table`, and for a block those that it inherits as well, up to `source` or else up to the definition that it reads from.
+    fn fields(&self, table: TableId, source: Option<TableId>) -> Fields {
+        let heap = self.heap;
+        let is_block = heap.is_block(table);
+        let entries = if is_block {
+            let mut entries = Vec::new();
+            for level in heap.levels_until(table, source) {
+                for (key, value) in heap.own_entries(level) {
+                    put_in(&mut entries, key, value);
+                }
+            }
+            entries
+        } else {
+            heap.own_entries(table)
+        };
+        let held = |position: u32| {
+            let key = Value::Number(f64::from(position));
+            if is_block {
+                found_in(&entries, key)
+            } else {
+                heap.held(table, key)
+            }
+        };
+        let run: Vec<Value> = (1..).map_while(held).collect();
+        let in_run = |key: &Value| {
+            matches!(*key, Value::Number(number)
+                if number >= 1.0 && number <= run.len() as f64 && libm::trunc(number) == number)
+        };
+        let others = entries.iter().filter(|(key, _)| !in_run(key)).copied();
+        let others = others.collect();
+        Fields { run, others }
+    }
+}
+
+/// Whether a literal keeps an entry under `key`: a string, a number or a boolean.
+const fn is_literal_key(key: Value) -> bool {
+    matches!(key, Value::String(_) | Value::Number(_) | Value::Bool(_))
+}
+
+/// What a literal is written into: a heap, which knows no definition that a literal could name, or a story.
+pub(crate) trait TakesLiterals {
+    fn heap(&mut self) -> &mut Heap;
+
+    /// The definition `name` of the kind `kind`.
+    fn definition(&mut self, kind: &[u8], name: &[u8]) -> Option<TableId>;
+
+    /// `definition` with the changes that the new table `changes` holds.
+    fn with_changes(&mut self, definition: TableId, changes: TableId) -> TableId;
+}
+
+impl TakesLiterals for Heap {
+    fn heap(&mut self) -> &mut Heap {
+        self
+    }
+
+    fn definition(&mut self, _kind: &[u8], _name: &[u8]) -> Option<TableId> {
+        None
+    }
+
+    fn with_changes(&mut self, _definition: TableId, changes: TableId) -> TableId {
+        changes
+    }
+}
+
+/// Builds the value that `literal` writes in `to`, as [`Heap::value_of_literal`] does. A table with a `$type` and a `$name` is the definition they name, where `to` has it, with the changes that the table's other entries are.
+pub(crate) fn write_literal(to: &mut impl TakesLiterals, literal: &Literal) -> Value {
+    write(to, literal, WRITE_DEPTH).unwrap_or(Value::Nil)
+}
+
+/// The value `literal` writes, where `depth` more tables may nest, or `None` for a table nested deeper and for a string there is no memory for.
+fn write(to: &mut impl TakesLiterals, literal: &Literal, depth: usize) -> Option<Value> {
+    let table = match literal {
+        Literal::Nil => return Some(Value::Nil),
+        Literal::Bool(boolean) => return Some(Value::Bool(*boolean)),
+        Literal::Number(number) => return Some(Value::Number(*number)),
+        Literal::String(bytes) => return to.heap().try_intern(bytes).ok().map(Value::String),
+        Literal::Table(table) => table,
+    };
+    if let Some(parts) = parts_of(table) {
+        return Some(Value::Text(to.heap().new_text(parts)));
+    }
+    let inside = depth.checked_sub(1)?;
+    let names = text_under(table, KIND_FIELD).zip(text_under(table, NAME_FIELD));
+    let definition = names.and_then(|(kind, name)| to.definition(kind, name));
+    let is_told = |entry: &&LiteralEntry| definition.is_none() || !is_name(entry);
+    let told = table.entries.iter().filter(is_told);
+    let told: Vec<&LiteralEntry> = told.collect();
+    if let Some(definition) = definition.filter(|_| told.is_empty()) {
+        return Some(Value::Table(definition));
+    }
+    let mut position: u32 = 0;
+    let mut entries = Vec::new();
+    for entry in told {
+        let key = match &entry.key {
+            Some(key) => write(to.heap(), key, inside),
+            None => {
+                position = position.saturating_add(1);
+                Some(Value::Number(f64::from(position)))
+            }
+        };
+        let key = key.filter(|key| {
+            !key.is_nil() && !matches!(key, Value::Number(number) if number.is_nan())
+        });
+        if let Some(key) = key
+            && let Some(value) = write(to, &entry.value, inside)
+        {
+            entries.push((key, value));
+        }
+    }
+    let written = to.heap().table_of(entries);
+    Some(match (definition, written) {
+        (Some(definition), Value::Table(changes)) => {
+            Value::Table(to.with_changes(definition, changes))
+        }
+        (_, written) => written,
+    })
+}
+
+/// Whether `entry` stands under `$type` or `$name`.
+fn is_name(entry: &LiteralEntry) -> bool {
+    matches!(&entry.key, Some(Literal::String(key)) if **key == *KIND_FIELD || **key == *NAME_FIELD)
+}
+
+/// The string that `table` holds under `key`, where the first entry of that key holds one.
+fn text_under<'table>(table: &'table LiteralTable, key: &[u8]) -> Option<&'table [u8]> {
+    let mut entries = table.entries.iter();
+    let is_under =
+        |entry: &&LiteralEntry| matches!(&entry.key, Some(Literal::String(held)) if **held == *key);
+    if let Literal::String(text) = &entries.find(is_under)?.value {
+        Some(text)
+    } else {
+        None
     }
 }
 

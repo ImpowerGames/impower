@@ -19,23 +19,28 @@ export default defineDiagnostics({
   },
   "invalid-text-effect-translate": {
     severity: "error",
-    text: "`translate` takes one or two lengths in `em`, `%` or `px` (e.g. `translate = \"0 -15%\"`).",
+    text: "`translate` takes one or two lengths in `em`, `%` or `px`.",
+    example: 'translate = "0 -15%"',
   },
   "invalid-text-effect-rotate": {
     severity: "error",
-    text: "`rotate` takes an angle in `deg` or `turn` (e.g. `rotate = \"-6deg\"`).",
+    text: "`rotate` takes an angle in `deg` or `turn`.",
+    example: 'rotate = "-6deg"',
   },
   "invalid-text-effect-scale": {
     severity: "error",
-    text: "`scale` takes one or two plain numbers (e.g. `scale = 1.2` or `scale = \"1.2 0.8\"`).",
+    text: "`scale` takes one or two plain numbers.",
+    example: "scale = 1.2",
   },
   "invalid-text-effect-opacity": {
     severity: "error",
-    text: "`opacity` takes a number from 0 to 1 (e.g. `opacity = 0.5`).",
+    text: "`opacity` takes a number from 0 to 1.",
+    example: "opacity = 0.5",
   },
   "invalid-text-effect-color": {
     severity: "error",
-    text: "`color` takes a colour as `text-color` does (e.g. `color = \"#ff8000\"` or `color = \"red\"`).",
+    text: "`color` takes a colour as `text-color` does.",
+    example: 'color = "#ff8000"',
   },
   "invalid-text-effect-offset": {
     severity: "error",
@@ -59,11 +64,13 @@ export default defineDiagnostics({
   },
   "invalid-text-effect-duration": {
     severity: "error",
-    text: "`{{field}}` takes a non-negative time in seconds or `ms`/`s` (e.g. `{{field}} = 0.06`).",
+    text: "`{{field}}` takes a non-negative time in seconds or `ms`/`s`.",
+    example: "{{field}} = 0.06",
   },
   "invalid-text-effect-delay": {
     severity: "error",
-    text: "`delay` takes a time in seconds or `ms`/`s` (e.g. `delay = 0`).",
+    text: "`delay` takes a time in seconds or `ms`/`s`.",
+    example: "delay = 0",
   },
   "invalid-text-effect-iterations": {
     severity: "error",

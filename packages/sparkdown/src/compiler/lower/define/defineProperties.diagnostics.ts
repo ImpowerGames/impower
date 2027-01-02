@@ -11,11 +11,13 @@ export default defineDiagnostics({
   },
   "missing-type-after-open-mark": {
     severity: "error",
-    text: "Expected a type after `...:`, as in `...: number`.",
+    text: "Expected a type after `...:`.",
+    example: "...: number",
   },
   "valued-open-mark": {
     severity: "error",
-    text: "`...` takes no value: it lets any property be added here. Write the property itself, as in `key = value`.",
+    text: "`...` takes no value: it lets any property be added here. Write the property itself.",
+    example: "key = value",
   },
   "unset-block-field": {
     severity: "error",

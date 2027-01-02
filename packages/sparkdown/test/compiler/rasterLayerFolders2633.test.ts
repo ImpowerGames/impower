@@ -117,7 +117,7 @@ describe("layer folders inside a portrait folder (#2633)", () => {
           folder: "60 face.happy default",
           portrait: "mia",
           group: "eyes",
-          layers: "40 lids eyes.closed default.png, 40 pupils eyes.open default.png",
+          layers: ["40 lids eyes.closed default.png", "40 pupils eyes.open default.png"],
         })]);
     }
     expect(messagesOn(clash, "mia/90 body.png")).toEqual([]);

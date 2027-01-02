@@ -66,10 +66,30 @@ scene start
 end
 `;
 
-const lineOf = (text: string) => SOURCE.split("\n").findIndex((line) => line.includes(text));
+const PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+const SHOWS_ACTION = '(@showing(action)) { (>> frame) { background_color = "rgb(255, 0, 0)" } }';
+
+const menuAfter = (line: string) => `${SOURCE.slice(0, SOURCE.indexOf("scene start")).replace(SHOWS_ACTION, `${SHOWS_ACTION}
+  (@showing(portrait)) { (>> frame) { background_color = "rgb(0, 128, 0)" } }`)}define image.hero {
+  src = "${PICTURE}"
+}
+
+scene start
+  MIA: Before.
+  ${line}
+  choose
+    * Left
+      Went left.
+  end
+end
+`;
+
+const lineOf = (text: string, source = SOURCE) => source.split("\n").findIndex((line) => line.includes(text));
 
 const BLUE = "rgb(0, 0, 255)";
 const RED = "rgb(255, 0, 0)";
+const GREEN = "rgb(0, 128, 0)";
 
 let outDir: string;
 let browser: Browser;
@@ -105,13 +125,13 @@ const call = <T = unknown>(page: Page, name: string, ...args: unknown[]): Promis
     { name, args },
   ) as Promise<T>;
 
-const open = async (play: boolean) => {
+const open = async (play: boolean, source = SOURCE) => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   const page = await context.newPage();
   page.on("pageerror", (error) => console.error(error.message));
   await page.goto(pathToFileURL(join(outDir, "page.html")).href);
   await page.waitForFunction(() => "settledPreviewProbe" in window);
-  await call(page, "boot", SOURCE, css, play);
+  await call(page, "boot", source, css, play);
   return page;
 };
 
@@ -179,6 +199,41 @@ describe("in Chromium, a click on a line in the stopped preview (I-3543)", () =>
       await page.context().close();
     }
   }, 120_000);
+
+  describe.each([
+    { line: "The door opens.", shows: "The door opens.", color: RED, opacities: [] },
+    { line: "SAM: [[show portrait hero]] Hello there.", shows: "Hello there.", color: GREEN, opacities: ["1"] },
+  ])("a menu after `$line` (I-5099)", ({ line, shows, color, opacities }) => {
+    const source = menuAfter(line);
+
+    const expectStandsStill = (frames: Sample[]) => {
+      expect(frames.length).toBeGreaterThan(10);
+      for (const sample of frames) {
+        expect(sample, describeFrames(frames)).toMatchObject({ shown: shows, colors: [color], opacities, moving: [] });
+      }
+    };
+
+    test("leaves the line's look standing when the game plays into it", async () => {
+      const page = await open(true, source);
+      try {
+        await call<Sample[]>(page, "advance");
+        expectStandsStill(await call<Sample[]>(page, "advance"));
+      } finally {
+        await page.context().close();
+      }
+    }, 120_000);
+
+    test("leaves the line's look standing when Replay beat plays it, where a replay of the line itself moves", async () => {
+      const page = await open(false, source);
+      try {
+        const played = await call<Sample[]>(page, "replayRouted", lineOf(line, source));
+        expect(played.some((sample) => sample.moving.length > 0), describeFrames(played)).toBe(true);
+        expectStandsStill(await call<Sample[]>(page, "replayRouted", lineOf("choose", source)));
+      } finally {
+        await page.context().close();
+      }
+    }, 120_000);
+  });
 
   test("leaves the author's transitions running when the game plays from one line to the next", async () => {
     const page = await open(true);
