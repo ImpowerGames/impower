@@ -49,11 +49,12 @@ describe("Format Document keeps an assignment to a variable named `scene` or `br
   });
 });
 
-test.each(WORDS.flatMap((word) => ["W (x)", "W:m()", "W 'a'", "W {1}"].map((line) => [line.replace("W", word), word])))("and a call in a function: %s", (line, word) => {
-  const tight = line.replace(" (", "(");
+test.each(WORDS.flatMap((word) => ["W (x)", "W:m()", "W 'a'", "W {1}"].map((form) => [form, word])))("and a call in a function as with any other name: %s for %s", (form, word) => {
+  const plain = word.replace(/./g, "v");
+  const source = (name: string, before: string): string => inFunction(name, `${before}${form.replace("W", name)}`);
   for (const before of ["", "  ", "      "]) {
-    const formatted = formatSource(inFunction(word, `${before}${line}`));
-    expect(formatted).toBe(inFunction(word, `  ${tight}`));
+    const formatted = formatSource(source(word, before));
+    expect(formatted).toBe(formatSource(source(plain, before)).replaceAll(plain, word));
     expect(formatSource(formatted)).toBe(formatted);
     expect(messages(formatted)).toEqual([]);
   }
