@@ -7,6 +7,7 @@ export function clearStage(
   instructions: Instructions,
   transientLayers: string[],
   { preview, instant }: Pick<PresentOptions, "preview" | "instant">,
+  kept: readonly string[] = [],
 ): void {
   if (!instructions.extended) {
     const written = new Set(
@@ -18,7 +19,7 @@ export function clearStage(
     game.module.ui.image.clearMarked(cleared, true);
     game.module.ui.redrawStylePictures(cleared);
   }
-  game.module.ui.image.restoreCleared(instructions, Boolean(preview) && !instant);
+  game.module.ui.image.restoreCleared(instructions, Boolean(preview) && !instant, kept);
 }
 
 export function applyLayoutDirectives(

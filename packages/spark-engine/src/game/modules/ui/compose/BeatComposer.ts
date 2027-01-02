@@ -430,7 +430,7 @@ export class BeatComposer {
     return begun;
   }
 
-  hold(standing: StandingScreen | undefined, closing?: IMessage): void {
+  hold(standing: StandingScreen | undefined, closing?: Composition["closing"]): void {
     const c = this._compose;
     if (c) {
       Object.assign(c, { standing, closing, sweep: true, heldForBeat: true });
@@ -439,7 +439,7 @@ export class BeatComposer {
   }
 
   closeHeldScreen(): void {
-    closeStartingScreen(this._compose, () => this.flush(false));
+    closeStartingScreen(this._compose, () => this.flush(false), (messages) => this.openingPictures(messages));
   }
 
   showHeld(): void {

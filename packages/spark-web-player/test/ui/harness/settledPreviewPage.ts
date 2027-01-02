@@ -110,6 +110,22 @@ async function replayShown(before: number, line: number, ms = 800): Promise<Samp
   return replay(line, ms);
 }
 
+async function route(line: number) {
+  game.setStartFrom({ file: MAIN_URI, line });
+  game.simulate();
+  await game.connect((message: unknown) => router.receive(structuredClone(message)));
+}
+
+async function replayRouted(line: number, ms = 800): Promise<Sample[]> {
+  await route(line);
+  await game.preview(MAIN_URI, line);
+  game.module.ui.sweepReconcile();
+  await flush(30);
+  await record(30);
+  await route(line);
+  return replay(line, ms);
+}
+
 async function advance(frames = 60): Promise<Sample[]> {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     coordinator()?.onUpdate({ deltaMS: 20 });
@@ -126,6 +142,7 @@ async function advance(frames = 60): Promise<Sample[]> {
   preview,
   replay,
   replayShown,
+  replayRouted,
   advance,
   sample,
 };

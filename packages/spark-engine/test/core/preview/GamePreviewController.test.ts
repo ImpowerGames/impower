@@ -29,13 +29,14 @@ const previewOf = (options: { shows?: Instructions | null; loads?: boolean; host
   const module = {
     ui: {
       reveal: call("reveal"),
+      forgetCleared: () => {},
       setWaitingIndicator: () => {},
       openLayoutsAfter: () => [],
       streams: { end: () => {} },
       setBeatPlaying: call("beat playing"),
-      holdForPlay: (cutscene?: { name: string }) => {
-        call(cutscene ? `hold screen for ${cutscene.name}` : "hold screen")();
-        return cutscene?.name === "intro";
+      holdForPlay: (beat: Instructions) => {
+        call("hold screen")(beat.text!["line"]![0]!.text);
+        return beat.cutscene?.[0]?.name === "intro";
       },
       afterCompose: (run: () => void) => run(),
       beatOnlyRefusal: () => null,
@@ -223,20 +224,20 @@ describe("a beat played in the preview", () => {
   test("holds the screen for the beat, and holds nothing when there is no beat to draw", async () => {
     const playing = previewOf();
     await playing.preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
-    expect(playing.calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen", "present Hello."]);
+    expect(playing.calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen Hello.", "present Hello."]);
     const still = previewOf();
     await still.preview.preview("main.sd", 3);
-    expect(still.calls).not.toContain("hold screen");
+    expect(still.calls.join()).not.toContain("hold screen");
     const empty = previewOf({ shows: null });
     await empty.preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
-    expect(empty.calls).not.toContain("hold screen");
+    expect(empty.calls.join()).not.toContain("hold screen");
   });
 
-  test("holds the screen for the cutscene that the beat plays, and says so until it has played", async () => {
+  test("says that the beat plays a cutscene until it has played", async () => {
     const shows = { ...beat("Watch."), cutscene: [{ name: "intro" }] } as unknown as Instructions;
     const { preview, calls, finishPlay } = previewOf({ shows });
     await preview.preview("main.sd", 3, undefined, undefined, { playId: 7 });
-    expect(calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen for intro", "present Watch."]);
+    expect(calls.filter((call) => /^(hold screen|present)/.test(call))).toEqual(["hold screen Watch.", "present Watch."]);
     expect(preview.playingBeatCutscene).toBe(true);
     finishPlay();
     expect(preview.playingBeatCutscene).toBe(false);

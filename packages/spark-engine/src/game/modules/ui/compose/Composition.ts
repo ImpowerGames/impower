@@ -1,7 +1,9 @@
 import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
+import type { NotificationMessage } from "@impower/jsonrpc/src/common/types/NotificationMessage";
 import type { ScriptLocation } from "../../../core/types/ScriptLocation";
 import type { Element } from "../classes/helpers/Element";
 import type { WordStarts } from "../classes/messages/StartWordsMessage";
+import type { SweepReconcileParams } from "../classes/messages/SweepReconcileMessage";
 import type { OwnedMotion, PageTurn } from "../types/OwnedMotion";
 import type { StandingScreen } from "../types/StandingScreen";
 import type { LineStart } from "../utils/togetherMotions";
@@ -64,7 +66,7 @@ export interface Composition {
   expected: (string | number)[];
   ending?: boolean;
   heldForBeat?: boolean;
-  closing?: IMessage;
+  closing?: NotificationMessage<string, SweepReconcileParams>;
   time?: number;
   sweep?: boolean;
   swap?: boolean;
@@ -77,10 +79,14 @@ export interface Composition {
   settledStyleElements?: Element[];
 }
 
-export const closeStartingScreen = (c: Composition | undefined, flush: () => void): void => {
+export const closeStartingScreen = (
+  c: Composition | undefined,
+  flush: () => void,
+  opening: (messages: readonly IMessage[]) => Pick<SweepReconcileParams, "openingPictures">,
+): void => {
   if (c?.heldForBeat && c.closing) {
     flush();
-    c.messages.push(c.closing);
+    c.messages.push({ ...c.closing, params: { ...c.closing.params, ...opening(c.messages) } } as typeof c.closing);
     c.closing = undefined;
     c.created = new WeakSet();
   }
