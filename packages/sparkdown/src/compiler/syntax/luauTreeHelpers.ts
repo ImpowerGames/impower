@@ -19,7 +19,7 @@ function contentOf(node: SyntaxNode | null | undefined) {
   return null;
 }
 
-const TEXT_AFTER_KEYWORD = nodeNameSet(["KeywordLineRest", "TextAfterKeyword"]);
+export const TEXT_AFTER_KEYWORD = nodeNameSet(["KeywordLineArms", "KeywordLineRest", "TextAfterKeyword"]);
 
 export function holdsTextAfterKeyword(block: SyntaxNode): boolean {
   const end = findChildByName(block, `${block.name}_end`);
@@ -233,7 +233,7 @@ export function lineTextSpan(
 }
 
 const RULE_DELIMITER = /_(begin|end)(_c\d+)*$/;
-const NOT_CONTAINER_VALUE = nodeNameSet(["LuauAssignmentOperator", "KeywordLineRest", "TextAfterKeyword"]);
+const NOT_CONTAINER_VALUE: ReadonlySet<string> = new Set(["LuauAssignmentOperator", ...TEXT_AFTER_KEYWORD]);
 
 export function containerValueNodes<N extends SyntaxNodeLike>(parent: N): NodeOf<N>[] {
   let content: SyntaxNodeLike | null = null;

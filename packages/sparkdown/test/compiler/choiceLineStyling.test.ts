@@ -180,6 +180,26 @@ describe("a glued alternator in choice text is read as the grammar marks it", ()
   });
 });
 
+describe("a suppression's opening bracket is an edge of the text it holds, so a glued alternator opens right after it", () => {
+  test.for<[string, string, string]>([
+    ["Go [.. cycle |a|b .. now]", "Go a now", "Go\nBody.\n"],
+    ["Go [.. cycle |a|b ..]", "Go a", "Go\nBody.\n"],
+    ["Go [.. cycle |*a* {x}|b .. now] on", "Go <b=1>a</b> plain now", "Go on\nBody.\n"],
+    ["[.. plural(2) |one|many .. left]", "many left", "Body.\n"],
+    ["Go [.. cycle |a|b .. see [.. cycle |c|d .. now]", "Go a see [.. cycle |c|d .. now", "Go\nBody.\n"],
+  ])("%s shows an arm in the label", ([text, label, chosen], context) => {
+    expect(choiceOutcome(text, context)).toEqual({ errors: [], labels: [label], chosen });
+  });
+
+  test.for<[string, string]>([
+    ["Go [see [.. cycle |a|b .. now]", "Go see [.. cycle |a|b .. now"],
+    ["Go [... cycle |a|b .. now]", "Go ... cycle |a|b .. now"],
+    ["Go [.. now a..b]", "Go .. now a..b"],
+  ])("%s holds no alternator", ([text, label], context) => {
+    expect(choiceOutcome(text, context)).toEqual({ errors: [], labels: [label], chosen: "Go\nBody.\n" });
+  });
+});
+
 describe("a backslash before a suppression bracket escapes it", () => {
   test("an escaped bracket is text in the label and the output, and the grammar opens no suppression", async (context) => {
     expect(choiceOutcome("Go \\[a] b", context)).toEqual({ errors: [], labels: ["Go [a] b"], chosen: "Go [a] b\nBody.\n" });

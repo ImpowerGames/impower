@@ -7,6 +7,7 @@ import { isMarkedStatement } from "./storyBlocks";
 
 const CODE = /(?:Reassignment|VariableDefinition|Definition|Attributes|IfBlock|Loop|DoBlock|RepeatLoop|UntilCondition|ReturnStatement|BreakStatement|ContinueStatement|BlockStatement|DivertTargetLiteral|EmptyDivert|AlternatorBlock|Separator|TypeDeclaration)$/;
 const CALL = /FunctionCall$/;
+const STATEMENT_HOLDER = /(?:IfBlock|ElseifBlock|ElseBlock|DoBlock|Loop)$/;
 
 function endsInCall(path: SyntaxNodeLike): boolean {
   const content = findChildByName(path, `${path.name}_content`);
@@ -17,13 +18,29 @@ function endsInCall(path: SyntaxNodeLike): boolean {
 
 const isCode = (node: SyntaxNodeLike): boolean => isTrivia(node) || CODE.test(node.name) || (node.name.endsWith("AccessPath") && endsInCall(node));
 
-export function alternatorWithTextArm(statement: SyntaxNodeLike): SyntaxNodeLike | null {
-  if (isMarkedStatement(statement)) return null;
-  const content = findChildByName(statement, `${statement.name}_content`);
-  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (!ALTERNATOR_CANDIDATES.has(child.name) || !alternatorArms(child)) continue;
-    const arms = armsContentOf(child as SyntaxNode);
-    for (let part = arms?.firstChild ?? null; part; part = part.nextSibling) if (!isCode(part)) return child;
+function textArmOf(alternator: SyntaxNodeLike): SyntaxNodeLike | null {
+  if (!alternatorArms(alternator)) return null;
+  const arms = armsContentOf(alternator as SyntaxNode);
+  for (let part = arms?.firstChild ?? null; part; part = part.nextSibling) {
+    const nested = textArmAt(part);
+    if (nested) return nested;
+    if (!isCode(part)) return alternator;
   }
   return null;
 }
+
+function textArmIn(holder: SyntaxNodeLike): SyntaxNodeLike | null {
+  const content = findChildByName(holder, `${holder.name}_content`);
+  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
+    const found = textArmAt(child);
+    if (found) return found;
+  }
+  return null;
+}
+
+function textArmAt(statement: SyntaxNodeLike): SyntaxNodeLike | null {
+  if (ALTERNATOR_CANDIDATES.has(statement.name)) return textArmOf(statement);
+  return STATEMENT_HOLDER.test(statement.name) ? textArmIn(statement) : null;
+}
+
+export const alternatorWithTextArm = (statement: SyntaxNodeLike): SyntaxNodeLike | null => (isMarkedStatement(statement) ? null : textArmIn(statement));

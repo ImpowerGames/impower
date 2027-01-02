@@ -2,7 +2,7 @@ variables:
   KEYWORD_LINE_TAIL: '{{BLOCK_COMMENT_ON_LINE}}*{{LINE_COMMENT_TO_END}}?{{WS}}*$'
 
   KEYWORD_LINE_PIECE:
-    - ={{WS}}*[\w.]+{{WS}}*//{{WS}}
+    - ={{WS}}*[(\w.][\w.()]*({{WS}}*[-+*/%^]{{WS}}*[\w.()]+)*{{WS}}*//{{WS}}
     - '[(=,]{{WS}}*"[^"\r\n]*"'
     - '[(=,]{{WS}}*''[^''\r\n]*'''
     - '[^\r\n]'
@@ -40,13 +40,12 @@ variables:
     - '{{STORY_LINE_START_BEHIND}}(shuffle{{WS}}+)?{{STORY_BLOCK_KEYWORDS}}'
     - '{{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}([^a-zA-Z0-9_@\n][^\n]*)?{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}'
     - '{{STORY_LINE_START_BEHIND}}end([^a-zA-Z0-9_@\n][^\n]*)?{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}'
-    - ^[^\n()\[\]{}]*[)\]}][^\n]*{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}
+    - ^[^\n]*[)\]}][^\n]*{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}
 
   KEYWORD_ALONE:
     - '{{STORY_BLOCK_KEYWORDS}}'
     - end
     - '{{FLOW_STATEMENT_WORD}}'
-    - label{{WS}}{1,40}[\p{L}_][\p{L}\p{N}_-]{0,60}
 
   KEYWORD_BEHIND:
     - '{{STORY_HEADER_BEHIND}}'
@@ -120,7 +119,7 @@ variables:
   STORY_VALUE_LINE_BEHIND:
     - '{{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}[^a-zA-Z0-9_@\n][^\n]*'
     - '{{STORY_LINE_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}[^a-zA-Z0-9_@\n][^\n]*'
-    - ^[^\n()\[\]{}]*[)\]}][^\n]*
+    - ^[^\n]*[)\]}][^\n]*
 
   # lookaround: the value's rules have read it, so only the text behind shows that it is complete. `\G` holds right after the keyword, before any value, and a rule of the value reads a whole word. Words alone after a `//` are a comment to the author, and `LuauArithmeticOperation` reads them as a value.
   AFTER_KEYWORD_VALUE: (?!\G)(?!(?<=[a-zA-Z0-9_])[a-zA-Z0-9_]){{AFTER_LUAU_VALUE}}(?<={{STORY_VALUE_LINE_BEHIND}})(?<!^{{WS}}*)(?<!{{LUAU_NAME_START_BEHIND}}in{{WS}}*)(?<!//{{WS}}+[a-zA-Z_][\w. \t]*)
@@ -149,7 +148,9 @@ repository:
     node: TextAfterKeyword
     tag: invalid
     name: invalid.illegal.text-after-keyword.sd
-    begin: '{{AFTER_STORY_KEYWORD}}(?={{WS}}*{{BLOCK_COMMENT_RUNS_ON}})'
+    begin:
+      - '{{AFTER_STORY_KEYWORD}}(?={{WS}}*{{BLOCK_COMMENT_RUNS_ON}})'
+      - (?={{WS}}*{{BLOCK_COMMENT_RUNS_ON}})(?<={{STORY_LINE_START_BEHIND}}label{{WS}}+[\p{L}_][\p{L}\p{N}_-]*{{WS}}*)
     patterns: [SparkdownBlockComment]
     end: (?!\G)
 
@@ -173,6 +174,12 @@ variants:
     node: $original
     of: LuauConditionalAlternatorCondition
     patterns: [KeywordValueRest, LuauExpression, ExtraWhitespace, Newline]
+
+  # lookaround: as for `KeywordValueRest`.
+  Arms:
+    node: KeywordLineArms
+    of: KeywordValueRest
+    match: (?={{KEYWORD_LINE_CLOSED_COMMENTS}}?{{WS}}*[|])(?<!^{{WS}}*){{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>[|]{{KEYWORD_LINE_TO_TAIL}})(?<#SparkdownBlockComment|#SparkdownInlineComment>{{BLOCK_COMMENT_ON_LINE}}*{{LINE_COMMENT_TO_END}}?)
 
   # lookaround: a line that holds the header's `then` is read up to it, and the rest is the text after it.
   If:

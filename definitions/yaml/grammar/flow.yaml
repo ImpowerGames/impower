@@ -210,6 +210,7 @@ repository:
   # lookaround: `DialogueCharacter` reads a speaker named `label`, and `TextChunk` the word alone. `KeywordLineRest` reads the text after the word.
   LabelAnchor:
     match:
+      - '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{#RequiredWhitespace}}{{#LabelDeclarationName}}(?![-]*[\p{L}\p{N}_]){{KEYWORD_LINE_REST}}'
       - '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{#RequiredWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
       - '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{FLOW_WORD_END}}(?={{WS}}*[^\s:/-])'
 

@@ -543,7 +543,7 @@ repository:
   LuauSparkdownConditionalAlternatorHead:
     begin: \G
     patterns: [
-      KeywordValueRest, LuauStoryConditionalAlternatorCondition,
+      ArmsKeywordValueRest, KeywordValueRest, LuauStoryConditionalAlternatorCondition,
       LuauCommentedPropertyAccess, LuauComment, LuauExpression, ExtraWhitespace
     ]
     end: '{{#Newline}}'

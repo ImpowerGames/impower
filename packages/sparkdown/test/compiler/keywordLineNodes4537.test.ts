@@ -122,6 +122,26 @@ describe("text after a keyword is one error node (I-4537)", () => {
   });
 });
 
+describe("what is the text and what is the keyword's own (I-4537)", () => {
+  test("a name of any length is a label's", () => {
+    for (const name of ["a", "a".repeat(200), "foo-bar", "foo--bar", "é_1"]) {
+      expect(errorNodesIn(inScene(`label ${name}`)), name).toEqual([]);
+      expect(errorNodesIn(inScene(`label ${name} Hello.`)), name).toEqual(["Hello."]);
+    }
+  });
+
+  test.each(["n = 4 // 2", "n = (1 + 2) // 2", "n = a + b * 2 // 2"])("the `//` of `%s` divides", (code) => {
+    expect(errorNodesIn(inScene(`if x then ${code}`, "end"))).toEqual([code]);
+  });
+
+  test("an arm on the line of a `match` holds back the reports about its other arms, and other text does not", () => {
+    const line = PRELUDE.length + 1;
+    expect(reportsIn(inScene("match n Hello.", "  | One.", "end"), 1).map(([at]) => at).sort()).toEqual([line, line + 1]);
+    expect(reportsIn(inScene("match n Hello.", "  Stray.", "  | 1 => One.", "end"), 1).map(([at]) => at).sort()).toEqual([line, line + 1]);
+    expect(reportsIn(inScene("match n | 1 => One.", "  | Two.", "end"), 1).map(([at]) => at).sort()).toEqual([line]);
+  });
+});
+
 describe("the patterns of keyword lines (I-4537)", () => {
   test("none calls itself, since the tree parser unrolls such a call into a pattern that takes seconds to compile", () => {
     const rules = Object.entries(grammar.repository as Record<string, { match?: string; begin?: string; end?: string }>)
@@ -152,6 +172,7 @@ describe("a header whose function goes over lines (I-4537)", () => {
     ["a `while`", ["while function()", "  return 1"], "end do", BODY, ["Shown 2."]],
     ["a `for`", ["for i = 1, (function()", "  return 9"], "end)() do", BODY, ["Shown 2."]],
     ["an `if`", ["if function()", "  return 1"], "end then", ["  Yes.", "end"], ["Yes."]],
+    ["an `if` in brackets", ["if (", "  x"], "  and not ((n + 1) > 9)) then", ["  Yes.", "end"], ["Yes."]],
   ];
 
   test.for(HEADERS)("%s opens its block", ([, header, last, body, shown], context) => {
@@ -247,6 +268,8 @@ describe("a block after other code on its line is code (I-4537)", () => {
     ["shuffle queue", "n = 1; shuffle queue | One more. | n = 2 end"],
     ["match", "n = 1; match n | 1 => One. | other => Two. end"],
     ["plural", "n = 1; plural n | one => One | other => Many end"],
+    ["queue", "n = 1; if x then queue | One. | Two. end end"],
+    ["cycle", "n = 1; queue | cycle | One. | Two. end | n = 2 end"],
   ];
 
   const PLACES: Record<string, (line: string) => string[]> = {

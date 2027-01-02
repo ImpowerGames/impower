@@ -33,8 +33,11 @@ export interface PredictedBeat {
   beat: LineBeat;
   scope: Scope;
   distance: number;
-  next?: boolean;
+  certain?: boolean;
+  gathered?: boolean;
 }
+
+const CHANGE_LINES_AHEAD = 8;
 
 const same = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((name, index) => name === b[index]);
@@ -177,7 +180,8 @@ export function pictureRuns(
       open.set(target, [run]);
     }
   };
-  for (const { beat, scope, distance, next } of beats) {
+  for (const { beat, scope, distance, certain, gathered } of beats) {
+    const changes = gathered || (certain && distance <= CHANGE_LINES_AHEAD);
     for (const write of beat.writes ?? []) {
       const target = write.target ?? fallback;
       if (!target) {
@@ -197,14 +201,14 @@ export function pictureRuns(
         const kept = touched.find((run) => samePicture(run, picture));
         const before = write.animate ? [] : standing.show(target, picture, scope);
         const changed = before.filter((shown) => !shown || !samePicture(shown, picture));
-        if (kept && (!next || changed.length === 0)) {
+        if (kept && (!changes || changed.length === 0)) {
           touched = [kept];
         } else {
           const run: PictureRun = {
             target,
             assets: image,
             morph: write.morph,
-            before: next ? changed : [],
+            before: changes ? changed : [],
             distance,
             scope,
             framings: [],

@@ -247,6 +247,7 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   LuauSparkdownExplicitUntilCondition: emptyBlock,
   LuauStrayUntilStatement: emptyBlock,
   LuauEndKeyword: emptyBlock,
+  KeywordLineArms: emptyBlock,
   KeywordLineRest: emptyBlock,
   TextAfterKeyword: emptyBlock,
   Tags: lowerTags,

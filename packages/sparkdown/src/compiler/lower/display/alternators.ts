@@ -28,7 +28,7 @@ import { findChildByName } from "../../syntax/cstTraversal";
 import { isDefine } from "../../syntax/declarationPlacement";
 import { findWithin, unmarkedStatements } from "../../syntax/declarations";
 import { LUAU_BLOCKS } from "../../syntax/localScopes";
-import { isTrivia } from "../../syntax/luauTreeHelpers";
+import { isTrivia, TEXT_AFTER_KEYWORD } from "../../syntax/luauTreeHelpers";
 import {
   containsUnreadToken,
   isExplicitRuleName,
@@ -741,7 +741,7 @@ function storyHeadNodes(alternator: SyntaxNode): SyntaxNode[] {
     child && child.name !== "LuauAlternatorSeparator";
     child = child.nextSibling
   ) {
-    if (child.name === "KeywordLineRest" || child.name === "TextAfterKeyword") return [];
+    if (TEXT_AFTER_KEYWORD.has(child.name)) return [];
     nodes.push(child);
   }
   return nodes;
