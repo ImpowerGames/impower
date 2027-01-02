@@ -821,3 +821,38 @@ fn a_save_that_lists_one_line_or_one_option_many_times_over_is_read_soon() {
         assert!(began.elapsed() < Duration::from_secs(600));
     }
 }
+
+#[test]
+fn a_place_after_a_body_that_is_gone_is_after_the_statement_and_one_after_a_body_that_is_there_is_not()
+ {
+    let (area, case) = (
+        "save-placement",
+        "after-an-edit-unwrapped-the-lines-around-it-from-a-loop",
+    );
+    let mut vm = vm_of(&spark_corpus::program(area, case).unwrap());
+    for _ in 0..2 {
+        vm.run(&RunOptions::default());
+    }
+    let text = vm.to_save("").unwrap();
+    for (part, is_there) in [(0, true), (5, false)] {
+        for body in ["after", "brk"] {
+            let save = rewritten(&text, |save| {
+                let newest = save["beats"].as_array_mut().unwrap().last_mut().unwrap();
+                let position = &mut newest["position"];
+                let inner = position["st"]["levels"].as_array_mut().unwrap().pop();
+                let list = inner.unwrap()["p"].clone();
+                position["a"] = json!({ body: [list, "heads", part] });
+            });
+
+            let loaded = vm.load_save(&save).unwrap();
+
+            let told = "In 'start', at statement 1: a body it resumed after is gone, so the frame resumes after it.";
+            let expected = if is_there { vec![] } else { vec![told] };
+            assert_eq!(loaded.report.warnings, expected, "{body} {part}");
+            assert_eq!(loaded.report.exact, is_there);
+            let at = vm.standing().at.unwrap();
+            let statement = vm.program().holder(at.chunk()).unwrap().1;
+            assert!(statement == 2 || is_there && statement == 1);
+        }
+    }
+}

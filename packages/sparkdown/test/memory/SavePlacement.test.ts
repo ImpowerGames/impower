@@ -299,28 +299,6 @@ describe("a save inside code that an edit changed", () => {
     warned(context, last("show"), ["Line 1.", "Shown 1."], last("quiet"), /resumes after it/, ["Line 2.", "Line 3.", "Done."]);
   });
 
-  test.for(["continue", "break"])("by taking away a loop goes on after the line in its place, where a %s had just left a pass", (leaves, context) => {
-    const story = memoryStory(
-      scene(["Before.", "while n < 3 do", "  & n = n + 1", "  Pass {n}.", `  ${leaves}`, "end", "After {n}."], "start", ["store n = 0", ""]),
-      context,
-    );
-    expect([runText(story), runText(story)]).toEqual(["Before.", "Pass 1."]);
-    const atTheLoop = () => story.perform({ op: "run", options: { steps: 1 } }).standing.at?.startsWith("main.sd:5:");
-    expect([atTheLoop(), atTheLoop()]).toContain(true);
-    expect(story.perform({ op: "standing" })).toMatchObject({ status: "paused", at: expect.stringMatching(/^main.sd:5:/) });
-    story.perform({ op: "capture", kind: "keyframe", as: "left" });
-    expect(story.perform({ op: "toSaveAt", snapshot: "left", gameVersion: "", history: "beat", as: "save" })).toMatchObject({ ok: true });
-    story.edit(mainFile(scene(["Before.", "No loop.", "After {n}."], "start", ["store n = 0", ""])));
-    expect(story.perform({ op: "loadSave", save: "save" })).toMatchObject({
-      ok: true,
-      report: {
-        exact: false,
-        warnings: ["In 'start', at statement 1: a body it resumed after is gone, so the frame resumes after it."],
-      },
-    });
-    expect(playOn(story).beats).toEqual(["After 1."]);
-  });
-
   const variadic = (parameters: string) =>
     lines(
       ...["scene start", "  Before.", "  & vf(1, 2)", "  After.", "end", ""],
