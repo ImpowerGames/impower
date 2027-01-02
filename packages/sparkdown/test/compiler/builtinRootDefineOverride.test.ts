@@ -38,12 +38,6 @@ function compileWith(
   return programCompiler(texts, { seedBuiltinsIntoStory }).compile().program;
 }
 
-const redefinedBuiltins = (program: SparkProgram) =>
-  Object.values(program.diagnostics ?? {})
-    .flat()
-    .map(({ code }) => String(code))
-    .filter((code) => code.startsWith("redefined-builtin"));
-
 function playFirstChoice(program: SparkProgram): string {
   const story = new ProgramStory(program.chunks!);
   const runtimeErrors: string[] = [];
@@ -126,8 +120,8 @@ end
   test("a builtin instance inherits from the authored root", () => {
     const program = compileWith(
       {
-        [MAIN]: `define color {
-  probe_field = 2
+        [MAIN]: `override color {
+  declare probe_field = 2
 }
 
 scene start
@@ -140,9 +134,7 @@ end
       true,
     );
     expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toEqual([
-      [0, coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })],
-    ]);
+    expect(warningsOf(program)).toEqual([]);
     expect(play(program)).toEqual({ output: "2 rgb(220,38,38)\n", errors: [] });
   });
 
@@ -275,7 +267,7 @@ end
   });
 
   test.each([true, false])(
-    "two authored root defines of a builtin type still collide (seeded: %s)",
+    "two authored root defines of a builtin type are both redefinitions (seeded: %s)",
     (seeded) => {
       const program = compileWith(
         {
@@ -296,8 +288,8 @@ end
         },
         seeded,
       );
-      expect(redefinedBuiltins(program)).toEqual(["redefined-builtin"]);
       expect(errorsOf(program)).toEqual([
+        [0, coded("redefined-builtin", { definition: "`game`", form: "override game { … }" })],
         [4, coded("redefinition", { definition: "`game`", form: "override game { … }", line: 1 })],
       ]);
     },
@@ -403,10 +395,11 @@ end
         },
         true,
       );
-      expect(redefinedBuiltins(program)).toEqual(["redefined-builtin"]);
-      expect(
-        errorsOf(program),
-      ).toEqual([[4, coded("redefinition", { definition: `\`${type}\``, form: `override ${type} { … }`, line: 1 })]]);
+      const values = { definition: `\`${type}\``, form: `override ${type} { … }` };
+      expect(errorsOf(program)).toEqual([
+        [0, coded("redefined-builtin", values)],
+        [4, coded("redefinition", { ...values, line: 1 })],
+      ]);
     },
   );
 

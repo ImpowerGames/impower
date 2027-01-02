@@ -44,7 +44,6 @@ export interface SparkdownCompilerState {
   produced?: boolean;
   structDefinitions?: StructDefinitionTable;
   projectScripts?: string[];
-  sparkleDeclaredIn?: Map<string, string>;
   fileResolutionState?: {
     currentParentUri: string;
     runStack?: string[];

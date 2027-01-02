@@ -165,6 +165,21 @@ describe("in Chromium, a click on a line in the stopped preview (I-3543)", () =>
     }
   }, 120_000);
 
+  test("runs the author's transitions from the line before when Replay beat plays the line already on screen (I-5093)", async () => {
+    const page = await open(false);
+    try {
+      const frames = await call<Sample[]>(page, "replayShown", lineOf("MIA: Seriously?"), lineOf("Go."));
+      const blue = frames.map((sample) => Number(sample.colors[0]!.slice(4, -1).split(",")[2]));
+      const start = blue.findIndex((value) => value > 200);
+      expect(start, `the frame starts from the colour of the line before\n${describeFrames(frames)}`).toBeGreaterThanOrEqual(0);
+      expect(blue.slice(0, start).every((value) => value === 0), `only the still shows before that\n${describeFrames(frames)}`).toBe(true);
+      expect(new Set(blue.slice(start)).size, `the colour passes through the values between\n${describeFrames(frames)}`).toBeGreaterThan(5);
+      expect(frames.at(-1)!.colors).toEqual([RED]);
+    } finally {
+      await page.context().close();
+    }
+  }, 120_000);
+
   test("leaves the author's transitions running when the game plays from one line to the next", async () => {
     const page = await open(true);
     try {

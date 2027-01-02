@@ -1,7 +1,7 @@
 import { getContextEntry } from "../compiler/syntax/contextEntries";
 import { layeredMorphArtwork } from "./layered";
-import { publishedDataField, publishedPlaces, severityOfLevel, wordedText } from "../compiler/diagnostics/wordedDiagnostics";
-import type { DiagnosticRelatedInformation, DiagnosticSeverity, PlainText, Worded } from "../compiler/types/diagnosticTypes";
+import { publishedDataField, publishedPlaces, severityOfLevel } from "../compiler/diagnostics/wordedDiagnostics";
+import type { DiagnosticRelatedInformation, DiagnosticSeverity, Reported } from "../compiler/types/diagnosticTypes";
 import type { MorphDiagnosticPlace, MorphRef } from "./types";
 
 type Context = { [type: string]: { [name: string]: any } };
@@ -11,7 +11,9 @@ export interface MorphArtworkFiles {
   files?: Record<string, string>;
 }
 
-export type MorphDiagnosticLike = MorphDiagnosticPlace & Worded<{ code: string; severity: "warning" | "error"; message: PlainText }>;
+export interface MorphDiagnosticLike extends MorphDiagnosticPlace {
+  report: Reported;
+}
 
 export interface MorphDiagnosticConsumer extends MorphArtworkFiles {
   variant: string;
@@ -62,8 +64,8 @@ export function morphEditorDiagnostics(consumers: Iterable<MorphDiagnosticConsum
     for (const d of consumer.diagnostics) {
       const uri = morphDiagnosticUri(consumer, d);
       if (!uri) continue;
-      const { code, severity } = d.report ?? d;
-      const key = JSON.stringify([uri, d.morphs, code, severity, d.layer, d.report ? d.report.values : d.message]);
+      const { code, severity, values } = d.report;
+      const key = JSON.stringify([uri, d.morphs, code, severity, d.layer, values]);
       const group: Group = grouped.get(key) ?? { uri, diagnostic: d, variants: [] };
       if (!group.variants.includes(consumer.variant)) group.variants.push(consumer.variant);
       grouped.set(key, group);
@@ -78,12 +80,12 @@ export function morphEditorDiagnostics(consumers: Iterable<MorphDiagnosticConsum
     const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 } };
     list.push({
       range,
-      severity: severityOfLevel((d.report ?? d).severity),
-      code: d.report ? d.report.code : `morph-${d.code}`,
+      severity: severityOfLevel(d.report.severity),
+      code: d.report.code,
       source: "sparkdown",
-      message: `${d.morphs.length > 1 ? "Morphs" : "Morph"} ${d.morphs.map((m) => `\`${m}\``).join(" and ")} on ${shown}${more}${where}: ${wordedText(d)}`,
+      message: `${d.morphs.length > 1 ? "Morphs" : "Morph"} ${d.morphs.map((m) => `\`${m}\``).join(" and ")} on ${shown}${more}${where}: ${d.report.message.value}`,
       ...publishedDataField(undefined, d.report),
-      ...(d.report?.note === undefined ? {} : { relatedInformation: publishedPlaces(undefined, { uri, range }, d.report) }),
+      ...(d.report.note === undefined ? {} : { relatedInformation: publishedPlaces(undefined, { uri, range }, d.report) }),
     });
     out.set(uri, list);
   }

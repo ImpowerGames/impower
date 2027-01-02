@@ -74,11 +74,12 @@ export interface SaveHost {
   readonly ending: StoryEnding | null;
   readonly endingError: SavedError | null;
   readonly beatStartInterpreter: QueueState | null;
-  runtimeState: RuntimeState;
+  readonly runtimeState: RuntimeState;
   modules(): [name: string, module: SavedModule][];
   lastExecutedAddress(): ProgramAddress | undefined;
   lastExecutedLocation(): DocumentLocation | null;
   targetsKeptThroughMenu(shown: Instructions): string[];
+  restoreExecuted(runtime: RuntimeState): void;
   cancelPreview(): void;
   discardOpenStoryLine(): void;
   awaitLastExecuted(): void;
@@ -330,7 +331,9 @@ export class GameSaveStore {
       watchedCells = this._breakpoints.watchedCells(saved.watched);
     } else {
       host.reportUnsavable(
-        "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
+        saved.failure.kind === "outOfMemory"
+          ? "There is not enough memory to save the story."
+          : "The story stands inside a line whose start it did not keep, so it cannot be saved there.",
       );
     }
     const runtime = host.runtimeState.toJSON((executed) =>
@@ -535,11 +538,13 @@ export class GameSaveStore {
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);
     }
-    this._host.runtimeState = RuntimeState.of({
-      pe: entry.executed,
-      ce: entry.ce,
-      cde: entry.cde,
-    });
+    this._host.restoreExecuted(
+      RuntimeState.of({
+        pe: entry.executed,
+        ce: entry.ce,
+        cde: entry.cde,
+      }),
+    );
     this.restoreSavedStory(saveData);
     return true;
   }
@@ -563,7 +568,7 @@ export class GameSaveStore {
     if (this._host.previewing) {
       this._host.ui.carryReportedStyleImages();
     }
-    this._host.runtimeState = runtime;
+    this._host.restoreExecuted(runtime);
     this._host.awaitLastExecuted();
     this.restoreSavedStory(saveData);
   }

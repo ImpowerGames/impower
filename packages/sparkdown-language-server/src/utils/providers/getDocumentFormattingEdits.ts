@@ -12,15 +12,10 @@ import { type Range, TextDocument } from "vscode-languageserver-textdocument";
 import { hasLinesToMove, withBlockLines } from "./blockLineBreaks";
 import { BlankLines } from "./formatting/blankLines";
 import { type FormattingEdit, FormattingEdits, isInRange, type Span } from "./formatting/formattingEdits";
-import { formattingScope, type FormattingScope } from "./formatting/formattingScope";
+import { formattingScope, type FormattingScope, requestedSpan } from "./formatting/formattingScope";
 import { LineIndentation } from "./formatting/lineIndentation";
-import { compactEmptyBlocks } from "./formatting/rewrites/compactEmptyBlocks";
-import { compactEmptyBraces } from "./formatting/rewrites/compactEmptyBraces";
-import { foldElseIf } from "./formatting/rewrites/foldElseIf";
-import { type FragmentFormatter, joinHeaders } from "./formatting/rewrites/joinHeaders";
-import { normalizeQuotes } from "./formatting/rewrites/normalizeQuotes";
-import { type Rewrite } from "./formatting/rewrites/rewrite";
-import { rewriteTables } from "./formatting/rewrites/rewriteTables";
+import { applyRewrites } from "./formatting/rewrites/applyRewrites";
+import { type FragmentFormatter } from "./formatting/rewrites/joinHeaders";
 import { dropEditsInHeaders, failOnOverlap, type OverlapReporter, resolveFormattingConflicts } from "./formatting/settleEdits";
 import { isSpacingMark, TokenSpacing } from "./formatting/tokenSpacing";
 
@@ -64,8 +59,9 @@ export const getFormatting = (
   formattingOnType?: Position,
   incrementalDirtyRange?: Span,
 ): FormattingEdit[] => {
-  const scope = formattingScope(document, tree, annotations, formattingRange, formattingOnType, incrementalDirtyRange);
-  const edits = new FormattingEdits(document, formattingOnType ? undefined : scope.range);
+  const requested = requestedSpan(document, formattingRange, formattingOnType, incrementalDirtyRange);
+  const scope = formattingScope(document, tree, annotations, requested, formattingRange);
+  const edits = new FormattingEdits(document, scope.range);
   const spacing = new TokenSpacing(document, tree, edits, annotations, scope);
   const blankLines = new BlankLines(document, tree, edits, options, formattingOnType);
   const indentation = new LineIndentation(document, tree, edits, options, blankLines);
@@ -73,13 +69,7 @@ export const getFormatting = (
   if (scope.reachesEnd) blankLines.endFile();
   if (!tree) return edits.inOrder();
 
-  const rewrite: Rewrite = { document, tree, walk: scope.walk, edits };
-  foldElseIf(rewrite);
-  compactEmptyBlocks(rewrite);
-  compactEmptyBraces(rewrite);
-  const joinedHeaders = joinHeaders(rewrite, options, formatFragment);
-  normalizeQuotes(rewrite);
-  rewriteTables(rewrite, joinedHeaders);
+  const joinedHeaders = applyRewrites(document, tree, scope.walk, edits, options, formatFragment);
   return dropEditsInHeaders(edits.inOrder(), document, joinedHeaders);
 };
 
@@ -180,7 +170,9 @@ const formatDocument = (
     formattingOnType,
     incrementalDirtyRange,
   );
-  if (!tree || formattingOnType || !hasLinesToMove(document, tree, incrementalDirtyRange, isWanted(document, formattingRange))) return edits;
+  if (!tree || formattingOnType) return edits;
+  const requested = requestedSpan(document, formattingRange, undefined, incrementalDirtyRange);
+  if (!hasLinesToMove(document, tree, requested, isWanted(document, formattingRange))) return edits;
   return editsWithBlockLines(document, edits, options, reportOverlap, formattingRange) ?? edits;
 };
 

@@ -535,8 +535,8 @@ describe("a click that shows a started line whole leaves its picture writes as t
     expect(writes.at(-1)?.params.instructions.map((entry: any) => entry.control)).toEqual(["hide"]);
   });
 
-  test("a click during the frame's motion sends the cast's held picture clear at once", async () => {
-    const h = createHarness(CAST_CLEAR, 0, {
+  async function clickDuringFrameMotion(source: string, picture: string) {
+    const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
       holdPresence: true,
@@ -557,10 +557,10 @@ describe("a click that shows a started line whole leaves its picture writes as t
     await flushMicrotasks(20);
     await finishLine(h);
     const drawn = imageWrites().findLast(
-      (write) => write.target === "portrait" && JSON.stringify(write.instructions).includes("first.png"),
+      (write) => write.target === "portrait" && JSON.stringify(write.instructions).includes(picture),
     );
     expect(drawn?.elements).toHaveLength(1);
-    const holder = drawn.elements[0];
+    const holder: string = drawn.elements[0];
     h.reset();
     await press(h);
     for (let i = 0; i < 12 && h.heldLayout().length === 0; i++) {
@@ -568,15 +568,41 @@ describe("a click that shows a started line whole leaves its picture writes as t
       await update(h);
     }
     expect(h.heldLayout().length).toBeGreaterThan(0);
-    const clears = () =>
-      imageWrites().filter(
+    const read = () => ({
+      clears: imageWrites().filter(
         (write) => write.target === "portrait" && write.elements?.includes(holder) && write.instructions.length === 0,
-      );
-    expect(clears()).toEqual([]);
+      ),
+      removed: wire(h.messages).filter(
+        (message) => message?.method === "ui/destroy" && holder.startsWith(`${message.params.element}-`),
+      ).length,
+      standing: ((h.game.module.ui as any).findElements("portrait") as { id: string }[]).some(({ id }) => id === holder),
+    });
+    const before = read();
     await press(h);
     expect(coordinator(h)._finishedExecution).toBe(true);
-    expect(clears()).toHaveLength(1);
-    expect(clears()[0]?.instant).toBe(true);
+    return { before, after: read() };
+  }
+
+  test("a click during the frame's motion sends the cast's held picture clear at once", async () => {
+    const { before, after } = await clickDuringFrameMotion(CAST_CLEAR, "ada.png");
+    expect(before).toEqual({ clears: [], removed: 0, standing: true });
+    expect(after.clears).toHaveLength(1);
+    expect(after.clears[0]?.instant).toBe(true);
+    expect(after).toMatchObject({ removed: 0, standing: true });
+  });
+
+  const OTHER_ENTRY = CAST_CLEAR.replace("show portrait ada", "show portrait first_picture");
+
+  test("a picture in an entry of its own is gone with that entry before a click during the frame's motion", async () => {
+    const { before, after } = await clickDuringFrameMotion(OTHER_ENTRY, "first.png");
+    expect(before).toMatchObject({ removed: 1, standing: false });
+    expect(after).toMatchObject({ removed: 1, standing: false });
+  });
+
+  test("a click during the frame's motion ends the @hide of an entry that the line drops", async () => {
+    const { before, after } = await clickDuringFrameMotion(`${PORTRAIT_HIDE}${OTHER_ENTRY}`, "first.png");
+    expect(before.removed).toBe(0);
+    expect(after).toMatchObject({ removed: 1, standing: false });
   });
 
   test("a click during the frame's motion shows the line whole in its cast entry", async () => {
@@ -754,6 +780,10 @@ const CAST_CLEAR = `define character.ada {
   name = "ADA"
 }
 
+define image.ada {
+  src = "https://example.com/ada.png"
+}
+
 define image.first_picture {
   src = "https://example.com/first.png"
 }
@@ -779,10 +809,19 @@ replace layout dialogue {
 override style.textbox { (>> frame) { transition = "layout 0.2s" } }
 
 scene start
-  ADA: Ready. [[show portrait first_picture]]
+  ADA: Ready. [[show portrait ada]]
   ADA: This line still has words to reveal when the next click arrives.
   ADA: Done. >
 end
+`;
+
+const PORTRAIT_HIDE = `override style.dialogue {
+  (>> portrait) {
+    transition = "opacity 2s"
+    (@hide) { opacity = 0 }
+  }
+}
+
 `;
 
 const HUD = `replace layout main {

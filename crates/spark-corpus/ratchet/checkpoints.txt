@@ -1,3 +1,4 @@
+a-capture-in-the-middle-of-a-beat-restores-there-and-no-save-ca-74fbdfd8
 a-delta-captured-after-a-keyframe-restores-its-own-beat-and-the-7b0323d3
 a-keyframe-captured-at-a-beat-restores-the-globals-and-tables-i-2a500535
 a-released-snapshot-is-declined-by-every-operation-that-names-it

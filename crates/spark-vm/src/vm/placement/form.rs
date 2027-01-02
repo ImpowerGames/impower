@@ -8,8 +8,8 @@ use core::ops::Range;
 use spark_program::{Address, Chunk, ChunkId, Place, Program, Sequence, SequenceId};
 
 use super::{
-    Anchor, BodyOf, Form, Head, Level, Listing, Offset, PartKind, PartRef, Role, Source, Window,
-    choices_of, prints_of,
+    Anchor, BodyOf, Bound, Form, Head, Level, Listing, Offset, PartKind, PartList, PartRef, Role,
+    Source, Window, choices_of, prints_of,
 };
 use crate::vm::flow::Position;
 
@@ -30,15 +30,15 @@ struct Listed {
 
 /// The forms of positions of one program, with what they share.
 #[derive(Debug)]
-pub(in crate::vm) struct Forms<'program> {
-    program: &'program Program,
+pub(crate) struct Forms<'program> {
+    pub(super) program: &'program Program,
     listed: Vec<Listed>,
     parts: Vec<(ChunkId, PartKind)>,
 }
 
 impl<'program> Forms<'program> {
     /// The forms of no position of `program`.
-    pub(in crate::vm) const fn new(program: &'program Program) -> Self {
+    pub(crate) const fn new(program: &'program Program) -> Self {
         Self {
             program,
             listed: Vec::new(),
@@ -47,7 +47,7 @@ impl<'program> Forms<'program> {
     }
 
     /// The form of `position`, or `None` for a place that the program does not hold.
-    pub(in crate::vm) fn position(&mut self, position: Position) -> Option<Form> {
+    pub(crate) fn position(&mut self, position: Position) -> Option<Form> {
         let body = self.program.sequence(position.sequence())?;
         let levels = self.levels(body, position.entry())?;
         let chunk = body.chunks().get(position.entry());
@@ -56,11 +56,12 @@ impl<'program> Forms<'program> {
             anchor: chunk.map_or(Anchor::End, |chunk| {
                 self.anchor(chunk, position.instruction())
             }),
+            bound: Bound::around(self.program, body),
         })
     }
 
     /// The form of the choice that the instruction at `address` raises, or `None` where no choice of the program is raised there.
-    pub(in crate::vm) fn choice(&mut self, address: Address) -> Option<Form> {
+    pub(crate) fn choice(&mut self, address: Address) -> Option<Form> {
         let (body, entry) = self.program.holder(address.chunk())?;
         let chunk = body.chunks().get(entry)?;
         let at = |instruction: u32| chunk.address(instruction) == address;
@@ -69,11 +70,12 @@ impl<'program> Forms<'program> {
         Some(Form {
             levels: self.levels(body, entry)?,
             anchor: Anchor::Choice(self.part(chunk.id(), PartKind::Choice, index)),
+            bound: None,
         })
     }
 
     /// What the forms refer to.
-    pub(super) fn source(&self) -> Source {
+    pub(crate) fn source(&self) -> Source {
         let listings = self.listed.iter().map(|listed| {
             let body = self.program.sequence(listed.body);
             let statements = body.map_or(&[][..], Sequence::chunks).iter();
@@ -94,13 +96,16 @@ impl<'program> Forms<'program> {
         Source {
             listings: listings.collect(),
             parts: parts
-                .map(|(chunk, kind)| prints_of(self.program, *chunk, *kind))
+                .map(|(chunk, kind)| PartList {
+                    kind: *kind,
+                    prints: prints_of(self.program, *chunk, *kind),
+                })
                 .collect(),
         }
     }
 
     /// The bodies that the statement at `entry` of `body` is in, the outermost first, where `entry` can be the end of `body`.
-    fn levels(&mut self, body: &Sequence, entry: usize) -> Option<Vec<Level>> {
+    pub(super) fn levels(&mut self, body: &Sequence, entry: usize) -> Option<Vec<Level>> {
         let mut levels = Vec::new();
         let (mut body, mut entry) = (body.id(), entry);
         loop {
@@ -167,7 +172,7 @@ impl<'program> Forms<'program> {
     }
 
     /// The part at `index` among those of the kind `kind` of the statement `chunk`, whose list the forms refer to from now on.
-    fn part(&mut self, chunk: ChunkId, kind: PartKind, index: usize) -> PartRef {
+    pub(super) fn part(&mut self, chunk: ChunkId, kind: PartKind, index: usize) -> PartRef {
         let listed = self.parts.iter().position(|held| *held == (chunk, kind));
         let list = listed.unwrap_or_else(|| {
             self.parts.push((chunk, kind));
@@ -248,6 +253,7 @@ mod tests {
         add(&mut stretches, 20..30);
         assert_eq!(stretches, [0..5, 10..30, 40..50]);
         add(&mut stretches, 4..45);
-        assert_eq!(stretches, core::iter::once(0..50).collect::<Vec<_>>());
+        assert_eq!(stretches.len(), 1);
+        assert_eq!(stretches[0], 0..50);
     }
 }

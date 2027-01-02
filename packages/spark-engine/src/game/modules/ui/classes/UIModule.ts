@@ -353,8 +353,8 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  sweepBeforePlay() {
-    this.parts.sweep.sweepBeforePlay();
+  holdForPlay() {
+    this.parts.sweep.holdForPlay();
   }
 
   finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {
@@ -467,6 +467,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.parts.openShowings.reach(undefined);
     this.navigator.dropUnsettled("superseded");
     return this.parts.screenLayouts.restore();
+  }
+
+  noteSearchedConditions(): void {
+    if (this.context?.system?.simulating) {
+      this.styleImages.noteStyleConditions();
+    }
   }
 
   line(instructions: Instructions): void {

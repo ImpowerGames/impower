@@ -4,6 +4,8 @@
 //!
 //! While the story is inside a beat, the snapshot of the beat's start is held here, and it is what the beat is captured as. A menu is the end of no line, so the start of its beat stands for the menu, and a choice taken from it is noted on that beat's record.
 //!
+//! A save is written of some of these records, or of a beat that has none: [`ToSave`] is the list, which [`BeatHistory::to_save`] and [`BeatHistory::to_save_at`] make.
+//!
 //! The history holds each snapshot it names, and a record's beat, in the [`Snapshots`] that every operation is given.
 
 use alloc::collections::VecDeque;
@@ -12,8 +14,8 @@ use core::mem;
 
 use spark_program::Address;
 
-use super::store::{AfterChoice, BeatId, Snapshots};
-use super::{BeatRecord, SnapshotId};
+use super::store::{AfterChoice, Beat, BeatId, Snapshots};
+use super::{BeatRecord, SaveHistory, SnapshotId};
 
 /// One point of the history.
 #[derive(Clone, Copy, Debug)]
@@ -30,6 +32,31 @@ struct Current {
     executed: u64,
 }
 
+/// The newest record of a history before a save was written, for [`BeatHistory::take_back`]. It holds the record's snapshot and beat until [`Newest::end`].
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Newest {
+    record: Option<Record>,
+    unsettled: bool,
+}
+
+impl Newest {
+    /// Ends the holds on the record's snapshot and beat.
+    pub(crate) fn end<S>(self, snapshots: &mut Snapshots<S>) {
+        if let Some(record) = self.record {
+            forget(snapshots, record);
+        }
+    }
+}
+
+/// The beats that a save holds, the oldest first, and the choice taken after the newest of them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ToSave {
+    /// Each beat, as the snapshot of its start and what its record says of it.
+    pub(crate) beats: Vec<(SnapshotId, Beat)>,
+    /// The instruction that raised the choice.
+    pub(crate) chosen: Option<Address>,
+}
+
 /// The beats of one story that can be returned to.
 #[derive(Debug)]
 pub(crate) struct BeatHistory {
@@ -43,6 +70,8 @@ pub(crate) struct BeatHistory {
     start: Option<SnapshotId>,
     /// The choice the story took last, where it has not begun a beat since.
     chosen: Option<AfterChoice>,
+    /// The choice the story took right before the beat it is inside.
+    entered_by: Option<AfterChoice>,
 }
 
 impl BeatHistory {
@@ -55,7 +84,124 @@ impl BeatHistory {
             current: None,
             start: None,
             chosen: None,
+            entered_by: None,
         }
+    }
+
+    /// The beats that a save of the story holds while it stands where no snapshot has to be taken of it: inside a beat whose start was kept, or right after a choice. `None` where it stands between two beats. A story that a limit stopped inside the first beat after a choice, as `is_paused` says, is saved as it stood right after the choice.
+    pub(crate) fn to_save<S>(&self, snapshots: &Snapshots<S>, is_paused: bool) -> Option<ToSave> {
+        let chosen = if self.start.is_some() {
+            self.entered_by.filter(|_| is_paused)
+        } else {
+            self.chosen
+        };
+        let last = chosen.map(|chosen| chosen.menu).or(self.start)?;
+        Some(ToSave {
+            beats: self.up_to(snapshots, last, None),
+            chosen: chosen.and_then(|chosen| chosen.choice),
+        })
+    }
+
+    /// The beats that a save of the story holds where it stands between two beats, at `live`, a snapshot of it. `still` says whether the story was at that snapshot already.
+    pub(crate) fn save_at_rest<S>(
+        &mut self,
+        snapshots: &mut Snapshots<S>,
+        live: SnapshotId,
+        still: Still,
+        executed: u64,
+    ) -> ToSave {
+        self.adopt(snapshots, live, still, executed);
+        if self.record_of(live).is_none() && self.unsettled {
+            self.push(snapshots, live, true);
+        }
+        let mut beats = self.up_to(snapshots, live, None);
+        if self.record_of(live).is_none() {
+            let before = self.records.iter();
+            let before = before.map(|record| (record.snapshot, said(snapshots, record.beat)));
+            beats = before.chain(beats).collect();
+        }
+        ToSave {
+            beats,
+            chosen: None,
+        }
+    }
+
+    /// The newest record as it is, and what is said of it.
+    pub(crate) fn newest<S>(&self, snapshots: &mut Snapshots<S>) -> Newest {
+        let record = self.records.back().copied();
+        if let Some(record) = record {
+            snapshots.hold(record.snapshot);
+            snapshots.hold_beat(record.beat);
+        }
+        Newest {
+            record,
+            unsettled: self.unsettled,
+        }
+    }
+
+    /// Undoes what [`BeatHistory::save_at_rest`] did for `live`, where the newest record was `was` before it and no save was written.
+    pub(crate) fn take_back<S>(
+        &mut self,
+        snapshots: &mut Snapshots<S>,
+        live: SnapshotId,
+        was: Newest,
+    ) {
+        let added = |record: &Record| was.record.is_none_or(|was| was.beat != record.beat);
+        if self.records.back().is_some_and(added) {
+            let kept = self.records.len().saturating_sub(1);
+            self.keep_first(snapshots, kept);
+        } else if let Some(record) = was.record.filter(|record| record.snapshot != live) {
+            let place = self.records.len().saturating_sub(1);
+            self.point(snapshots, place, record.snapshot);
+        }
+        self.unsettled = was.unsettled;
+    }
+
+    /// The beats that a save of `snapshot` holds, of which `history` says how many. A snapshot after a choice stands for the menu's beat and the choice, which `now` gives in the program of now.
+    pub(crate) fn to_save_at<S>(
+        &self,
+        snapshots: &Snapshots<S>,
+        snapshot: SnapshotId,
+        history: SaveHistory,
+        now: impl FnOnce(Address) -> Option<Address>,
+    ) -> ToSave {
+        let after = snapshots.after(snapshot);
+        let beat = after.map_or(snapshot, |after| after.menu);
+        let chosen = after.and_then(|after| after.choice).and_then(now);
+        let mut beats = self.up_to(snapshots, beat, chosen);
+        if history != SaveHistory::History {
+            beats.drain(..beats.len().saturating_sub(1));
+        }
+        if history == SaveHistory::Reached
+            && let Some((_, beat)) = beats.last_mut()
+        {
+            beat.decisions = chosen.into_iter().collect();
+        }
+        ToSave { beats, chosen }
+    }
+
+    /// The records up to that of `snapshot`, or the beat of `snapshot` alone where it has none, with `chosen` among what was decided there.
+    fn up_to<S>(
+        &self,
+        snapshots: &Snapshots<S>,
+        snapshot: SnapshotId,
+        chosen: Option<Address>,
+    ) -> Vec<(SnapshotId, Beat)> {
+        let is_it = |record: &Record| record.snapshot == snapshot;
+        if let Some(place) = self.records.iter().rposition(is_it) {
+            let records = self.records.iter().take(place.saturating_add(1));
+            return records
+                .map(|record| (record.snapshot, said(snapshots, record.beat)))
+                .collect();
+        }
+        let beat = snapshots.beat_of(snapshot);
+        let mut beat = beat.map(|beat| said(snapshots, beat)).unwrap_or_default();
+        if let Some(chosen) = chosen
+            && !beat.decisions.contains(&chosen)
+        {
+            beat.decisions.push(chosen);
+        }
+        Vec::from([(snapshot, beat)])
     }
 
     /// The snapshot of the start of the beat the story is inside, where a run kept it.
@@ -91,7 +237,7 @@ impl BeatHistory {
         self.end_start(snapshots);
         self.start = Some(start);
         self.push(snapshots, start, false);
-        self.forget_choice(snapshots);
+        self.entered_by = self.chosen.take();
         self.leave(snapshots);
     }
 
@@ -106,6 +252,9 @@ impl BeatHistory {
     pub(crate) fn end_start<S>(&mut self, snapshots: &mut Snapshots<S>) {
         if let Some(start) = self.start.take() {
             snapshots.let_go(start);
+        }
+        if let Some(chosen) = self.entered_by.take() {
+            snapshots.let_go(chosen.menu);
         }
     }
 
@@ -188,7 +337,7 @@ impl BeatHistory {
             self.point(snapshots, place, start);
         }
         snapshots.hold(start);
-        self.end_start(snapshots);
+        snapshots.let_go(was);
         self.start = Some(start);
     }
 
@@ -247,6 +396,28 @@ impl BeatHistory {
         });
         self.unsettled = true;
         self.stand_at(snapshots, beat, executed);
+    }
+
+    /// Makes `loaded` the only records there are, the oldest first, each a snapshot and what is said of the beat that begins there. The story stands at the newest, whose record is settled once the next beat begins, or right after the choice `chosen` of that beat's menu, which it is about to take again.
+    pub(crate) fn load_all<S>(
+        &mut self,
+        snapshots: &mut Snapshots<S>,
+        loaded: Vec<(SnapshotId, Beat)>,
+        chosen: Option<Address>,
+        executed: u64,
+    ) {
+        self.clear(snapshots);
+        let dropped = loaded.len().saturating_sub(self.most);
+        for (snapshot, said) in loaded.into_iter().skip(dropped) {
+            let beat = snapshots.add_beat(said);
+            snapshots.set_beat(snapshot, beat);
+            snapshots.hold(snapshot);
+            self.records.push_back(Record { snapshot, beat });
+        }
+        self.unsettled = chosen.is_none();
+        if let Some(newest) = self.records.back().copied().filter(|_| self.unsettled) {
+            self.stand_at(snapshots, newest.beat, executed);
+        }
     }
 
     /// The newest record of `snapshot`.
@@ -371,6 +542,11 @@ pub(crate) enum Still {
     At(SnapshotId),
     /// It does not.
     Moved,
+}
+
+/// What is said of `beat`.
+fn said<S>(snapshots: &Snapshots<S>, beat: BeatId) -> Beat {
+    snapshots.beat(beat).cloned().unwrap_or_default()
 }
 
 /// Ends the holds of a record that is dropped.

@@ -84,14 +84,15 @@ function storeReports(compiler: SparkdownCompiler, uri: string): Set<string> {
   return new Set([...relations].filter(([, relation]) => relation.rule === STORE_SYNTAX.name).map(([d]) => describeDiagnostic(uri, d)));
 }
 
-const fastTierSyntax = (compiler: SparkdownCompiler, program: SparkProgram): string[] =>
+const fastTierSyntax = (compiler: FastTierCompiler, program: SparkProgram): string[] =>
   Object.entries(program.diagnostics ?? {})
     .flatMap(([uri, list]) => {
       const ofStores = storeReports(compiler, uri);
+      const ofReading = compiler.luauSyntaxOf.get(uri);
       return list
-        .filter((d) => d.origin === FAST_TIER_ORIGIN && d.code === "SyntaxError")
+        .filter((d) => d.origin === FAST_TIER_ORIGIN)
         .map((d) => describeDiagnostic(uri, d))
-        .filter((described) => !ofStores.has(described));
+        .filter((described) => ofReading?.has(described) && !ofStores.has(described));
     })
     .sort();
 
@@ -194,12 +195,14 @@ function preSliceSyntax(text: string, tree: Tree, units: readonly LuauUnit[]): P
 
 export class FastTierCompiler extends SparkdownCompiler {
   fastTierOf = new Map<string, readonly SparkDiagnostic[]>();
+  luauSyntaxOf = new Map<string, ReadonlySet<string>>();
 
   constructor() {
     super();
     this._validation.copyFastTierOverride = (_program, base) => {
       const found = base();
       this.fastTierOf = new Map([...found].map(([uri, fast]) => [uri, [...fast.diagnostics]]));
+      this.luauSyntaxOf = new Map([...found].map(([uri, fast]) => [uri, new Set(fast.luauSyntax.map(({ diagnostic }) => describeDiagnostic(uri, diagnostic)))]));
       return found;
     };
   }

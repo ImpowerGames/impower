@@ -91,5 +91,6 @@ export const scrollEnd = (el: HTMLElement, entries: readonly HTMLElement[], pass
     return end;
   }
   const lowest = Math.max(...reaches.map((reach) => reach.laid), ...boxes.map(laidWithRoom), ...words.map((reach) => reach.laid + padding));
-  return Math.max(0, Math.min(end, lowest - el.clientHeight));
+  const settled = lowest - el.clientHeight;
+  return end - settled <= 1 ? end : Math.max(0, settled);
 };
