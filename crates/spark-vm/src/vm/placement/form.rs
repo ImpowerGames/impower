@@ -126,14 +126,18 @@ impl<'program> Forms<'program> {
                 Place::Block { owner, block, .. } => {
                     let (outer, at) = self.program.holder(owner)?;
                     let statement = outer.chunks().get(at)?;
-                    let form = statement.blocks().get(block as usize)?.form;
+                    let row = statement.blocks().get(block as usize)?;
                     let part = part_of(self.program, owner, block);
                     let head = part.map_or(Head::Index(block), |(kind, index)| {
                         Head::Part(self.part(owner, kind, index))
                     });
-                    let looped = form.is_loop().then(|| statement.layout_hash());
-                    let level = self.level(held, None, entry, BodyOf::Block { head, looped });
-                    levels.push(level);
+                    let looped = row.form.is_loop().then(|| statement.layout_hash());
+                    let of = BodyOf::Block {
+                        head,
+                        looped,
+                        scopes: Some(row.scopes as usize),
+                    };
+                    levels.push(self.level(held, None, entry, of));
                     (body, entry) = (outer.id(), at);
                     continue;
                 }

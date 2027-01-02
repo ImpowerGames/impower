@@ -1,6 +1,6 @@
 //! Lining up a list of sources with another version of it.
 //!
-//! Statements and the parts of a statement are told apart by their [`Print`]s, the hashes of their sources. [`matching`] lines up two versions of a body, in the runs of statements that read the same in both and stand in the same order. [`pairs`] lines up two versions of the parts of one statement, as the compiler does when it writes a statement again, so what belonged to a part goes on belonging to it. Two that read the same are told apart by their place alone.
+//! Statements and the parts of a statement are told apart by their [`Print`]s, the hashes of their sources. [`matching`] lines up two versions of a body, in the runs of statements that read the same in both and stand in the same order, which takes as long as the two lists multiplied where every source is the same, so whoever asks says how much of that there may be. [`pairs`] lines up two versions of the parts of one statement, as the compiler does when it writes a statement again, so what belonged to a part goes on belonging to it. Two that read the same are told apart by their place alone.
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
@@ -51,8 +51,12 @@ pub(in crate::vm) struct Match {
     pub(in crate::vm) length: usize,
 }
 
-/// The runs that `was` and `now` have in common, in the order both hold them: the longest one there is, the first of several as long, and then the longest ones on each side of it, and so on.
-pub(in crate::vm) fn matching(was: &[Print], now: &[Print]) -> Vec<Match> {
+/// The runs that `was` and `now` have in common, in the order both hold them: the longest one there is, the first of several as long, and then the longest ones on each side of it, and so on. Every two sources that are held to each other take one from `spare`, and the answer is `None` once nothing is left of it.
+pub(in crate::vm) fn matching(
+    was: &[Print],
+    now: &[Print],
+    spare: &mut usize,
+) -> Option<Vec<Match>> {
     let mut places: BTreeMap<Print, Vec<usize>> = BTreeMap::new();
     for (place, print) in now.iter().enumerate() {
         places.entry(*print).or_default().push(place);
@@ -60,7 +64,7 @@ pub(in crate::vm) fn matching(was: &[Print], now: &[Print]) -> Vec<Match> {
     let mut left = vec![(0..was.len(), 0..now.len())];
     let mut matches = Vec::new();
     while let Some((of_was, of_now)) = left.pop() {
-        let found = longest(was, &places, &of_was, &of_now);
+        let found = longest(was, &places, &of_was, &of_now, spare)?;
         if found.length > 0 {
             matches.push(found);
             left.push((of_was.start..found.was, of_now.start..found.now));
@@ -70,23 +74,25 @@ pub(in crate::vm) fn matching(was: &[Print], now: &[Print]) -> Vec<Match> {
         }
     }
     matches.sort_unstable_by_key(|found| found.was);
-    matches
+    Some(matches)
 }
 
-/// The longest run that the stretch `of_was` of `was` has in common with the stretch `of_now` of the other list, whose sources stand at `places`. The first in `was` where several are as long, and the first in the other list among those.
+/// The longest run that the stretch `of_was` of `was` has in common with the stretch `of_now` of the other list, whose sources stand at `places`. The first in `was` where several are as long, and the first in the other list among those. `None` where `spare` runs out.
 fn longest(
     was: &[Print],
     places: &BTreeMap<Print, Vec<usize>>,
     of_was: &Range<usize>,
     of_now: &Range<usize>,
-) -> Match {
+    spare: &mut usize,
+) -> Option<Match> {
     let mut best = Match::default();
     let mut runs: BTreeMap<usize, usize> = BTreeMap::new();
     let sources = was.iter().enumerate().take(of_was.end).skip(of_was.start);
     for (at, print) in sources {
         let mut longer = BTreeMap::new();
-        let places = places.get(print).into_iter().flatten();
-        for place in places.filter(|place| of_now.contains(place)) {
+        let places = places.get(print).map_or(&[][..], Vec::as_slice);
+        *spare = spare.checked_sub(places.len().saturating_add(1))?;
+        for place in places.iter().filter(|place| of_now.contains(place)) {
             let before = place.checked_sub(1).and_then(|before| runs.get(&before));
             let length = before.map_or(1, |before| before.saturating_add(1));
             longer.insert(*place, length);
@@ -101,7 +107,7 @@ fn longest(
         }
         runs = longer;
     }
-    best
+    Some(best)
 }
 
 /// For each part of `now`, the place in `was` of the part it was, or `None` for a new one.
@@ -160,7 +166,9 @@ mod tests {
     }
 
     fn matched(was: &str, now: &str) -> Vec<(usize, usize, usize)> {
-        let matches = matching(&prints(was), &prints(now)).into_iter();
+        let mut spare = usize::MAX;
+        let matches = matching(&prints(was), &prints(now), &mut spare);
+        let matches = matches.unwrap().into_iter();
         matches
             .map(|Match { was, now, length }| (was, now, length))
             .collect()
@@ -190,6 +198,13 @@ mod tests {
         assert_eq!(matched("aab", "ab"), [(1, 0, 2)]);
         assert_eq!(matched("abc", ""), []);
         assert_eq!(matched("", "abc"), []);
+    }
+
+    #[test]
+    fn two_versions_are_lined_up_only_as_far_as_there_is_work_to_spare() {
+        let (was, now) = (prints("aaaa"), prints("aaaa"));
+        assert!(matching(&was, &now, &mut 20).is_some());
+        assert_eq!(matching(&was, &now, &mut 19), None);
     }
 
     #[test]

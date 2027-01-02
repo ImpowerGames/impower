@@ -442,7 +442,10 @@ fn rewritten(text: &str, change: impl FnOnce(&mut Value)) -> Save {
 
 /// Has the program have no place for the beat numbered `beat` of `save`.
 fn displace(save: &mut Value, beat: usize) {
-    save["beats"][beat]["position"]["st"]["levels"][0]["flow"] = json!("nowhere");
+    let levels = save["beats"][beat]["position"]["st"]["levels"].as_array_mut();
+    for level in levels.unwrap() {
+        level["s"] = json!(9999);
+    }
 }
 
 fn number_from(vm: &mut Vm<CorpusHost>, function: &str) -> SurfaceValue {

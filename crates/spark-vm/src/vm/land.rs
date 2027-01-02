@@ -136,7 +136,7 @@ pub(super) fn scopes_of_flows(program: &Program, sequence: SequenceId) -> [Optio
 }
 
 /// How many scopes the statement `chunk` has open before its instruction `instruction`, of those its own code opens.
-fn opened_before(chunk: &Chunk, instruction: u32) -> usize {
+pub(super) fn opened_before(chunk: &Chunk, instruction: u32) -> usize {
     let code = chunk.code().get(..instruction as usize);
     let code = code.unwrap_or(chunk.code());
     let count = |of: Instruction| code.iter().filter(|held| **held == of).count();

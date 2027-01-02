@@ -4,12 +4,14 @@
 //!
 //! - `align` lines up two versions of a list of sources.
 //! - `form` writes the forms.
-//! - `find` places them.
+//! - `find` places them, by the first five of the seven steps of that section.
+//! - `rename` says what a flow that was found under another name is called now.
 //! - `symbol` writes what names a symbol from one version of the program to the next.
 
 mod align;
 mod find;
 mod form;
+mod rename;
 mod symbol;
 
 use alloc::boxed::Box;
@@ -18,7 +20,8 @@ use alloc::vec::Vec;
 use spark_program::{Chunk, ChunkId, ChunkPart, ChunkParts, Instruction, LineStart, Mark, Program};
 
 pub(crate) use align::Print;
-pub(super) use find::{Arrival, Placed, Placer, raising};
+pub(super) use find::{Arrival, next_after};
+pub(crate) use find::{Passed, Placed, Placer, Why, raising};
 pub(crate) use form::Forms;
 pub(crate) use symbol::{Bound, Owners, SymbolForm};
 
@@ -51,7 +54,7 @@ impl PartKind {
 }
 
 /// Which of a script's declarations a listing holds. The two are told apart because one line of source can be a statement of each.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Role {
     /// Those that declare a global.
     Globals,
@@ -93,6 +96,22 @@ pub(crate) struct Window {
     pub(crate) from: usize,
     /// The print of each statement.
     pub(crate) prints: Vec<Print>,
+}
+
+impl Listing {
+    /// The window that holds the statement at `entry`, and the statement's place in it.
+    pub(crate) fn window(&self, entry: usize) -> Option<(&Window, usize)> {
+        self.windows.iter().find_map(|window| {
+            let at = entry.checked_sub(window.from)?;
+            (at < window.prints.len()).then_some((window, at))
+        })
+    }
+
+    /// The print of the statement at `entry`, where a window holds it.
+    pub(crate) fn print(&self, entry: usize) -> Option<Print> {
+        let (window, at) = self.window(entry)?;
+        window.prints.get(at).copied()
+    }
 }
 
 /// What a set of forms refers to: each body they stand in and each list of parts they name one of.
@@ -145,6 +164,8 @@ pub(crate) enum BodyOf {
         head: Head,
         /// The layout of the statement's code where the block is a loop's, whose variables a frame inside it holds.
         looped: Option<Print>,
+        /// How many scopes the statement has open around the block's body, or `None` where that is not known, as in a save of the TypeScript VM's.
+        scopes: Option<usize>,
     },
 }
 

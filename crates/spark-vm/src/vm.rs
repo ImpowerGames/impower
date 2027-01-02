@@ -82,8 +82,8 @@ pub(crate) use land::flow_symbol;
 pub(crate) use output::{Carried, Joining, Line};
 pub(crate) use piece::{Piece, TextKind};
 pub(crate) use placement::{
-    Anchor, BodyOf, Bound, ChoiceCode, Form, Forms, Head, Level, Listing, Offset, Owners, PartKind,
-    PartList, PartRef, Print, Role, Source, SymbolForm, Window, choices_of, prints_of,
+    Anchor, BodyOf, Bound, Form, Forms, Head, Level, Listing, Offset, Owners, PartKind, PartList,
+    PartRef, Passed, Placer, Print, Role, Source, SymbolForm, Why, Window, raising,
 };
 pub(crate) use random::Random;
 pub(crate) use saving::{
@@ -91,7 +91,10 @@ pub(crate) use saving::{
     LoadedThread, Moment,
 };
 pub(crate) use thread::Threads;
-pub(crate) use translate::{Binding, binding_of};
+pub(crate) use translate::{
+    Begun, Binding, Block, Came, FlowWas, LOOP_VARIABLE, LoopVariables, Stack, Stand, Step,
+    Surroundings, Translation, Walk, binding_of, steps,
+};
 pub(crate) use update::Lost;
 
 use call::{Catch, Waited};

@@ -5,7 +5,8 @@
 //! The layout is that of the TypeScript VM (`packages/sparkdown/src/ts-vm/ProgramSave.ts`), so a save that either VM writes loads in the other. That VM holds a function with captured variables, an iterator and a userdata as tables with fields of their own names, a whole number apart from any other, and every key of a table as text. [`write`](mod@write) puts the VM's values into those shapes and [`read`](mod@read) takes them out again. What the shapes cannot say, as whether a key is a number or a string, the Rust VM writes in members of its own names, which the other passes over, and the member [`WRITTEN_BY`] says that they are there.
 //!
 //! - `json` reads and writes the text.
-//! - `form` writes a place of the program as a place in its source, and `placing` finds it again.
+//! - `form` writes a place of the program as a place in its source, and `placing` finds where the call stacks of a beat go on.
+//! - `positions` names one instruction or one statement of the program for a caller.
 //! - `anchors` says where each object stands that the program's declarations made.
 //! - `definitions` says what a table is to the story's definitions, and `linking` makes it that again.
 //! - `write` writes a story, and `read` reads one.
@@ -16,6 +17,7 @@ mod form;
 mod json;
 mod linking;
 mod placing;
+mod positions;
 mod read;
 mod write;
 
@@ -155,6 +157,14 @@ impl Save {
 
 /// How many times as long as a save that was read the longest list is that loading it makes. The heap lists each table with more than a table of the save takes, and a list that is full doubles.
 const GROWTH: usize = 3;
+
+/// How many sources of a save and of the program are held to one another at the most while the save's places are looked for. Only a body of thousands of equal lines comes near it.
+const MATCHES: usize = 1 << 24;
+
+/// The items of the list that the member `name` of `holder` is.
+fn items_of<'save>(holder: Json<'save>, name: &str) -> impl Iterator<Item = Json<'save>> + 'save {
+    holder.member(name).into_iter().flat_map(Json::items)
+}
 
 /// What the places that `save` names refer to.
 ///

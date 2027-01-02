@@ -135,17 +135,15 @@ fn states(vm: &mut Vm<CorpusHost>) -> Vec<Option<u64>> {
     states.collect()
 }
 
-/// Has the program have no place for the beat numbered `beat` of the text `save`, which stays as it is otherwise.
+/// Has the program have no place for the beat numbered `beat` of the text `save`, which stays as it is otherwise: each body that its position is in is one that the save lists nowhere.
 fn displace(save: &mut String, beat: usize) {
-    const FLOW: &str = r#""flow":""#;
+    const LISTING: &str = r#"{"s":"#;
     let mut beats = save.match_indices(r#"{"flags":"#);
     let (at, _) = beats.nth(beat).unwrap();
-    let after = |from: usize, words: &str| {
-        let mut found = save.match_indices(words).map(|(at, _)| at + words.len());
-        found.find(|at| *at > from).unwrap()
-    };
-    let name = after(after(at, r#""position":"#), FLOW);
-    save.insert_str(name, "no ");
+    let start = at + save[at..].find(r#""position":"#).unwrap();
+    let end = start + save[start..].find(r#""a":"#).unwrap();
+    let position = save[start..end].replace(LISTING, &format!("{LISTING}9999"));
+    save.replace_range(start..end, &position);
 }
 
 /// Plays the program `packed` line by line, and after each line loads a save of its history into a story of its own, whole and with the program having no place for the oldest beats. Each beat of the loaded history has to have the state that the beat had when it was saved. Not compared is a beat that ended a body of statements: the state names the body the story was in last, and a save the flow.

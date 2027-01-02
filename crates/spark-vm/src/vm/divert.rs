@@ -13,6 +13,7 @@ use super::frame::{FrameKind, MOST_FRAMES, MOST_SCOPES};
 use super::land::{Forked, flow_symbol};
 use super::link::Target;
 use super::step::TunnelAtBase;
+use super::translate::fill_beneath;
 use crate::error::{Fault, FlowEnd, Raised};
 use crate::native::VmAbort;
 use crate::value::Value;
@@ -201,12 +202,7 @@ impl Story {
 
     /// Makes the running code's part of the stack hold at least `count` values, with nil beneath those it holds for each one missing.
     pub(super) fn fill_beneath(&mut self, count: usize) {
-        let missing = count.saturating_sub(self.own().len());
-        if missing > 0 {
-            let bottom = self.frames.bottom().min(self.stack.len());
-            let nils = core::iter::repeat_n(Value::Nil, missing);
-            self.stack.splice(bottom..bottom, nils);
-        }
+        fill_beneath(&mut self.stack, self.frames.bottom(), count);
     }
 
     /// Pushes `arguments` as the flow at `place` binds them, as Luau passes the arguments of a call: nil for each parameter past them, none of those past the parameters, and all of those together for a `...`.

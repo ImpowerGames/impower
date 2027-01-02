@@ -27,6 +27,7 @@ use super::piece::{
     LINE_END, Piece, TEXT, TextKind, outside_directives, parts_of, split_line_ends, table_shows,
     text_of,
 };
+use super::translate::Open;
 use crate::error::{Diagnostic, Fault, Severity};
 use crate::heap::{
     Buffer, Digest, Digester, Heap, Marker, NoMemory, StringId, Table, TableId, Trace, joined,
@@ -380,27 +381,8 @@ impl Line {
 
     /// Drops what statements that the story has left had begun and not ended, each capture, tag, directive and printed value of theirs with the text it had taken up to the next one that is open. `left` says which those are, and what it says nothing of stays. The answer is the stretches of pieces that went, each where it began and how long it was, the last one first.
     pub(crate) fn drop_begun(&mut self, left: &Left) -> Vec<(usize, usize)> {
-        let mut open: Vec<(usize, Begun)> = Vec::new();
-        for (place, piece) in self.pieces.iter().enumerate().skip(self.window.start) {
-            match piece {
-                Piece::Capture => open.push((place, Begun::Capture)),
-                Piece::TagOpen | Piece::DirectiveOpen(_) | Piece::ValueOpen => {
-                    open.push((place, Begun::Mark));
-                }
-                Piece::TagClose | Piece::DirectiveClose | Piece::ValueClose => {
-                    if let Some(closed) = open.iter().rposition(|(_, of)| *of == Begun::Mark) {
-                        open.remove(closed);
-                    }
-                }
-                Piece::Text { .. }
-                | Piece::Story(_)
-                | Piece::Table(_)
-                | Piece::Part(_)
-                | Piece::Tag(_) => {}
-            }
-        }
         let (mut captures, mut marks) = (left.captures.iter(), left.marks.iter());
-        let open = open.into_iter().map(|(place, of)| {
+        let open = self.open_parts().into_iter().map(|(place, of)| {
             let is_left = match of {
                 Begun::Capture => captures.next(),
                 Begun::Mark => marks.next(),
@@ -425,6 +407,43 @@ impl Line {
         self.captures.extend(starts.map(|(place, _)| place));
         self.recount();
         dropped
+    }
+
+    /// How much is begun on the line and not ended.
+    pub(crate) fn begun(&self) -> Open {
+        let mut begun = Open::default();
+        for (_, of) in self.open_parts() {
+            let count = match of {
+                Begun::Capture => &mut begun.captures,
+                Begun::Mark => &mut begun.marks,
+            };
+            *count = count.saturating_add(1);
+        }
+        begun
+    }
+
+    /// Each capture, and each tag, directive and printed value, that is begun and not ended, by where it begins.
+    fn open_parts(&self) -> Vec<(usize, Begun)> {
+        let mut open: Vec<(usize, Begun)> = Vec::new();
+        for (place, piece) in self.pieces.iter().enumerate().skip(self.window.start) {
+            match piece {
+                Piece::Capture => open.push((place, Begun::Capture)),
+                Piece::TagOpen | Piece::DirectiveOpen(_) | Piece::ValueOpen => {
+                    open.push((place, Begun::Mark));
+                }
+                Piece::TagClose | Piece::DirectiveClose | Piece::ValueClose => {
+                    if let Some(closed) = open.iter().rposition(|(_, of)| *of == Begun::Mark) {
+                        open.remove(closed);
+                    }
+                }
+                Piece::Text { .. }
+                | Piece::Story(_)
+                | Piece::Table(_)
+                | Piece::Part(_)
+                | Piece::Tag(_) => {}
+            }
+        }
+        open
     }
 
     /// Drops everything written, kept and held.

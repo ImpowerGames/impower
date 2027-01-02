@@ -1,5 +1,9 @@
 continues-to-the-beats-and-state-the-story-had-when-it-was-written
+is-placed-at-the-newest-earlier-beat-whose-position-remains-whe-689bfd41
+is-placed-exactly-at-the-beat-it-was-written-at-when-a-line-was-24c48200
+is-placed-with-a-warning-after-the-loop-its-newest-position-was-9b0f10db
 is-refused-naming-the-flow-when-no-beat-it-holds-can-be-placed
 written-at-a-menu-raises-the-menu-again-and-keeps-the-counts-of-50e433ff
 written-just-after-a-choice-takes-that-choice-again-when-it-loads
+written-just-after-a-choice-that-an-edit-removed-stands-at-the-3d0695ba
 written-while-a-call-s-argument-runs-keeps-the-function-the-cal-3558c81b

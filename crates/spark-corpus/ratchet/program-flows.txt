@@ -9,8 +9,11 @@ counts-the-labels-written-right-before-the-label-a-jump-lands-on
 do-not-count-a-flow-again-for-a-jump-from-inside-it-to-its-own-31a64d86
 keeps-a-target-written-in-a-loop-s-header-as-the-author-s-throu-3efd24bb
 keeps-an-alternator-s-count-when-the-statement-that-writes-it-is-edited
+keeps-an-alternator-s-count-when-the-statement-that-writes-it-is-edited-2
 keeps-each-alternator-s-count-when-arms-that-differ-only-by-the-08dfd370
+keeps-each-alternator-s-count-when-arms-that-differ-only-by-the-08dfd370-2
 keeps-each-alternator-s-count-when-arms-that-differ-only-by-the-0bd4eed2
+keeps-each-alternator-s-count-when-arms-that-differ-only-by-the-0bd4eed2-2
 keeps-the-locals-of-the-blocks-a-jump-stays-in
 resumes-a-scene-from-a-save-taken-inside-a-thread-it-forked
 resumes-a-scene-from-a-save-taken-inside-a-thread-it-forked-2

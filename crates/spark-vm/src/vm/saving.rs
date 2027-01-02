@@ -12,7 +12,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::fmt;
 
-use spark_program::{Address, Program, SequenceId, SymbolId};
+use spark_program::{Address, Program, SequenceId};
 
 use super::capture::{Captured, Place, captured_in, each};
 use super::choice::{Choice, Choices, Menu, Offer};
@@ -24,15 +24,13 @@ use super::frame::{
     MOST_FRAMES, MOST_SCOPES,
 };
 use super::globals::{Access, Global, Globals};
-use super::land::blocks_around;
 use super::library::LibraryTables;
-use super::link::Linked;
 use super::output::Line;
 use super::place::{Mark, parse};
 use super::random::Random;
 use super::step::{RunOptions, Stop};
 use super::thread::{Link, Threads, Waiting};
-use super::translate::Crossing;
+use super::translate::{Crossing, Translation};
 use super::{Story, Vm};
 use crate::error::Diagnostic;
 use crate::heap::{
@@ -282,7 +280,8 @@ pub(crate) type LoadedGlobal = (Vec<u8>, Option<Value>);
 
 /// Where a story of a save stood.
 pub(crate) struct LoadedStanding {
-    pub(crate) position: Option<Position>,
+    /// Where its frames go on in the program, with one entry for each of `offers`.
+    pub(crate) translation: Translation,
     /// Whether it stood inside a line, as a story does that a limit stopped.
     pub(crate) is_paused: bool,
     pub(crate) stack: Vec<Value>,
@@ -312,12 +311,8 @@ pub(crate) struct LoadedOffer {
 pub(crate) struct LoadedFrame {
     /// Whether it runs a function, as against a flow.
     pub(crate) is_function: bool,
-    pub(crate) symbol: Option<SymbolId>,
     /// The closure that was called to push it.
     pub(crate) closure: Option<ClosureId>,
-    pub(crate) return_to: Option<Position>,
-    /// Where the frame stands.
-    pub(crate) at: Option<Position>,
     pub(crate) stack: usize,
     pub(crate) output: Option<usize>,
     /// Whether what it returns is dropped.
@@ -445,9 +440,9 @@ impl<H: Host> Vm<H> {
         Ok(())
     }
 
-    /// Replaces the story with the newest beat of `save` that the program has a place for, and the beat history with the beats of the save up to that one. Where that is the save's newest beat and the save says that a choice was taken after it, the story runs on to the menu and takes the choice again. A constant keeps the value it has. The story is no longer untouched, and an id of a table or a function that was handed out names nothing any longer. A snapshot that the caller holds stays.
+    /// Replaces the story with the newest beat of `save` that stands in the program exactly where the save says, or where none does with the newest that the program has a place for, and the beat history with the beats of the save up to that one that have a place. Where that is the save's newest beat and the save says that a choice was taken after it, the story runs on to the menu and takes the choice again. A constant keeps the value it has. The story is no longer untouched, and an id of a table or a function that was handed out names nothing any longer. A snapshot that the caller holds stays.
     ///
-    /// The program has a place for a beat only where every statement around it reads as it did when the save was written.
+    /// The program can be a later version of the one that the save was written in. Each position of a beat is found by the source around it, and a frame that no longer fits goes on after the statement it was in, begins its scene again or is dropped, which makes the place no exact one and is told in [`LoadReport::warnings`]. Section 8 of `docs/engine/binary-program.md` gives the rules. The counts and the values that name a flow which was renamed go to the flow of the new name.
     ///
     /// # Errors
     ///
@@ -459,7 +454,7 @@ impl<H: Host> Vm<H> {
                 header: save.header().clone(),
                 beat: plan.beat,
                 beats: plan.beats,
-                exact: true,
+                exact: plan.is_exact,
                 warnings,
                 chosen: plan.chosen_is_unplaced.then_some(ChosenAgain::Unplaced),
             },
@@ -659,17 +654,10 @@ impl Story {
         for beat in 0..=plan.beat {
             let moment = reader.read(beat, &mut heap)?;
             if let Some(standing) = moment.standing {
-                stand(standing, self.places(), self.beside(), &mut heap)?;
+                stand(standing, &self.program, self.beside(), &mut heap)?;
             }
         }
         Ok(plan)
-    }
-
-    fn places(&self) -> Places<'_> {
-        Places {
-            program: &self.program,
-            linked: &self.linked,
-        }
     }
 
     /// What a story that loads a save goes on having of the program's: what its declarations left, and the definitions that wait for another.
@@ -766,11 +754,8 @@ impl Story {
     ) -> Result<Option<(SnapshotId, Beat)>, ReadError> {
         let standing = moment.standing;
         let beside = self.beside();
-        let places = Places {
-            program: &self.program,
-            linked: &self.linked,
-        };
-        let standing = standing.map(|held| stand(held, places, beside, &mut self.heap));
+        let program = &self.program;
+        let standing = standing.map(|held| stand(held, program, beside, &mut self.heap));
         let place = standing.transpose()?;
         if moment.is_whole {
             self.counts.forget();
@@ -844,32 +829,14 @@ fn shared_tables(tables: Option<&LibraryTables>, heap: &Heap) -> Vec<(Vec<u8>, T
     shared
 }
 
-/// What says where the positions of a save lie in the program.
-#[derive(Clone, Copy)]
-struct Places<'story> {
-    program: &'story Program,
-    linked: &'story Linked,
-}
-
-impl Places<'_> {
-    /// Whether `frame`, which stands at `at`, is a function's that still binds its arguments. The code that does stands in the statement that writes the function, so the blocks around that are not the call's.
-    fn binds(&self, frame: &LoadedFrame, at: Position) -> bool {
-        let entry = frame.symbol.and_then(|symbol| self.linked.target(symbol));
-        entry.is_some_and(|entry| {
-            let entry = entry.position;
-            frame.is_function && (entry.sequence(), entry.entry()) == (at.sequence(), at.entry())
-        })
-    }
-}
-
-/// Where a story stands that stood as `standing` says, whose objects are in `heap`, and that has beside it what [`Story::beside`] gives.
+/// Where a story stands in `program` that stood as `standing` says, whose objects are in `heap`, and that has beside it what [`Story::beside`] gives.
 ///
 /// # Errors
 ///
 /// An error where the save holds more call frames or scopes than a story can.
 fn stand(
     standing: LoadedStanding,
-    places: Places<'_>,
+    program: &Program,
     (anchors, definitions): (Arc<Anchors>, WaitingDefinitions),
     heap: &mut Heap,
 ) -> Result<Place, ReadError> {
@@ -879,10 +846,10 @@ fn stand(
     let mut stacks = Vec::new();
     let mut resumes = Vec::new();
     for thread in standing.threads {
-        stacks.push(call_stack(thread.frames, depth, places, heap).ok_or_else(deep)?);
+        stacks.push(call_stack(thread.frames, depth, heap).ok_or_else(deep)?);
         resumes.push(thread.resume);
     }
-    let (frames, own) = call_stack(standing.frames, depth, places, heap).ok_or_else(deep)?;
+    let (frames, own) = call_stack(standing.frames, depth, heap).ok_or_else(deep)?;
     let mut above = &own;
     let mut links = Vec::new();
     for (_, variables) in stacks.iter().rev() {
@@ -900,7 +867,7 @@ fn stand(
     });
     let mut offers = Vec::new();
     for offer in standing.offers {
-        let (frames, variables) = call_stack(offer.frames, depth, places, heap).ok_or_else(deep)?;
+        let (frames, variables) = call_stack(offer.frames, depth, heap).ok_or_else(deep)?;
         offers.push(offered(
             offer.choice,
             offer.fallback,
@@ -909,19 +876,24 @@ fn stand(
             variables,
         ));
     }
-    Ok(Place {
+    let place = Place {
         stack: standing.stack,
         line: standing.line,
         random: standing.random,
         frames,
         threads: Threads::of(waiting.collect()).ok_or_else(deep)?,
         choices: Choices::of(offers).ok_or_else(deep)?,
-        position: standing.position,
+        position: None,
         previous: None,
         last_sequence: standing.last_sequence,
-        paused: standing.is_paused && standing.position.is_some(),
+        paused: false,
         anchors,
         waiting: definitions,
+    };
+    let place = standing.translation.apply(place, program, Some, heap);
+    Ok(Place {
+        paused: standing.is_paused && place.position.is_some(),
+        ..place
     })
 }
 
@@ -972,11 +944,10 @@ fn offered(
     }
 }
 
-/// The call stack that `held` was read as, over a stack of `depth` values, and its captured variables. A variable that has the place of another thread's, and that nothing refers to itself, is given a cell. `None` for no frame and for more than a call stack holds.
+/// The call stack that `held` was read as, over a stack of `depth` values, and its captured variables. Its frames go on nowhere yet. A variable that has the place of another thread's, and that nothing refers to itself, is given a cell. `None` for no frame and for more than a call stack holds.
 fn call_stack(
     held: Vec<LoadedFrame>,
     depth: usize,
-    places: Places<'_>,
     heap: &mut Heap,
 ) -> Option<(Frames, Vec<Variable>)> {
     let scopes: usize = held.iter().map(|frame| frame.scopes.len()).sum();
@@ -992,8 +963,6 @@ fn call_stack(
             (_, true) => FrameKind::Function,
             (_, false) => FrameKind::Tunnel,
         };
-        let blocks = frame.at.filter(|at| !places.binds(&frame, *at));
-        let blocks = blocks.map(|at| blocks_around(places.program, at.sequence()));
         let mut scopes = Vec::with_capacity(frame.scopes.len());
         for scope in frame.scopes {
             let mut locals = Vec::new();
@@ -1025,16 +994,8 @@ fn call_stack(
             }
             scopes.push(locals);
         }
-        let mut entered = Frame::new(
-            kind,
-            frame.symbol,
-            frame.return_to,
-            frame.stack.min(depth),
-            frame.output,
-            frame
-                .return_to
-                .and_then(|to| called_from(places.program, to)),
-        );
+        let stack = frame.stack.min(depth);
+        let mut entered = Frame::new(kind, None, None, stack, frame.output, None);
         entered.closure = frame.closure;
         if frame.is_dropped {
             entered.answer = Answer::Dropped;
@@ -1042,17 +1003,10 @@ fn call_stack(
         parts.push(FrameParts {
             frame: entered,
             scopes,
-            blocks: blocks.unwrap_or_default(),
+            blocks: Vec::new(),
         });
     }
     Some((Frames::of_parts(parts), variables))
-}
-
-/// The instruction that made a call which returns to `return_to`: the one before it.
-fn called_from(program: &Program, return_to: Position) -> Option<Address> {
-    let chunks = program.sequence(return_to.sequence())?.chunks();
-    let chunk = chunks.get(return_to.entry())?;
-    Some(chunk.address(return_to.instruction().checked_sub(1)?))
 }
 
 /// The local that a declaration under the name `written` declares: its name, and which of the name's declarations it is.

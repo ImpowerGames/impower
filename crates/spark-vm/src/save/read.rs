@@ -1,6 +1,6 @@
 //! Reading the stories that a save's text holds.
 //!
-//! A [`Reader`] first finds which beat of the save the program has a place for, which reads nothing but the places. It then reads each beat up to that one, the oldest whole and each one after it as what changed, into a heap: the objects a beat names are made there, and a table that a later beat names again is given its new content in place. So whoever loads a save captures the story after each beat, and each snapshot goes on holding what its beat held.
+//! A [`Reader`] first finds a place in the program for each beat of the save and says which beat is loaded, which is the sixth and the seventh step of section 8 of `docs/engine/binary-program.md` and reads nothing but the places. It then reads each beat up to that one, the oldest whole and each one after it as what changed, into a heap: the objects a beat names are made there, and a table that a later beat names again is given its new content in place. So whoever loads a save captures the story after each beat, and each snapshot goes on holding what its beat held.
 //!
 //! The text decides nothing it should not. A value is made from its own part of the text alone: an object that is only named is made from the place that defines it, wherever that stands, and what an object holds is read from a list of what is still to do, so no nesting of the text becomes a nesting of calls. A shape that the reader does not know, a number out of range and a name of nothing are an error or are left out, and none of them stops the program.
 
@@ -9,16 +9,17 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Program, SymbolId};
+use spark_program::{Address, Program};
 
 use super::anchors::{Anchors, Found, Path, Reached};
-use super::form::{binding_text, read_form, read_symbol};
+use super::form::{read_form, read_symbol};
 use super::json::Writer;
 use super::json::{Document, Json, JsonError};
 use super::linking::{self, Above, Without};
-use super::placing::Finder;
+use super::placing::{BeatPlace, passed_by, place_beat};
+use super::positions::instruction_in;
 use super::write::parts;
-use super::{RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, unspelled};
+use super::{MATCHES, RUST_VM, STRING_MARK, Save, WRITTEN_BY, add, gathered, items_of, unspelled};
 use crate::heap::{
     CellId, Closure, ClosureId, Heap, HoldsTables, IteratorId, NativeIterator, NoMemory, SetError,
     Table, TableId, TextId, Userdata, room_for,
@@ -33,8 +34,8 @@ use crate::story_part::StoryPart;
 use crate::value::{SurfaceValue, SymbolRef, Value};
 use crate::vm::{
     Access, BodyOf, Carried, Choice, Form, Joining, Line, LoadedFrame, LoadedGlobal, LoadedLocal,
-    LoadedMoment, LoadedOffer, LoadedStanding, LoadedThread, Lost, Piece, Position, Random, Source,
-    TextKind, Visits,
+    LoadedMoment, LoadedOffer, LoadedStanding, LoadedThread, Lost, Passed, Piece, Placer, Position,
+    Random, Source, TextKind, Translation, Visits,
 };
 
 /// The names that the compiler gives the hidden locals of a `for` loop: its iterator, its state and the key it came to last.
@@ -115,6 +116,8 @@ pub(crate) struct Plan {
     pub(crate) beat: usize,
     /// How many beats the save holds.
     pub(crate) beats: usize,
+    /// Whether the story stands there exactly where the save says.
+    pub(crate) is_exact: bool,
     /// The instruction that raised the choice taken after the beat, where the save says one and the program has a place for it.
     pub(crate) chosen: Option<Address>,
     /// Whether the save says a choice that the program has no place for.
@@ -152,7 +155,9 @@ enum Fill<'save> {
 /// Reads the beats of one save into one heap.
 pub(crate) struct Reader<'save> {
     to: ToRead<'save>,
-    finder: Finder<'save>,
+    placer: Placer<'save>,
+    /// Where each beat stands in the program, once that was looked for, or `None` for one that the program has no place for.
+    places: Vec<Option<BeatPlace>>,
     save: Json<'save>,
     beats: Vec<Json<'save>>,
     /// Whether this VM wrote the save, so that the name of a member says which key it is.
@@ -183,7 +188,11 @@ pub(crate) struct Reader<'save> {
     links: Vec<(TableId, Above)>,
     spare_slots: usize,
     spare_work: usize,
+    /// What there is to tell of the place of the beat that was read last.
+    beat_warnings: Vec<String>,
     warnings: Vec<String>,
+    /// The statements that a choice taken from a menu was inside of, and that its place is after now.
+    passed: Vec<Passed>,
 }
 
 impl<'save> Reader<'save> {
@@ -199,7 +208,8 @@ impl<'save> Reader<'save> {
         let beats = save.member("beats");
         let written_by = save.member(WRITTEN_BY).and_then(Json::text);
         let mut reader = Self {
-            finder: Finder::new(to.program, source),
+            placer: Placer::new(to.program, source, MATCHES),
+            places: Vec::new(),
             to,
             save,
             beats: gathered(beats.into_iter().flat_map(Json::items))?,
@@ -220,7 +230,9 @@ impl<'save> Reader<'save> {
             links: Vec::new(),
             spare_slots: SPARE_SLOTS,
             spare_work,
+            beat_warnings: Vec::new(),
             warnings: Vec::new(),
+            passed: Vec::new(),
         };
         reader.index(heap)?;
         Ok(reader)
@@ -289,61 +301,80 @@ impl<'save> Reader<'save> {
         }
     }
 
-    /// Which beat to load: the newest that the program has a place for.
+    /// Which beat to load, once a place was looked for of each. A flow that was renamed is known by its new name only once the statements inside it were found there, and then every place is looked for again.
     ///
     /// # Errors
     ///
     /// [`ReadError::Unplaced`] where it has a place for none, and [`ReadError::Unreadable`] for a save without beats.
     pub(crate) fn plan(&mut self) -> Result<Plan, ReadError> {
+        let mut plan = self.choose()?;
+        if self.placer.settle_renames() {
+            self.warnings.clear();
+            plan = self.choose()?;
+            self.placer.settle_renames();
+        }
+        plan.ok_or_else(|| self.refusal())
+    }
+
+    /// Looks for a place of each beat, the newest first, and says which one is loaded, or `None` where none has a place.
+    fn choose(&mut self) -> Result<Option<Plan>, ReadError> {
         let beats = self.beats.len();
-        let Some(newest) = self.beats.last().copied() else {
-            return Err(ReadError::Unreadable("The save holds no beat."));
-        };
-        let placed = (0..beats).rev().find(|beat| self.is_placed(*beat));
-        let Some(beat) = placed else {
-            let form = newest.member("position").and_then(read_form);
-            return Err(ReadError::Unplaced(
-                form.as_ref().map(flow_of).unwrap_or_default(),
-            ));
-        };
-        let is_newest = beat.saturating_add(1) == beats;
         let said = self.save.member("chosen").filter(|chosen| chosen.is_map());
-        let chosen = said.filter(|_| is_newest).and_then(read_form);
-        let chosen = chosen.and_then(|form| self.finder.choice(&form));
-        let chosen_is_unplaced = is_newest && said.is_some() && chosen.is_none();
+        let mut chosen = None;
+        self.places.clear();
+        for beat in self.beats.iter().rev() {
+            let place = place_beat(&mut self.placer, *beat)?;
+            if let Some(said) = said.filter(|_| self.places.is_empty() && place.is_some()) {
+                chosen = read_form(said).and_then(|form| self.placer.choice(&form));
+                self.passed.clear();
+                self.passed.extend(self.placer.take_passed());
+            }
+            add(&mut self.places, place)?;
+        }
+        self.places.reverse();
+        let chosen_is_unplaced = said.is_some() && chosen.is_none();
         if chosen_is_unplaced {
             let warning = "The choice made after the saved beat cannot be placed.";
             self.warnings.push(warning.into());
         }
-        Ok(Plan {
+        Ok(self.newest_placed().map(|(beat, is_exact)| Plan {
             beat,
             beats,
-            chosen: chosen.map(|(_, address)| address),
+            is_exact,
+            chosen: chosen.filter(|_| beat.saturating_add(1) == beats),
             chosen_is_unplaced,
-        })
+        }))
     }
 
-    /// Whether the program has a place for everything that says where the story stood at the beat numbered `beat`.
-    fn is_placed(&mut self, beat: usize) -> bool {
-        let Some(beat) = self.beats.get(beat).copied() else {
-            return false;
-        };
-        let mut stacks = Vec::from([(beat, "position")]);
-        let lists = [("threads", "position"), ("choices", "target")];
-        for (list, position) in lists {
-            let held = beat.member(list).into_iter().flat_map(Json::items);
-            stacks.extend(held.map(|held| (held, position)));
+    /// Step 6: the newest beat that stands exactly where the save says, or the newest that has a place at all where none does, and whether it stands there exactly.
+    fn newest_placed(&self) -> Option<(usize, bool)> {
+        let placed = self.places.iter().enumerate().rev();
+        let mut placed =
+            placed.filter_map(|(beat, place)| Some((beat, place.as_ref()?.translation.is_exact())));
+        let newest = placed.next()?;
+        if newest.1 {
+            return Some(newest);
         }
-        stacks.into_iter().all(|(stack, position)| {
-            let is_placed = self.position(stack.member(position)).is_ok();
-            let mut frames = stack.member("frames").into_iter().flat_map(Json::items);
-            is_placed && frames.all(|frame| self.entered(frame).is_ok())
-        })
+        placed.find(|(_, is_exact)| *is_exact).or(Some(newest))
+    }
+
+    /// Step 7: the error of a save none of whose beats the program has a place for, which names the flow of the newest.
+    fn refusal(&self) -> ReadError {
+        let Some(newest) = self.beats.last() else {
+            return ReadError::Unreadable("The save holds no beat.");
+        };
+        let form = newest.member("position").and_then(read_form);
+        ReadError::Unplaced(form.as_ref().map(flow_of).unwrap_or_default())
     }
 
     /// What the reader has to tell of the save, in the order it met it.
     pub(crate) fn warnings(&mut self) -> Vec<String> {
-        core::mem::take(&mut self.warnings)
+        let mut warnings = core::mem::take(&mut self.beat_warnings);
+        warnings.append(&mut self.warnings);
+        self.passed.extend(self.placer.take_passed());
+        let passed = core::mem::take(&mut self.passed).into_iter();
+        warnings.extend(passed.map(|passed| passed_by(self.to.program, passed)));
+        warnings
     }
 
     /// Reads the beat numbered `beat` into `heap`, where every beat before it was read. The beat stands somewhere only where the program has a place for it.
@@ -353,10 +384,11 @@ impl<'save> Reader<'save> {
     /// [`ReadError::Unreadable`] for a beat that says what no save says, and where there is no memory for it.
     pub(crate) fn read(&mut self, beat: usize, heap: &mut Heap) -> Result<LoadedMoment, ReadError> {
         self.beat = beat;
-        let is_placed = self.is_placed(beat);
+        let place = self.places.get_mut(beat).and_then(Option::take);
         let beat = self.beats.get(beat).copied().ok_or_else(damaged)?;
-        let mut standing = if is_placed {
-            Some(self.standing(beat, heap)?)
+        let mut standing = if let Some(place) = place {
+            self.beat_warnings = place.warnings;
+            Some(self.standing(beat, place.translation, heap)?)
         } else {
             self.make_all(beat, heap)?;
             None
@@ -432,7 +464,15 @@ impl<'save> Reader<'save> {
             "threads",
             "choices",
         ];
-        let mut pending = gathered(standing.iter().filter_map(|name| beat.member(name)))?;
+        for token in standing.iter().filter_map(|name| beat.member(name)) {
+            self.make_within(token, heap)?;
+        }
+        Ok(())
+    }
+
+    /// Makes what `token`, a part of a beat that the story does not take, says.
+    fn make_within(&mut self, token: Json<'save>, heap: &mut Heap) -> Result<(), ReadError> {
+        let mut pending = Vec::from([token]);
         while let Some(token) = pending.pop() {
             let is = |name: &str| token.member(name).is_some();
             if (is("obj") && is("objid")) || (is("^var") && is("cell")) {
@@ -452,7 +492,7 @@ impl<'save> Reader<'save> {
         let flags = beat.member("flags").and_then(Json::whole).unwrap_or(1);
         let decisions = items_of(beat, "decisions").filter_map(|decision| {
             let form = read_form(decision)?;
-            Some(self.finder.choice(&form)?.1)
+            self.placer.choice(&form)
         });
         Ok(Beat {
             waited: flags & 1 != 0,
@@ -462,51 +502,13 @@ impl<'save> Reader<'save> {
         })
     }
 
-    /// The place that `form` means, or `None` for null.
-    ///
-    /// # Errors
-    ///
-    /// An error for a form that means no place of the program.
-    fn position(&mut self, form: Option<Json<'save>>) -> Result<Option<Position>, ReadError> {
-        let Some(form) = form.filter(|form| !form.is_null()) else {
-            return Ok(None);
-        };
-        let form = read_form(form).ok_or_else(damaged)?;
-        self.finder.position(&form).map(Some).ok_or_else(damaged)
-    }
-
-    /// What `frame` was entered by, and where it returns to.
-    ///
-    /// # Errors
-    ///
-    /// An error where the program has no place for either, and where the code that binds the symbol's parameters is another.
-    fn entered(
-        &mut self,
-        frame: Json<'save>,
-    ) -> Result<(Option<SymbolId>, Option<Position>), ReadError> {
-        let symbol = match frame.member("fn") {
-            Some(form) => {
-                let form = read_symbol(form).ok_or_else(damaged)?;
-                Some(self.finder.symbol(&form).ok_or_else(damaged)?)
-            }
-            None => None,
-        };
-        if let (Some(symbol), Some(bound)) = (symbol, frame.member("bound").and_then(Json::text)) {
-            let now = binding_text(self.to.program, symbol);
-            if now.is_none_or(|now| now.as_bytes() != bound) {
-                return Err(damaged());
-            }
-        }
-        Ok((symbol, self.position(frame.member("returnTo"))?))
-    }
-
-    /// Where the story stood at `beat`, and the line it was writing.
+    /// Where the story stood at `beat`, and the line it was writing. `translation` says where its frames go on. A choice that is no longer offered is left out.
     fn standing(
         &mut self,
         beat: Json<'save>,
+        mut translation: Translation,
         heap: &mut Heap,
     ) -> Result<LoadedStanding, ReadError> {
-        let position = self.position(beat.member("position"))?;
         let mut stack = Vec::new();
         for value in items_of(beat, "evalStack") {
             add(&mut stack, self.value(value, heap, 0)?)?;
@@ -518,27 +520,32 @@ impl<'save> Reader<'save> {
             .unwrap_or(0);
         let previous = u32::try_from(previous).ok().ok_or_else(damaged)?;
         let mut threads = Vec::new();
-        for thread in items_of(beat, "threads") {
-            let resume = self.position(thread.member("position"))?;
+        for (thread, walk) in items_of(beat, "threads").zip(&translation.waiting) {
             let thread = LoadedThread {
-                frames: self.frames(thread, resume, heap)?,
-                resume: resume.ok_or_else(damaged)?,
+                frames: self.frames(thread, heap)?,
+                resume: walk.position().ok_or_else(damaged)?,
             };
             add(&mut threads, thread)?;
         }
-        let frames = self.frames(beat, position, heap)?;
+        let frames = self.frames(beat, heap)?;
         let mut offers = Vec::new();
-        for choice in items_of(beat, "choices") {
-            add(&mut offers, self.offer(choice, heap)?)?;
+        for (choice, offered) in items_of(beat, "choices").zip(&translation.choices) {
+            let Some((address, walk)) = offered else {
+                self.make_within(choice, heap)?;
+                continue;
+            };
+            let target = walk.position().ok_or_else(damaged)?;
+            add(&mut offers, self.offer(choice, (*address, target), heap)?)?;
         }
+        translation.choices.retain(Option::is_some);
         let flow = beat.member("previousFlow").and_then(Json::text);
         Ok(LoadedStanding {
-            position,
+            translation,
             is_paused: beat.member("paused").and_then(Json::bool) == Some(true),
             stack,
             line: self.line(beat, heap)?,
             random: Random::after(seed.ok_or_else(damaged)?, previous),
-            last_sequence: flow.and_then(|flow| self.finder.flow(flow)),
+            last_sequence: flow.and_then(|flow| self.placer.flow(flow)),
             frames,
             threads,
             offers,
@@ -572,7 +579,7 @@ impl<'save> Reader<'save> {
         let mut addresses = Vec::new();
         for form in items_of(beat, name) {
             let form = Document::read(form.text().ok_or_else(damaged)?).map_err(refused)?;
-            if let Some(address) = self.finder.address(form.root()) {
+            if let Some(address) = instruction_in(self.to.program, form.root()) {
                 add(&mut addresses, address)?;
             }
         }
@@ -628,19 +635,14 @@ impl<'save> Reader<'save> {
         }
     }
 
-    /// The call stack that `holder` holds, whose newest frame stands at `top`. The other VM can have several cells for one local, as after a choice whose thread was forked twice, and each finds the local by its name. Here the first is the local's, and each of the others refers to it.
+    /// The call stack that `holder` holds. The other VM can have several cells for one local, as after a choice whose thread was forked twice, and each finds the local by its name. Here the first is the local's, and each of the others refers to it.
     fn frames(
         &mut self,
         holder: Json<'save>,
-        top: Option<Position>,
         heap: &mut Heap,
     ) -> Result<Vec<LoadedFrame>, ReadError> {
         let mut frames: Vec<LoadedFrame> = Vec::new();
         for frame in items_of(holder, "frames") {
-            let (symbol, return_to) = self.entered(frame)?;
-            if let Some(below) = frames.last_mut() {
-                below.at = return_to;
-            }
             let kind = frame.member("type").and_then(Json::whole);
             let is_function = kind == Some(1);
             if !is_function && kind != Some(0) {
@@ -695,9 +697,6 @@ impl<'save> Reader<'save> {
             };
             let frame = LoadedFrame {
                 is_function,
-                symbol,
-                return_to,
-                at: None,
                 stack: frame.member("height").and_then(Json::index).unwrap_or(0),
                 output: start.filter(|_| is_function),
                 is_dropped: frame.member("dropResult").and_then(Json::bool) == Some(true),
@@ -706,8 +705,6 @@ impl<'save> Reader<'save> {
             };
             add(&mut frames, frame)?;
         }
-        let newest = frames.last_mut().ok_or_else(damaged)?;
-        newest.at = top;
         Ok(frames)
     }
 
@@ -719,10 +716,13 @@ impl<'save> Reader<'save> {
         scope.and_then(Json::index)
     }
 
-    fn offer(&mut self, choice: Json<'save>, heap: &mut Heap) -> Result<LoadedOffer, ReadError> {
-        let form = choice.member("target").and_then(read_form);
-        let form = form.ok_or_else(damaged)?;
-        let (target, address) = self.finder.choice(&form).ok_or_else(damaged)?;
+    /// The choice that `choice` says, which the instruction at `address` raises and which goes on at `target`.
+    fn offer(
+        &mut self,
+        choice: Json<'save>,
+        (address, target): (Address, Position),
+        heap: &mut Heap,
+    ) -> Result<LoadedOffer, ReadError> {
         let mut tags = Vec::new();
         for tag in items_of(choice, "tags") {
             add(&mut tags, tag.text().map(Box::from).ok_or_else(damaged)?)?;
@@ -746,7 +746,7 @@ impl<'save> Reader<'save> {
             },
             fallback: fallback == Some(true),
             target,
-            frames: self.frames(choice, Some(target), heap)?,
+            frames: self.frames(choice, heap)?,
         })
     }
 
@@ -815,7 +815,7 @@ impl<'save> Reader<'save> {
         let visits = count.next().and_then(Json::whole);
         let visits = visits.and_then(|visits| u32::try_from(visits).ok());
         let turn = turns_of(count.next().filter(|turn| !turn.is_null()));
-        let symbol = read_symbol(form).and_then(|form| self.finder.symbol(&form));
+        let symbol = read_symbol(form).and_then(|form| self.placer.symbol(&form));
         let id = symbol.and_then(|symbol| self.to.program.count_id(symbol));
         let visits = Visits {
             count: visits.ok_or_else(damaged)?,
@@ -968,14 +968,14 @@ impl<'save> Reader<'save> {
         let form = Document::read(form).map_err(refused)?;
         let form = form.root();
         let read = read_symbol(form);
-        let symbol = read.and_then(|form| self.finder.symbol(&form));
+        let symbol = read.and_then(|form| self.placer.symbol(&form));
         let program = self.to.program;
         Ok(match symbol {
             Some(symbol) => Value::Symbol(SymbolRef::new(symbol.get(), program.generation())),
             None => {
                 let name = form.member("n").and_then(Json::text);
                 let label = form.member("gone").and_then(Json::text).or(name);
-                let held = name.and_then(|name| self.finder.named(name));
+                let held = name.and_then(|name| self.placer.symbol_named(name));
                 let held = held.map(|held| SymbolRef::new(held.get(), program.generation()));
                 let label = label.unwrap_or(b"function");
                 let held = held.unwrap_or_else(|| self.to.lost.read(name, label));
@@ -1743,11 +1743,6 @@ pub(crate) fn names_shared_tables(save: &Save) -> Result<bool, ReadError> {
         }
     }
     Ok(false)
-}
-
-/// The items of the list that the member `name` of `holder` is.
-fn items_of<'save>(holder: Json<'save>, name: &str) -> impl Iterator<Item = Json<'save>> + 'save {
-    holder.member(name).into_iter().flat_map(Json::items)
 }
 
 fn refused(error: JsonError) -> ReadError {
