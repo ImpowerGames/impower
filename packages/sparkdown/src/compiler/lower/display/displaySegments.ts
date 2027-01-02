@@ -8,6 +8,7 @@ import { ParsedObject } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Obj
 import { Tag } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Tag";
 import { Text } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Text";
 import { opensAlternator } from "../../syntax/alternators";
+import { containerValueNodes, isTrivia } from "../../syntax/luauTreeHelpers";
 import {
   classifyTextDirective,
   resolveBareTextDirective,
@@ -811,28 +812,16 @@ function tryLowerInlineAlternator(
   ctx: LowerContext,
 ): ParsedObject[] | null {
   if (FUNCTION_CALL_SHORTHAND_NODES.has(interpNode.name)) return null;
-  const content = findFirstDirectChild(
-    interpNode,
-    "LuauInterpolatedStringExpression_content",
-  );
-  const host = content ?? interpNode;
-  const seq =
-    findFirstDirectChild(host, "LuauSequentialAlternatorBlock") ??
-    findFirstDirectChild(host, "LuauSparkdownSequentialAlternatorBlock");
-  if (seq && opensAlternator(seq)) {
-    const lowered = lowerSparkdownSequentialAlternatorBlock(makeAltNodeRef(seq), ctx);
-    forwardBlockDiagnostics(lowered, ctx);
-    return lowered.content ?? null;
-  }
-  const cond =
-    findFirstDirectChild(host, "LuauConditionalAlternatorBlock") ??
-    findFirstDirectChild(host, "LuauSparkdownConditionalAlternatorBlock");
-  if (cond && opensAlternator(cond)) {
-    const lowered = lowerSparkdownConditionalAlternatorBlock(makeAltNodeRef(cond), ctx);
-    forwardBlockDiagnostics(lowered, ctx);
-    return lowered.content ?? null;
-  }
-  return null;
+  const values = containerValueNodes(interpNode).filter((node) => !isTrivia(node));
+  const alternator = values.length === 1 ? values[0]! : null;
+  if (!alternator || !opensAlternator(alternator)) return null;
+  const isSequential = isExplicitRuleName(alternator.name, "LuauSequentialAlternatorBlock");
+  if (!isSequential && !isExplicitRuleName(alternator.name, "LuauConditionalAlternatorBlock")) return null;
+  const lowered = isSequential
+    ? lowerSparkdownSequentialAlternatorBlock(makeAltNodeRef(alternator), ctx)
+    : lowerSparkdownConditionalAlternatorBlock(makeAltNodeRef(alternator), ctx);
+  forwardBlockDiagnostics(lowered, ctx);
+  return lowered.content ?? null;
 }
 
 export function isInlineGluedAlternator(node: SyntaxNode): boolean {
