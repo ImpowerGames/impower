@@ -359,11 +359,11 @@ export class AssetPinCoordinator {
     });
   }
 
-  prepareBeat(instructions: Instructions): number | null {
+  prepareBeat(instructions: Instructions, playing = false): number | null {
     if (this._host.silent) {
       return null;
     }
-    const names = this._resolver.imageNamesOf(instructions, this._host.timed);
+    const names = this._resolver.imageNamesOf(instructions, this._host.timed, playing);
     const items = this._resolver.resolveImageItems(names);
     if (items.length === 0) {
       this.releaseAbandoned();
@@ -462,6 +462,7 @@ export class AssetPinCoordinator {
       timeoutSeconds: number,
       wanted: () => boolean,
     ) => Promise<unknown> | undefined,
+    playing = false,
   ): {
     settled: Promise<unknown>;
     release: () => void;
@@ -473,7 +474,7 @@ export class AssetPinCoordinator {
     const items = instructions
       ? this._resolver
           .resolveImageItems(
-            this._resolver.imageNamesOf(instructions, this._host.timed),
+            this._resolver.imageNamesOf(instructions, this._host.timed, playing),
           )
           .filter((item) => this._host.timed || item.kind !== "video")
       : [];

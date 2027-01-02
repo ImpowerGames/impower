@@ -11,7 +11,9 @@ import {
 import type { Element } from "../classes/helpers/Element";
 import { pathKey } from "../navigation/layoutPaths";
 import type { LineLabels, UIState } from "../state/UIStateStore";
-import { hiddenIn, pictureShown } from "./pictureSequence";
+import { isPagePlace, PAGE, PAGE_SCROLLER } from "../types/PageState";
+import { pageNames } from "./pageNames";
+import { reachedPictures } from "./pictureSequence";
 
 export interface StyleImageSubject {
   subject: StyleSubject;
@@ -86,12 +88,29 @@ const showsWrittenContent = (entry: ImageHolderEntry, filled: ReadonlySet<string
 
 export interface HolderPaths {
   pathAt(place: string, holder: ImageHolderEntry): string | undefined;
-  reached(target: string): readonly string[];
+  drawn(target: string): readonly string[] | undefined;
 }
 
-const NO_PATHS: HolderPaths = { pathAt: () => undefined, reached: () => [] };
+const NO_PATHS: HolderPaths = { pathAt: () => undefined, drawn: () => undefined };
+
+const entryPath = (entry: string): string => entry.split("|")[0]!;
 
 const ownPicture = ({ words: [tag] }: ImageHolderEntry): boolean => tag === "image" || tag === "mask";
+
+const pageHolder = (
+  layouts: readonly (readonly [place: string, name: string])[],
+  holders: readonly ImageHolderEntry[],
+  paths: HolderPaths,
+): ImageHolderEntry | undefined => {
+  const places = layouts.flatMap(([place, name]) => (name === PAGE_SCROLLER ? [place] : []));
+  const pages = places.flatMap((place) =>
+    holders
+      .filter(({ root, words }) => root === `layouts:${PAGE_SCROLLER}` && isPagePlace(PAGE_SCROLLER, words.join(" ")))
+      .map((entry) => ({ entry, path: paths.pathAt(place, entry) })),
+  );
+  const drawn = pages.length > 0 ? (paths.drawn(PAGE) ?? []).map(entryPath) : [];
+  return drawn.flatMap((path) => pages.filter((page) => page.path === path))[0]?.entry;
+};
 
 export const savedShowingNames = (
   state: UIState,
@@ -111,8 +130,12 @@ export const savedShowingNames = (
       filled.add(targetElementName(target));
     }
   }
+  const drawn = new Map(
+    Object.keys(state.image ?? {}).map((target) => [target, paths.drawn(target) ?? [targetElementName(target)]]),
+  );
+  const pictures = reachedPictures(state.image, (target) => drawn.get(target)!);
   for (const [target, events] of Object.entries(state.image ?? {})) {
-    if (pictureShown(events)) {
+    if (drawn.get(target)!.some((entry) => pictures.shown.has(entry))) {
       names.add(targetElementName(target));
     }
     if (events?.some((event) => event.assets?.length)) {
@@ -129,7 +152,7 @@ export const savedShowingNames = (
     names.add(name);
     filled.add(name);
   }
-  const hidden = hiddenIn(state.image, (target) => paths.reached(target));
+  const hidden = new Set([...pictures.hidden].map(entryPath));
   const hides = (place: string, entry: ImageHolderEntry) =>
     ownPicture(entry) && [entry, entry.parent].some((holder) => {
       const path = holder && paths.pathAt(place, holder);
@@ -140,6 +163,11 @@ export const savedShowingNames = (
   );
   for (const name of elementNames(written)) {
     names.add(name);
+  }
+  const onPage = pageNames(state.page);
+  const page = onPage.length > 0 ? pageHolder([...layouts], holders, paths) : undefined;
+  if (page) {
+    [...onPage, ...elementNames([page])].forEach((name) => names.add(name));
   }
   return names;
 };

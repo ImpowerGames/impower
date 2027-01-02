@@ -17,6 +17,7 @@ import {
   type UIModule,
   type UIState,
 } from "../../modules/ui/classes/UIModule";
+import { heldQueue, type QueueState } from "../../modules/interpreter/queue/QueueCopies";
 import type { CheckpointStore, StoredCheckpoint } from "../classes/CheckpointStore";
 import type { Connection } from "../classes/Connection";
 import { RecencySet, type RecencyEntry } from "../classes/RecencySet";
@@ -72,7 +73,7 @@ export interface SaveHost {
   readonly consoleOpen: boolean | undefined;
   readonly ending: StoryEnding | null;
   readonly endingError: SavedError | null;
-  readonly beatStartInterpreter: unknown;
+  readonly beatStartInterpreter: QueueState | null;
   runtimeState: RuntimeState;
   modules(): [name: string, module: SavedModule][];
   lastExecutedAddress(): ProgramAddress | undefined;
@@ -357,13 +358,13 @@ export class GameSaveStore {
         .map(([name, module]) => [
           name,
           beatStart !== null && name === "interpreter"
-            ? { state: beatStart, parts: [] }
+            ? heldQueue(beatStart)
             : module.heldState(),
         ]),
     );
   }
 
-  protected beatStartInterpreter(): unknown {
+  protected beatStartInterpreter(): QueueState | null {
     const status = this._vm.standing().status;
     return status === "paused" || status === "choosing"
       ? this._host.beatStartInterpreter

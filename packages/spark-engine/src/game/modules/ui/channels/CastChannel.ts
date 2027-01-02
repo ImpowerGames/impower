@@ -6,7 +6,7 @@ import type { BeatWait } from "../compose/Composition";
 import type { PresenceTimeline } from "../compose/PresenceTimeline";
 import type { PicturePlace } from "../media/pictureChanges";
 import type { StyleImageController } from "../media/StyleImageController";
-import { collectNodes, makeScope, type CastEntryView, type MountedCast } from "../reactive/reactiveRegions";
+import { collectNodes, firstLiveOfGroup, makeScope, type CastEntryView, type MountedCast } from "../reactive/reactiveRegions";
 import type { ReactiveTreeReconciler } from "../reactive/ReactiveTreeReconciler";
 import type { ElementTree } from "../tree/ElementTree";
 import type { CastEntry, CastState } from "../types/CastState";
@@ -23,7 +23,7 @@ export interface CastParts {
   readonly tree: Pick<ElementTree, "attached" | "entryTargets" | "writeCandidates">;
   readonly reconciler: Pick<ReactiveTreeReconciler, "destroyGroup" | "mountChildren" | "removeGroup">;
   readonly timeline: Pick<PresenceTimeline, "afterExits" | "arrive" | "arrivesInGroup" | "comesBack" | "dropExits" | "exitsWithin" | "moving" | "styled">;
-  readonly clears: Pick<LiveClears, "emptiedCast">;
+  readonly clears: Pick<LiveClears, "drawingOf" | "emptiedCast">;
   readonly styleImages: Pick<StyleImageController<BeatWait>, "followStyleImageElements" | "holdStyleImageElements">;
   readonly image: Pick<ImageChannel, "shown" | "shownIn" | "writeTo">;
   readonly text: Pick<TextChannel, "writeElements">;
@@ -263,9 +263,28 @@ export class CastChannel {
       }
     }
     for (const entry of entries) {
+      if (entry.left?.includes(this._parts.clears.drawingOf(mount.scope.place))) {
+        const view = mount.views.get(entry.id);
+        if (view) {
+          this.remove(mount, entry.id, view);
+        }
+        continue;
+      }
       const writes = pending.filter((write) => write.key === mount.key && write.id === entry.id);
       delete this.draw(mount, entry, cast, writes, instant, time, rewrite).leaving;
     }
+  }
+
+  protected followingEntry(mount: MountedCast, entry: CastEntry): Element | null {
+    const entries = this._parts.recorder.cast(mount.key)?.entries ?? [];
+    const at = entries.findIndex(({ id }) => id === entry.id);
+    for (const { id } of at < 0 ? [] : entries.slice(at + 1)) {
+      const first = firstLiveOfGroup(mount.views.get(id)?.group ?? []);
+      if (first) {
+        return first;
+      }
+    }
+    return null;
   }
 
   protected draw(
@@ -398,7 +417,7 @@ export class CastChannel {
     const { slots, base, place: outer } = mount.scope;
     const scope = makeScope(mount.scope.env, { slots, base, place: { outer, entry: true } });
     const template = this._parts.recorder.templateOf(mount.node, entry, mount.key);
-    const group = template ? this._parts.reconciler.mountChildren(mount.element, [template], scope, null) : [];
+    const group = template ? this._parts.reconciler.mountChildren(mount.element, [template], scope, this.followingEntry(mount, entry)) : [];
     return { group, scope, timed: new Set(), written: new Map(), marks: "" };
   }
 
