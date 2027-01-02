@@ -366,6 +366,18 @@ export class SparkdownDocumentRegistry {
     return state.tree;
   }
 
+  protected finishAnnotating(
+    uri: string,
+    state: TextDocumentState,
+    key: keyof SparkdownAnnotators,
+  ) {
+    const warming = state.warming;
+    if (warming?.key === key) {
+      this.warm(uri, warming.key, () => true);
+    }
+    this.annotateSkipped(uri, state, [key]);
+  }
+
   annotations(uri: string) {
     this.ensureParsed(uri);
     const state = this.getDocumentState(uri);
@@ -379,11 +391,7 @@ export class SparkdownDocumentRegistry {
         configurable: true,
         enumerable: true,
         get: () => {
-          const warming = state.warming;
-          if (warming?.key === key) {
-            this.warm(uri, warming.key, () => true);
-          }
-          this.annotateSkipped(uri, state, [key]);
+          this.finishAnnotating(uri, state, key);
           return state.annotators.current[key].current;
         },
       });
@@ -394,7 +402,7 @@ export class SparkdownDocumentRegistry {
   annotator(uri: string, key: keyof SparkdownAnnotators): SparkdownCombinedAnnotator {
     this.ensureParsed(uri);
     const state = this.getDocumentState(uri);
-    this.annotateSkipped(uri, state, [key]);
+    this.finishAnnotating(uri, state, key);
     return state.annotators;
   }
 
