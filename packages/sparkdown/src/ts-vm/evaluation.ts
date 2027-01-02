@@ -775,7 +775,7 @@ export function sequenceShuffleIndex(
   for (let i = 0, l = seedText.length; i < l; i++) {
     sequenceHash += seedText.charCodeAt(i) || 0;
   }
-  const firstRound = scatter(Math.floor(sequenceHash + storySeed));
+  const firstRound = scatter(sequenceHash + (Math.floor(storySeed) >>> 0));
   const random = new PRNG(scatter(firstRound + loopIndex));
   const injected = shuffleDraws.next;
   const draw = injected ?? (() => random.next());

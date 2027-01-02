@@ -729,7 +729,7 @@ The other tests of `spark-corpus` are the reader's. `tests/program.rs` reads eve
 | `math.exp` | The VM's own, on every host: the double nearest to the result in all but the rarest cases, where it is the neighbour of that. So `math.exp(1)` is `math.e`, as in Luau |
 | `math.atan` and `math.ult` | `math.atan` with two arguments is `math.atan2`, where Luau reads the first alone, and `math.ult` compares two numbers as 32-bit whole numbers without a sign, which Luau does not have. The data file lists both |
 | Random draws | The story's own generator, in whole-number arithmetic. A draw is a whole number from 1 to 2,147,483,646. `math.random()` returns the draw less 1, divided by 2,147,483,646, so from 0 up to but not including 1, as Luau's range is, and with a range takes the draw's remainder by the count of numbers in it. A seed is a whole number of 64 bits, `math.randomseed` takes the whole part of a number, and one past 64 bits is the last on its side. A seed that comes to the state 0, which every draw from it would keep, draws as a seed of 0 does |
-| The arm a shuffle is at | The one the TypeScript VM picks for a whole seed up to 2^52, past which its sums are rounded, as [Alternators](#alternators) gives it |
+| The arm a shuffle is at | The one the TypeScript VM picks for a whole seed of 64 bits, as [Alternators](#alternators) gives it |
 
 ## Open points
 

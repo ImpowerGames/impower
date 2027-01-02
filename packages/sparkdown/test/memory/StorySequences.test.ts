@@ -173,6 +173,12 @@ describe("a shuffle under a seed", () => {
     expect(picks(story)).toBe("bcdae");
   });
 
+  test("a shuffle under the largest safe whole seed is dealt from all of its digits", (context) => {
+    const story = memoryStory(picking("shuffle", 10), context);
+    reset(story, Number.MAX_SAFE_INTEGER);
+    expect(picks(story)).toBe("cdaebedcab");
+  });
+
   test("each round deals each arm once after a seed with a fraction, whose whole part is the seed", (context) => {
     const story = memoryStory(picking("shuffle", 10, "  & math.randomseed(1.5)"), context);
     expect(picks(story)).toBe("edcabdbeca");

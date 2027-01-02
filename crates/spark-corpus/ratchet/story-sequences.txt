@@ -10,6 +10,7 @@ a-shuffle-deals-each-round-in-an-order-of-its-own
 a-shuffle-of-two-arms-repeats-the-order-before-in-some-rounds-a-d1ee12bf
 a-shuffle-picks-the-same-arms-each-time-the-story-is-made-anew-bb6ec79e
 a-shuffle-queue-picks-the-same-arms-each-time-the-story-is-made-9cb83cc9
+a-shuffle-under-the-largest-safe-whole-seed-is-dealt-from-all-o-7a8ca07d
 a-story-made-with-no-seed-takes-one-from-the-host-s-time
 a-story-under-one-seed-draws-1000-numbers-and-deals-40-rounds-o-f66a3ac7
 each-alternator-counts-for-itself-and-one-in-a-choice-s-text-go-466042cc
