@@ -112,7 +112,7 @@ const CASES: Case[] = [
   { name: "an unless without its group", source: morph('unless = "closed"'), code: "condition-without-group", host: (e) => morph(e), examples: ['unless = "eyes.closed"'] },
   { name: "a container that chooses with option", source: posed('creases { option = "closed" }'), code: "option-in-pose-container", host: (e) => eyesTo(e), examples: ['state = "closed"'] },
   { name: "a layer that poses nothing", source: posed("creases { }"), code: "empty-pose-container", host: (e) => posed(`creases { ${e} }`), examples: ['translate = "0 8px"'] },
-  { name: "a state written with two groups", source: mouthPose('state = "mouth.mouth.closed"'), code: "nested-pose-state", host: (e) => mouthTo(e), examples: ['state = "closed"', 'state = "mouth.closed"'] },
+  { name: "a state written with two groups", source: mouthPose('state = "mouth.mouth.closed"'), code: "nested-pose-state", host: (e) => mouthTo(e), examples: ['state = "mouth.closed"'] },
   { name: "a state of another group", source: mouthPose('state = "eyes.closed"'), code: "pose-state-of-other-group", host: (e) => mouthTo(e), examples: ['state = "closed"', 'state = "mouth.closed"'] },
   { name: "layers written as a value", source: morph("layers = 5"), code: "invalid-layers", host: (e) => morph(e), examples: ['layers { creases { fallback = "scale" } }'] },
   { name: "timing written as a value", source: morph("timing = 5"), code: "invalid-timing", host: (e) => morph(e), examples: ["timing { duration = 0.25 }"] },

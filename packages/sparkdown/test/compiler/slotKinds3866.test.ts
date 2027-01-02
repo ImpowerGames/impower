@@ -55,7 +55,7 @@ end
 `;
 
 const twice = (kind: string, text = "a line") =>
-  coded(text === "a menu" ? "slot-kind-of-menu" : "slot-kind", { layout: kind, paths: "`letter`", path_last: "phone", directive: `[[open letter to ${kind}]]` });
+  coded(text === "a menu" ? "slot-kind-of-menu" : "slot-kind", { layout: kind, paths: ["letter", "phone"], directive: `[[open letter to ${kind}]]` });
 
 describe("a kind of text whose layout is listed in several places, none under `textbox`, is reported at each (I-3866)", () => {
   const LAYOUTS = LISTS("dialogue", "dialogue");

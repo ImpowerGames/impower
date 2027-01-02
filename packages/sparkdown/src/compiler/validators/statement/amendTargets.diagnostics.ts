@@ -7,7 +7,7 @@ export default defineDiagnostics({
   },
   "amend-target-with-match": {
     severity: "warning",
-    text: "`{{name}}` is not a known {{kind}}. Did you mean `{{match}}`?",
+    text: "`{{name}}` is not a known {{kind}}. You may have meant `{{match}}`.",
   },
   "element-as-override-kind": {
     severity: "warning",
@@ -23,7 +23,7 @@ export default defineDiagnostics({
   },
   "unknown-override-kind-with-match": {
     severity: "warning",
-    text: "`{{kind}}` is not a known kind of definition. Did you mean `{{match}}`?",
+    text: "`{{kind}}` is not a known kind of definition. You may have meant `{{match}}`.",
   },
   "unknown-replace-kind": {
     severity: "warning",
@@ -31,7 +31,7 @@ export default defineDiagnostics({
   },
   "unknown-replace-kind-with-match": {
     severity: "warning",
-    text: "`{{kind}}` is not a known kind of definition. Did you mean `{{match}}`? `replace` takes a definition, as `replace KIND.NAME { … }`, or a layout, as `replace layout NAME { … }`.",
+    text: "`{{kind}}` is not a known kind of definition. You may have meant `{{match}}`. `replace` takes a definition, as `replace KIND.NAME { … }`, or a layout, as `replace layout NAME { … }`.",
   },
   "amend-header": {
     severity: "warning",

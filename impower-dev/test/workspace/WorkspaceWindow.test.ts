@@ -2215,9 +2215,9 @@ describe("PLAY for a story with no start scene", () => {
   });
 
   it("disables PLAY with the missing-start message until a start scene compiles", async () => {
-    compiled(STORY, startSceneDiagnostics["no-start-scene"].text);
+    compiled(STORY, startSceneDiagnostics["no-start-scene"].text.replaceAll("`", ""));
     expect(play()?.getAttribute("aria-disabled")).toBe("true");
-    expect(play()?.getAttribute("title")).toBe(startSceneDiagnostics["no-start-scene"].text);
+    expect(play()?.getAttribute("title")).toBe(startSceneDiagnostics["no-start-scene"].text.replaceAll("`", ""));
     play()!.click();
     win.toggleGameRunning();
     await Promise.resolve();
@@ -2248,11 +2248,11 @@ describe("PLAY for a story with no start scene", () => {
 
   it("keeps the story's refusal when a script the story does not include compiles on its own", () => {
     compiled(STORY);
-    compiled("file://proj/elsewhere/stray.sd", startSceneDiagnostics["no-start-scene"].text);
+    compiled("file://proj/elsewhere/stray.sd", startSceneDiagnostics["no-start-scene"].text.replaceAll("`", ""));
     expect(game().playRefusal).toBeUndefined();
-    compiled(STORY, startSceneDiagnostics["no-start-scene"].text);
+    compiled(STORY, startSceneDiagnostics["no-start-scene"].text.replaceAll("`", ""));
     compiled("file://proj/elsewhere/stray.sd");
-    expect(game().playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text);
+    expect(game().playRefusal).toBe(startSceneDiagnostics["no-start-scene"].text.replaceAll("`", ""));
   });
 
   it("stops showing a game as running when the player refuses a PLAY asked for before the refusal arrived", () => {
@@ -2260,7 +2260,7 @@ describe("PLAY for a story with no start scene", () => {
     win.toggleGameRunning();
     expect(started).toHaveLength(1);
     expect(game().starting).toBe(true);
-    compiled(STORY, startSceneDiagnostics["no-start-scene"].text);
+    compiled(STORY, startSceneDiagnostics["no-start-scene"].text.replaceAll("`", ""));
     sendProtocolMessage(
       StartGameMessage.type.error(started[0]!.id, {
         code: 1,

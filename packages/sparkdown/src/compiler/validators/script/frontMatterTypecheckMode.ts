@@ -7,7 +7,7 @@ import { validationDiagnostic } from "../syntax/validationOutcome";
 import diagnostics from "./frontMatterTypecheckMode.diagnostics.ts";
 
 export const unknownModeReport = (value: string): Reported =>
-  report(diagnostics["unknown-typecheck-mode"], { mode: JSON.stringify(value), modes: TYPECHECK_MODE_NAMES.map((mode) => `"${mode}"`).join(", ") });
+  report(diagnostics["unknown-typecheck-mode"], { mode: value || '""', modes: TYPECHECK_MODE_NAMES });
 
 export const FRONT_MATTER_TYPECHECK_MODE: ScriptRule = {
   name: "frontMatterTypecheckMode",

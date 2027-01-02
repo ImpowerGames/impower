@@ -10,7 +10,7 @@ import type { SparkProgram } from "../../types/programTypes";
 import type { ProjectReadView } from "../contracts";
 import { finishedProgramView, type LiveInputs } from "../programView";
 import type { StoreValue } from "./definitionAnnotationTypes";
-import { listedMatches, ownerText } from "../statement/definitionProperties";
+import { ownerText } from "../statement/definitionProperties";
 import { mayBeUnlisted } from "../statement/definitionValues";
 import { type HeldFields, NOTHING_HELD } from "./heldFields";
 import {
@@ -60,17 +60,16 @@ export interface UndeclaredReport {
 
 function useReport(use: PropertyUse, property: string, { owner, table }: { owner: string; table: string }, keys: readonly string[]): Reported {
   const [match] = keys;
-  const matches = listedMatches(keys);
   if (use === "write") {
     if (match === undefined) return report(diagnostics["undeclared-property"], { property, owner });
     return keys.length === 1
       ? report(diagnostics["undeclared-property-with-match"], { property, owner, match })
-      : report(diagnostics["undeclared-property-with-matches"], { property, owner, matches });
+      : report(diagnostics["undeclared-property-with-matches"], { property, owner, matches: keys });
   }
   if (match === undefined) return report(diagnostics["undeclared-key"], { property, table });
   return keys.length === 1
     ? report(diagnostics["undeclared-key-with-match"], { property, table, match })
-    : report(diagnostics["undeclared-key-with-matches"], { property, table, matches });
+    : report(diagnostics["undeclared-key-with-matches"], { property, table, matches: keys });
 }
 
 export function undeclaredReport(use: PropertyUse, key: string, holder: { owner: string; table: string }, keys: readonly string[], written: string): UndeclaredReport {

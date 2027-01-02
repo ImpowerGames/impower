@@ -179,8 +179,8 @@ describe("a story with no start scene (#3452)", () => {
             contentChanges: [changeOf(text, "Other.", "Another.")],
           } as never).program,
       );
-    expect(playRefusalOf(compile())).toBe(startScene["no-start-scene"].text);
-    expect(playRefusalOf(preview(NO_START, 1))).toBe(startScene["no-start-scene"].text);
+    expect(playRefusalOf(compile())).toBe(startScene["no-start-scene"].text.replaceAll("`", ""));
+    expect(playRefusalOf(preview(NO_START, 1))).toBe(startScene["no-start-scene"].text.replaceAll("`", ""));
     expect(playRefusalOf(edit(MAIN, "scene other", "scene start"))).toBeUndefined();
     expect(playRefusalOf(preview(NO_START.replace("scene other", "scene start"), 2))).toBeUndefined();
   });

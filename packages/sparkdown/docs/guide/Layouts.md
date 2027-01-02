@@ -765,9 +765,9 @@ end
 
 `to` goes right after the layout's name, before `using` and the line's other clauses. The editor offers `to` after a layout that has a list, and then the layouts in that list, with the default first.
 
-A layout that is in a list opens by its full path. When you write `[[open controls]]`, the editor reports "`controls` shows inside `settings`: open it by its path, as `[[open menu to settings to controls]]`", and a quick fix writes that path for you, one fix for each way to the layout, with the line's other clauses kept. `[[close controls]]` is reported too: close the outer layout, or open another of its layouts.
+A layout that is in a list opens by its full path. When you write `[[open controls]]`, the editor reports "`controls` shows inside `settings`: open it by its path, as `[[open menu to settings to controls]]`.", and a quick fix writes that path for you, one fix for each way to the layout, with the line's other clauses kept. `[[close controls]]` is reported too: close the outer layout, or open another of its layouts.
 
-The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot"), a name in a list that no layout has, a layout that would show inside itself, and `stage`, `main`, `curtain`, `loading` or `ending` in a list, because those five open by themselves.
+The editor also reports a name after `to` that is not in the list ("`menu` does not list `hud` in its slot."), a name in a list that no layout has, a layout that would show inside itself, and `stage`, `main`, `curtain`, `loading` or `ending` in a list, because those five open by themselves.
 
 **Beside or in place of:**
 
@@ -839,7 +839,7 @@ A transition's other parts, such as the `screen` pulse of `screenfade`, play on 
 
 Each `with` names an animation that starts with the line and plays beside the layout's own arrival or departure, whether that comes from its styles, from the built-in `show` and `hide`, or from `using`. A line can name several, and they all play at once. Each `with` takes the `over`, `after` and `ease` written after it; what it leaves out comes from the animation's own declaration.
 
-A transition written after `with` is reported on its name: "`fade` is a transition: write `using fade`". The editor's quick fix rewrites the word to `using`.
+A transition written after `with` is reported on its name: "`fade` is a transition: write `using fade`." The editor's quick fix rewrites the word to `using`.
 
 ```sparkdown
 scene start

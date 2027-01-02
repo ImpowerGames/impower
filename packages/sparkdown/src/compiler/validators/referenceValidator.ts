@@ -3,7 +3,6 @@ import { report, type Reported } from "../diagnostics/defineDiagnostics.ts";
 import { UNRESOLVED_VARIABLE_CODES } from "../diagnostics/unresolvedNames";
 import type { Reference } from "../documents/annotators/ReferenceAnnotator";
 import {
-  formatList,
   missingAssetData,
   type CloseMatchData,
   type MissingAssetData,
@@ -122,7 +121,7 @@ function checkResolvedSelector(
     found.typed &&
     !expectedSelectorTypes.includes(found.type as string)
   ) {
-    push(report(diagnostics["not-assignable"], { type: found.type as string, types_expected: formatList([...expectedSelectorTypes])! }));
+    push(report(diagnostics["not-assignable"], { type: found.type as string, types_expected: expectedSelectorTypes }));
   }
   const name = selector?.name;
   if (
@@ -147,8 +146,7 @@ function reportAmbiguousAlias(
   push(
     report(diagnostics["ambiguous-alias"], {
       cue: cue!,
-      characters: aliasOwners.slice(0, -1).map((owner) => `\`${owner}\``).join(", "),
-      character_last: aliasOwners.at(-1)!,
+      characters: aliasOwners,
       cues: aliasOwners.map((owner) => `${cue} as ${owner}`),
     }),
   );

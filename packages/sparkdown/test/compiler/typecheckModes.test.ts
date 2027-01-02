@@ -116,7 +116,7 @@ describe("type checking modes", () => {
 
     const unknown = await compile({ keyword, config: "strict", frontMatter: "bogus" });
     expect(modeWarnings(unknown)).toEqual([
-      { at: `${MAIN}:2:11-2:16`, message: coded("unknown-typecheck-mode", { mode: "\"bogus\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" }) },
+      { at: `${MAIN}:2:11-2:16`, message: coded("unknown-typecheck-mode", { mode: "bogus", modes: ["nonstrict", "strict", "nocheck"] }) },
     ]);
     expect(typeWarnings(unknown, MAIN)).toEqual(STRICT);
   });
@@ -140,14 +140,14 @@ describe("type checking modes", () => {
     expect(modeWarnings(configured)).toEqual([
       {
         at: `${MAIN}:1:9-1:18`,
-        message: coded("unknown-typecheck-mode", { mode: "\"strictt\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" }),
+        message: coded("unknown-typecheck-mode", { mode: "strictt", modes: ["nonstrict", "strict", "nocheck"] }),
       },
     ]);
     expect(typeWarnings(configured, MAIN)).toEqual(NONSTRICT);
 
     const fronted = await compile({ config: "strict", frontMatter: "loose" });
     expect(modeWarnings(fronted)).toEqual([
-      { at: `${MAIN}:2:11-2:16`, message: coded("unknown-typecheck-mode", { mode: "\"loose\"", modes: "\"nonstrict\", \"strict\", \"nocheck\"" }) },
+      { at: `${MAIN}:2:11-2:16`, message: coded("unknown-typecheck-mode", { mode: "loose", modes: ["nonstrict", "strict", "nocheck"] }) },
     ]);
     expect(typeWarnings(fronted, MAIN)).toEqual(STRICT);
   });

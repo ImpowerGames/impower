@@ -40,11 +40,13 @@ export default defineDiagnostics({
   },
   "invalid-template-add": {
     severity: "warning",
-    text: "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts\n> e.g. `#add=after`",
+    text: "`#add` should be `after`, where the entry is added when its line ends; without `#add` it is added when its line starts.",
+    example: "#add=after",
   },
   "invalid-template-from": {
     severity: "warning",
-    text: "`#from` names the element the entry starts level with, by its name or one of its classes\n> e.g. `#from=draft`",
+    text: "`#from` names the element the entry starts level with, by its name or one of its classes.",
+    example: "#from=draft",
   },
   "unknown-template-from": {
     severity: "warning",
@@ -52,26 +54,32 @@ export default defineDiagnostics({
   },
   "invalid-stream-advance": {
     severity: "warning",
-    text: "`#advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it\n> e.g. `#advance=auto`",
+    text: "`#advance` should be `click`, where each line waits for a click, or `auto`, where each line follows the one before it.",
+    example: "#advance=auto",
   },
   "invalid-stream-pause": {
     severity: "warning",
-    text: "`#pause` should be a time, how long after a line finishes typing the next one starts\n> e.g. `#pause=0.6s`, `#pause=600ms`",
+    text: "`#pause` should be a time, how long after a line finishes typing the next one starts.",
+    example: "#pause=0.6s",
   },
   "invalid-stream-replace": {
     severity: "warning",
-    text: "`#replace` should be `run`, where each new run replaces the entries of the runs before it; without `#replace` the stream adds to what it holds\n> e.g. `#replace=run`",
+    text: "`#replace` should be `run`, where each new run replaces the entries of the runs before it; without `#replace` the stream adds to what it holds.",
+    example: "#replace=run",
   },
   "invalid-stream-carry": {
     severity: "warning",
-    text: "`#carry` should be a count, how many of the newest entries stay through a replace and through `[[clear NAME]]`\n> e.g. `#carry=1`",
+    text: "`#carry` should be a count, how many of the newest entries stay through a replace and through `[[clear NAME]]`.",
+    example: "#carry=1",
   },
   "invalid-stream-stack": {
     severity: "warning",
-    text: "`#stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up\n> e.g. `#stack=bottom`",
+    text: "`#stack` should be `top`, where lines fill the stream from its top, or `bottom`, where each line arrives at the bottom and the entries before it move up.",
+    example: "#stack=bottom",
   },
   "invalid-clear-prop": {
     severity: "warning",
-    text: "`#clear` should be written with no value, as `#clear=true` or `#clear=false`, or with a value in `{ }`, such as `#clear={flag}`; any other value is ignored\n> e.g. `#clear`",
+    text: "`#clear` should be written with no value, as `#clear=true` or `#clear=false`, or with a value in `{ }`; any other value is ignored.",
+    example: "#clear={flag}",
   },
 });

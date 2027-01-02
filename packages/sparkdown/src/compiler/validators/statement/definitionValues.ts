@@ -15,7 +15,6 @@ import referenceDiagnostics from "../referenceValidator.diagnostics.ts";
 import { validationDiagnostic } from "../syntax/validationOutcome";
 import { isNamedByType, isRecursiveType, knownProperty, readableProperties, takesNewKeys } from "../tables/definitionProperties";
 import { isDefined, isDefinitionKind } from "./amendTargets";
-import { listedMatches } from "./definitionProperties";
 
 const hasUnlistedNames = (read: ProjectReadView, kind: string): boolean =>
   kind === "layer" || isFileAssetType(kind) || isRecursiveType(read, kind);
@@ -70,7 +69,7 @@ function missingReports(path: string, closest: readonly string[]): { report: Rep
     const values = { path, match };
     return { report: report(diagnostics["unresolved-path-with-match"], values), reportOverError: report(diagnostics["refused-path-with-match"], values) };
   }
-  const values = { path, matches: listedMatches(closest) };
+  const values = { path, matches: closest };
   return { report: report(diagnostics["unresolved-path-with-matches"], values), reportOverError: report(diagnostics["refused-path-with-matches"], values) };
 }
 

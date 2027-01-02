@@ -135,7 +135,7 @@ describe("`aliases` on a character (#2282)", () => {
     edit(`name = "STRANGER"`, `name = "BUNNY"\n  aliases = { "STRANGER" }`, 3);
     const shared = messages();
     expect(shared).toEqual([
-      `11:2 ${coded("ambiguous-alias", { cue: "STRANGER", characters: "`raffles`", character_last: "bunny", cues: ["STRANGER as raffles", "STRANGER as bunny"] })}`,
+      `11:2 ${coded("ambiguous-alias", { cue: "STRANGER", characters: ["raffles", "bunny"], cues: ["STRANGER as raffles", "STRANGER as bunny"] })}`,
     ]);
     expect(shared).toEqual(cold(current));
     edit(`\n  aliases = { "STRANGER" }\n}\n\nscene`, `\n}\n\nscene`, 4);
@@ -158,7 +158,7 @@ define character.bunny {
     expect(diagnostics).toEqual([
       {
         message:
-          coded("ambiguous-alias", { cue: "???", characters: "`raffles`", character_last: "bunny", cues: ["??? as raffles", "??? as bunny"] }),
+          coded("ambiguous-alias", { cue: "???", characters: ["raffles", "bunny"], cues: ["??? as raffles", "??? as bunny"] }),
         severity: 2,
         text: "???",
       },

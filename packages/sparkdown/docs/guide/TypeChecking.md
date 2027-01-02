@@ -222,7 +222,7 @@ scene start
 end
 ```
 
-Misspell the name you read, `{bag.cions}`, and the editor says "Key `cions` not found in table `bag`. Did you mean `coins`?", with a quick fix that corrects it. These names are known:
+Misspell the name you read, `{bag.cions}`, and the editor says "Key `cions` not found in table `bag`. You may have meant `coins`.", with a quick fix that corrects it. These names are known:
 
 - Those in the table that the store starts with. A table that starts as `{}`, such as `store bag = {}` or `box = {}` inside another, takes any name.
 - Those that a script of the project gives to any table, such as `bag.keys = 1` or `{ keys = 1 }`. So a misspelling that is also the name of a field somewhere else is not found. `bag.keys += 1` makes no name known, since it needs a value to add to.
@@ -246,11 +246,11 @@ scene start
 end
 ```
 
-Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. Did you mean `mood`?". Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. Did you mean `name`?". Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name. A block whose property has a type, such as `timing: Timing = { duration = 1 }`, also has the names of that type.
+Misspell the name you write, `character.hero.moood = "happy"`, and the editor says "Cannot add property `moood` to character `hero`. You may have meant `mood`." Misspell the one you read, `{character.hero.nmae}`, and it says "Key `nmae` not found in table `hero`. You may have meant `name`." Both have a quick fix that corrects the name. A property is known when the definition, its parent or its type has it, so add a new one with `declare`. A level that holds `...` takes any name. A block whose property has a type, such as `timing: Timing = { duration = 1 }`, also has the names of that type.
 
-A property that holds another definition is followed. When `define soldier` starts with `equipped = weapon.axe`, or writes `equipped: weapon`, `{soldier.kim.equipped.powr}` gets the warning "Key `powr` not found in table `weapon`. Did you mean `power`?". A property that only one weapon adds, such as a `blade` that `weapon.axe` declares, gets no warning there, since `equipped` may hold that weapon.
+A property that holds another definition is followed. When `define soldier` starts with `equipped = weapon.axe`, or writes `equipped: weapon`, `{soldier.kim.equipped.powr}` gets the warning "Key `powr` not found in table `weapon`. You may have meant `power`." A property that only one weapon adds, such as a `blade` that `weapon.axe` declares, gets no warning there, since `equipped` may hold that weapon.
 
-The name of the definition is checked too. Misspell it, `{character.heor.name}`, and the editor says "Key `heor` not found in table `character`. Did you mean `hero`?", with the same quick fix. A name is known when a definition has it, or when a script of the project gives it to any table, as `character.guest = new character()` does. A kind takes every name once a script writes a computed key to it, as in `character[key] = …`. Names of images, sounds, videos, fonts, layers and styles are not checked here, so `image.lgoo` gets no warning in a script: files and layouts can give those names.
+The name of the definition is checked too. Misspell it, `{character.heor.name}`, and the editor says "Key `heor` not found in table `character`. You may have meant `hero`.", with the same quick fix. A name is known when a definition has it, or when a script of the project gives it to any table, as `character.guest = new character()` does. A kind takes every name once a script writes a computed key to it, as in `character[key] = …`. Names of images, sounds, videos, fonts, layers and styles are not checked here, so `image.lgoo` gets no warning in a script: files and layouts can give those names.
 
 A local that holds a definition is checked in the same way, and so is one that holds what `new` makes:
 

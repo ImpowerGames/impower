@@ -90,7 +90,7 @@ describe("the quick fixes of an unknown property", { timeout: 600000 }, () => {
   test("offer each close name, the closest preferred", () => {
     expect(only(spell("  timing {", "    durction = 2", "  }"))).toMatchObject({
       code: "unknown-property-with-matches",
-      data: { values: { matches: "`duration`, `direction`" } },
+      data: { values: { matches: ["duration", "direction"] } },
     });
     expect(offered("  timing {", "    durction = 2", "  }")).toEqual([
       quickfix("Use duration instead", true, spell("  timing {", "    duration = 2", "  }")),

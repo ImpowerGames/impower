@@ -3,7 +3,7 @@ import { defineDiagnostics } from "../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "invalid-swap-prop": {
     severity: "warning",
-    text: "`#swap` should be `together`, where what arrives starts while the old one leaves, or `wait`, where it starts once the old one is gone",
+    text: "`#swap` should be `together`, where what arrives starts while the old one leaves, or `wait`, where it starts once the old one is gone.",
   },
   "misplaced-swap-prop": {
     severity: "warning",

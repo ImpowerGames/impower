@@ -3,11 +3,11 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "low-tag-level": {
     severity: "warning",
-    text: "`<{{tag}}>` takes a number of at least {{least}}, not `{{value}}`; the player uses {{fallback}}",
+    text: "`<{{tag}}>` takes a number of at least {{least}}, not `{{value}}`; the player uses {{fallback}}.",
   },
   "zero-tag-level": {
     severity: "warning",
-    text: "`<{{tag}}>` takes a number greater than {{least}}, not `{{value}}`; the player uses {{fallback}}",
+    text: "`<{{tag}}>` takes a number greater than {{least}}, not `{{value}}`; the player uses {{fallback}}.",
   },
   "unclosed-block-comment": {
     severity: "error",

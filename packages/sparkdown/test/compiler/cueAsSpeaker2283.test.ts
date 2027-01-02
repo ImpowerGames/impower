@@ -121,7 +121,7 @@ describe("a cue that names its speaker with `as` (#2283)", () => {
     expect(diagnosticsOf(scene(`  ???:\n    You don't remember me?\n`))).toEqual([
       expect.objectContaining({
         message:
-          coded("ambiguous-alias", { cue: "???", characters: "`raffles`", character_last: "bunny", cues: ["??? as raffles", "??? as bunny"] }),
+          coded("ambiguous-alias", { cue: "???", characters: ["raffles", "bunny"], cues: ["??? as raffles", "??? as bunny"] }),
         severity: 2,
         text: "???",
       }),

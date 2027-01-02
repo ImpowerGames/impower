@@ -108,7 +108,7 @@ describe("the compiler warns of a cue's character exactly where the player finds
       .flat()
       .map((diagnostic: any) => reportText(diagnostic ?? {}));
     expect(messages).toContain(
-      coded("ambiguous-alias", { cue: "*STRANGER*", characters: "`nova`", character_last: "vera", cues: ["*STRANGER* as nova", "*STRANGER* as vera"] }),
+      coded("ambiguous-alias", { cue: "*STRANGER*", characters: ["nova", "vera"], cues: ["*STRANGER* as nova", "*STRANGER* as vera"] }),
     );
   });
 });

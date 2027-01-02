@@ -274,7 +274,7 @@ describe("the scene named start", () => {
     expect(found).toEqual([
       { uri: MAIN, code: "no-start-scene", message: coded("no-start-scene"), range },
     ]);
-    expect(program.playRefusal).toBe(startScene["no-start-scene"].text);
+    expect(program.playRefusal).toBe(startScene["no-start-scene"].text.replaceAll("`", ""));
   });
 
   it("finds a start scene another script declares", () => {
