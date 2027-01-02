@@ -40,8 +40,11 @@ export interface EndComposeOptions {
   time?: number;
   sweep?: boolean;
   swap?: boolean;
+  passes?: boolean;
   after?: string[];
 }
+
+const marksOf = ({ sweep, swap, passes }: Composition) => ({ ...(sweep && { sweep }), ...(swap && { swap }), ...(passes && { passes }) });
 
 export class BeatComposer {
   protected _uiBatch: IMessage[] = [];
@@ -518,10 +521,9 @@ export class BeatComposer {
     c.ending = true;
     c.heldForBeat = false;
     c.settled = this._port.endsTransitions();
-    c.time = options.time;
     c.sweep = options.sweep || c.sweep;
-    c.swap = options.swap;
-    c.after = options.after;
+    const { time, swap, after, passes } = options;
+    Object.assign(c, { time, swap, after, passes });
     await this.realized(c);
     if (this._compose !== c) {
       return;
@@ -822,8 +824,7 @@ export class BeatComposer {
     return {
       messages: holder ? this.releasedFrom(holder, messages) : messages,
       ...(c.time != null ? { time: c.time } : {}),
-      ...(c.sweep ? { sweep: true } : {}),
-      ...(c.swap ? { swap: true } : {}),
+      ...marksOf(c),
       ...(settled ? { settled: true } : {}),
       ...(c.after ? { after: c.after } : {}),
       ...(swaps ? { waitsForSwap: true } : {}),
