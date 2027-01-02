@@ -45,7 +45,7 @@ describe("the reconciliation step (#3387)", () => {
         [URI]: [
           existing("unresolved-variable", range(4, 9)),
           existing("unresolved-variable", range(20, 25)),
-          existing("lowering", range(4, 9), "parse"),
+          existing("bare-value", range(4, 9), "parse"),
           existing("unresolved-variable", range(4, 9), FAST_TIER_ORIGIN),
         ],
       },
@@ -53,7 +53,7 @@ describe("the reconciliation step (#3387)", () => {
     );
     expect(codes(diagnostics[URI])).toEqual([
       "unresolved-variable@20 resolve",
-      "lowering@4 parse",
+      "bare-value@4 parse",
       "unresolved-variable@4 fast-tier",
     ]);
   });
@@ -86,7 +86,7 @@ describe("the reconciliation step (#3387)", () => {
       [
         placed(range(3, 5), raised("store-syntax", { suppressedBy: ["SyntaxError"] })),
         placed(range(14, 16), raised("store-syntax", { suppressedBy: ["SyntaxError"] })),
-        placed(range(3, 5), raised("unrelated", { suppressedBy: ["lowering"] })),
+        placed(range(3, 5), raised("unrelated", { suppressedBy: ["bare-value"] })),
       ],
     );
     expect(codes(diagnostics[URI])).toEqual(["SyntaxError@0 parse", "store-syntax@14 references", "unrelated@3 references"]);
@@ -138,10 +138,10 @@ describe("the reconciliation step (#3387)", () => {
       expect(afterLuau(existing(code, range(0, 20, 3), "parse", DiagnosticSeverity.Error))).toEqual(["SyntaxError", code]);
     }
     const placementWords: SparkDiagnostic = {
-      ...existing("lowering", range(0, 20, 3), "parse", DiagnosticSeverity.Error),
+      ...existing("bare-value", range(0, 20, 3), "parse", DiagnosticSeverity.Error),
       message: declarationPlacement["store-inside-flow"].text,
     };
-    expect(afterLuau(placementWords)).toEqual(["lowering"]);
+    expect(afterLuau(placementWords)).toEqual(["bare-value"]);
   });
 });
 

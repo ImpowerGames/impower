@@ -58,7 +58,7 @@ import { checkerReadsOnTo } from "../../typecheck/bridge/LuauUnitNodes";
 import { luauStatementErrors, luauStatementErrorsWithin, type LuauStatementError } from "../../typecheck/bridge/luauStatementError";
 import { lineIndexFor } from "../../typecheck/bridge/luauDocumentCache";
 import { nextLuauToken, readLuauTrivia, readLuauTypeErrors } from "../../typecheck/bridge/readLuauAst";
-import { LOWERING_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE, type InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SourceMetadata } from "../../types/Error";
 import type { LowerContext } from "../context";
 import { asOneValue, lowerExpression, placeRefusedValue, placeWhole } from "../expression/lowerExpression";
@@ -163,7 +163,7 @@ function reportEqualsInType(annotation: SyntaxNode, ctx: LowerContext): boolean 
   const at = error && rangeOf(error.location, ctx);
   if (!at || text[at.from] !== "=") return false;
   ctx.diagnostics?.push({
-    report: error.report ?? reportUpstream(LOWERING_CODE, "error", error.message),
+    report: error.report ?? reportUpstream(SYNTAX_ERROR_CODE, "error", error.message),
     source: makeSource(at.from, at.to, ctx),
   });
   return true;
@@ -534,7 +534,7 @@ function reportStatementErrors(
       return line - shift;
     });
     ctx.diagnostics?.push({
-      report: error.report ?? reportUpstream(LOWERING_CODE, "error", message),
+      report: error.report ?? reportUpstream(SYNTAX_ERROR_CODE, "error", message),
       source,
       ...(namesLine ? { messageLinesInChunk: true as const } : {}),
     });
