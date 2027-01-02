@@ -15,6 +15,8 @@ export interface ShownClearReads {
 
 const placeOf = (key: string): string => key.split("|")[0]!;
 
+const isUnder = (key: string, roots: readonly string[]): boolean => roots.some((root) => key.startsWith(`${root}/`));
+
 const withoutOrder = (key: string): string => key.replace(/\|~\d+/, "");
 
 const shownBy = (sequence: readonly ImageInstruction[]): ClearShownBy | undefined => {
@@ -26,17 +28,27 @@ const shownBy = (sequence: readonly ImageInstruction[]): ClearShownBy | undefine
 };
 
 export class ShownClears {
+  protected readonly _hiddenByLine = new Set<string>();
+
   constructor(protected readonly _reads: ShownClearReads) {}
+
+  beginLine(): void {
+    this._hiddenByLine.clear();
+  }
+
+  settleLine(open: readonly string[]): void {
+    this.note([...this._hiddenByLine].filter((key) => isUnder(key, open)), "hide");
+    this._hiddenByLine.clear();
+  }
 
   moved(before: readonly string[], after: readonly string[]): void {
     if (!this._reads.watched()) {
       return;
     }
     const closed = before.filter((root) => !after.includes(root));
-    this.drop((key) => closed.some((root) => key.startsWith(`${root}/`)));
-    const shown = this._reads.state().clearShown ?? {};
-    const opened = after.filter((root) => !before.includes(root)).flatMap((root) => this._reads.catalog().markedIn(root));
-    this.note(opened.filter((path) => !Object.hasOwn(shown, path)), "open");
+    const opened = after.filter((root) => !before.includes(root));
+    this.drop((key) => isUnder(key, [...closed, ...opened]));
+    this.note(opened.flatMap((root) => this._reads.catalog().markedIn(root)), "open");
   }
 
   wrote(target: string, sequence: readonly ImageInstruction[]): void {
@@ -48,6 +60,7 @@ export class ShownClears {
     const saved = (key: string) => by === "show" && this._reads.catalog().isMarked(placeOf(key));
     this.drop((key) => keys.includes(key) && saved(key));
     this.note(keys.filter((key) => !saved(key)), by);
+    keys.forEach((key) => (by === "hide" ? this._hiddenByLine.add(key) : this._hiddenByLine.delete(key)));
   }
 
   cleared(target: string, kind: ContentKind): void {
@@ -70,7 +83,7 @@ export class ShownClears {
     }
     const roots = this._reads.openRoots();
     const paths = indexed ? [place ?? []].flat() : [...catalog.contentPlaces(target, "all").values()].flat();
-    return paths.filter((path) => roots.some((root) => path.startsWith(`${root}/`))).flatMap((path) => (catalog.isMarked(path) ? [path] : clears.passKeys(path)));
+    return paths.filter((path) => isUnder(path, roots)).flatMap((path) => (catalog.isMarked(path) ? [path] : clears.passKeys(path)));
   }
 
   protected note(keys: readonly string[], by: ClearShownBy): void {

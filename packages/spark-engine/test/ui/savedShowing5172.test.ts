@@ -19,6 +19,10 @@ const BOX = hud(`box #clear { image "NIGHT" }`);
 
 const LIVE_BOX = `store on = true\n${hud(`box #clear={on} { image "NIGHT" }`)}`;
 
+const SLOT = hud("box #clear {", "  image", `  emblem { image "DAY" }`, "}");
+
+const LIVE_SLOT = `store on = true\n${hud("box #clear={on} {", "  image", `  emblem { image "DAY" }`, "}")}`;
+
 const TWO_BOXES = hud("left { box #clear { image } }", "right { box { image } }");
 
 const TWO_EMBLEMS = `${style(DAY)}${hud("left { emblem #clear { image } }", "right { emblem { image } }")}`;
@@ -82,15 +86,50 @@ describe("`@showing` answers while a route is searched as it does in play when s
     ],
     [
       "a hide on the line that opens the layout",
-      hud("box #clear {", "  image", `  emblem { image "DAY" }`, "}"),
+      SLOT,
       ["One.", "[[open hud]] [[hide box]] Two.", "Three."],
       none,
       [[], ["box", "emblem"], []],
     ],
     [
       "a hide on the line that opens the layout, with a computed `#clear`",
-      `store on = true\n${hud("box #clear={on} {", "  image", `  emblem { image "DAY" }`, "}")}`,
+      LIVE_SLOT,
       ["One.", "[[open hud]] [[hide box]] Two.", "Three."],
+      none,
+      [[], ["box", "emblem"], []],
+    ],
+    [
+      "a hide on a line that closes and opens the layout",
+      SLOT,
+      [OPEN, "Two.", "[[close hud]] [[open hud]] [[hide box]] Three.", "Four."],
+      none,
+      [[], [], ["box", "emblem"], []],
+    ],
+    [
+      "a hide on a line that closes and opens the layout, with a computed `#clear`",
+      LIVE_SLOT,
+      [OPEN, "Two.", "[[close hud]] [[open hud]] [[hide box]] Three.", "Four."],
+      none,
+      [[], [], ["box", "emblem"], []],
+    ],
+    [
+      "a hide on a line that opens, closes and opens the layout",
+      LIVE_SLOT,
+      ["One.", "[[open hud]] [[close hud]] [[open hud]] [[hide box]] Two.", "Three."],
+      none,
+      [[], ["box", "emblem"], []],
+    ],
+    [
+      "a `show` without a picture on a line that closes and opens the layout, with a computed `#clear`",
+      LIVE_SLOT,
+      [OPEN, "Two.", "[[close hud]] [[open hud]] [[show box]] Three.", "Four."],
+      none,
+      [[], [], [], []],
+    ],
+    [
+      "a `show` without a picture on the line that opens the layout, with a computed `#clear`",
+      LIVE_SLOT,
+      ["One.", "[[open hud]] [[show box]] Two.", "Three."],
       none,
       [[], ["box", "emblem"], []],
     ],

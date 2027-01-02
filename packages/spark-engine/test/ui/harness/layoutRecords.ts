@@ -36,7 +36,7 @@ export function layoutRecords(source = PHONE) {
   catalog.rebuild();
   const store = new UIStateStore();
   const layouts = new MountedLayouts();
-  const showings = new OpenShowings({ store, catalog, layouts, shownClears: { moved: () => {} } });
+  const showings = new OpenShowings({ store, catalog, layouts, shownClears: { beginLine: () => {}, moved: () => {}, settleLine: () => {} } });
   const elements = elementParts();
   const mount = (...path: string[]): MountedLayout => {
     const shown = catalog.tree.showings(path).at(-1)!;

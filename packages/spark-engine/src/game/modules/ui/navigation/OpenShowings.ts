@@ -20,7 +20,7 @@ export interface OpenShowingParts {
   readonly store: Pick<UIStateStore, "recordOpen" | "state">;
   readonly catalog: Pick<LayoutCatalog, "indexedPlace" | "pathsTo" | "rootOf" | "tree">;
   readonly layouts: Pick<MountedLayouts, "named">;
-  readonly shownClears: Pick<ShownClears, "moved">;
+  readonly shownClears: Pick<ShownClears, "beginLine" | "moved" | "settleLine">;
 }
 
 export class OpenShowings {
@@ -34,6 +34,7 @@ export class OpenShowings {
 
   reach(layouts: readonly OpenLayout[] | undefined): void {
     this._afterBeat = layouts;
+    this._parts.shownClears.beginLine();
   }
 
   open(): OpenLayout[] | undefined {
@@ -51,6 +52,7 @@ export class OpenShowings {
       }
       open = next;
     }
+    shownClears.settleLine(this.rootsIn(open));
     store.recordOpen(open);
   }
 
