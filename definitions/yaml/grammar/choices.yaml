@@ -741,7 +741,7 @@ variants:
         - \[
     replace:
       ChoiceOnlyTextContent:
-        match: \G(?<#LuauSparkdownInlineGluedSequentialAlternatorBlock|#LuauSparkdownInlineGluedConditionalAlternatorBlock>{{CHOICE_START_GLUED_ALTERNATOR}}({{WS}}+{{ALTERNATOR_GLUE}})?)
+        match: \G(?<#LuauSparkdownInlineGluedSequentialAlternatorBlock|#LuauSparkdownInlineGluedConditionalAlternatorBlock>{{CHOICE_START_GLUED_ALTERNATOR}})
 
   ChoiceInner:
     from: ChoiceStart
