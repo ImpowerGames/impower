@@ -15,6 +15,7 @@ import type { BeatMotionComposer, BeatMotionPort } from "./BeatMotionPort";
 import type { AnsweredStarts, BeatWait } from "./Composition";
 
 interface BeatPicture {
+  line: number;
   elements: Element[];
   write: RequestMessage<string, WriteImageParams>;
   length: number;
@@ -42,6 +43,8 @@ export class BeatMotions {
   protected readonly _accompanying = new Set<Element>();
 
   protected _settlingMotion = false;
+
+  protected _line = 0;
 
   protected _beatPictures?: BeatPicture[];
 
@@ -76,14 +79,22 @@ export class BeatMotions {
     number = this._composer.startBeat(),
     wordsAfter = 0,
     wordless = false,
+    passes = false,
   ): Promise<number | null> | undefined {
     const unstarted = this._beat && !this._beat.started;
     this.abandonBeat();
-    this.leavePictures(unstarted ? this.leadTime() : 0);
+    const { lines } = this._composer;
+    const { passing } = lines;
+    if (passing) {
+      lines.startAt(time);
+    } else {
+      this.leavePictures(unstarted ? this.leadTime() : 0);
+    }
     this._composer.holds.release();
     const hold = wordsAfter * 1000;
     this._lineClock = { time, words: time + hold, lag: this._port.settledStoryLag() };
-    this._beatPictures = [];
+    this._beatPictures = (passing && this._beatPictures) || [];
+    this._line = number;
     this._collectingBeatPictures = true;
     if (!this._port.context()?.system?.composeBeats || !this._port.moving()) {
       return undefined;
@@ -99,6 +110,7 @@ export class BeatMotions {
         lag: this._port.settledStoryLag(),
         number,
         wordless,
+        ...(passes ? { passes } : {}),
         asks: [],
         held: [],
         motions: [],
@@ -107,6 +119,18 @@ export class BeatMotions {
         resolve,
       };
     });
+  }
+
+  linesSent(lines: readonly number[], time: number): void {
+    const clock = this._lineClock;
+    const lag = clock?.time === time ? clock.lag : this._port.settledStoryLag();
+    const pictures = this._beatPictures ?? [];
+    const left = pictures.filter(({ line }) => line !== this._line && lines.includes(line));
+    this._leftPictures = [...this._leftPictures, ...left.map((picture) => ({ ...picture, end: time + picture.length, lag }))];
+    this._beatPictures = this._beatPictures && pictures.filter((picture) => !left.includes(picture));
+    if (clock && clock.time < time && lines.includes(this._line)) {
+      this._lineClock = { time, words: clock.words + time - clock.time, lag };
+    }
   }
 
   closeBeat(): void {
@@ -249,9 +273,12 @@ export class BeatMotions {
       return;
     }
     if (replaces) {
+      const own = this._beatPictures.filter(({ line }) => line === this._line);
+      const earlier = this._beatPictures.filter(({ line }) => line !== this._line);
       this._leftPictures = without(this._leftPictures, elements);
+      this._beatPictures = [...without(earlier, elements), ...own];
     }
-    this._beatPictures.push({ elements, write: write(), length });
+    this._beatPictures.push({ line: this._line, elements, write: write(), length });
   }
 
   protected leavePictures(startsAfter: number): void {

@@ -73,6 +73,7 @@ function motionsOf() {
       flush: () => {},
       leave: (messages) => left.push(...messages),
       holds: { release: () => {} },
+      lines: { passing: false, startAt: () => {} },
       waitingText: (write) => waiting.get(write),
       entersWithWords: () => now.entersWithWords,
       enterWithWords: (beat, start, line, time) => {

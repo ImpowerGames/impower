@@ -8,6 +8,7 @@ import type { OwnedMotion } from "../types/OwnedMotion";
 import type { LineClock } from "../utils/lineClock";
 import type { MessageWire } from "./ComposePort";
 import type { BeatWait } from "./Composition";
+import type { PassingLines } from "./PassingLines";
 import type { Retirement } from "./Presence";
 import type { WaitHolds } from "./WaitHolds";
 
@@ -27,6 +28,7 @@ export interface BeatMotionComposer {
   flush(): void;
   leave(messages: readonly IMessage[]): void;
   readonly holds: Pick<WaitHolds, "release">;
+  readonly lines: Pick<PassingLines, "passing" | "startAt">;
   sendBatch(params: Omit<BatchElementsParams, "beat">, beat: number): void;
 }
 

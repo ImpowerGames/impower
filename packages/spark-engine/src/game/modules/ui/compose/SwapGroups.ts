@@ -63,6 +63,7 @@ interface SwapGroup {
   words: KeptWords[];
   entries: Map<Element, () => void>;
   number?: number;
+  leftWith?: number | "no line";
 }
 
 export interface SwapComposer {
@@ -148,6 +149,10 @@ export class SwapGroups {
 
   get waiting(): Element[] {
     return [...this._waiting.keys()];
+  }
+
+  earlierWait(lines: readonly (number | undefined)[]): boolean {
+    return [...this._waiting.values()].some(({ leftWith }) => leftWith === undefined || leftWith === "no line" || !lines.includes(leftWith));
   }
 
   note(element: Element, node: ElementNode, env: ReactiveEnv): void {
@@ -289,6 +294,9 @@ export class SwapGroups {
     for (const element of this._unsent) {
       const group = this._waiting.get(element)!;
       group.number = number ?? group.number;
+    }
+    for (const group of this._groups.values()) {
+      group.leftWith ??= number ?? "no line";
     }
     this._unsent.clear();
   }

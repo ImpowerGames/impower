@@ -79,6 +79,7 @@ const storeOf = (options: { savesSceneEntries?: boolean; host?: Partial<SaveHost
     lastExecutedLocation: () => LOCATION,
     targetsKeptThroughMenu: () => ["line"],
     cancelPreview: () => void calls.push("cancelPreview"),
+    sendPassingLines: () => void calls.push("sendPassingLines"),
     discardOpenStoryLine: () => void calls.push("discardOpenStoryLine"),
     awaitLastExecuted: () => void calls.push("awaitLastExecuted"),
     noteChoiceTaken: () => void calls.push("noteChoiceTaken"),
@@ -116,6 +117,7 @@ describe("a save of the game", () => {
     expect(into.gold()).toEqual({ ok: true, value: 7 });
     expect(into.states["ui"]).toEqual(from.states["ui"]);
     expect(into.calls).toEqual([
+      "sendPassingLines",
       "cancelPreview",
       "load ui",
       "load interpreter",
@@ -248,6 +250,7 @@ describe("a checkpoint", () => {
     expect(calls).toEqual([
       "cancelPreview",
       "discardOpenStoryLine",
+      "sendPassingLines",
       "load ui",
       "load interpreter",
       "restoreStory null start",
