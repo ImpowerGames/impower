@@ -449,7 +449,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
 });
 
 describe("everything a line starts counts from the frame that first shows it (I-4469, I-5178)", () => {
-  const started = ({ framed = false, behind = 8, paused: held = false, moves = false, hidden = false }: { framed?: boolean; behind?: number; paused?: boolean; moves?: boolean; hidden?: boolean }) => {
+  const started = ({ framed = false, behind = 8, paused: held = false, moves = false, hidden = false, frameless = false }: { framed?: boolean; behind?: number; paused?: boolean; moves?: boolean; hidden?: boolean; frameless?: boolean }) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const frames = framesByHand();
     let now = 1000;
@@ -459,7 +459,8 @@ describe("everything a line starts counts from the frame that first shows it (I-
     let lag = 0;
     const start = new ToldStart();
     const told = { fade: NaN, shift: NaN, words: NaN, late: NaN };
-    const overlay = { ownerDocument: { visibilityState: hidden ? "hidden" : "visible", defaultView: { requestAnimationFrame: frames.request, cancelAnimationFrame: frames.cancel } } };
+    const defaultView = frameless ? {} : { requestAnimationFrame: frames.request, cancelAnimationFrame: frames.cancel };
+    const overlay = { ownerDocument: { visibilityState: hidden ? "hidden" : "visible", defaultView } };
     const prepared = new PreparedStart<string>({
       hold: { waiting: true, gate: () => {}, pose: () => {}, open: (at: number, shift: number) => Object.assign(told, { fade: at, shift }) } as never,
       morphs: () => ({ gate: () => {}, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
@@ -503,6 +504,7 @@ describe("everything a line starts counts from the frame that first shows it (I-
         precise = time;
       },
       pause: () => (paused = true),
+      hide: () => (overlay.ownerDocument.visibilityState = "hidden"),
       goOn: () => {
         lag = now - 1000;
         paused = false;
@@ -536,10 +538,31 @@ describe("everything a line starts counts from the frame that first shows it (I-
   test.each([
     ["the game is paused", { paused: true, behind: 138 }, 1000],
     ["the page is hidden", { hidden: true, behind: 138 }, 1000 + 8 * FRAME],
-  ])("a line starts at once where %s, as no frame is to come", (_, how, fade) => {
+    ["the page is hidden and the line moves a box", { hidden: true, moves: true, behind: 138 }, 1000 + 8 * FRAME],
+    ["the page has been hidden for ten seconds", { hidden: true, behind: 10_000 }, 11_000],
+    ["the page draws no frames", { frameless: true, behind: 138 }, 1000 + 8 * FRAME],
+  ])("a line starts at once where %s, as no frame is to come, and nothing of it counts as late", (_, how, fade) => {
     const line = started(how);
+    expect(line.prepared.pending).toBe(false);
     expect(line.told.fade).toBeCloseTo(fade);
     expect(line.told.words).toBeCloseTo(fade);
+    expect(line.told.shift).toBeCloseTo(0);
+    expect(line.told.late).toBeCloseTo(0);
+  });
+
+  test.each([
+    ["moves no box", false],
+    ["moves a box", true],
+  ])("a line that %s starts at once where the game goes on behind a hidden page", (_, moves) => {
+    const line = started({ framed: true, moves });
+    line.pause();
+    line.draw(1500);
+    line.hide();
+    expect(line.told.fade).toBeNaN();
+    line.goOn();
+    expect(line.told.fade).toBeCloseTo(1500);
+    expect(line.told.words).toBeCloseTo(1500);
+    expect(line.told.late).toBeCloseTo(0);
   });
 
   test("a line whose frames stop coming starts after a short time", () => {

@@ -1364,19 +1364,22 @@ export default class UIManager extends Manager {
 
   override onUnpause() {
     const now = this.presentNow();
-    if (this._heldAt != null) {
+    const held = this._heldAt;
+    if (held != null) {
       this._queue.markHeld();
-      this._lag += now - this._heldAt;
+      this._lag += now - held;
       this._heldAt = undefined;
       this._bendClock.resume(now);
-      this._unfired.resume();
     }
     this._hold.resume(now);
     this.morphs?.setPaused(false, now);
+    if (held != null) {
+      this._unfired.resume();
+    }
     this._speech?.clips?.retime();
     this.resumeMovies();
     if (!this._unfired.gated) {
-      this._wordStarts.resume();
+      this._wordStarts.resume(now);
     }
     this.scheduleCommit();
     this.drainWaiting();

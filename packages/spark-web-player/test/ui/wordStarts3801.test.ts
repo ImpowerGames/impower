@@ -2,7 +2,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { LEAVING_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { STYLE_IMAGE_ATTRIBUTE } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { StartWordsMessage } from "../../../spark-engine/src/game/modules/ui/classes/messages/StartWordsMessage";
+import { PREPARED_FRAME_MS, PreparedStart } from "../../src/app/managers/PreparedStart";
 import { WordStarts } from "../../src/app/managers/WordStarts";
+import { ToldStart } from "../../src/app/morph/ToldStart";
 
 const pictureIn = (attribute?: string) => {
   const side = document.createElement("div");
@@ -111,12 +113,36 @@ describe("a style's picture that changes beside a text (I-3801)", () => {
     expect(await startsBeside(undefined, "resize", behind)).toBeCloseTo(waited);
   });
 
-  test.each([
-    [8, 600],
-    [16, 600],
-    [400, 600 + 400 - 1000 / 60],
-  ])("a bend that stands at its first step until the game goes on, %i ms after the last painted frame", async (behind, waited) => {
-    expect(await startsBeside(undefined, "resize", behind, false, (starts) => starts.resume())).toBeCloseTo(waited);
+  test.each([0, 8, 16, 400])("a bend of a line that came in a pause, where the game goes on %i ms after the last painted frame", async (behind) => {
+    const resumed = 1000 + behind;
+    const bend = new ToldStart();
+    let now = 500;
+    let paused = true;
+    const line = new PreparedStart<string>({
+      hold: { waiting: true, gate: () => {}, pose: () => {}, open: () => {} } as never,
+      morphs: () => ({ gate: () => {}, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => bend.set(lateness) }) as never,
+      swaps: { changing: () => [], starting: () => [] },
+      root: () => undefined,
+      now: () => now,
+      preciseNow: (painted) => painted,
+      lag: (at = now) => (paused ? at : resumed) - 500,
+      paused: () => paused,
+      framed: () => false,
+      inFrame: (run) => run(),
+      posed: () => {},
+      asked: () => true,
+      opened: () => {},
+      marks: { fired: () => {}, dropped: () => {} },
+      drain: () => {},
+    });
+    const words = await startsBeside(undefined, "resize", behind, false, (starts) => {
+      line.gate();
+      line.arm("line", true);
+      paused = false;
+      starts.resume(resumed);
+    });
+    now = resumed + PREPARED_FRAME_MS;
+    expect(1000 + words).toBeCloseTo(now - bend.late * 1000 + 600);
   });
 
   test.each([8, 16, 400])("a bend the last painted frame already draws, %i ms after that frame", async (behind) => {

@@ -118,10 +118,9 @@ export class WordStarts {
     return this._asked.length > 0;
   }
 
-  resume(): void {
+  resume(at: number): void {
     const now = this._host.now();
-    const fires = nextFire(now, this._host.preciseNow(now));
-    this.opened(fires, fires - FRAME_MS);
+    this.opened(nextFire(now, this._host.preciseNow(now)), at - FRAME_MS);
   }
 
   opened(fires = this.lastFrame(), bends = fires, late = 0): void {

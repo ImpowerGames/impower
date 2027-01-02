@@ -72,7 +72,8 @@ export class PreparedStart<Batch> {
     }
     const precise = host.preciseNow(host.now());
     const now = this.storyNow();
-    const first = host.framed() || !this.framesCome() ? now : nextFire(now, precise - host.lag(precise));
+    const unframed = this.framesCome() ? nextFire(now, precise - host.lag(precise)) : this.lastFrame();
+    const first = host.framed() ? now : unframed;
     this._applied ??= first;
     this._behind = Math.max(0, first - this._applied);
     host.hold.gate(this._behind);
@@ -88,7 +89,7 @@ export class PreparedStart<Batch> {
     host.posed();
     host.morphs()?.pose();
     tickAround(host.swaps.changing());
-    if (now || !this.view?.requestAnimationFrame) {
+    if (now || !this.drawsFrames()) {
       this.fire(atOnce);
       return;
     }
@@ -132,7 +133,9 @@ export class PreparedStart<Batch> {
   }
 
   resume(): void {
-    if (this._armed) {
+    if (!this.framesCome()) {
+      this.fire();
+    } else if (this._armed) {
       this.awaitFire(this._armed);
     } else if (this._opening) {
       this.awaitOpen(this._opening);
@@ -147,9 +150,12 @@ export class PreparedStart<Batch> {
     return this._host.now() - this._host.lag();
   }
 
+  protected drawsFrames(): boolean {
+    return !pageHidden(this._host.root()?.ownerDocument) && this.view?.requestAnimationFrame !== undefined;
+  }
+
   protected framesCome(): boolean {
-    const host = this._host;
-    return !host.paused() && !pageHidden(host.root()?.ownerDocument) && this.view?.requestAnimationFrame !== undefined;
+    return !this._host.paused() && this.drawsFrames();
   }
 
   protected waitsForFrame(): boolean {
