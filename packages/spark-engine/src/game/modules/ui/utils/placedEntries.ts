@@ -15,11 +15,13 @@ import { ownEntry } from "../../../core/utils/ownEntry";
 import type { ContentKind, ElementPlace } from "../inspect/LayoutCatalog";
 import { pathKey } from "../navigation/layoutPaths";
 import { sameLabels, type LineText, type UIState } from "../state/UIStateStore";
+import type { ImageState } from "../types/ImageState";
 import { isPagePlace } from "../types/PageState";
 import type { TextState } from "../types/TextState";
 import type { LiveClears } from "./liveClears";
 import { pageNames } from "./pageNames";
-import { onlyAnimates, reachedPictures } from "./pictureSequence";
+import { recordPictures } from "./pictureRecords";
+import { onlyAnimates, pictureShown, reachedPictures } from "./pictureSequence";
 import { holdsWords } from "./streamTemplate";
 
 interface DrawnPlace {
@@ -56,12 +58,20 @@ const DRAWN_TREE: StyleSubjectTree<DrawnPlace> = {
   previousSiblings: earlier,
 };
 
-const showsStylePicture = (one: DrawnPlace, drawn: readonly DrawnPlace[], always: readonly StyleSubject[]): boolean => {
-  if (!drawn.some((inner) => inner.around === one && wordsOf(inner).includes("image"))) {
-    return false;
-  }
-  const inline = one.place.node && inlineImage(one.place.node);
-  return inline === undefined ? always.some((subject) => matchesStyleSubject(subject, one, DRAWN_TREE)) : inline === "shows";
+export interface StyleImageRule {
+  subject: StyleSubject;
+  always: boolean;
+  tested: readonly string[];
+}
+
+const styleRulesOf = (one: DrawnPlace, drawn: readonly DrawnPlace[], rules: readonly StyleImageRule[]): StyleImageRule[] =>
+  drawn.some((inner) => inner.around === one && wordsOf(inner).includes("image"))
+    ? rules.filter(({ subject }) => matchesStyleSubject(subject, one, DRAWN_TREE))
+    : [];
+
+const showsStylePicture = ({ place: { node } }: DrawnPlace, rules: readonly StyleImageRule[]): boolean => {
+  const inline = node && inlineImage(node);
+  return inline === undefined ? rules.some(({ always }) => always) : inline === "shows";
 };
 
 const isLimited = ({ place: { limits } }: DrawnPlace): boolean => Boolean(limits?.variant ?? limits?.speaker);
@@ -152,9 +162,41 @@ const filledByText = (state: UIState, drawn: readonly DrawnPlace[], isIn: IsIn):
   });
 };
 
+const scriptPictureOn = (
+  one: DrawnPlace,
+  { image = {}, styleImageNames }: UIState,
+  drawn: readonly DrawnPlace[],
+  rules: readonly StyleImageRule[],
+): ImageState[] | "ended" | undefined => {
+  const [name = ""] = wordsOf(one);
+  const reaches = (target: string): boolean => reachedBy(target, "image", drawn).includes(one);
+  const holds = Object.entries(ownEntry(styleImageNames, name)?.holds ?? {})
+    .map(([index, changed]) => ({ target: index === "*" ? name : `${name}#${index}`, changed }))
+    .filter(({ target }) => reaches(target));
+  const latest = holds.find(({ target }) => target !== name) ?? holds[0];
+  if (!latest) {
+    return undefined;
+  }
+  const written = Object.entries(image).filter(([target]) => target.split("#")[0] === name && reaches(target));
+  if (written.length === 0 || rules.some(({ tested }) => tested.some((condition) => latest.changed.includes(condition)))) {
+    return "ended";
+  }
+  return written.reduce<ImageState[]>(
+    (shows, [target, events]) => recordPictures(shows, target === latest.target ? events : events.filter(({ assets }) => !assets?.length)),
+    [],
+  );
+};
+
 export type DrawnReads = Pick<LiveClears, "contentSlots" | "drawnTree" | "placeKeys" | "waits">;
 
-export const contentNames = (state: UIState, clears: DrawnReads, always: readonly StyleSubject[]): string[] => {
+type ConditionHolds = (condition: string, names: readonly string[]) => boolean;
+
+export const contentNames = (
+  state: UIState,
+  clears: DrawnReads,
+  rules: readonly StyleImageRule[],
+  conditionHolds: ConditionHolds,
+): string[] => {
   const onPage = pageNames(state.page);
   const drawn = withChildren(clears.drawnTree(state.layout ?? []));
   const keys = clears.placeKeys(drawn.map(({ place }) => place));
@@ -163,14 +205,35 @@ export const contentNames = (state: UIState, clears: DrawnReads, always: readonl
     ...namesOf(one),
     ...one.place.children.flatMap(({ node }) => (node && holds(node, kind) ? [node.tag] : [])),
   ];
+  const styled = new Set<DrawnPlace>();
+  const scripted = new Map<DrawnPlace, ImageState[]>();
+  const conditional = new Map<DrawnPlace, string[]>();
+  for (const one of drawn) {
+    const own = styleRulesOf(one, drawn, rules);
+    if (own.length === 0) {
+      continue;
+    }
+    const shows = isIn(one, state.pictureCleared) ? undefined : scriptPictureOn(one, state, drawn, own);
+    if (shows) {
+      scripted.set(one, shows === "ended" ? [] : shows);
+    }
+    if (Array.isArray(shows)) {
+      continue;
+    }
+    if (showsStylePicture(one, own)) {
+      styled.add(one);
+    } else if (shows && !(one.place.node && inlineImage(one.place.node))) {
+      conditional.set(one, own.flatMap(({ tested }) => tested));
+    }
+  }
   const pictured = (target: string): DrawnPlace[] =>
     reachedBy(target, "image", drawn).filter((one) => !isIn(one, state.pictureCleared));
   const picturesIn = (one: DrawnPlace): DrawnPlace[] =>
     [one, ...drawn.filter(({ around }) => around === one)].filter(({ place: { node } }) => holds(node, "image"));
   const { hidden } = reachedPictures(state.image, (target) => pictured(target).flatMap(picturesIn));
+  const { shown } = reachedPictures(state.image, (target) => pictured(target).filter((one) => !scripted.has(one)));
   const page = onPage.length > 0 ? drawn.find(({ place: { name = "" }, layouts }) => isPagePlace(layouts.at(-1) ?? "", name)) : undefined;
   const texts = filledByText(state, drawn, isIn);
-  const styled = drawn.filter((one) => showsStylePicture(one, drawn, always));
   const filled = new Set([
     ...texts,
     ...styled,
@@ -185,10 +248,23 @@ export const contentNames = (state: UIState, clears: DrawnReads, always: readonl
   };
   const isOpen = (one: DrawnPlace): boolean => (!waits(one) || filled.has(one)) && (!one.around || isOpen(one.around));
   const written = drawn.filter((one) => one.place.node && writesContent(one.place.node) && !hidden.has(one));
-  return [
+  const scriptShown = [...shown, ...[...scripted].flatMap(([one, shows]) => (pictureShown(shows) ? [one] : []))];
+  const names = (): string[] => [
     ...texts.filter(isOpen).flatMap((one) => withContent("text", one)),
-    ...[...reachedPictures(state.image, pictured).shown, ...styled].filter(isOpen).flatMap((one) => withContent("image", one)),
+    ...[...scriptShown, ...styled].filter(isOpen).flatMap((one) => withContent("image", one)),
     ...written.filter(isOpen).flatMap(namesOf),
     ...(page && isOpen(page) ? [...onPage, ...namesOf(page)] : []),
   ];
+  for (;;) {
+    const found = names();
+    const starting = [...conditional].filter(([, tested]) => tested.some((condition) => conditionHolds(condition, found)));
+    if (starting.length === 0) {
+      return found;
+    }
+    for (const [one] of starting) {
+      conditional.delete(one);
+      styled.add(one);
+      filled.add(one);
+    }
+  }
 };

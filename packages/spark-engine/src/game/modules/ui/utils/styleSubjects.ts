@@ -61,6 +61,12 @@ export const targetIndex = (target: string): number | undefined => {
 
 export const savedShowingNames = (state: UIState, subjects: readonly StyleImageSubject[], clears: DrawnReads): Set<string> => {
   const layouts = [...ALWAYS_OPEN_LAYOUTS, ...(state.layout ?? []).flatMap(({ path }) => path)];
-  const always = subjects.flatMap(({ subject, conditions }) => (conditions.always ? [subject] : []));
-  return new Set([...layouts, ...contentNames(state, clears, always)]);
+  const rules = subjects.map(({ subject, conditions }) => ({
+    subject,
+    always: Boolean(conditions.always),
+    tested: styleConditionKeys(conditions),
+  }));
+  const holds = (condition: string, names: readonly string[]): boolean =>
+    Boolean(styleConditionTruth(new Set([condition]), state.line, () => new Set([...layouts, ...names]))[condition]);
+  return new Set([...layouts, ...contentNames(state, clears, rules, holds)]);
 };

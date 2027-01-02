@@ -3,7 +3,7 @@ import type { ElementNode, StreamNode } from "@impower/sparkdown/src/compiler/ty
 import { chooseTemplate, templateSignature, type ChooseTemplateOptions } from "@impower/sparkdown/src/compiler/syntax";
 import type { Instructions } from "../../../core/types/Instructions";
 import type { Element } from "../classes/helpers/Element";
-import type { StreamAheadLine, StreamEntry, StreamState } from "../types/StreamState";
+import type { DrawnStream, StreamAheadLine, StreamEntry, StreamState } from "../types/StreamState";
 import { isSpeakerTarget } from "../../../core/classes/presenters/InteractiveFictionPresenter";
 
 export interface StreamAt {
@@ -42,6 +42,19 @@ export const numberEntries = (stream: StreamState): void => {
 
 export const lineEntry = (stream: StreamState): StreamEntry | undefined =>
   stream.after ?? stream.entries.slice(0, stream.entries.length - (stream.reserved ?? 0))[stream.current];
+
+export const streamIn = (stream: StreamState, drawing: string): DrawnStream => {
+  const gone = (entry: StreamEntry) => entry.left?.includes(drawing) ?? false;
+  const emptiedHere = ownEntry(stream.emptied, drawing);
+  return emptiedHere !== undefined || stream.entries.some(gone)
+    ? {
+        ...stream,
+        entries: stream.entries.filter((entry) => !gone(entry)),
+        current: stream.entries.slice(0, stream.current).filter((entry) => !gone(entry)).length,
+        emptiedHere,
+      }
+    : stream;
+};
 
 export const streamEntry = (
   node: StreamNode,
