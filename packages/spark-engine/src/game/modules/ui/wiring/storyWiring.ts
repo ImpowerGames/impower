@@ -158,7 +158,7 @@ export const wireLayoutRecords = ({ game }: UIHost, ui: UICollaborators): void =
     catalog: () => ui.catalog,
     clears: () => ui.clears,
     picturePlace: (target) => ui.openShowings.picturePlace(target),
-    openRoots: () => ui.openShowings.rootsIn(),
+    openRoots: () => ui.openShowings.rootsIn(ui.openShowings.reached),
     watched: () => Boolean(game().program?.styleImages),
   });
   ui.openShowings = new OpenShowings({

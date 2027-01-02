@@ -54,7 +54,7 @@ export class OpenShowings {
     store.recordOpen(open);
   }
 
-  rootsIn(open: readonly OpenLayout[] = this.open() ?? []): string[] {
+  rootsIn(open: readonly OpenLayout[] = []): string[] {
     const { catalog } = this._parts;
     return open.flatMap(({ path }) => catalog.tree.showings(path).flatMap(({ root }) => catalog.rootOf(root) ?? []));
   }
