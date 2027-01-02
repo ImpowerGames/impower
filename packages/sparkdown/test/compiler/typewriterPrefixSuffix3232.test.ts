@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 import { SparkdownCompiler } from "../../src/compiler/SparkdownCompiler";
-import { coded, reportText } from "../reportText";
+import { reportText } from "../reportText";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GUIDE = resolve(HERE, "../../docs/guide");
@@ -32,14 +32,14 @@ function compile(text: string) {
 }
 
 describe("typewriter prefix and suffix compiler & guide (#3232)", () => {
-  test("define typewriter.dialogue { prefix = … } warns and keeps built-in fields it does not set", () => {
+  test("override typewriter.dialogue { prefix = … } keeps the built-in fields it does not set", () => {
     const program = compile(
       [
         "define character.MC {",
         '  name = "MC"',
         "}",
         "",
-        "define typewriter.dialogue {",
+        "override typewriter.dialogue {",
         '  prefix = "“"',
         "}",
         "",
@@ -49,9 +49,7 @@ describe("typewriter prefix and suffix compiler & guide (#3232)", () => {
         "",
       ].join("\n"),
     );
-    expect((program.diagnostics?.[URI] ?? []).map((d) => [d.severity, reportText(d)])).toEqual([
-      [2, coded("redefined-builtin", { definition: "typewriter `dialogue`", form: "override typewriter.dialogue { … }" })],
-    ]);
+    expect((program.diagnostics?.[URI] ?? []).map((d) => [d.severity, reportText(d)])).toEqual([]);
     const typewriters = (program.context as Record<string, any>)?.["typewriter"];
     expect(typewriters?.["dialogue"]?.["prefix"]).toBe("“");
     expect(typewriters?.["dialogue"]?.["suffix"]).toBe("");

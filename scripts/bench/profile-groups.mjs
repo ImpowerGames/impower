@@ -1,6 +1,6 @@
 export const GAPS = [
   ["Game.setStartFrom: the line lookup (the accessor and its indexes)", /^(programLocator|ProgramRoot)\.ts:|^(Game|GameSurface|RoutePlanner)\.ts:setStartFrom$/],
-  ["define scoping and builtin overrides", /^scopeDefineInstances\.ts:|^(SparkdownCompiler|StoryAssembler)\.ts:applyBuiltinOverrides$/],
+  ["define scoping", /^scopeDefineInstances\.ts:|^(SparkdownCompiler|StoryAssembler)\.ts:scopeStoryDefines$/],
   ["populateSceneAssets", /^(SparkdownCompiler|ProgramMaterializer|ProgramValidationStage|sceneAssetsChannel)\.ts:(populateSceneAssets|populate|collectOwnSceneAssets|expandSceneAssetClosure)$/],
   ["the edited text: inverting and applying the changes", /^invertContentChanges\.ts:|^main\.js:|^SparkdownDocumentRegistry\.ts:/],
   ["the rest of compileStory and previewCompile", /^(SparkdownCompiler|CompileSessionTracker|StoryAssembler|FlowRunCache|StatementMemoCoordinator|SyntheticNameCanonicalizer|StoryChunkBuilder|parseStoryWeave|runLuauResolution|storyDiagnostics|CompilerWorkspace|ScriptDeclarationIndex|ProgramMaterializer|workspaceChannels|sceneAssetsChannel|contextChannels|morphChannel|ProgramValidationStage)\.ts:/],

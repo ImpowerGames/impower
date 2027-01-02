@@ -280,6 +280,14 @@ impl Table {
         array.chain(nodes.map(|node| (node.key, node.value)))
     }
 
+    /// Every place that has a key: each of the array part that holds a value, by its key, and then those of the hash part, as [`Table::places`] gives them.
+    pub(crate) fn keyed_places(&self) -> impl Iterator<Item = (Value, Value)> + '_ {
+        let array = self.array.iter().zip(1u32..);
+        let array = array.filter(|(value, _)| !value.is_nil());
+        let array = array.map(|(value, key)| (Value::Number(f64::from(key)), *value));
+        array.chain(self.places())
+    }
+
     /// The table's length as `#` gives it: a border, a key that holds a value while the key after it holds none, or 0 when the key 1 holds none.
     ///
     /// A table with holes has several borders, and this gives the one Luau gives. The table keeps the border it found, as Luau does, which is why measuring takes the table to change.
@@ -344,6 +352,11 @@ impl Table {
     /// Freezes the table, for good.
     pub const fn freeze(&mut self) {
         self.frozen = true;
+    }
+
+    /// Freezes the table, or lets it be written again, as a table that is read from a save was.
+    pub(crate) const fn set_frozen(&mut self, frozen: bool) {
+        self.frozen = frozen;
     }
 
     /// A table of the same entries, with no metatable and not frozen. Of what is noted of the table, it has the keys that hold nil of their own alone, which are entries too.
@@ -451,12 +464,12 @@ impl Table {
     }
 
     /// Stores the border a search found, which [`Table::measure`] gave.
-    pub(super) const fn keep_boundary(&mut self, boundary: usize) {
+    pub(crate) const fn keep_boundary(&mut self, boundary: usize) {
         self.boundary = boundary;
     }
 
     /// The border the table keeps, 0 for none.
-    pub(super) const fn boundary(&self) -> usize {
+    pub(crate) const fn boundary(&self) -> usize {
         self.boundary
     }
 

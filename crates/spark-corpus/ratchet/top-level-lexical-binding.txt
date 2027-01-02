@@ -6,6 +6,8 @@ keeps-the-scene-s-local-over-a-store-of-its-name-across-the-sce-d1190e17
 keeps-the-scene-s-local-over-a-top-level-function-of-its-name-a-41ba14fe
 keeps-the-scene-s-local-over-nothing-of-its-name-across-the-sce-8f3e1fd8
 keeps-the-scene-s-local-where-a-choice-s-body-declares-the-name
+loads-into-a-fresh-game-where-the-function-and-a-closure-still-a2d089f1
+loads-into-a-fresh-game-where-the-function-and-a-closure-still-a2d089f1-2
 of-a-local-function-reads-what-the-function-reads
 reads-a-generic-loop-s-stdlib-named-variable
 reads-a-generic-loop-s-variable-over-a-redeclared-local-of-the-scene

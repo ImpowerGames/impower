@@ -14,9 +14,10 @@ const asset = (path: string, type = "image"): File => ({
   ext: path.split(".").at(-1)!,
   src: `/file:/local/assets/${path}`,
 });
-const compilerFor = (text: string, files: File[] = []) => {
+const compilerFor = (text: string, files: File[] = [], useBuiltinsPrelude = true) => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
+    useBuiltinsPrelude,
     files: [
       { uri, name: "main", type: "script", ext: "sd", text, version: 1, languageId: "sparkdown" },
       ...files,
@@ -24,8 +25,8 @@ const compilerFor = (text: string, files: File[] = []) => {
   });
   return compiler;
 };
-const compile = (lines: string[], files: File[] = []) =>
-  compilerFor(lines.join("\n"), files).compile({ textDocument: { uri } }).program;
+const compile = (lines: string[], files: File[] = [], useBuiltinsPrelude = true) =>
+  compilerFor(lines.join("\n"), files, useBuiltinsPrelude).compile({ textDocument: { uri } }).program;
 const warnings = (program: ReturnType<typeof compile>) =>
   (program.diagnostics?.[uri] ?? []).map((d) => ({
     message: reportText(d),
@@ -454,7 +455,7 @@ describe("asset references in define bodies", () => {
   it("finds no missing picture in the builtins", () => {
     const text = readFileSync(resolve(__dirname, "../../src/compiler/builtins/builtins.sd"), "utf8");
     expect(
-      missing(compile([text])).filter((w) => /^unresolved-name .*"type":"(?:layered|filtered)?image"/.test(w.message)),
+      missing(compile([text], [], false)).filter((w) => /^unresolved-name .*"type":"(?:layered|filtered)?image"/.test(w.message)),
     ).toEqual([]);
   });
 

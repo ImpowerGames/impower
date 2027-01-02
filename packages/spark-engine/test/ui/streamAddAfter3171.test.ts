@@ -6,9 +6,14 @@ import { idsWithClass } from "./harness/idsWithClass";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 import { coordinator, finishThenPress, press, tick, typed } from "./harness/reactiveDrivers";
 
-const DRAFT_HIDE = "define style.phone {\n  (>> draft) {\n    (@hide) { opacity = 0 }\n  }\n}";
+const DRAFT_HIDE = "  (>> draft) {\n    (@hide) { opacity = 0 }\n  }";
 
-const DEFS = (props: string, bubble = "", draftStyle = DRAFT_HIDE) => `define character.MIA {
+const phoneStyle = (...parts: string[]) => `define style.phone {
+${parts.join("\n")}
+}
+`;
+
+const DEFS = (props: string, parts = "", extra = "", draft = DRAFT_HIDE) => `define character.MIA {
   name = "MIA"
 }
 
@@ -31,8 +36,8 @@ layout phone {
   }
 }
 
-${draftStyle}
-${bubble}
+${phoneStyle(draft, parts)}
+${extra}
 `;
 
 const AUTO = "#advance=auto #pause=0.2s";
@@ -143,8 +148,8 @@ async function tickUntil(h: Harness, line: string) {
   }
 }
 
-const script = (props: string, lines: string, bubble = "", draftStyle?: string) =>
-  `${DEFS(props, bubble, draftStyle)}\nscene start\n  [[open phone]]\n${lines
+const script = (props: string, lines: string, parts = "", extra = "", draft?: string) =>
+  `${DEFS(props, parts, extra, draft)}\nscene start\n  [[open phone]]\n${lines
     .trim()
     .split("\n")
     .map((line) => `  ${line.trim()}`)
@@ -504,15 +509,12 @@ describe("a checkpoint, a step back and the preview with `#add=after` entries (I
   });
 });
 
-const MOVING = `define style.phone {
-  (>> bubble) {
+const MOVING = `  (>> bubble) {
     transition_property = "opacity, translate, layout"
     transition_duration = "0.38s"
     (@initial) { opacity = 0, translate = "0 12px" }
     (@hide) { opacity = 0, transition_duration = "0.22s" }
-  }
-}
-`;
+  }`;
 
 const presenceOf = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
   h.heldPresence().filter((message: any) =>
@@ -674,14 +676,11 @@ MIA [receive]: next >
   });
 });
 
-const MOVING_NO_LAYOUT = `define style.phone {
-  (>> bubble) {
+const MOVING_NO_LAYOUT = `  (>> bubble) {
     transition_property = "opacity, translate"
     transition_duration = "0.38s"
     (@initial) { opacity = 0, translate = "0 12px" }
-  }
-}
-`;
+  }`;
 
 const presenceSent = (h: Harness, presence: "show" | "hide", ids: readonly string[]) =>
   sent(h).filter(
@@ -755,6 +754,7 @@ SAM [send]: reply >
 MIA [receive]: three >
 `,
         MOVING_NO_LAYOUT,
+        "",
         "",
       ),
       "reply",
@@ -1108,7 +1108,7 @@ end
 });
 
 describe("a close and the story's end join the entry at once (I-3171)", () => {
-  const PHONE_HIDE = `${MOVING}\ndefine style.phone {\n  (@hide) { opacity = 0 }\n}\n`;
+  const PHONE_HIDE = `${MOVING}\n  (@hide) { opacity = 0 }`;
   const mountAt = (h: Harness, key = "phone/0"): any => ui(h).streams._mounted.get(key)?.[0];
   const renderedTexts = (mount: any): string[] =>
     (mount?.rendered ?? []).map((signature: string) =>
@@ -1246,7 +1246,8 @@ MIA [receive]: one
 SAM [send]: Got it. >
 [[close phone]] [[open speech]] MIA: Hello.
 `,
-        `${PHONE_HIDE}\nlayout speech {\n  speakername { text }\n  content #kind=dialogue { text }\n}\n`,
+        PHONE_HIDE,
+        `layout speech {\n  speakername { text }\n  content #kind=dialogue { text }\n}\n`,
       ),
       "Got it.",
     );
@@ -1286,8 +1287,7 @@ layout phone {
   }
 }
 
-${DRAFT_HIDE}
-${PHONE_HIDE}
+${phoneStyle(DRAFT_HIDE, PHONE_HIDE)}
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1384,7 +1384,7 @@ SAM [send]: Got it. >
 [[close phone]]
 Sam puts the phone away.
 `,
-        `${MOVING}\ndefine style.phone {\n  (@hide) { opacity = 0 }\n}\n`,
+        `${MOVING}\n  (@hide) { opacity = 0 }`,
       ),
       "Got it.",
     );
@@ -1401,6 +1401,7 @@ Sam puts the phone away.
   test("an uncomposed close with a `using` exit keeps the joined thread while the exit plays", async () => {
     const source = `${DEFS(
       AUTO,
+      "",
       `define animation.fade {
   keyframes {
     {
@@ -1468,8 +1469,7 @@ layout phone {
   }
 }
 
-${DRAFT_HIDE}
-${MOVING}
+${phoneStyle(DRAFT_HIDE, MOVING)}
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1489,7 +1489,7 @@ end
 });
 
 describe("the story's end clears like the next line, and a closing layout's draft stays out of the next run (I-3171)", () => {
-  const PHONE_HIDE = `${MOVING}\ndefine style.phone {\n  (@hide) { opacity = 0 }\n}\n`;
+  const PHONE_HIDE = `${MOVING}\n  (@hide) { opacity = 0 }`;
   const textWrittenTo = (h: Harness, ids: readonly string[]): string | undefined => {
     let text: string | undefined;
     for (const m of sent(h)) {
@@ -1508,7 +1508,8 @@ describe("the story's end clears like the next line, and a closing layout's draf
 MIA [receive]: one
 SAM [send]: Got it. >
 `,
-        `${MOVING}\nlayout narrator {\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`,
+        MOVING,
+        `layout narrator {\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`,
       ),
       "Got it.",
     );
@@ -1550,8 +1551,7 @@ layout phone {
   }
 }
 
-${DRAFT_HIDE}
-${MOVING}
+${phoneStyle(DRAFT_HIDE, MOVING)}
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1664,8 +1664,8 @@ define style.phone {
     (@initial) { opacity = 0 }
     (@hide) { opacity = 0 }
   }
-}
 ${PHONE_HIDE}
+}
 scene start
   [[open phone]]
   MIA [receive]: one
@@ -1747,9 +1747,9 @@ SAM [send]: Got it. >
   );
 
   test.each([
-    ["only `#clear` elements", MOVING],
-    ["an unmarked element of the same name in another layout", `${MOVING}\nlayout narrator {\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`],
-  ])("a reconnect at the story's end keeps the reply joined once and the draft empty, with %s", async (_, styles) => {
+    ["only `#clear` elements", ""],
+    ["an unmarked element of the same name in another layout", `layout narrator {\n  box {\n    content #kind=dialogue { text }\n  }\n}\n`],
+  ])("a reconnect at the story's end keeps the reply joined once and the draft empty, with %s", async (_, extra) => {
     const h = await startHeld(
       script(
         AUTO,
@@ -1757,7 +1757,8 @@ SAM [send]: Got it. >
 MIA [receive]: one
 SAM [send]: Got it. >
 `,
-        styles,
+        MOVING,
+        extra,
       ),
       "Got it.",
     );
@@ -1850,8 +1851,8 @@ MIA [receive]: one
 SAM [send]: Got it. >
 fin
 `,
-        `${MOVING}
-override config.ui {
+        MOVING,
+        `override config.ui {
   ending_transition = ""
 }
 

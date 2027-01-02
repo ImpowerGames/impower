@@ -1,30 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { beforeAll, describe, expect, test } from "vitest";
 import type { ProgramAddress } from "../../src/compiler/types/programAddress";
-import {
-  rustVmOver,
-  wireHostOver,
-  type CreateRustVm,
-  type RustRunOptions,
-  type RustVmModule,
-  type RustVmOptions,
-} from "../../src/rust-vm/RustVm";
+import { rustVmOver, wireHostOver, type CreateRustVm } from "../../src/rust-vm/RustVm";
 import { decodeCalled, decodeRun, encodeValues } from "../../src/rust-vm/wire";
-import type {
-  CreateVm,
-  Failed,
-  Host,
-  ProgramFailure,
-  RunResult,
-  Standing,
-  Vm,
-  VmReactive,
-  VmSearch,
-  VmSnapshots,
-  VmWriteTracking,
-} from "../../src/vm";
+import type { CreateVm, Failed, Host, ProgramFailure, RunResult, Standing, Vm } from "../../src/vm";
 import { BuiltProgram } from "../corpus/BuiltProgram";
 import { MAIN_FILE } from "../corpus/caseFormat";
 import { readCase, type CaseRef } from "../corpus/caseFiles";
@@ -33,19 +11,9 @@ import { CaseProgram } from "../corpus/CaseProgram";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 import { replayCase } from "../corpus/replayCase";
 import { createVmUnderTest } from "../vmUnderTest";
-
-const WASM_DIR = process.env["SPARK_VM_WASM_DIR"];
+import { buildFolder, LISTED, loadGlue, packedProgram, SKIPPED, surfaceOf, WASM_DIR, type WasmGlue } from "./rustVmUnderTest";
 
 const PLAIN_LINE: CaseRef = { area: "smoke", name: "scenes-without-explicit-done-auto-terminate-cleanly" };
-
-const RATCHET_FOLDER = join(CORPUS_ROOT, "..", "crates", "spark-corpus", "ratchet");
-
-const LISTED: ReadonlyMap<string, readonly string[]> = new Map(
-  readdirSync(RATCHET_FOLDER).map((file) => [
-    file.replace(/\.txt$/, ""),
-    readFileSync(join(RATCHET_FOLDER, file), "utf8").trimEnd().split("\n"),
-  ]),
-);
 
 const CALLS_UTF8 = 'store letter = utf8.char(65)\n';
 
@@ -94,87 +62,16 @@ const PRINTS = [
 
 const NOT_REENTRANT = "A host function called the story VM that is calling it, and a VM is not re-entrant.";
 
-interface WasmGlue extends RustVmModule {
-  default(input: { module_or_path: WebAssembly.Module }): Promise<unknown>;
-}
-
 interface Played {
   run(): RunResult;
   start(): unknown;
   standing(): Standing;
+  parseSave(save: string): unknown;
 }
 
 type PlayOn = (host: Host) => Played;
 
-const buildFolder = (ref: CaseRef): string => join(CORPUS_ROOT, "build", ref.area, ref.name);
-
-const packedProgram = (ref: CaseRef): Uint8Array => new Uint8Array(readFileSync(join(buildFolder(ref), "program.bin")));
-
 const declaringProgram = (): Uint8Array => new CaseProgram(new Map([[MAIN_FILE, DECLARES]])).whole;
-
-const only = <T extends object>(options: T, taken: readonly (keyof T)[]): void => {
-  const other = Object.keys(options).filter((name) => !taken.includes(name as keyof T));
-  if (other.length > 0) {
-    throw new Error(`The Rust VM does not take ${other.join(", ")} yet.`);
-  }
-};
-
-const VM_OPTIONS: readonly (keyof RustVmOptions)[] = ["processEscapes", "collapseWhitespace", "rewindBeats", "saveHistory"];
-
-const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
-  "steps",
-  "callbackSteps",
-  "callDepth",
-  "recordBeatAddresses",
-  "tunnelAtBase",
-  "history",
-  "stopAtBeats",
-  "decisions",
-  "within",
-];
-
-const surfaceOf =
-  (create: CreateRustVm): CreateVm =>
-  (program, host, options = {}) => {
-    only(options, VM_OPTIONS);
-    const created = create(program, host, options);
-    if (!created.ok) {
-      return created;
-    }
-    const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking = created.vm;
-    type Operations = "setProgram" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "call" | "global" | "setGlobal" | "setEntry" | "variables";
-    const vm: Pick<Vm, Operations> = {
-      ...groups,
-      setProgram: (update) => created.vm.setProgram(update),
-      standing: () => created.vm.standing(),
-      stack: () => created.vm.stack(),
-      choose: (index) => created.vm.choose(index),
-      end: () => created.vm.end(),
-      reset: (seed) => created.vm.reset(seed),
-      run: (runOptions = {}) => {
-        only(runOptions, RUN_OPTIONS);
-        return created.vm.run(runOptions);
-      },
-      start: (target, preset) => {
-        if (preset) {
-          throw new Error("The Rust VM starts a story with no preset.");
-        }
-        const started = created.vm.start(target);
-        return started.ok ? { ok: true, diagnostics: [], conditions: [], skipped: [] } : started;
-      },
-      call: (name, args) => created.vm.call(name, args),
-      global: (name) => created.vm.global(name),
-      setGlobal: (name, value) => created.vm.setGlobal(name, value),
-      setEntry: (table, key, value) => created.vm.setEntry(table, key, value),
-      variables: (scope) => {
-        if (scope.kind !== "globals") {
-          throw new Error("The Rust VM gives the variables of no frame.");
-        }
-        return created.vm.variables(scope);
-      },
-    };
-    return { ...created, vm: vm as Vm };
-  };
 
 const vmOf = <T>(created: { readonly ok: true; readonly vm: T } | Failed<ProgramFailure>): T => {
   if (!created.ok) {
@@ -189,7 +86,7 @@ const onTypescript: PlayOn = (host) => {
     throw new Error(created.failure.message);
   }
   const { vm } = created;
-  return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing() };
+  return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing(), parseSave: (save) => vm.parseSave(save) };
 };
 
 const playUpToTheProgressCall = (played: Played): void => {
@@ -218,7 +115,7 @@ const lineAfterAStart = (played: Played): RunResult["stop"] => {
 describe.skipIf(!WASM_DIR)(
   WASM_DIR
     ? "the Rust VM through its development wasm build"
-    : "the Rust VM through wasm SKIPPED: SPARK_VM_WASM_DIR names no wasm-bindgen output of spark-vm-wasm, which the Rust workflow builds",
+    : `the Rust VM through wasm ${SKIPPED}`,
   () => {
     let glue: WasmGlue;
     let createRustVm: CreateRustVm;
@@ -229,14 +126,11 @@ describe.skipIf(!WASM_DIR)(
         throw new Error(created.failure.message);
       }
       const { vm } = created;
-      return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing() };
+      return { run: () => vm.run(), start: () => vm.start({ kind: "beginning" }), standing: () => vm.standing(), parseSave: (save) => vm.parseSave(save) };
     };
 
     beforeAll(async () => {
-      const folder = WASM_DIR!;
-      glue = (await import(/* @vite-ignore */ pathToFileURL(join(folder, "spark_vm_wasm.js")).href)) as WasmGlue;
-      const module = await WebAssembly.compile(readFileSync(join(folder, "spark_vm_wasm_bg.wasm")));
-      await glue.default({ module_or_path: module });
+      glue = await loadGlue(WASM_DIR!);
       createRustVm = rustVmOver(glue);
     });
 
@@ -405,9 +299,9 @@ describe.skipIf(!WASM_DIR)(
     });
 
     test("throws at a host function that calls the VM that is calling it, as the TypeScript VM does, and plays on", () => {
-      const calledBackOn = (playOn: PlayOn) => {
+      const calledBackOn = (playOn: PlayOn, callBack: (played: Played) => unknown) => {
         const calls: Played[] = [];
-        const played = playOn({ ...CORPUS_HOST, progress: () => calls[0]?.standing() });
+        const played = playOn({ ...CORPUS_HOST, progress: () => calls[0] && callBack(calls[0]) });
         calls.push(played);
         playUpToTheProgressCall(played);
         const thrown = thrownBy(() => played.run());
@@ -417,8 +311,10 @@ describe.skipIf(!WASM_DIR)(
 
       const expected = { thrown: NOT_REENTRANT, answersAfterwards: true, line: onRust(CORPUS_HOST).run().stop };
 
-      expect(calledBackOn(onRust)).toEqual(expected);
-      expect(calledBackOn(onTypescript)).toEqual(expected);
+      for (const callBack of [(played: Played) => played.standing(), (played: Played) => played.parseSave("")]) {
+        expect(calledBackOn(onRust, callBack)).toEqual(expected);
+        expect(calledBackOn(onTypescript, callBack)).toEqual(expected);
+      }
     });
 
     test("runs a program's declarations as it makes the VM, and returns what they raised with the progress the host heard, as the TypeScript VM does", () => {
