@@ -61,7 +61,8 @@ mod update {
     fn start_from(vm: &mut Vm<CorpusHost>, snapshot: SnapshotId, name: &str) {
         vm.restore(snapshot, Placement::Translated).unwrap();
         let arguments = &[];
-        vm.start(&StartTarget::Flow { name, arguments }).unwrap();
+        vm.start(&StartTarget::Flow { name, arguments }, None)
+            .unwrap();
     }
 
     #[test]

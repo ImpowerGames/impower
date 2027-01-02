@@ -27,6 +27,20 @@ pub(crate) struct Names {
     pub(crate) decisions: DecisionPlaces,
     /// The texts of the saves that the case holds and of those that the VM wrote.
     pub(crate) saves: BTreeMap<String, String>,
+    /// The `form:` keys that the VM gave, by the names of the steps that asked for them.
+    pub(crate) forms: BTreeMap<String, String>,
+}
+
+impl Names {
+    /// Forgets what names an id, for a VM that gives its own. A save and a `form:` key are text, which any VM reads.
+    pub(crate) fn begin_vm(&mut self) {
+        let Self { saves, forms, .. } = core::mem::take(self);
+        *self = Self {
+            saves,
+            forms,
+            ..Self::default()
+        };
+    }
 }
 
 /// The position that a record writes for the site of a menu that shows before the story executed anything.
