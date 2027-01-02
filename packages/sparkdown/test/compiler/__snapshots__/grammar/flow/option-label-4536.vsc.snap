@@ -173,7 +173,7 @@ text.source.sparkdown [0..549]
  │   ├─ punctuation.whitespace.required.sd [328..329]: " "
  │   ├─ keyword.control.section.sd [329..333]: "sore"
  │   ├─ punctuation.whitespace.extra.sd [333..334]: " "
- │   └─ invalid.illegal.unknown-statement.sd [334..344]: "Text after"
+ │   └─ invalid.illegal.text-after-keyword.sd [334..344]: "Text after"
  ├─ Newline [344..345]: "\n"
  ├─ entity.choice.sd [345..355]
  │   └─ string.choice.sd [345..355]
@@ -268,7 +268,7 @@ text.source.sparkdown [0..549]
  ├─ Newline [522..523]: "\n"
  ├─ punctuation.whitespace.optional.sd [523..527]: "    "
  ├─ keyword.control.label.luau [527..532]: "label"
- ├─ punctuation.whitespace.optional.sd [532..533]: " "
+ ├─ punctuation.whitespace.required.sd [532..533]: " "
  ├─ keyword.control.section.sd [533..538]: "after"
  ├─ Newline [538..539]: "\n"
  ├─ punctuation.whitespace.optional.sd [539..541]: "  "

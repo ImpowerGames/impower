@@ -595,8 +595,10 @@ sparkdown [0..325]
  │   │   │   └─ LuauSparkdownExplicitStatement_end 268
  │   │   └─ Newline [268..269]: "\n"
  │   └─ SceneBlock_end [269..272]
- │       └─ SceneBlock_end_c1 [269..272]
- │           └─ LuauEndKeyword [269..272]: "end"
+ │       ├─ SceneBlock_end_c1 [269..272]
+ │       │   └─ LuauEndKeyword [269..272]: "end"
+ │       ├─ SceneBlock_end_c2 272
+ │       └─ SceneBlock_end_c3 272
  ├─ Newline [272..273]: "\n"
  ├─ Newline [273..274]: "\n"
  ├─ SceneBlock [274..320]
@@ -703,8 +705,10 @@ sparkdown [0..325]
  │   │       │       └─ RequiredWhitespace [316..317]: " "
  │   │       └─ LuauSparkdownExplicitStatement_end 317
  │   └─ SceneBlock_end [317..320]
- │       └─ SceneBlock_end_c1 [317..320]
- │           └─ LuauEndKeyword [317..320]: "end"
+ │       ├─ SceneBlock_end_c1 [317..320]
+ │       │   └─ LuauEndKeyword [317..320]: "end"
+ │       ├─ SceneBlock_end_c2 320
+ │       └─ SceneBlock_end_c3 320
  ├─ Newline [320..321]: "\n"
  ├─ LuauEndKeyword [321..324]: "end"
  └─ Newline [324..325]: "\n"

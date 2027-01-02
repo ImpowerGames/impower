@@ -160,7 +160,7 @@ text.source.sparkdown [0..262]
  ├─ Newline [236..237]: "\n"
  ├─ punctuation.whitespace.optional.sd [237..239]: "  "
  ├─ keyword.control.label.luau [239..244]: "label"
- ├─ punctuation.whitespace.optional.sd [244..245]: " "
+ ├─ punctuation.whitespace.required.sd [244..245]: " "
  ├─ keyword.control.section.sd [245..249]: "done"
  ├─ Newline [249..250]: "\n"
  ├─ punctuation.whitespace.optional.sd [250..252]: "  "

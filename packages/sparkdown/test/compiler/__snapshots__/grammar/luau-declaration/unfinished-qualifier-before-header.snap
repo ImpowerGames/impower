@@ -99,8 +99,10 @@ sparkdown [0..96]
  │   │   │   └─ ImplicitAction_end 34
  │   │   └─ Newline [34..35]: "\n"
  │   └─ SceneBlock_end [35..38]
- │       └─ SceneBlock_end_c1 [35..38]
- │           └─ LuauEndKeyword [35..38]: "end"
+ │       ├─ SceneBlock_end_c1 [35..38]
+ │       │   └─ LuauEndKeyword [35..38]: "end"
+ │       ├─ SceneBlock_end_c2 38
+ │       └─ SceneBlock_end_c3 38
  ├─ Newline [38..39]: "\n"
  ├─ Newline [39..40]: "\n"
  ├─ LuauFunctionDefinition [40..71]
@@ -234,6 +236,8 @@ sparkdown [0..96]
  │   │   │   └─ ImplicitAction_end 91
  │   │   └─ Newline [91..92]: "\n"
  │   └─ BranchBlock_end [92..95]
- │       └─ BranchBlock_end_c1 [92..95]
- │           └─ LuauEndKeyword [92..95]: "end"
+ │       ├─ BranchBlock_end_c1 [92..95]
+ │       │   └─ LuauEndKeyword [92..95]: "end"
+ │       ├─ BranchBlock_end_c2 95
+ │       └─ BranchBlock_end_c3 95
  └─ Newline [95..96]: "\n"

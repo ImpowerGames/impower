@@ -16,5 +16,5 @@ patterns: [
   LuauSparkdownBlockAfterKeyword, KeywordLineRest, CommentAfterKeyword, EndOfLine, Newline, FrontMatter, Annotation, Include, Run, SceneBlock, BranchBlock, LuauExternalDeclaration,
   LuauSparkdownExplicitStatement, LuauFunctionAttributes, LuauFunctionDefinition, LuauSparkdownVariableDefinition,
   LuauDeclarations, LuauSparkdownControlBlock, LuauEndKeyword, LuauSparkdownStatementSeparator,
-  LuauSparkdownFollowingStatement, SparkdownStatement, Whitespace
+  SparkdownStatement, Whitespace
 ]

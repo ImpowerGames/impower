@@ -66,7 +66,6 @@ import {
 } from "../../typecheck/bridge/LuauUnitNodes";
 import {
   armParts,
-  contentNodes,
   continuesValue,
   isAlternatorExpr,
   nextLuauToken,
@@ -107,17 +106,11 @@ import { forwardBlockDiagnostics, unwrapBlockContent, wrapInScope } from "../wea
 import { makeSource, statementSource } from "../weave/debugMetadata";
 import { lowerDivertPath } from "../weave/diverts";
 import { ArmOptions } from "./armOptions";
-import { buildDisplayCall, displayText, separateTags } from "./displayCall";
+import { displayText } from "./displayCall";
 import { DISPLAY_LINE_TYPES } from "./displayCalls";
 import { appendExprSegment, isInterpolation } from "./displaySegments";
 import { appendPiece, collectStoryParts, writePartRange, type PartCursor, type PartPiece } from "./displaySpans";
 import { pieceObjects } from "./partObjects";
-
-const BARE_NUMBERS = nodeNameSet([
-  "LuauNumericDecimal",
-  "LuauNumericHex",
-  "LuauNumericBinary",
-]);
 
 export interface ValuedArms {
   exits: boolean;

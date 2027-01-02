@@ -73,6 +73,10 @@ export default defineDiagnostics({
     severity: "error",
     text: "Nothing can follow `else` on its line. Write `elseif`, as one word, to test another condition.",
   },
+  "text-arm-after-code": {
+    severity: "error",
+    text: "A `{{alternator}}` after other code on its line can only hold code in its arms. To show an arm as text, start the `{{alternator}}` on a line of its own.",
+  },
   "scene-on-arm-line": {
     severity: "error",
     text: "`scene` opens a scene, and a scene can't start on an arm's line. To show this line as text, write {{escaped}}.",

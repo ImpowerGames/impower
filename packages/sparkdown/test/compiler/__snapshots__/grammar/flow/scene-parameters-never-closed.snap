@@ -111,10 +111,14 @@ sparkdown [0..121]
  │   │   │   │   ├─ Newline [110..111]: "\n"
  │   │   │   │   └─ Whitespace [111..113]: "  "
  │   │   │   └─ BranchBlock_end [113..116]
- │   │   │       └─ BranchBlock_end_c1 [113..116]
- │   │   │           └─ LuauEndKeyword [113..116]: "end"
+ │   │   │       ├─ BranchBlock_end_c1 [113..116]
+ │   │   │       │   └─ LuauEndKeyword [113..116]: "end"
+ │   │   │       ├─ BranchBlock_end_c2 116
+ │   │   │       └─ BranchBlock_end_c3 116
  │   │   └─ Newline [116..117]: "\n"
  │   └─ SceneBlock_end [117..120]
- │       └─ SceneBlock_end_c1 [117..120]
- │           └─ LuauEndKeyword [117..120]: "end"
+ │       ├─ SceneBlock_end_c1 [117..120]
+ │       │   └─ LuauEndKeyword [117..120]: "end"
+ │       ├─ SceneBlock_end_c2 120
+ │       └─ SceneBlock_end_c3 120
  └─ Newline [120..121]: "\n"

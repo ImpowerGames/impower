@@ -23,7 +23,7 @@ text.source.sparkdown [0..96]
  ├─ Newline [45..46]: "\n"
  ├─ punctuation.whitespace.optional.sd [46..50]: "    "
  ├─ keyword.control.label.luau [50..55]: "label"
- ├─ punctuation.whitespace.optional.sd [55..56]: " "
+ ├─ punctuation.whitespace.required.sd [55..56]: " "
  ├─ keyword.control.section.sd [56..64]: "greeting"
  ├─ Newline [64..65]: "\n"
  ├─ punctuation.whitespace.optional.sd [65..69]: "    "

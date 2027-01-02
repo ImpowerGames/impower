@@ -446,7 +446,17 @@ sparkdown [0..549]
  │   │   │   │   │   │   │   │           └─ LabelAnchor_c4 [333..334]
  │   │   │   │   │   │   │   │               └─ ExtraWhitespace [333..334]: " "
  │   │   │   │   │   │   │   ├─ ChoiceLabelLine_content [334..345]
- │   │   │   │   │   │   │   │   ├─ Unknown [334..344]: "Text after"
+ │   │   │   │   │   │   │   │   ├─ KeywordLineRest [334..344]
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c1 334
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c2 334
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c3 334
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c4 334
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c5 334
+ │   │   │   │   │   │   │   │   │   │   └─ OptionalWhitespace 334
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c6 334
+ │   │   │   │   │   │   │   │   │   ├─ KeywordLineRest_c7 334
+ │   │   │   │   │   │   │   │   │   └─ KeywordLineRest_c8 [334..344]
+ │   │   │   │   │   │   │   │   │       └─ TextAfterKeyword [334..344]: "Text after"
  │   │   │   │   │   │   │   │   └─ Newline [344..345]: "\n"
  │   │   │   │   │   │   │   └─ ChoiceLabelLine_end 345
  │   │   │   │   │   │   └─ ChoiceStartText [345..355]
@@ -561,7 +571,12 @@ sparkdown [0..549]
  │   │   │   │   │       │   └─ OptionalWhitespace [419..425]: "      "
  │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c2 [425..428]
  │   │   │   │   │       │   └─ LuauEndKeyword [425..428]: "end"
- │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c3 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c3 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c4 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c5 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c6 428
+ │   │   │   │   │       ├─ LuauSparkdownIfBlock_end_c7 428
+ │   │   │   │   │       └─ LuauSparkdownIfBlock_end_c8 428
  │   │   │   │   ├─ Newline [428..429]: "\n"
  │   │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock [429..515]
  │   │   │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin [429..439]
@@ -696,7 +711,16 @@ sparkdown [0..549]
  │   │   │   │   │       │   └─ OptionalWhitespace [508..512]: "    "
  │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c2 [512..515]
  │   │   │   │   │       │   └─ LuauEndKeyword [512..515]: "end"
- │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c3 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c3 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c4 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c5 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c6 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c7 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c8 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 515
+ │   │   │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 515
+ │   │   │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c12 515
  │   │   │   │   ├─ Newline [515..516]: "\n"
  │   │   │   │   └─ LuauSparkdownChooseThenClause [516..539]
  │   │   │   │       ├─ LuauSparkdownChooseThenClause_begin [516..522]
@@ -714,10 +738,12 @@ sparkdown [0..549]
  │   │   │   │       │   │   ├─ LabelAnchor_c2 [527..532]
  │   │   │   │       │   │   │   └─ LuauLabelKeyword [527..532]: "label"
  │   │   │   │       │   │   ├─ LabelAnchor_c3 [532..533]
- │   │   │   │       │   │   │   └─ OptionalWhitespace [532..533]: " "
+ │   │   │   │       │   │   │   └─ RequiredWhitespace [532..533]: " "
  │   │   │   │       │   │   ├─ LabelAnchor_c4 [533..538]
  │   │   │   │       │   │   │   └─ LabelDeclarationName [533..538]: "after"
- │   │   │   │       │   │   └─ LabelAnchor_c5 538
+ │   │   │   │       │   │   ├─ LabelAnchor_c5 538
+ │   │   │   │       │   │   ├─ LabelAnchor_c6 538
+ │   │   │   │       │   │   └─ LabelAnchor_c7 538
  │   │   │   │       │   └─ Newline [538..539]: "\n"
  │   │   │   │       └─ LuauSparkdownChooseThenClause_end 539
  │   │   │   └─ LuauSparkdownChooseBlock_end [539..544]
@@ -725,9 +751,16 @@ sparkdown [0..549]
  │   │   │       │   └─ OptionalWhitespace [539..541]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [541..544]
  │   │   │       │   └─ LuauEndKeyword [541..544]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c3 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c4 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 544
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 544
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 544
  │   │   └─ Newline [544..545]: "\n"
  │   └─ SceneBlock_end [545..548]
- │       └─ SceneBlock_end_c1 [545..548]
- │           └─ LuauEndKeyword [545..548]: "end"
+ │       ├─ SceneBlock_end_c1 [545..548]
+ │       │   └─ LuauEndKeyword [545..548]: "end"
+ │       ├─ SceneBlock_end_c2 548
+ │       └─ SceneBlock_end_c3 548
  └─ Newline [548..549]: "\n"

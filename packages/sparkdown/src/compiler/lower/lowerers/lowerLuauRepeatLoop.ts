@@ -7,6 +7,7 @@ import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Di
 import { Expression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/Expression";
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
+import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
 import { findChildByName, nodeAfter, untilKeywordOf } from "../../syntax/cstTraversal";
@@ -106,7 +107,7 @@ export function lowerLuauRepeatLoop(
   ctx.loopStack?.pop();
   ctx.scopeDepth--;
 
-  const notCond = new UnaryExpression(condExpr as Expression, "not");
+  const notCond = new UnaryExpression(holdsTextAfterKeyword(node) ? new NumberExpression(true, "bool") : (condExpr as Expression), "not");
 
   const loopGather = new Gather(new Identifier(loopLabel), 1);
   for (const stmt of bodyStatements) loopGather.AddContent(stmt);
@@ -114,7 +115,7 @@ export function lowerLuauRepeatLoop(
   loopGather.AddContent(toContinue);
 
   const continueGather = new Gather(new Identifier(continueLabel), 1);
-  const toLoop = new Divert([new Identifier(holdsTextAfterKeyword(node) ? breakLabel : loopLabel)]);
+  const toLoop = new Divert([new Identifier(loopLabel)]);
   const loopBackBranch = new ConditionalSingleBranch([...nextPassScope(), toLoop]);
   loopBackBranch.ownExpression = notCond;
   loopBackBranch.isElse = false;

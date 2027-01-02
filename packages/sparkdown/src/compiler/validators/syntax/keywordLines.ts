@@ -3,6 +3,7 @@ import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import type { KeywordLineData } from "../../types/diagnosticTypes";
 import type { LocalSyntaxRule } from "../contracts";
 import { KEYWORD_LINES, readKeywordLine, type KeywordLine } from "../../typecheck/bridge/keywordLineReading";
+import { alternatorWithTextArm } from "../../syntax/armsAfterCode";
 import diagnostics from "./keywordLines.diagnostics.ts";
 import { validationDiagnostic } from "./validationOutcome";
 
@@ -32,6 +33,9 @@ const ON_ARM_LINE = {
 } as const;
 
 const LONGEST_QUOTE = 48;
+const LONGEST_LINE_BEFORE = 1000;
+
+const alternatorWords = (text: string): string => /^\s*((?:shuffle\s+)?(?:queue|cycle|chain|shuffle|match|plural))/.exec(text)?.[1]?.replace(/\s+/g, " ") ?? "queue";
 
 const shorten = (text: string): string => {
   if (text.length <= LONGEST_QUOTE) return text;
@@ -119,7 +123,7 @@ function reportOf(line: KeywordLine, written: string): Reported {
 
 const linesIn = (text: string): number => text.split("\n").length - 1;
 
-function dataOf({ opensBlock, markWidth }: KeywordLine, headerLinesAbove: number): { data?: KeywordLineData } {
+function dataOf({ opensBlock, markWidth }: Pick<KeywordLine, "opensBlock" | "markWidth">, headerLinesAbove: number): { data?: KeywordLineData } {
   if (!opensBlock && markWidth === undefined && headerLinesAbove === 0) return {};
   return {
     data: {
@@ -129,6 +133,27 @@ function dataOf({ opensBlock, markWidth }: KeywordLine, headerLinesAbove: number
     },
   };
 }
+
+export const TEXT_ARM_AFTER_CODE: LocalSyntaxRule = {
+  name: "textArmAfterCode",
+  nodes: ["LuauSparkdownExplicitStatement"],
+  check(node) {
+    return node.inTree((syntax, read) => {
+      const alternator = alternatorWithTextArm(syntax);
+      if (!alternator) return [];
+      const text = read(alternator.from, alternator.to);
+      const from = alternator.from + text.search(/\S/);
+      const start = syntax.from - node.from;
+      const line = read(Math.max(0, from - LONGEST_LINE_BEFORE), from);
+      return [
+        {
+          ...validationDiagnostic(report(diagnostics["text-arm-after-code"], { alternator: alternatorWords(text) }), from - start, alternator.from + text.trimEnd().length - start),
+          ...dataOf({ opensBlock: false, markWidth: line.length - (line.lastIndexOf("\n") + 1) }, 0),
+        },
+      ];
+    });
+  },
+};
 
 export const TEXT_AFTER_KEYWORD: LocalSyntaxRule = {
   name: "textAfterKeyword",

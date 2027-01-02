@@ -149,29 +149,47 @@ variables:
 
   LUAU_STORY_FOLLOWING_WORDS: '{{LUAU_STORY_FOLLOWING_KEYWORD}}{{LUAU_NAME_END}}'
 
+  # lookaround: the rules of a scene's own blocks (`LuauSparkdownControlBlock`) read one that its line doesn't close, and the lines below it are its body. Only the rest of the line tells the two apart.
+  LUAU_STORY_BLOCK_OVER_LINES:
+    - choose{{LUAU_NAME_END}}
+    - repeat{{LUAU_NAME_END}}(?!.*{{LUAU_NAME_START}}until{{LUAU_NAME_END}})
+    - (?!repeat){{LUAU_FLOW_BLOCK_KEYWORDS}}{{LUAU_NO_END_ON_LINE}}
+    - '{{LUAU_LINE_ALTERNATOR_KEYWORDS}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}{{LUAU_NO_END_ON_LINE}}'
+
+  LUAU_LINE_ALTERNATOR_KEYWORDS:
+    words: [queue, cycle, chain, shuffle, match, plural]
+
   LUAU_STORY_FOLLOWING_START:
-    - '{{LUAU_CALL_START}}'
+    - (?={{LUAU_CALL_START}})(?!{{LUAU_STORY_REASSIGNMENT_START}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
+    - (?={{LUAU_FLOW_BLOCK_KEYWORDS}})(?!{{LUAU_STORY_REASSIGNMENT_START}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
+    - (?={{LUAU_LINE_ALTERNATOR_KEYWORDS}})(?!{{LUAU_STORY_REASSIGNMENT_START}})(?!{{LUAU_STORY_BLOCK_OVER_LINES}})
     - '{{LUAU_STORY_FOLLOWING_WORDS}}'
     - '[)\]}]'
+
+  LUAU_STORY_BODY_START_BEHIND:
+    - '{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}'
+    - '{{LUAU_NAME_START_BEHIND}}else'
+    - '{{LUAU_NAME_START_BEHIND}}repeat'
+    - '{{LUAU_STORY_OPTION_START_BEHIND}}'
 
   LUAU_STORY_TEXT_START_BEHIND:
     - ^
     - '[*][/]'
-    - '{{LUAU_STORY_OPTION_START_BEHIND}}'
+    - '{{LUAU_STORY_BODY_START_BEHIND}}'
 
-  # lookaround: `Action` reads a `;` that begins a line or an
-  # option, or that follows a block comment there, as story text. Only
+  # lookaround: `Action` reads a `;` that begins a line, an option or a
+  # block's text, or that follows a block comment there, as story text. Only
   # what stands before the `;` tells it from one that ends a statement, and
   # that statement's rule has closed by then, so neither its end nor the
   # order of the body's rules can carry the choice.
   LUAU_STORY_STATEMENT_BEHIND: (?<!{{LUAU_STORY_TEXT_START_BEHIND}}{{WS}}*)
 
-  # lookaround: `Action` reads a name and a `(` as story text. After a
+  # lookaround: `Action` reads a name and a `(` after a block's opener as story text. After a
   # declaration or an assignment on the same line they are a call, Luau's
   # next statement. The heads are spelled without `LUAU_IDENTIFIER`, whose
   # lookaheads Oniguruma refuses inside a lookbehind. The first check keeps a
   # long line of prose cheap: with no such sign the others are not tried.
-  LUAU_STORY_ASSIGNMENT_BEHIND: (?<={{LUAU_ASSIGNMENT_SIGN_BEHIND}}[^\n]*)(?<!{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*){{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}
+  LUAU_STORY_ASSIGNMENT_BEHIND: (?<={{LUAU_ASSIGNMENT_SIGN_BEHIND}}[^\n]*)(?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*){{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}
 
   LUAU_ASSIGNMENT_SIGN_BEHIND:
     - =
@@ -182,7 +200,7 @@ variables:
 
   # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`, for an option on a line
   # of its own.
-  LUAU_STORY_ASSIGNMENT_OPTION_BEHIND: (?<!{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
+  LUAU_STORY_ASSIGNMENT_OPTION_BEHIND: (?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)(?<=^{{WS}}*{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*{{LUAU_STORY_ASSIGNMENT_HEAD_BEHIND}})
 
   LUAU_STORY_ASSIGNMENT_HEAD_BEHIND:
     - '{{LUAU_STORY_DECLARED_NAME_BEHIND}}'
@@ -418,8 +436,8 @@ variables:
   # lookaround: as for `LUAU_EARLIER_COMMENT_CLOSE_BEHIND`, further along the line. A line that such a close begins is Luau's to its end, as one that a declaration begins is, and `Action` would read the rest of it as story text.
   LUAU_EARLIER_COMMENT_LINE_BEHIND: (?<=\][^\n]*)(?<={{LUAU_LINE_TO_EARLIER_COMMENT_CLOSE}}[^\n]*)
 
-  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`, whose second check keeps the text after an arm's mark for `Action`.
-  LUAU_STORY_AFTER_EARLIER_COMMENT_BEHIND: '{{LUAU_EARLIER_COMMENT_LINE_BEHIND}}(?<!{{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)'
+  # lookaround: as for `LUAU_STORY_ASSIGNMENT_BEHIND`, whose second check keeps the text after a block's opener for `Action`.
+  LUAU_STORY_AFTER_EARLIER_COMMENT_BEHIND: '{{LUAU_EARLIER_COMMENT_LINE_BEHIND}}(?<!{{LUAU_STORY_BODY_START_BEHIND}}{{WS}}*)'
 
   LUAU_STORY_CODE_LINE_BEHIND:
     - '{{LUAU_STORY_ASSIGNMENT_LINE_BEHIND}}'
@@ -455,7 +473,7 @@ variables:
 
   LUAU_STORY_NEXT_STATEMENT:
     - '{{WS}}*[;]'
-    - '{{WS}}*{{LUAU_STORY_STATEMENT_KEYWORDS}}'
+    - (?!\G){{WS}}*{{LUAU_STORY_STATEMENT_KEYWORDS}}
     - '{{WS}}*{{LUAU_NAME_START}}{{LUAU_STORY_REASSIGNMENT_START}}'
     - '{{WS}}*{{LUAU_NAMED_DECLARATION_WORD}}'
 
@@ -518,7 +536,7 @@ variables:
   # statement, but for an arrow, which `Divert` reads, an `&`, which
   # `LuauSparkdownExplicitStatement` reads, and a closer of the block around it.
   LUAU_STORY_FOLLOWING_STATEMENT_START:
-    - (?<=[;])(?={{WS}}*[^\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})
+    - (?<=[;])(?={{WS}}*[^\s;&])(?!{{WS}}*{{LUAU_DIVERT_OR_CLOSER}})(?!{{WS}}*{{LUAU_STORY_REASSIGNMENT_START}})(?!{{WS}}*{{LUAU_STORY_BLOCK_OVER_LINES}})
     - '{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_ASSIGNMENT_BEHIND}}'
     - '{{LUAU_STORY_AFTER_END}}{{LUAU_STORY_CODE_LINE_BEHIND}}'
     - '{{LUAU_STORY_FOLLOWING_AHEAD}}{{LUAU_STORY_AFTER_EARLIER_COMMENT_BEHIND}}'
@@ -867,6 +885,7 @@ repository:
 
   LuauSparkdownControlBlock:
     patterns: [
+      LuauSparkdownFollowingOptionStatement, LuauSparkdownFollowingStatement,
       LuauSparkdownUntilCondition, LuauStrayUntilStatement, LuauSparkdownForLoop, LuauSparkdownWhileLoop,
       LuauSparkdownRepeatLoop, LuauSparkdownDoBlock, LuauSparkdownChooseBlock, LuauSparkdownIfBlock,
       LuauSparkdownElseifBlock, LuauSparkdownElseBlock, LuauSparkdownConditionalAlternatorBlock,
@@ -881,8 +900,7 @@ repository:
 
   LuauSparkdownBlockBody:
     patterns: [
-      LuauSparkdownBodyStatements, LuauSparkdownFollowingStatement, SparkdownStatement, LuauExpression, ExtraWhitespace,
-      Newline
+      LuauSparkdownBodyStatements, SparkdownStatement, LuauExpression, ExtraWhitespace, Newline
     ]
 
   LuauSparkdownBodyStatements:
@@ -894,8 +912,7 @@ repository:
 
   LuauSparkdownOptionBody:
     patterns: [
-      LuauSparkdownBodyStatements, LuauSparkdownFollowingOptionStatement, LuauSparkdownFollowingStatement,
-      SparkdownStatement, LuauExpression, ExtraWhitespace, Newline
+      LuauSparkdownBodyStatements, SparkdownStatement, LuauExpression, ExtraWhitespace, Newline
     ]
 
   LuauBlockBody:
@@ -1236,7 +1253,7 @@ repository:
     patterns: [LuauSparkdownIfCondition, LuauSparkdownBlockBody]
     stopBefore:
       - '{{BEAT}}'
-      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}'
+      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
       - '{{NOT_AFTER_KEYWORD}}{{WS}}*{{LUAU_END_OR_BRANCH}}'
       - '{{LINE_UNTIL}}'
 
@@ -1273,8 +1290,8 @@ repository:
     patterns: [LuauSparkdownBlockBody]
     stopBefore:
       - '{{BEAT}}'
-      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}'
-      - '{{END}}'
+      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
+      - '{{LINE_END}}'
       - '{{LINE_UNTIL}}'
 
   LuauElseBlock:
@@ -1291,7 +1308,7 @@ repository:
       LuauSparkdownBlockAfterKeyword, KeywordLineRest, CommentAfterKeyword, Run, Choice, LuauSparkdownChooseThenClause,
       LuauSparkdownControlBlock, LuauSparkdownExplicitStatement,
       LuauFunctionAttributes, LuauFunctionDefinition, LuauSparkdownVariableDefinition, LuauDeclarations,
-      LuauSparkdownStatementSeparator, LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements,
+      LuauSparkdownStatementSeparator, FlowStatements, Annotation, DisplayStatements,
       LuauExpression, ExtraWhitespace, Newline
     ]
     end: '{{STORY_BLOCK_END}}'
@@ -1305,13 +1322,13 @@ repository:
       LuauSparkdownBlockAfterKeyword, KeywordLineRest, CommentAfterKeyword, Run, LuauSparkdownExplicitStatement,
       LuauFunctionAttributes, LuauFunctionDefinition,
       LuauSparkdownVariableDefinition, LuauDeclarations, LuauSparkdownControlBlock, LuauSparkdownStatementSeparator,
-      LuauSparkdownFollowingStatement, FlowStatements, Annotation, DisplayStatements, LuauExpression, ExtraWhitespace,
+      FlowStatements, Annotation, DisplayStatements, LuauExpression, ExtraWhitespace,
       Newline
     ]
     stopBefore:
       - '{{BEAT}}'
-      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}'
-      - '{{END}}'
+      - '{{AFTER_STORY_KEYWORD}}{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
+      - '{{LINE_END}}'
 
   LuauChooseKeyword:
     tag: controlKeyword
@@ -2166,9 +2183,8 @@ variants:
           - $
 
   # lookaround: `Action` reads a line that begins with a call or a name as
-  # story text, and every rule that reads a statement on a story line comes
-  # before this one. What is left after a `;`, or a call after a declaration
-  # or an assignment, is the rest of a line of Luau. `Divert` keeps an arrow
+  # story text. What is left after a `;`, or a call or a block after a
+  # declaration or an assignment, is the rest of a line of Luau. `Divert` keeps an arrow
   # and `LuauSparkdownExplicitStatement` an `&`.
   LuauSparkdownFollowing:
     from: LuauSparkdownExplicit

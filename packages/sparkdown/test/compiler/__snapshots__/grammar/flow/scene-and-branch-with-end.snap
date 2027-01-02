@@ -93,8 +93,10 @@ sparkdown [0..105]
  │   │   │   │   ├─ Newline [72..73]: "\n"
  │   │   │   │   └─ Whitespace [73..75]: "  "
  │   │   │   └─ BranchBlock_end [75..78]
- │   │   │       └─ BranchBlock_end_c1 [75..78]
- │   │   │           └─ LuauEndKeyword [75..78]: "end"
+ │   │   │       ├─ BranchBlock_end_c1 [75..78]
+ │   │   │       │   └─ LuauEndKeyword [75..78]: "end"
+ │   │   │       ├─ BranchBlock_end_c2 78
+ │   │   │       └─ BranchBlock_end_c3 78
  │   │   ├─ Newline [78..79]: "\n"
  │   │   ├─ Divert [79..91]
  │   │   │   ├─ Divert_begin [79..83]
@@ -118,8 +120,10 @@ sparkdown [0..105]
  │   │   │   └─ Divert_end 91
  │   │   └─ Newline [91..92]: "\n"
  │   └─ SceneBlock_end [92..95]
- │       └─ SceneBlock_end_c1 [92..95]
- │           └─ LuauEndKeyword [92..95]: "end"
+ │       ├─ SceneBlock_end_c1 [92..95]
+ │       │   └─ LuauEndKeyword [92..95]: "end"
+ │       ├─ SceneBlock_end_c2 95
+ │       └─ SceneBlock_end_c3 95
  ├─ Newline [95..96]: "\n"
  ├─ ImplicitAction [96..104]
  │   ├─ ImplicitAction_begin 96

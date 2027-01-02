@@ -749,8 +749,10 @@ sparkdown [0..491]
  │   │   │   └─ ImageLine_c3 455
  │   │   └─ Newline [455..456]: "\n"
  │   └─ SceneBlock_end [456..459]
- │       └─ SceneBlock_end_c1 [456..459]
- │           └─ LuauEndKeyword [456..459]: "end"
+ │       ├─ SceneBlock_end_c1 [456..459]
+ │       │   └─ LuauEndKeyword [456..459]: "end"
+ │       ├─ SceneBlock_end_c2 459
+ │       └─ SceneBlock_end_c3 459
  ├─ Newline [459..460]: "\n"
  ├─ Newline [460..461]: "\n"
  ├─ LuauLayout [461..490]

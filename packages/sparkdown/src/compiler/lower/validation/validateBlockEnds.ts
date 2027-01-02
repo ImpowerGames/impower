@@ -26,7 +26,7 @@ import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
 import type { LowerContext } from "../context";
 import { blockIsClosed, blockOpenBrace } from "../../syntax/braceBlocks";
-import { isSyntaxTrivia as isTrivia, lineTextSpan } from "../../syntax/luauTreeHelpers";
+import { lineTextSpan } from "../../syntax/luauTreeHelpers";
 import { makeSource } from "../weave/debugMetadata";
 import diagnostics from "./validateBlockEnds.diagnostics.ts";
 

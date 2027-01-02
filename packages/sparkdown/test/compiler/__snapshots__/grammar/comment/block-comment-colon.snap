@@ -147,12 +147,12 @@ sparkdown [0..116]
  │   │   ├─ DoneStatement [105..111]
  │   │   │   ├─ DoneStatement_c1 [105..107]
  │   │   │   │   └─ OptionalWhitespace [105..107]: "  "
- │   │   │   ├─ DoneStatement_c2 [107..111]
- │   │   │   │   └─ DoneKeyword [107..111]: "done"
- │   │   │   └─ DoneStatement_c3 111
- │   │   │       └─ OptionalWhitespace 111
+ │   │   │   └─ DoneStatement_c2 [107..111]
+ │   │   │       └─ DoneKeyword [107..111]: "done"
  │   │   └─ Newline [111..112]: "\n"
  │   └─ SceneBlock_end [112..115]
- │       └─ SceneBlock_end_c1 [112..115]
- │           └─ LuauEndKeyword [112..115]: "end"
+ │       ├─ SceneBlock_end_c1 [112..115]
+ │       │   └─ LuauEndKeyword [112..115]: "end"
+ │       ├─ SceneBlock_end_c2 115
+ │       └─ SceneBlock_end_c3 115
  └─ Newline [115..116]: "\n"

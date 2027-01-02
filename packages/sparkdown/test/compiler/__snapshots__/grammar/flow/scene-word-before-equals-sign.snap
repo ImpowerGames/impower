@@ -39,7 +39,9 @@ sparkdown [0..56]
  │   │   │   └─ ImplicitAction_end 30
  │   │   └─ Newline [30..31]: "\n"
  │   └─ SceneBlock_end 31
- │       └─ SceneBlock_end_c1 31
+ │       ├─ SceneBlock_end_c1 31
+ │       ├─ SceneBlock_end_c2 31
+ │       └─ SceneBlock_end_c3 31
  ├─ SceneBlock [31..55]
  │   ├─ SceneBlock_begin 31
  │   ├─ SceneBlock_content [31..52]
@@ -75,6 +77,8 @@ sparkdown [0..56]
  │   │   │   └─ ImplicitAction_end 51
  │   │   └─ Newline [51..52]: "\n"
  │   └─ SceneBlock_end [52..55]
- │       └─ SceneBlock_end_c1 [52..55]
- │           └─ LuauEndKeyword [52..55]: "end"
+ │       ├─ SceneBlock_end_c1 [52..55]
+ │       │   └─ LuauEndKeyword [52..55]: "end"
+ │       ├─ SceneBlock_end_c2 55
+ │       └─ SceneBlock_end_c3 55
  └─ Newline [55..56]: "\n"

@@ -10,13 +10,8 @@ variables:
   # lookaround: `SparkdownBlockComment` and `SparkdownInlineComment` read the comments after the text, and `TextAfterKeyword` is one match, so no order of rules can end it before them.
   KEYWORD_LINE_TO_TAIL: '{{KEYWORD_LINE_PIECE}}*?(?={{KEYWORD_LINE_TAIL}})'
 
-  KEYWORD_LINE_COMMENT_START:
-    - '{{SPARKDOWN_BLOCK_COMMENT_START}}'
-    - '{{LINE_COMMENT_MARK}}'
-    - '{{LUAU_COMMENT_START}}'
-
-  # lookaround: a comment alone is no text. `SparkdownInlineComment` reads a `//`, and KEYWORD_LINE_COMMENTS_ONLY and `CommentAfterKeyword` read the others.
-  KEYWORD_LINE_TEXT: (?!{{KEYWORD_LINE_COMMENT_START}})(?=\S){{KEYWORD_LINE_TO_TAIL}}
+  # lookaround: a comment alone is no text. `SparkdownInlineComment` reads a `//`, and `KeywordLineRest` and `CommentAfterKeyword` read the others.
+  KEYWORD_LINE_TEXT: (?!{{SPARKDOWN_BLOCK_COMMENT_START}})(?!{{LINE_COMMENT_MARK}})(?!{{LUAU_COMMENT_START}})(?=\S){{KEYWORD_LINE_TO_TAIL}}
 
   KEYWORD_LINE_CLOSED_COMMENT:
     - '{{BLOCK_COMMENT_CLOSED}}'
@@ -24,35 +19,43 @@ variables:
 
   KEYWORD_LINE_CLOSED_COMMENTS: '{{KEYWORD_LINE_CLOSED_COMMENT}}({{WS}}*{{KEYWORD_LINE_CLOSED_COMMENT}})*'
 
-  # lookaround: as for KEYWORD_LINE_TO_TAIL. `LuauBlockComment` reads a `--[[` that closes.
-  KEYWORD_LINE_COMMENTS_ONLY:
-    - '{{KEYWORD_LINE_CLOSED_COMMENTS}}(?={{KEYWORD_LINE_TAIL}})'
-    - '({{KEYWORD_LINE_CLOSED_COMMENTS}}{{WS}}*)?{{LUAU_COMMENT_START}}(?!\[{{LUAU_BLOCK_COMMENT_REST}})[^\r\n]*?(?={{WS}}*$)'
-
   KEYWORD_LINE_COMMENTS_BEFORE: '{{#OptionalWhitespace}}((?<#SparkdownBlockComment|#LuauComment>{{KEYWORD_LINE_CLOSED_COMMENTS}}){{#OptionalWhitespace}})?'
+
+  STORY_HEADER_END:
+    - then
+    - do
 
   STORY_BLOCK_KEYWORDS:
     words: [then, do, else, repeat, choose, queue, cycle, chain, shuffle]
 
   STORY_LINE_START_BEHIND: ^{{WS}}*([*+]{{WS}}*)*({{LUAU_STORY_OPTION_START_BEHIND}}{{WS}}*)?([^\n]*[*][/]{{WS}}*)?
 
-  KEYWORD_BEHIND:
-    - '{{LUAU_NAME_START_BEHIND}}{{STORY_BLOCK_KEYWORDS}}'
-    - '{{STORY_LINE_START_BEHIND}}end'
-    - '{{STORY_LINE_START_BEHIND}}{{FLOW_STATEMENT_WORD}}'
-    - '{{STORY_LINE_START_BEHIND}}label{{WS}}+[\p{L}_][\p{L}\p{N}_-]*'
+  STORY_HEADER_BEHIND:
+    - '{{STORY_LINE_START_BEHIND}}(shuffle{{WS}}+)?{{STORY_BLOCK_KEYWORDS}}'
+    - '{{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}([^a-zA-Z0-9_@\n][^\n]*)?{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}'
+    - ^[^\n()\[\]{}]*[)\]}][^\n]*{{LUAU_NAME_START_BEHIND}}{{STORY_HEADER_END}}
 
-  # lookaround: the keyword's own rule has read it, as `LuauSparkdownDoBlock` has a `do` and `LuauEndKeyword` an `end`, and some of those rules have ended by then, so only the text behind shows it. The first check keeps the second from most other places.
-  AFTER_STORY_KEYWORD: (?<=[\p{L}\p{N}_ \t-])(?<={{KEYWORD_BEHIND}}{{WS}}*)
+  KEYWORD_ALONE:
+    - '{{STORY_BLOCK_KEYWORDS}}'
+    - end
+    - '{{FLOW_STATEMENT_WORD}}'
+    - label{{WS}}{1,40}[\p{L}_][\p{L}\p{N}_-]{0,60}
+
+  KEYWORD_BEHIND:
+    - '{{STORY_HEADER_BEHIND}}'
+    - '{{STORY_LINE_START_BEHIND}}{{KEYWORD_ALONE}}'
+
+  # lookaround: the keyword's own rule has read it, as `LuauSparkdownDoBlock` has a `do` and `LuauEndKeyword` an `end`, and some of those rules have ended by then, so only the text behind shows it. A header that goes over lines ends on a line with a bracket that the line doesn't open. The first check is bounded, which keeps the second from every other place of a long line (GRAMMAR.md §16.5).
+  AFTER_STORY_KEYWORD: (?!(?<=[\p{L}\p{N}_])[\p{L}\p{N}_])(?<={{KEYWORD_ALONE}}{{WS}}{0,40})(?<={{KEYWORD_BEHIND}}{{WS}}{0,40})
 
   # lookaround: `TextAfterKeyword` reads an `until`, an `end` or an `else` that follows a keyword on its line. The word is looked for before the text behind it.
-  NOT_AFTER_KEYWORD: (?<!{{KEYWORD_BEHIND}}{{WS}}*)
+  NOT_AFTER_KEYWORD: (?<!{{KEYWORD_BEHIND}}{{WS}}{0,40})
+
+  # lookaround: as for NOT_AFTER_KEYWORD.
+  LINE_END: (?={{END}}){{NOT_AFTER_KEYWORD}}
 
   # lookaround: as for NOT_AFTER_KEYWORD.
   LINE_UNTIL: (?={{WS}}*{{LUAU_UNTIL}}){{NOT_AFTER_KEYWORD}}
-
-  STORY_STATEMENT_WORDS:
-    words: [local, store, const, return, break, continue]
 
   STORY_HEADER:
     - if{{LUAU_NAME_END}}[^\r\n]*?{{LUAU_NAME_START}}then{{LUAU_NAME_END}}
@@ -62,31 +65,34 @@ variables:
 
   STORY_CODE_START:
     - '{{LUAU_STORY_REASSIGNMENT_START}}'
-    - '{{STORY_STATEMENT_WORDS}}'
+    - local{{LUAU_NAME_END}}
+    - store{{LUAU_NAME_END}}
+    - const{{LUAU_NAME_END}}
+    - return{{LUAU_NAME_END}}
+    - break{{LUAU_NAME_END}}
+    - continue{{LUAU_NAME_END}}
     - '[&]{{WS}}'
     - '{{STORY_HEADER}}{{WS}}*{{STORY_BLOCK_TO_END}}'
 
   STORY_BLOCK_TO_END: '({{STORY_CODE_START}}{{KEYWORD_LINE_PIECE}}*?{{LUAU_NAME_START}})?end{{LUAU_NAME_END}}'
 
-  STORY_TEXT_TO_END: '{{AFTER_STORY_KEYWORD}}{{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TO_TAIL}})'
+  # lookaround: as for AFTER_STORY_KEYWORD. An `end` alone after the `end` that begins the line is the text after that keyword, and it closes the block around.
+  STORY_SECOND_END: (?<=end)(?={{WS}}+end)(?<={{STORY_LINE_START_BEHIND}}end){{#OptionalWhitespace}}(?<#TextAfterKeyword>end)(?={{KEYWORD_LINE_TAIL}})
 
+  # lookaround: as for AFTER_STORY_KEYWORD. The text after a block's header closes that block and no other.
   STORY_BLOCK_END:
-    - '{{STORY_TEXT_TO_END}}'
-    - '{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+    - '{{LINE_END}}{{#OptionalWhitespace}}{{#LuauEndKeyword}}'
+    - (?<={{STORY_BLOCK_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_HEADER_BEHIND}}{{WS}}{0,40}){{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>{{STORY_BLOCK_TO_END}})(?={{KEYWORD_LINE_TAIL}})
+    - '{{STORY_SECOND_END}}'
 
-  # lookaround: as for AFTER_KEYWORD_VALUE. An `end` closes the alternator, whatever stands before it.
+  # lookaround: as for AFTER_KEYWORD_VALUE. An `end` that ends the text closes the alternator, whatever stands before it.
   STORY_ARMS_TO_END:
-    - '{{WS}}*[|]{{KEYWORD_LINE_PIECE}}*?{{LUAU_NAME_START}}end{{LUAU_NAME_END}}'
-    - '{{WS}}*{{STORY_BLOCK_TO_END}}'
-    - '{{AFTER_KEYWORD_VALUE}}{{WS}}*(?!{{KEYWORD_VALUE_GOES_ON}})(?=\S){{KEYWORD_LINE_PIECE}}*?{{LUAU_NAME_START}}end{{LUAU_NAME_END}}'
+    - '{{WS}}*[|]{{KEYWORD_LINE_PIECE}}*?{{LUAU_NAME_START}}end{{KEYWORD_LINE_TAIL}}'
+    - '{{WS}}*{{STORY_BLOCK_TO_END}}{{KEYWORD_LINE_TAIL}}'
+    - '{{AFTER_KEYWORD_VALUE}}{{WS}}*(?!{{KEYWORD_VALUE_GOES_ON}})(?=\S)(?!end{{LUAU_NAME_END}}){{KEYWORD_LINE_PIECE}}*?{{LUAU_NAME_START}}end{{KEYWORD_LINE_TAIL}}'
 
   # lookaround: `LuauSparkdownAlternatorArmLines` reads arms that begin their line.
   STORY_ARMS_ON_LINE: (?!^)(?={{STORY_ARMS_TO_END}}){{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>(?=\S){{KEYWORD_LINE_TO_TAIL}})
-
-  KEYWORD_SENTENCE_END:
-    - '[!?…]'
-    - '[^\w.\s][.]'
-    - '{{LUAU_NAME_START}}[\p{L}_]\w*[.]'
 
   STORY_CONDITION_KEYWORDS:
     words: [if, elseif, for, while]
@@ -94,21 +100,7 @@ variables:
   STORY_VALUE_KEYWORDS:
     words: [until, match, plural]
 
-  KEYWORD_VALUE_SENTENCE_END:
-    - '[.!?…]["''”’)\]]*{{KEYWORD_LINE_TAIL}}'
-    - '{{WS}}+[.]{{KEYWORD_LINE_TAIL}}'
-    - '{{WS}}*[:]{{SPACE_OR_LINE_END}}'
-
-  # lookaround: as for AFTER_STORY_KEYWORD and KEYWORD_LINE_TO_TAIL. A condition that holds no bracket and ends as a sentence does is none, and neither is a value that is one word and a mark.
-  KEYWORD_SENTENCE:
-    - (?<={{LUAU_NAME_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}{{WS}}*)(?=\S)[^\r\n(\[{]*?{{KEYWORD_SENTENCE_END}}["'”’)\]]*(?={{KEYWORD_LINE_TAIL}})
-    - (?<={{LUAU_NAME_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}{{WS}}*){{LUAU_NON_EXPRESSION_KEYWORDS}}{{KEYWORD_LINE_TO_TAIL}}
-    - (?<={{LUAU_NAME_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}{{WS}}*)(?=[\p{L}_][\w.]*{{KEYWORD_VALUE_SENTENCE_END}}){{KEYWORD_LINE_TO_TAIL}}
-
-  # lookaround: `LuauInKeyword`, `LuauCommaSeparator` and `LuauAssignmentOperation` read an `in`, a comma and a `=` in the header of a `for`, which only the line before them shows.
-  AFTER_FOR: (?<={{LUAU_NAME_START_BEHIND}}for{{WS}}[^\n]*)
-
-  # lookaround: an operator, a call, a member, a bracket's closer and a comment go on with a value or end the brackets around it, and the value's own rules read them. `LuauDivertTargetLiteral` begins at a `->`, which is none of these.
+  # lookaround: an operator, a call, a member, a bracket's closer and a comment go on with a value or end the brackets around it, and the value's own rules read them. `LuauDivertTargetLiteral` begins at a `->`, which is none of these. An `in`, a comma and a `=` go on in the header of a `for`, which only the line before them shows.
   KEYWORD_VALUE_GOES_ON:
     - '{{LUAU_LOGICAL_KEYWORDS}}'
     - (?!{{LUAU_ASSIGNMENT_OPERATORS}})[+*/\\%^<>("'`{\[.)\]}|]
@@ -116,11 +108,16 @@ variables:
     - -(?![>])
     - '[=~]='
     - '[:][:\w]'
-    - '{{AFTER_FOR}}[,=]'
-    - '{{AFTER_FOR}}in{{LUAU_NAME_END}}'
+    - (?<={{LUAU_NAME_START_BEHIND}}for{{WS}}[^\n]*)[,=]
+    - (?<={{LUAU_NAME_START_BEHIND}}for{{WS}}[^\n]*)in{{LUAU_NAME_END}}
+
+  STORY_VALUE_LINE_BEHIND:
+    - '{{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}[^a-zA-Z0-9_@\n][^\n]*'
+    - '{{STORY_LINE_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}[^a-zA-Z0-9_@\n][^\n]*'
+    - ^[^\n()\[\]{}]*[)\]}][^\n]*
 
   # lookaround: the value's rules have read it, so only the text behind shows that it is complete. `\G` holds right after the keyword, before any value, and a rule of the value reads a whole word. Words alone after a `//` are a comment to the author, and `LuauArithmeticOperation` reads them as a value.
-  AFTER_KEYWORD_VALUE: (?!\G)(?<!^{{WS}}*)(?!(?<=[a-zA-Z0-9_])[a-zA-Z0-9_]){{AFTER_LUAU_VALUE}}(?<!{{LUAU_NAME_START_BEHIND}}in{{WS}}*)(?<!//{{WS}}+[a-zA-Z_][\w. \t]*)
+  AFTER_KEYWORD_VALUE: (?!\G)(?!(?<=[a-zA-Z0-9_])[a-zA-Z0-9_]){{AFTER_LUAU_VALUE}}(?<={{STORY_VALUE_LINE_BEHIND}})(?<!^{{WS}}*)(?<!{{LUAU_NAME_START_BEHIND}}in{{WS}}*)(?<!//{{WS}}+[a-zA-Z_][\w. \t]*)
 
 repository:
   TextAfterKeyword:
@@ -138,9 +135,11 @@ repository:
       - '{{BEAT}}'
       - '{{LINE_UNTIL}}'
 
+  # lookaround: as for KEYWORD_LINE_TO_TAIL. `LuauBlockComment` reads a `--[[` that closes.
   KeywordLineRest:
     match:
-      - '{{AFTER_STORY_KEYWORD}}{{#OptionalWhitespace}}(?<#TextAfterKeyword>{{KEYWORD_LINE_COMMENTS_ONLY}})'
+      - '{{AFTER_STORY_KEYWORD}}{{#OptionalWhitespace}}(?<#TextAfterKeyword>{{KEYWORD_LINE_CLOSED_COMMENTS}}(?={{KEYWORD_LINE_TAIL}}))'
+      - '{{AFTER_STORY_KEYWORD}}{{#OptionalWhitespace}}(?<#TextAfterKeyword>({{KEYWORD_LINE_CLOSED_COMMENTS}}{{WS}}*)?{{LUAU_COMMENT_START}}(?!\[{{LUAU_BLOCK_COMMENT_REST}})[^\r\n]*?(?={{WS}}*$))'
       - '{{AFTER_STORY_KEYWORD}}{{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>{{KEYWORD_LINE_TEXT}})'
 
   # lookaround: `SparkdownBlockComment` reads a comment that runs on to a later line, and this rule holds it. It ends after the comment, never where it began.
@@ -152,12 +151,18 @@ repository:
     patterns: [SparkdownBlockComment]
     end: (?!\G)
 
-  # lookaround: as for AFTER_KEYWORD_VALUE. `LuauAlternatorSeparator` reads a bar that begins its line.
+  # lookaround: as for AFTER_STORY_KEYWORD, KEYWORD_LINE_TO_TAIL and AFTER_KEYWORD_VALUE. A condition that holds no bracket and ends as a sentence does is none, and neither is a value that is one word and a mark. `LuauAlternatorSeparator` reads a bar that begins its line.
   KeywordValueRest:
     node: KeywordLineRest
     match:
-      - (?<#TextAfterKeyword>{{KEYWORD_SENTENCE}})
-      - (?<!^{{WS}}*){{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>[|]{{KEYWORD_LINE_TO_TAIL}})
+      - (?<={{STORY_CONDITION_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>(?=\S)[^\r\n(\[{]*?[!?…]["'”’)\]]*(?={{KEYWORD_LINE_TAIL}}))
+      - (?<={{STORY_CONDITION_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>(?=\S)[^\r\n(\[{]*?[^\w.\s][.]["'”’)\]]*(?={{KEYWORD_LINE_TAIL}}))
+      - (?<={{STORY_CONDITION_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_CONDITION_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>(?=\S)[^\r\n(\[{]*?{{LUAU_NAME_START}}[\p{L}_]\w*[.]["'”’)\]]*(?={{KEYWORD_LINE_TAIL}}))
+      - (?<={{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>{{LUAU_NON_EXPRESSION_KEYWORDS}}{{KEYWORD_LINE_TO_TAIL}})
+      - (?<={{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>(?=[\p{L}_][\w.]*[.!?…]["'”’)\]]*{{KEYWORD_LINE_TAIL}}){{KEYWORD_LINE_TO_TAIL}})
+      - (?<={{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>(?=[\p{L}_][\w.]*{{WS}}+[.]{{KEYWORD_LINE_TAIL}}){{KEYWORD_LINE_TO_TAIL}})
+      - (?<={{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_LINE_START_BEHIND}}{{STORY_VALUE_KEYWORDS}}{{WS}}{0,40})(?<#TextAfterKeyword>(?=[\p{L}_][\w.]*{{WS}}*[:]{{SPACE_OR_LINE_END}}){{KEYWORD_LINE_TO_TAIL}})
+      - (?={{KEYWORD_LINE_CLOSED_COMMENTS}}?{{WS}}*[|])(?<!^{{WS}}*){{KEYWORD_LINE_COMMENTS_BEFORE}}(?<#TextAfterKeyword>[|]{{KEYWORD_LINE_TO_TAIL}})
       - '{{AFTER_KEYWORD_VALUE}}{{KEYWORD_LINE_COMMENTS_BEFORE}}(?!{{KEYWORD_VALUE_GOES_ON}})(?<#TextAfterKeyword>{{KEYWORD_LINE_TEXT}})'
 
 variants:

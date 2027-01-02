@@ -276,12 +276,12 @@ sparkdown [0..175]
  │   │   ├─ DoneStatement [164..170]
  │   │   │   ├─ DoneStatement_c1 [164..166]
  │   │   │   │   └─ OptionalWhitespace [164..166]: "  "
- │   │   │   ├─ DoneStatement_c2 [166..170]
- │   │   │   │   └─ DoneKeyword [166..170]: "done"
- │   │   │   └─ DoneStatement_c3 170
- │   │   │       └─ OptionalWhitespace 170
+ │   │   │   └─ DoneStatement_c2 [166..170]
+ │   │   │       └─ DoneKeyword [166..170]: "done"
  │   │   └─ Newline [170..171]: "\n"
  │   └─ SceneBlock_end [171..174]
- │       └─ SceneBlock_end_c1 [171..174]
- │           └─ LuauEndKeyword [171..174]: "end"
+ │       ├─ SceneBlock_end_c1 [171..174]
+ │       │   └─ LuauEndKeyword [171..174]: "end"
+ │       ├─ SceneBlock_end_c2 174
+ │       └─ SceneBlock_end_c3 174
  └─ Newline [174..175]: "\n"

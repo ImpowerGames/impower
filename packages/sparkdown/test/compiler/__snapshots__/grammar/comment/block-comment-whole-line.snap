@@ -128,8 +128,6 @@ sparkdown [0..149]
          ├─ DoneStatement [142..148]
          │   ├─ DoneStatement_c1 [142..144]
          │   │   └─ OptionalWhitespace [142..144]: "  "
-         │   ├─ DoneStatement_c2 [144..148]
-         │   │   └─ DoneKeyword [144..148]: "done"
-         │   └─ DoneStatement_c3 148
-         │       └─ OptionalWhitespace 148
+         │   └─ DoneStatement_c2 [144..148]
+         │       └─ DoneKeyword [144..148]: "done"
          └─ Newline [148..149]: "\n"

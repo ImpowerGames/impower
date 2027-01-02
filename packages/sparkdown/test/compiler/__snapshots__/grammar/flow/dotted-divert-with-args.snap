@@ -55,8 +55,10 @@ sparkdown [0..231]
  │   │   │   └─ Divert_end 31
  │   │   └─ Newline [31..32]: "\n"
  │   └─ SceneBlock_end [32..35]
- │       └─ SceneBlock_end_c1 [32..35]
- │           └─ LuauEndKeyword [32..35]: "end"
+ │       ├─ SceneBlock_end_c1 [32..35]
+ │       │   └─ LuauEndKeyword [32..35]: "end"
+ │       ├─ SceneBlock_end_c2 35
+ │       └─ SceneBlock_end_c3 35
  ├─ Newline [35..36]: "\n"
  ├─ SceneBlock [36..230]
  │   ├─ SceneBlock_begin 36
@@ -349,8 +351,10 @@ sparkdown [0..231]
  │   │   │   │   ├─ Newline [170..171]: "\n"
  │   │   │   │   └─ Whitespace [171..173]: "  "
  │   │   │   └─ BranchBlock_end [173..176]
- │   │   │       └─ BranchBlock_end_c1 [173..176]
- │   │   │           └─ LuauEndKeyword [173..176]: "end"
+ │   │   │       ├─ BranchBlock_end_c1 [173..176]
+ │   │   │       │   └─ LuauEndKeyword [173..176]: "end"
+ │   │   │       ├─ BranchBlock_end_c2 176
+ │   │   │       └─ BranchBlock_end_c3 176
  │   │   ├─ Newline [176..177]: "\n"
  │   │   ├─ BranchBlock [177..226]
  │   │   │   ├─ BranchBlock_begin 177
@@ -433,10 +437,14 @@ sparkdown [0..231]
  │   │   │   │   ├─ Newline [220..221]: "\n"
  │   │   │   │   └─ Whitespace [221..223]: "  "
  │   │   │   └─ BranchBlock_end [223..226]
- │   │   │       └─ BranchBlock_end_c1 [223..226]
- │   │   │           └─ LuauEndKeyword [223..226]: "end"
+ │   │   │       ├─ BranchBlock_end_c1 [223..226]
+ │   │   │       │   └─ LuauEndKeyword [223..226]: "end"
+ │   │   │       ├─ BranchBlock_end_c2 226
+ │   │   │       └─ BranchBlock_end_c3 226
  │   │   └─ Newline [226..227]: "\n"
  │   └─ SceneBlock_end [227..230]
- │       └─ SceneBlock_end_c1 [227..230]
- │           └─ LuauEndKeyword [227..230]: "end"
+ │       ├─ SceneBlock_end_c1 [227..230]
+ │       │   └─ LuauEndKeyword [227..230]: "end"
+ │       ├─ SceneBlock_end_c2 230
+ │       └─ SceneBlock_end_c3 230
  └─ Newline [230..231]: "\n"

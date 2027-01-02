@@ -138,7 +138,7 @@ export function eachNodeTouching(
 const FLOW_BLOCKS: ReadonlySet<string> = new Set(["SceneBlock", "BranchBlock"]);
 
 const FLOW_BLOCK_PARTS: ReadonlySet<string> = new Set(
-  [...FLOW_BLOCKS].flatMap((block) => ["", "_begin", "_content", "_end", ...[1, 2, 3, 4, 5].map((group) => `_end_c${group}`)].map((part) => `${block}${part}`)),
+  [...FLOW_BLOCKS].flatMap((block) => ["", "_begin", "_content", "_end", ...[1, 2, 3].map((group) => `_end_c${group}`)].map((part) => `${block}${part}`)),
 );
 
 export const isFlowBlockPart = (node: Pick<SyntaxNodeLike, "name">): boolean => FLOW_BLOCK_PARTS.has(node.name);

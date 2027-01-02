@@ -443,6 +443,7 @@ function closerWord(node: SyntaxNodeLike): SyntaxNodeLike | null | undefined {
 interface FirstKeyword {
   keyword: SyntaxNodeLike;
   line: LineStart;
+  startsLine: boolean;
 }
 
 function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): FirstKeyword | null {
@@ -450,8 +451,8 @@ function keywordOf(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): Fi
   const isCloser = closer !== undefined;
   const keyword = isCloser ? closer : findFrom(findChildByName(node, `${node.name}_begin`) ?? node, (inner) => HEADER_KEYWORDS.has(inner.name));
   const line = keyword && lineBegunAt(keyword.from, node, read, noteRead);
-  if (!line) return null;
-  return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : { keyword, line };
+  if (!keyword || (!line && !ALTERNATOR.test(node.name))) return null;
+  return inFunction(node) || (isCloser && !isStoryCloser(keyword)) ? null : { keyword, line: line ?? {}, startsLine: line !== null };
 }
 
 function lastTextFrom(first: SyntaxNodeLike, read: ReadText): number {
@@ -476,7 +477,7 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
   const isBlock = BLOCK_OPENERS.has(node.name);
   const isWhole = isBlock && (closerOf(node)?.from ?? Infinity) <= from;
   const isComment = startsComment(text) || text.startsWith("/*");
-  const isSentence = !isComment && lineEndOf(keyword.to, read) === lineEndOf(from, read) && readsAsProse(name, header, read(header.to, to), text, isWhole);
+  const isSentence = first.startsLine && !isComment && lineEndOf(keyword.to, read) === lineEndOf(from, read) && readsAsProse(name, header, read(header.to, to), text, isWhole);
   const line = {
     keyword: name,
     ...(header.part !== undefined ? { part: header.part } : {}),

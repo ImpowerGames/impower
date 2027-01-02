@@ -103,18 +103,8 @@ const SHAPES: { name: string; script: string; config: ScreenplayConfig }[] = [
     config: GEOMETRY_CONFIG,
   },
   {
-    name: "a printed line that also carries an inserted row",
-    script: `${SCRIPT}scene row\n  queue | One. | Two. end ${LONG_TEXT}\nend\n`,
-    config: GEOMETRY_CONFIG,
-  },
-  {
     name: "a printed paragraph that continues across a blank source line",
     script: `${SCRIPT}scene blank_crossing\n  ${LONG_TEXT} {"a" ..\n\n  "b"} after.\nend\n`,
-    config: GEOMETRY_CONFIG,
-  },
-  {
-    name: "a printed line that also carries inline dialogue",
-    script: `${SCRIPT}scene mixed\n  queue | ${LONG_TEXT} | Two. end GUIDE: Hello.\nend\n`,
     config: GEOMETRY_CONFIG,
   },
 ];
@@ -244,28 +234,10 @@ const COMPARED_SHAPES: { name: string; script: string; config: ScreenplayConfig;
     lines: [2, 3],
   },
   {
-    name: "a printed line that also carries an inserted row",
-    script: `scene row\n  queue | One. | Two. end ${COMPARED_TEXT}\nend\n`,
-    config: GEOMETRY_CONFIG,
-    lines: [2, 2],
-  },
-  {
     name: "a printed paragraph that continues across a blank source line",
     script: `scene blank_crossing\n  ${COMPARED_TEXT} {"a" ..\n\n  "b"} after.\nend\n`,
     config: GEOMETRY_CONFIG,
     lines: [2, 4],
-  },
-  {
-    name: "a printed line that also carries inline dialogue",
-    script: `scene mixed\n  queue | ${COMPARED_TEXT} | Two. end GUIDE: Hello.\nend\n`,
-    config: GEOMETRY_CONFIG,
-    lines: [2, 2],
-  },
-  {
-    name: "a long printed line that also carries a function name wrapped over several rows",
-    script: `scene name_row\n  queue | ${Array(24).fill(MARKED).join(" ")} | Two. end function ${"identifier".repeat(30)}() end queue | After. end\nend\n`,
-    config: GEOMETRY_CONFIG,
-    lines: [2, 2],
   },
 ];
 

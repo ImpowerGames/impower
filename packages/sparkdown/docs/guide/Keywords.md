@@ -50,7 +50,7 @@ Three places keep their text or their short form:
 
 - An arm of an alternator holds its text after its `|` or its `=>`, as in `| I wait.` and `| rain => It rains.` A keyword there follows the same rule as at the start of a line.
 - Inside braces a block fits in a line of text: `{if won then "Hooray!" else "Oh no."}` and `{cycle | "red" | "blue" end}`.
-- A function's body is Luau code, where `if x > 3 then return x end` is one line.
+- A function's body is Luau code, where `if x > 3 then return x end` is one line. So is the rest of a line that starts as code, as in `& if rich then gold = 0 end` and `local n = 1; if rich then n = 2 end`. An alternator there holds code in its arms, and one that shows text goes on a line of its own.
 
 A keyword right after an arm's mark does what it does on a line of its own. A block that opens there has its lines below, and its closing word on a line of its own:
 

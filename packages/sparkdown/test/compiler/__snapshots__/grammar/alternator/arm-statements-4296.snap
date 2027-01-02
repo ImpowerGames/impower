@@ -37,10 +37,8 @@ sparkdown [0..471]
  │   │   │   │   │       └─ OptionalWhitespace [25..26]: " "
  │   │   │   │   ├─ DoneStatement [26..30]
  │   │   │   │   │   ├─ DoneStatement_c1 26
- │   │   │   │   │   ├─ DoneStatement_c2 [26..30]
- │   │   │   │   │   │   └─ DoneKeyword [26..30]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 30
- │   │   │   │   │       └─ OptionalWhitespace 30
+ │   │   │   │   │   └─ DoneStatement_c2 [26..30]
+ │   │   │   │   │       └─ DoneKeyword [26..30]: "done"
  │   │   │   │   ├─ Newline [30..31]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [31..37]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [31..35]
@@ -48,15 +46,13 @@ sparkdown [0..471]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c2 [35..36]: "|"
  │   │   │   │   │   └─ LuauAlternatorSeparator_c3 [36..37]
  │   │   │   │   │       └─ OptionalWhitespace [36..37]: " "
- │   │   │   │   ├─ DoneStatement [37..42]
+ │   │   │   │   ├─ DoneStatement [37..41]
  │   │   │   │   │   ├─ DoneStatement_c1 37
- │   │   │   │   │   ├─ DoneStatement_c2 [37..41]
- │   │   │   │   │   │   └─ DoneKeyword [37..41]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 [41..42]
- │   │   │   │   │       └─ OptionalWhitespace [41..42]: " "
- │   │   │   │   ├─ SparkdownInlineComment [42..49]
- │   │   │   │   │   ├─ SparkdownInlineComment_c1 42
- │   │   │   │   │   │   └─ OptionalWhitespace 42
+ │   │   │   │   │   └─ DoneStatement_c2 [37..41]
+ │   │   │   │   │       └─ DoneKeyword [37..41]: "done"
+ │   │   │   │   ├─ SparkdownInlineComment [41..49]
+ │   │   │   │   │   ├─ SparkdownInlineComment_c1 [41..42]
+ │   │   │   │   │   │   └─ OptionalWhitespace [41..42]: " "
  │   │   │   │   │   ├─ SparkdownInlineComment_c2 [42..44]
  │   │   │   │   │   │   └─ LineCommentMark [42..44]: "//"
  │   │   │   │   │   └─ SparkdownInlineComment_c3 [44..49]
@@ -70,10 +66,8 @@ sparkdown [0..471]
  │   │   │   │   │       └─ OptionalWhitespace [55..56]: " "
  │   │   │   │   ├─ FinStatement [56..59]
  │   │   │   │   │   ├─ FinStatement_c1 56
- │   │   │   │   │   ├─ FinStatement_c2 [56..59]
- │   │   │   │   │   │   └─ FinKeyword [56..59]: "fin"
- │   │   │   │   │   └─ FinStatement_c3 59
- │   │   │   │   │       └─ OptionalWhitespace 59
+ │   │   │   │   │   └─ FinStatement_c2 [56..59]
+ │   │   │   │   │       └─ FinKeyword [56..59]: "fin"
  │   │   │   │   ├─ Newline [59..60]: "\n"
  │   │   │   │   ├─ LuauAlternatorSeparator [60..66]
  │   │   │   │   │   ├─ LuauAlternatorSeparator_c1 [60..64]
@@ -86,10 +80,12 @@ sparkdown [0..471]
  │   │   │   │   │   ├─ LabelAnchor_c2 [66..71]
  │   │   │   │   │   │   └─ LuauLabelKeyword [66..71]: "label"
  │   │   │   │   │   ├─ LabelAnchor_c3 [71..72]
- │   │   │   │   │   │   └─ OptionalWhitespace [71..72]: " "
+ │   │   │   │   │   │   └─ RequiredWhitespace [71..72]: " "
  │   │   │   │   │   ├─ LabelAnchor_c4 [72..76]
  │   │   │   │   │   │   └─ LabelDeclarationName [72..76]: "spot"
- │   │   │   │   │   └─ LabelAnchor_c5 76
+ │   │   │   │   │   ├─ LabelAnchor_c5 76
+ │   │   │   │   │   ├─ LabelAnchor_c6 76
+ │   │   │   │   │   └─ LabelAnchor_c7 76
  │   │   │   │   ├─ Newline [76..77]: "\n"
  │   │   │   │   ├─ ImplicitAction [77..90]
  │   │   │   │   │   ├─ ImplicitAction_begin [77..85]
@@ -354,7 +350,16 @@ sparkdown [0..471]
  │   │   │       │   └─ OptionalWhitespace [228..230]: "  "
  │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c2 [230..233]
  │   │   │       │   └─ LuauEndKeyword [230..233]: "end"
- │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c3 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c3 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c4 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c5 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c6 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c7 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c8 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c9 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c10 233
+ │   │   │       ├─ LuauSparkdownSequentialAlternatorBlock_end_c11 233
+ │   │   │       └─ LuauSparkdownSequentialAlternatorBlock_end_c12 233
  │   │   ├─ Newline [233..234]: "\n"
  │   │   ├─ LuauSparkdownConditionalAlternatorBlock [234..466]
  │   │   │   ├─ LuauSparkdownConditionalAlternatorBlock_begin [234..242]
@@ -408,10 +413,8 @@ sparkdown [0..471]
  │   │   │   │       │   │       └─ OptionalWhitespace [254..255]: " "
  │   │   │   │       │   ├─ DoneStatement [255..259]
  │   │   │   │       │   │   ├─ DoneStatement_c1 255
- │   │   │   │       │   │   ├─ DoneStatement_c2 [255..259]
- │   │   │   │       │   │   │   └─ DoneKeyword [255..259]: "done"
- │   │   │   │       │   │   └─ DoneStatement_c3 259
- │   │   │   │       │   │       └─ OptionalWhitespace 259
+ │   │   │   │       │   │   └─ DoneStatement_c2 [255..259]
+ │   │   │   │       │   │       └─ DoneKeyword [255..259]: "done"
  │   │   │   │       │   ├─ Newline [259..260]: "\n"
  │   │   │   │       │   ├─ LuauAlternatorSeparator [260..271]
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c1 [260..264]
@@ -432,15 +435,13 @@ sparkdown [0..471]
  │   │   │   │       │   │   │   └─ LuauAlternatorAssignmentOperator [268..270]: "=>"
  │   │   │   │       │   │   └─ LuauAlternatorSeparator_c7 [270..271]
  │   │   │   │       │   │       └─ OptionalWhitespace [270..271]: " "
- │   │   │   │       │   ├─ FinStatement [271..275]
+ │   │   │   │       │   ├─ FinStatement [271..274]
  │   │   │   │       │   │   ├─ FinStatement_c1 271
- │   │   │   │       │   │   ├─ FinStatement_c2 [271..274]
- │   │   │   │       │   │   │   └─ FinKeyword [271..274]: "fin"
- │   │   │   │       │   │   └─ FinStatement_c3 [274..275]
- │   │   │   │       │   │       └─ OptionalWhitespace [274..275]: " "
- │   │   │   │       │   ├─ SparkdownInlineComment [275..282]
- │   │   │   │       │   │   ├─ SparkdownInlineComment_c1 275
- │   │   │   │       │   │   │   └─ OptionalWhitespace 275
+ │   │   │   │       │   │   └─ FinStatement_c2 [271..274]
+ │   │   │   │       │   │       └─ FinKeyword [271..274]: "fin"
+ │   │   │   │       │   ├─ SparkdownInlineComment [274..282]
+ │   │   │   │       │   │   ├─ SparkdownInlineComment_c1 [274..275]
+ │   │   │   │       │   │   │   └─ OptionalWhitespace [274..275]: " "
  │   │   │   │       │   │   ├─ SparkdownInlineComment_c2 [275..277]
  │   │   │   │       │   │   │   └─ LineCommentMark [275..277]: "//"
  │   │   │   │       │   │   └─ SparkdownInlineComment_c3 [277..282]
@@ -470,10 +471,12 @@ sparkdown [0..471]
  │   │   │   │       │   │   ├─ LabelAnchor_c2 [294..299]
  │   │   │   │       │   │   │   └─ LuauLabelKeyword [294..299]: "label"
  │   │   │   │       │   │   ├─ LabelAnchor_c3 [299..300]
- │   │   │   │       │   │   │   └─ OptionalWhitespace [299..300]: " "
+ │   │   │   │       │   │   │   └─ RequiredWhitespace [299..300]: " "
  │   │   │   │       │   │   ├─ LabelAnchor_c4 [300..305]
  │   │   │   │       │   │   │   └─ LabelDeclarationName [300..305]: "place"
- │   │   │   │       │   │   └─ LabelAnchor_c5 305
+ │   │   │   │       │   │   ├─ LabelAnchor_c5 305
+ │   │   │   │       │   │   ├─ LabelAnchor_c6 305
+ │   │   │   │       │   │   └─ LabelAnchor_c7 305
  │   │   │   │       │   ├─ Newline [305..306]: "\n"
  │   │   │   │       │   ├─ LuauAlternatorSeparator [306..317]
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c1 [306..310]
@@ -707,10 +710,12 @@ sparkdown [0..471]
  │   │   │   │       │   │   ├─ LabelAnchor_c2 [426..431]
  │   │   │   │       │   │   │   └─ LuauLabelKeyword [426..431]: "label"
  │   │   │   │       │   │   ├─ LabelAnchor_c3 [431..432]
- │   │   │   │       │   │   │   └─ OptionalWhitespace [431..432]: " "
+ │   │   │   │       │   │   │   └─ RequiredWhitespace [431..432]: " "
  │   │   │   │       │   │   ├─ LabelAnchor_c4 [432..436]
  │   │   │   │       │   │   │   └─ LabelDeclarationName [432..436]: "done"
- │   │   │   │       │   │   └─ LabelAnchor_c5 436
+ │   │   │   │       │   │   ├─ LabelAnchor_c5 436
+ │   │   │   │       │   │   ├─ LabelAnchor_c6 436
+ │   │   │   │       │   │   └─ LabelAnchor_c7 436
  │   │   │   │       │   ├─ Newline [436..437]: "\n"
  │   │   │   │       │   ├─ LuauAlternatorSeparator [437..452]
  │   │   │   │       │   │   ├─ LuauAlternatorSeparator_c1 [437..441]
@@ -765,9 +770,20 @@ sparkdown [0..471]
  │   │   │       │   └─ OptionalWhitespace [461..463]: "  "
  │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c2 [463..466]
  │   │   │       │   └─ LuauEndKeyword [463..466]: "end"
- │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c3 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c3 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c4 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c5 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c6 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c7 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c8 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c9 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c10 466
+ │   │   │       ├─ LuauSparkdownConditionalAlternatorBlock_end_c11 466
+ │   │   │       └─ LuauSparkdownConditionalAlternatorBlock_end_c12 466
  │   │   └─ Newline [466..467]: "\n"
  │   └─ SceneBlock_end [467..470]
- │       └─ SceneBlock_end_c1 [467..470]
- │           └─ LuauEndKeyword [467..470]: "end"
+ │       ├─ SceneBlock_end_c1 [467..470]
+ │       │   └─ LuauEndKeyword [467..470]: "end"
+ │       ├─ SceneBlock_end_c2 470
+ │       └─ SceneBlock_end_c3 470
  └─ Newline [470..471]: "\n"

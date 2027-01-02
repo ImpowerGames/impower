@@ -86,5 +86,7 @@ sparkdown [0..52]
      │   │       └─ LuauSparkdownVariableDefinition_end_c1 48
      │   └─ Newline [48..49]: "\n"
      └─ SceneBlock_end [49..52]
-         └─ SceneBlock_end_c1 [49..52]
-             └─ LuauEndKeyword [49..52]: "end"
+         ├─ SceneBlock_end_c1 [49..52]
+         │   └─ LuauEndKeyword [49..52]: "end"
+         ├─ SceneBlock_end_c2 52
+         └─ SceneBlock_end_c3 52

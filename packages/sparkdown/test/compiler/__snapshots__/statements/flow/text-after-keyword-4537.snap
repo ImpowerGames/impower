@@ -1,0 +1,11 @@
+Scene 0-11
+Newline 11-12
+LuauSparkdownIfBlock 12-90
+Newline 90-91
+LuauSparkdownDoBlock 91-105
+Newline 105-106
+LuauSparkdownConditionalAlternatorBlock 106-155
+OptionalWhitespace 155-156
+TextAfterKeyword 156-159
+Newline 159-160
+LuauSparkdownIfBlock 160-184

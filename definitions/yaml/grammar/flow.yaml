@@ -226,8 +226,8 @@ repository:
     begin: (?={{SCENE_HEADER}})
     patterns: [Scene, $self]
     end:
-      - '{{STORY_TEXT_TO_END}}'
-      - '{{#LuauEndKeyword}}'
+      - '{{LINE_END}}{{#LuauEndKeyword}}'
+      - '{{STORY_SECOND_END}}'
     stopBefore: (?!\G){{SCENE_HEADER}}
 
   Scene:
@@ -273,8 +273,8 @@ repository:
     begin: (?={{BRANCH_HEADER}})
     patterns: [Branch, $self]
     end:
-      - '{{STORY_TEXT_TO_END}}'
-      - '{{#LuauEndKeyword}}'
+      - '{{LINE_END}}{{#LuauEndKeyword}}'
+      - '{{STORY_SECOND_END}}'
     stopBefore: (?!\G){{BRANCH_END_HEADER}}
 
   Branch:

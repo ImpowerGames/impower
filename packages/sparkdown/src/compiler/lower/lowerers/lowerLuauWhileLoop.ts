@@ -5,6 +5,7 @@ import { Divert } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Divert/Di
 import { Gather } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
 import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Identifier";
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
+import { NumberExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/NumberExpression";
 import { NativeOperator } from "../../../program/stdlib/nativeFunctions";
 import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
@@ -74,13 +75,13 @@ export function lowerLuauWhileLoop(
   ctx.scopeDepth = outerScopeDepth;
   ctx.loopStack?.pop();
 
-  const tailDivert = new Divert([new Identifier(holdsTextAfterKeyword(doBlock) ? breakLabel : loopLabel)]);
+  const tailDivert = new Divert([new Identifier(loopLabel)]);
   const branch = new ConditionalSingleBranch([
     ...wrapInScope(bodyStatements),
     tailDivert,
   ]);
   branch.ownExpression = new UnaryExpression(
-    condExpr,
+    holdsTextAfterKeyword(doBlock) ? new NumberExpression(false, "bool") : condExpr,
     NativeOperator.LuauTruthy,
   );
   branch.isElse = false;

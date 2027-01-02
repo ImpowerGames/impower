@@ -24,13 +24,11 @@ const STRUCK_SPANS: ReadonlySet<string> = nodeNameSet([
   "ChoiceStartStrikethrough",
   "ChoiceOnlyStrikethrough",
   "ChoiceInnerStrikethrough",
-  "ArmStrikethrough",
   "GluedArmStrikethrough",
   "NestedStrikethrough",
   "ChoiceStartNestedStrikethrough",
   "ChoiceOnlyNestedStrikethrough",
   "ChoiceInnerNestedStrikethrough",
-  "ArmNestedStrikethrough",
   "GluedArmNestedStrikethrough",
 ]);
 

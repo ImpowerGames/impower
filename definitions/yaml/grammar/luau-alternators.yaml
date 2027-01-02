@@ -1,8 +1,6 @@
 variables:
   GLUED_ARM_END: '{{WS}}+{{ALTERNATOR_GLUE}}'
 
-  ARM_END_WORD: '{{END}}{{SPACE_OR_LINE_END}}'
-
   ARM_TEXT_END:
     - '{{WS}}*[|]'
     - '{{GLUED_ARM_END}}'
@@ -35,7 +33,7 @@ variables:
 
   ARM_END_ON_LINE:
     - '[|]'
-    - '{{ARM_END_WORD}}'
+    - '{{END}}{{SPACE_OR_LINE_END}}'
     - $
 
   ARM_DIVERT_END:
@@ -497,8 +495,8 @@ repository:
     begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER}}'
     patterns: [LuauSparkdownAlternatorArmLines, LuauSparkdownConditionalAlternatorHead]
     end:
-      - '{{STORY_ARMS_ON_LINE}}'
       - '{{STORY_BLOCK_END}}'
+      - (?={{STORY_ARMS_TO_END}})(?<={{STORY_VALUE_LINE_BEHIND}}){{STORY_ARMS_ON_LINE}}
     stopBefore:
       - '{{BEAT}}'
       - '{{LINE_UNTIL}}'
@@ -530,8 +528,8 @@ repository:
       LuauSparkdownBlockAfterKeyword, KeywordLineRest, LuauKeylessAlternatorSeparator, LuauSparkdownOptionBody
     ]
     end:
-      - '{{AFTER_STORY_KEYWORD}}{{STORY_ARMS_ON_LINE}}'
       - '{{STORY_BLOCK_END}}'
+      - (?<={{STORY_BLOCK_KEYWORDS}}{{WS}}{0,40})(?<={{STORY_HEADER_BEHIND}}{{WS}}{0,40}){{STORY_ARMS_ON_LINE}}
     stopBefore:
       - '{{BEAT}}'
       - '{{LINE_UNTIL}}'

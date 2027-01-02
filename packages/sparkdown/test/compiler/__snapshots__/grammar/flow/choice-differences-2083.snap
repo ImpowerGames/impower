@@ -181,10 +181,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [78..88]
  │   │   │   │   │   ├─ DoneStatement_c1 [78..84]
  │   │   │   │   │   │   └─ OptionalWhitespace [78..84]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [84..88]
- │   │   │   │   │   │   └─ DoneKeyword [84..88]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 88
- │   │   │   │   │       └─ OptionalWhitespace 88
+ │   │   │   │   │   └─ DoneStatement_c2 [84..88]
+ │   │   │   │   │       └─ DoneKeyword [84..88]: "done"
  │   │   │   │   ├─ Newline [88..89]: "\n"
  │   │   │   │   ├─ Choice [89..110]
  │   │   │   │   │   ├─ Choice_begin [89..95]
@@ -229,10 +227,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [111..121]
  │   │   │   │   │   ├─ DoneStatement_c1 [111..117]
  │   │   │   │   │   │   └─ OptionalWhitespace [111..117]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [117..121]
- │   │   │   │   │   │   └─ DoneKeyword [117..121]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 121
- │   │   │   │   │       └─ OptionalWhitespace 121
+ │   │   │   │   │   └─ DoneStatement_c2 [117..121]
+ │   │   │   │   │       └─ DoneKeyword [117..121]: "done"
  │   │   │   │   ├─ Newline [121..122]: "\n"
  │   │   │   │   ├─ Choice [122..144]
  │   │   │   │   │   ├─ Choice_begin [122..128]
@@ -418,10 +414,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [191..201]
  │   │   │   │   │   ├─ DoneStatement_c1 [191..197]
  │   │   │   │   │   │   └─ OptionalWhitespace [191..197]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [197..201]
- │   │   │   │   │   │   └─ DoneKeyword [197..201]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 201
- │   │   │   │   │       └─ OptionalWhitespace 201
+ │   │   │   │   │   └─ DoneStatement_c2 [197..201]
+ │   │   │   │   │       └─ DoneKeyword [197..201]: "done"
  │   │   │   │   ├─ Newline [201..202]: "\n"
  │   │   │   │   ├─ Choice [202..233]
  │   │   │   │   │   ├─ Choice_begin [202..208]
@@ -512,10 +506,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [234..244]
  │   │   │   │   │   ├─ DoneStatement_c1 [234..240]
  │   │   │   │   │   │   └─ OptionalWhitespace [234..240]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [240..244]
- │   │   │   │   │   │   └─ DoneKeyword [240..244]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 244
- │   │   │   │   │       └─ OptionalWhitespace 244
+ │   │   │   │   │   └─ DoneStatement_c2 [240..244]
+ │   │   │   │   │       └─ DoneKeyword [240..244]: "done"
  │   │   │   │   ├─ Newline [244..245]: "\n"
  │   │   │   │   ├─ Choice [245..262]
  │   │   │   │   │   ├─ Choice_begin [245..251]
@@ -559,10 +551,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [263..273]
  │   │   │   │   │   ├─ DoneStatement_c1 [263..269]
  │   │   │   │   │   │   └─ OptionalWhitespace [263..269]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [269..273]
- │   │   │   │   │   │   └─ DoneKeyword [269..273]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 273
- │   │   │   │   │       └─ OptionalWhitespace 273
+ │   │   │   │   │   └─ DoneStatement_c2 [269..273]
+ │   │   │   │   │       └─ DoneKeyword [269..273]: "done"
  │   │   │   │   ├─ Newline [273..274]: "\n"
  │   │   │   │   ├─ Choice [274..303]
  │   │   │   │   │   ├─ Choice_begin [274..280]
@@ -625,10 +615,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [304..314]
  │   │   │   │   │   ├─ DoneStatement_c1 [304..310]
  │   │   │   │   │   │   └─ OptionalWhitespace [304..310]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [310..314]
- │   │   │   │   │   │   └─ DoneKeyword [310..314]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 314
- │   │   │   │   │       └─ OptionalWhitespace 314
+ │   │   │   │   │   └─ DoneStatement_c2 [310..314]
+ │   │   │   │   │       └─ DoneKeyword [310..314]: "done"
  │   │   │   │   ├─ Newline [314..315]: "\n"
  │   │   │   │   ├─ Choice [315..334]
  │   │   │   │   │   ├─ Choice_begin [315..321]
@@ -682,10 +670,8 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [335..345]
  │   │   │   │   │   ├─ DoneStatement_c1 [335..341]
  │   │   │   │   │   │   └─ OptionalWhitespace [335..341]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [341..345]
- │   │   │   │   │   │   └─ DoneKeyword [341..345]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 345
- │   │   │   │   │       └─ OptionalWhitespace 345
+ │   │   │   │   │   └─ DoneStatement_c2 [341..345]
+ │   │   │   │   │       └─ DoneKeyword [341..345]: "done"
  │   │   │   │   ├─ Newline [345..346]: "\n"
  │   │   │   │   ├─ Choice [346..373]
  │   │   │   │   │   ├─ Choice_begin [346..352]
@@ -767,21 +753,26 @@ sparkdown [0..417]
  │   │   │   │   ├─ DoneStatement [374..384]
  │   │   │   │   │   ├─ DoneStatement_c1 [374..380]
  │   │   │   │   │   │   └─ OptionalWhitespace [374..380]: "      "
- │   │   │   │   │   ├─ DoneStatement_c2 [380..384]
- │   │   │   │   │   │   └─ DoneKeyword [380..384]: "done"
- │   │   │   │   │   └─ DoneStatement_c3 384
- │   │   │   │   │       └─ OptionalWhitespace 384
+ │   │   │   │   │   └─ DoneStatement_c2 [380..384]
+ │   │   │   │   │       └─ DoneKeyword [380..384]: "done"
  │   │   │   │   └─ Newline [384..385]: "\n"
  │   │   │   └─ LuauSparkdownChooseBlock_end [385..390]
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c1 [385..387]
  │   │   │       │   └─ OptionalWhitespace [385..387]: "  "
  │   │   │       ├─ LuauSparkdownChooseBlock_end_c2 [387..390]
  │   │   │       │   └─ LuauEndKeyword [387..390]: "end"
- │   │   │       └─ LuauSparkdownChooseBlock_end_c3 390
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c3 390
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c4 390
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c5 390
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c6 390
+ │   │   │       ├─ LuauSparkdownChooseBlock_end_c7 390
+ │   │   │       └─ LuauSparkdownChooseBlock_end_c8 390
  │   │   └─ Newline [390..391]: "\n"
  │   └─ SceneBlock_end [391..394]
- │       └─ SceneBlock_end_c1 [391..394]
- │           └─ LuauEndKeyword [391..394]: "end"
+ │       ├─ SceneBlock_end_c1 [391..394]
+ │       │   └─ LuauEndKeyword [391..394]: "end"
+ │       ├─ SceneBlock_end_c2 394
+ │       └─ SceneBlock_end_c3 394
  ├─ Newline [394..395]: "\n"
  ├─ SceneBlock [395..416]
  │   ├─ SceneBlock_begin 395
@@ -804,12 +795,12 @@ sparkdown [0..417]
  │   │   ├─ DoneStatement [406..412]
  │   │   │   ├─ DoneStatement_c1 [406..408]
  │   │   │   │   └─ OptionalWhitespace [406..408]: "  "
- │   │   │   ├─ DoneStatement_c2 [408..412]
- │   │   │   │   └─ DoneKeyword [408..412]: "done"
- │   │   │   └─ DoneStatement_c3 412
- │   │   │       └─ OptionalWhitespace 412
+ │   │   │   └─ DoneStatement_c2 [408..412]
+ │   │   │       └─ DoneKeyword [408..412]: "done"
  │   │   └─ Newline [412..413]: "\n"
  │   └─ SceneBlock_end [413..416]
- │       └─ SceneBlock_end_c1 [413..416]
- │           └─ LuauEndKeyword [413..416]: "end"
+ │       ├─ SceneBlock_end_c1 [413..416]
+ │       │   └─ LuauEndKeyword [413..416]: "end"
+ │       ├─ SceneBlock_end_c2 416
+ │       └─ SceneBlock_end_c3 416
  └─ Newline [416..417]: "\n"
