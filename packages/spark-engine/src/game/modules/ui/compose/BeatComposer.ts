@@ -90,7 +90,10 @@ export class BeatComposer {
   ) {
     this._marks = new ShowingMarks(_store, catalog, _port);
     this.lines = new PassingLines((message) => _port.wire.send(message), {
+      composing: () => this._compose !== undefined,
       groupsWait: () => _port.swaps().waiting.length > 0,
+      pinned: (element) => Boolean(_store.state.styleImage?.[element]?.held),
+      cancel: (id) => this.cancel(id),
       settledBy: (beats) => settledMessages(_port, this._marks, beats),
     });
     this._words = new WordWaits({
@@ -204,7 +207,7 @@ export class BeatComposer {
   sendAlone(work: () => void): void {
     const sent = this.collect(work);
     if (sent.length > 0) {
-      this.lines.send(
+      this.lines.sendRemovals(
         this.directBatch(
           sent.map((m) => ({ ...m, params: { ...(m as { params?: object }).params, retired: true } }) as IMessage),
         ),
@@ -256,7 +259,7 @@ export class BeatComposer {
         this.emit(batch);
       } else {
         this._uiOps += 1;
-        this.lines.send(batch);
+        this.lines.sendRemovals(batch);
       }
     }
   }
@@ -565,12 +568,7 @@ export class BeatComposer {
       this._compose = undefined;
       this._uiBatch = [];
       this.forgetSent();
-      for (const id of c.expected.splice(0)) {
-        this._port.wire.cancel(id, {
-          code: SUPERSEDED,
-          message: "the batch that carried it was dropped",
-        });
-      }
+      c.expected.splice(0).forEach((id) => this.cancel(id));
       for (const [mount, owner] of this._mountOwners) {
         if (owner === c) {
           this._mountOwners.delete(mount);
@@ -578,6 +576,10 @@ export class BeatComposer {
       }
       this.runAfterSent(c);
     }
+  }
+
+  protected cancel(id: string | number): void {
+    this._port.wire.cancel(id, { code: SUPERSEDED, message: "the batch that carried it was dropped" });
   }
 
   forgetSent(): void {

@@ -548,21 +548,34 @@ export class Coordinator<G extends Game> {
   }
 
   protected passOn(): void {
-    const { ui, assets } = this._game.module;
+    const { ui } = this._game.module;
     if (!ui.passing) {
       return;
     }
+    let moved = false;
     if (!this._game.paused) {
       this._onTick?.(0);
-      if (this.shouldContinue() === 1) {
+      moved = this.shouldContinue() === 1;
+      if (moved) {
         this._game.autoAdvancedToContinue();
       }
     }
     if (ui.endPassing()) {
-      assets.onBeatDisplayed();
-      if (this._finishedExecution) {
-        assets.onBeatSettled();
-      }
+      this.passedAlone(moved);
+    }
+  }
+
+  protected joinLines(joins: boolean): void {
+    if (this._game.module.ui.joinPassing(joins)) {
+      this.passedAlone(true);
+    }
+  }
+
+  protected passedAlone(moved: boolean): void {
+    const { assets } = this._game.module;
+    assets.onBeatDisplayed();
+    if (moved) {
+      assets.onBeatSettled();
     }
   }
 
@@ -624,6 +637,8 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       this._onTick = () => {};
       this.display({ instant: true, presented: true });
+    } else {
+      this.joinLines(false);
     }
   }
 
@@ -692,7 +707,7 @@ export class Coordinator<G extends Game> {
     const previewing = options?.preview;
     const settles = options?.presented || options?.skipped;
 
-    game.module.ui.joinPassing(!instant && this.joinsPassing());
+    this.joinLines(!instant && this.joinsPassing());
     game.module.ui.setMotion(
       !instant && !this._still,
       this._still,

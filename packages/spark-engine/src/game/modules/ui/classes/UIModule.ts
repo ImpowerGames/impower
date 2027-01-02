@@ -245,6 +245,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this.composer.lines.drop();
     this.parts.replayedBranches.forget();
     this.bindings.refs.releaseAll();
     this.streamSettings.forgetRefused();
@@ -621,12 +622,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.composer.lines.passing;
   }
 
-  joinPassing(joins: boolean): void {
+  joinPassing(joins: boolean): boolean {
     if (joins) {
       this.composer.lines.claim();
-    } else {
-      this.composer.lines.release();
+      return false;
     }
+    return this.composer.lines.releaseAlone();
   }
 
   endPassing(): boolean {

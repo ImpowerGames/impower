@@ -40,6 +40,7 @@ export interface RollHost {
     | "closeShowings"
     | "heldTextElements"
     | "image"
+    | "joinPassing"
     | "onRestore"
     | "scopes"
     | "setMotion"
@@ -301,6 +302,7 @@ export class RunHistoryController<Mark = unknown, Route = unknown> {
     this.returnTo(this._run.beats.at(-1)!);
     const shown = ui.scopes.due(beat.shown);
     const menu = shown.choices?.length ? host.rerunToMenu() : [];
+    ui.joinPassing(false);
     host.connection.beginEpoch();
     const roll = ++this._rolls;
     host.leaveShownBeat();

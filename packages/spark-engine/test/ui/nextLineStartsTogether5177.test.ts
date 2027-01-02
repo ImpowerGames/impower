@@ -5,6 +5,11 @@ import { wire } from "./harness/wireMessages";
 
 const INTRO = { uri: "inmemory:///intro.webm", type: "video", name: "intro", ext: "webm", src: "/file:/proj/intro.webm?v=1" };
 
+const BOX = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<g data-name="shape.default"><path d="M0,0 L10,10Z" fill="#000"/></g>
+<g data-name="shape.action"><path d="M10,10 L90,90Z" fill="#000"/></g>
+</svg>`;
+
 interface StoryOptions {
   before?: string;
   swap?: string;
@@ -42,6 +47,15 @@ layout phone {
   handset { text "Phone" }
 }
 
+layout poster {
+  box { image }
+}
+
+define style.box {
+  image = "ui_box"
+  (@showing(dialogue)) { image = "ui_box:shape.action" }
+}
+
 layout menu {
   page ${swap} {
     slot { home | settings }
@@ -77,7 +91,10 @@ class LinePage {
   ) {}
 
   static async open(lines: string, options: StoryOptions = {}): Promise<LinePage> {
-    const page = await TimedPage.open(source(lines, options), { assets: [INTRO] as never, holdAssets: options.holdAssets });
+    const page = await TimedPage.open(source(lines, options), {
+      assets: [INTRO, { uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as never,
+      holdAssets: options.holdAssets,
+    });
     await page.runTo("First.");
     await page.run(1000);
     expect(page.finished).toBe(true);
@@ -160,6 +177,22 @@ describe("a line with only directives starts together with the line after it (#5
     expect(cut).toBeUndefined();
   });
 
+  test("a picture the next line shows is not drawn over by the one its style named", async () => {
+    const line = await LinePage.open("[[open poster]]\n[[show box dawn]] Words.");
+    await line.click();
+    await line.page.run(200);
+    const { params } = line.batchWith("dawn.png");
+    expect(line.batchWith("Words.").params).toBe(params);
+    expect(params.openingPictures ?? []).toEqual([]);
+  });
+
+  test("a picture only its style names is still drawn with the next line", async () => {
+    const line = await LinePage.open("[[open poster]]\nWords.");
+    await line.click();
+    const { params } = line.batchWith("Words.");
+    expect(JSON.stringify(params.openingPictures)).toContain("ui_box");
+  });
+
   test("the changes stay in the order the lines are written", async () => {
     const line = await LinePage.open(
       "[[show backdrop dusk]]\n[[show backdrop dawn]]\n[[open menu to settings using fade over 1s]]\n[[open menu to home using fade over 1s]]\nWords.",
@@ -239,6 +272,51 @@ describe("a line with only directives starts together with the line after it (#5
 });
 
 describe("what keeps its own start (#5177)", () => {
+  test.each([
+    ["words that come after a pause", "<wait=1> Words."],
+    ["a sound, and words that come after a pause", "((play sound beep)) <wait=1> Words."],
+  ])("the directives do not wait for %s", async (_, next) => {
+    const line = await LinePage.open(`${PHONE}\n${next}`);
+    const from = line.page.now;
+    await line.click();
+    await line.page.run(100);
+    expect(line.batchWith("fadein")).not.toBe(line.batchWith("Words."));
+    expect(line.batchWith("fadein").params.time).toBeLessThan(from + 100);
+    await line.page.run(2000);
+    expect((line.page.typedAt("Words.") ?? line.page.typedAt(" Words."))! - line.motion("fadein").start).toBeGreaterThanOrEqual(1000);
+  });
+
+  test.each([
+    ["the words", "[[close phone using fade over 1s]]\nWords.", "fadeout", []],
+    ["the line that opens it again", "[[close phone using fade over 1s]]\n[[open phone]]\nWords.", "fadeout", ["phone"]],
+  ])("what one line opens and the next closes is on the page before it leaves, together with %s", async (_, lines, leaves, layouts) => {
+    const line = await LinePage.open(`[[open phone]]\n${lines}`);
+    await line.click();
+    await line.page.run(200);
+    const leaving = line.batchWith(leaves);
+    expect(line.batchWith("Words.")).toBe(leaving);
+    const { element } = wire([leaving]).find(({ method, params }) => method === "ui/animate" && params.effects[0].lifts)!.params.effects[0];
+    const made = line.batches.find((batch) => wire([batch]).some(({ method, params }) => method === "ui/create" && params.element === element));
+    expect(line.batches.indexOf(made)).toBeGreaterThanOrEqual(0);
+    expect(line.batches.indexOf(made)).toBeLessThan(line.batches.indexOf(leaving));
+    await line.page.run(3000);
+    expect(line.layouts).toEqual(layouts);
+  });
+
+  test.each([
+    ["a cutscene", "[[play intro]]\nWords."],
+    ["a `load`", "[[load start]]\nWords."],
+    ["the end of the story", "fin"],
+  ])("the files of the directives are let go when %s follows", async (_, next) => {
+    const line = await LinePage.open(`${PHONE}\n${next}`);
+    const { assets } = line.page.h.game.module;
+    const displayed = vi.spyOn(assets, "onBeatDisplayed");
+    const settled = vi.spyOn(assets, "onBeatSettled");
+    await line.click();
+    expect(displayed).toHaveBeenCalled();
+    expect(settled).toHaveBeenCalled();
+  });
+
   test.each([
     ["a motion the line waits for", "[[open phone using fade over 1s wait]]\nWords.", 1000],
     ["a pause", `${PHONE} <wait=0.5>\nWords.`, 500],
@@ -354,6 +432,83 @@ describe("the files of the next line (#5177)", () => {
     await line.page.click();
     const settled = wire(line.messages).filter((message) => message.method === "ui/write-image" && message.params.settles);
     expect(JSON.stringify(settled)).toContain("dawn.png");
+  });
+
+  test("a save made during the wait opens on the next line with what the directives opened", async () => {
+    const line = await waiting();
+    const { game } = line.page.h;
+    const saved = game.saveHere()!.data;
+    line.page.h.releaseAssets();
+    await line.page.run(3000);
+    await line.click();
+    await line.page.run(1000);
+    expect(line.page.line).toBe("Next.");
+    game.reset();
+    expect(game.loadToResume(saved)).toBe(true);
+    game.start();
+    await line.page.run(500);
+    expect(line.page.line).toBe("Words.");
+    expect(line.layouts).toEqual(["phone"]);
+  });
+
+  test("a restart during the wait forgets the directives", async () => {
+    const line = await waiting();
+    const { game } = line.page.h;
+    game.reset();
+    game.start();
+    await line.page.run(500);
+    expect(line.page.line).toBe("First.");
+    expect(line.sent("fadein")).toBe(false);
+  });
+
+  test("a page that connects during the wait leaves no answer outstanding", async () => {
+    const line = await waiting();
+    const { connection, module } = line.page.h.game as any;
+    const asked: string[] = module.ui.composer.lines._passing.params.messages.flatMap(({ id }: any) => (id in connection._outgoingRequestResolveCallbacks ? [id] : []));
+    expect(asked.length).toBeGreaterThan(0);
+    module.ui.composer.discard();
+    await flushMicrotasks(30);
+    expect(asked.filter((id) => id in connection._outgoingRequestResolveCallbacks)).toEqual([]);
+  });
+
+  test("a debugger's step during the wait sends the directives", async () => {
+    const line = await waiting();
+    line.page.h.game.step("over");
+    await line.page.run(50);
+    expect(line.sent("fadein")).toBe(true);
+  });
+
+  test("what has left the screen during the wait is removed with the directives", async () => {
+    const line = await LinePage.open(`[[close menu using fade over 2s]]\nOn.\n${PHONE}\n[[show backdrop dusk]] Words.`, { before: "[[open menu]]", holdAssets: true });
+    await line.click();
+    await line.page.run(1000);
+    expect(line.page.moving("fadeout")).toHaveLength(1);
+    await line.click();
+    await line.page.run(1500);
+    expect(line.sent("fadein")).toBe(false);
+    line.page.h.releaseAssets();
+    await line.page.run(100);
+    expect(line.batchWith("fadein")).toBe(line.batchWith("Words."));
+    expect(line.layouts).toEqual(["phone"]);
+  });
+
+  test("another change made during the wait is not held back, and comes after the directives", async () => {
+    const line = await waiting();
+    line.page.h.game.module.ui.style.update("narrated", { opacity: "0.9" });
+    await flushMicrotasks(30);
+    const sent = JSON.stringify(wire(line.messages));
+    expect(sent).toContain("0.9");
+    expect(sent.indexOf("fadein")).toBeGreaterThanOrEqual(0);
+    expect(sent.indexOf("fadein")).toBeLessThan(sent.indexOf("0.9"));
+  });
+
+  test("a step back during the wait sends the directives as part of what it leaves", async () => {
+    const line = await waiting();
+    const { epoch } = line.page.h.game.connection;
+    await line.page.h.game.rollBack("beat");
+    await line.page.run(50);
+    expect(line.page.h.game.connection.epoch).toBeGreaterThan(epoch);
+    expect(line.batchWith("fadein").epoch).toBe(epoch);
   });
 
   test("a step back during the wait shows the lines before it", async () => {
