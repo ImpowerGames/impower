@@ -1,5 +1,5 @@
 import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-grammar.json";
-import { blockCommentOpener, COMMENT, endKeywordOf, flowBlocksAround, isOneLineStorySet, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
+import { blockCommentOpener, COMMENT, endKeywordOf, flowBlocksAround, nodeBefore, opensAlternator, parentInStatement, STORY_SETS, storyAlternatorArms } from "@impower/sparkdown/src/compiler/syntax";
 import { getStack } from "@impower/textmate-grammar-tree/src/tree/utils/getStack";
 import { type SyntaxNode, type Tree } from "@lezer/common";
 import { STREAM_BODIES } from "./addPropHelp";
@@ -69,7 +69,6 @@ interface Region {
   from: number;
   to: number;
   kind: LuauCodeKind;
-  nameOnly?: boolean;
   codeEnd?: number;
 }
 
@@ -123,7 +122,7 @@ const storyAlternatorHead = (node: SyntaxNode, offset: number, read: Read): Regi
   if (end && offset > textStart(end, read)) return undefined;
   const arms = storyAlternatorArms(node);
   if (arms && offset > textStart(arms, read)) return undefined;
-  return { from, to: offset, kind: "group", nameOnly: isOneLineStorySet(node) };
+  return { from, to: offset, kind: "group" };
 };
 
 const layoutRegionAt = (stack: { node: SyntaxNode }[], offset: number, read: Read): Region | undefined => {
@@ -379,7 +378,6 @@ const fittingAt = (
   const newLine = !!last && read(last.to, offset).includes("\n");
   const next = after[0]?.lineBreak ? undefined : after[0];
 
-  if (region.nameOnly && top.kind === "group" && !top.closer) return offer(slot === "operand", []);
   if (slot === "beforeArms") return nothing;
   if (last?.kind === "alternator" || last?.kind === "lineAlternator") {
     return newLine ? nothing : offer(true, last.kind === "lineAlternator" ? EXPRESSION_KEYWORDS : []);

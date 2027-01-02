@@ -96,30 +96,22 @@ const ESCAPE_HELP = (keyword: string) =>
 
 const ALTERNATOR_BLOCKS: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
   "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
   "LuauSparkdownInlineGluedConditionalAlternatorBlock",
 ]);
 
 const NESTING_BLOCKS: ReadonlySet<string> = new Set<SparkdownNodeName>([
   "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
   "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineAlternatorArms",
   "LuauSparkdownAlternatorArmLines",
 ]);
 
-const ARMS_OF_SET: ReadonlySet<string> = new Set<SparkdownNodeName>([
-  "LuauSparkdownSingleLineAlternatorArms",
-  "LuauSparkdownAlternatorArmLines",
-]);
+const ARMS_OF_SET: SparkdownNodeName = "LuauSparkdownAlternatorArmLines";
 
 const setOfContent = (content: SyntaxNode): SyntaxNode => {
   const holder = content.parent!;
-  return ARMS_OF_SET.has(holder.name) ? (holder.parent?.parent ?? holder) : holder;
+  return holder.name === ARMS_OF_SET ? (holder.parent?.parent ?? holder) : holder;
 };
 
 type Read = (from: number, to: number) => string;

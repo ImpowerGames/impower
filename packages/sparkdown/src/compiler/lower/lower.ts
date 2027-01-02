@@ -106,9 +106,7 @@ const BLOCK_STATEMENTS: ReadonlySet<string> = nodeNameSet([
   "LuauSparkdownIfBlock",
   "LuauIfBlock",
   "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
   "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
 ]);
 
 const canLeaveFlow = (name: string): boolean =>
@@ -236,9 +234,7 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   Glue: lowerGlue,
   LuauSparkdownChooseBlock: lowerSparkdownChooseBlock,
   LuauSparkdownConditionalAlternatorBlock: lowerSparkdownConditionalAlternatorBlock,
-  LuauSparkdownSingleLineConditionalAlternatorBlock: lowerSparkdownConditionalAlternatorBlock,
   LuauSparkdownSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
-  LuauSparkdownSingleLineSequentialAlternatorBlock: lowerSparkdownSequentialAlternatorBlock,
   LuauDefine: amendable(lowerDefineNode),
   LuauLayout: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "layout")),
   LuauComponent: amendable((nodeRef, ctx) => lowerLuauUI(nodeRef, ctx, "component")),
@@ -247,6 +243,8 @@ const NODE_LOWERERS: Readonly<Partial<Record<SparkdownNodeName, NodeLowerer>>> =
   LuauSparkdownExplicitUntilCondition: emptyBlock,
   LuauStrayUntilStatement: emptyBlock,
   LuauEndKeyword: emptyBlock,
+  KeywordLineRest: emptyBlock,
+  TextAfterKeyword: emptyBlock,
   Tags: lowerTags,
   SparkdownExplicitTags: lowerTags,
 };

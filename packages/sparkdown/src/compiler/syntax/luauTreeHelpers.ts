@@ -19,10 +19,24 @@ function contentOf(node: SyntaxNode | null | undefined) {
   return null;
 }
 
+const TEXT_AFTER_KEYWORD = nodeNameSet(["KeywordLineRest", "TextAfterKeyword"]);
+
+export function holdsTextAfterKeyword(block: SyntaxNode): boolean {
+  const end = findChildByName(block, `${block.name}_end`);
+  if (end && getDescendent("TextAfterKeyword", end)) return true;
+  const content = findChildByName(block, `${block.name}_content`);
+  for (const child of childrenOf(content)) {
+    if (TEXT_AFTER_KEYWORD.has(child.name)) return true;
+    if (!isTrivia(child)) return false;
+  }
+  return false;
+}
+
 export function isTrivia(node: { readonly name: string; readonly from: number; readonly to: number }): boolean {
   return (
     node.from === node.to ||
     node.name === "Newline" ||
+    TEXT_AFTER_KEYWORD.has(node.name) ||
     node.name.endsWith("Whitespace") ||
     node.name.includes("Comment") ||
     node.name.endsWith("_begin") ||
@@ -124,6 +138,7 @@ export const TRIVIA_BEFORE_STATEMENT: ReadonlySet<string> = new Set([
   "LuauLineComment",
   "LuauBlockComment",
   "LuauDocLineComment",
+  ...TEXT_AFTER_KEYWORD,
 ]);
 
 const VALUE_TAKING_STATEMENTS: ReadonlySet<string> = new Set([
@@ -183,6 +198,7 @@ const SYNTAX_TRIVIA = new Set([
   "ExtraWhitespace",
   "RequiredWhitespace",
   "LuauLoopHeaderLineBreakWhitespace",
+  ...TEXT_AFTER_KEYWORD,
 ]);
 
 export function isCommentNode(node: { readonly name: string }): boolean {
@@ -217,7 +233,7 @@ export function lineTextSpan(
 }
 
 const RULE_DELIMITER = /_(begin|end)(_c\d+)*$/;
-const NOT_CONTAINER_VALUE = nodeNameSet(["LuauAssignmentOperator"]);
+const NOT_CONTAINER_VALUE = nodeNameSet(["LuauAssignmentOperator", "KeywordLineRest", "TextAfterKeyword"]);
 
 export function containerValueNodes<N extends SyntaxNodeLike>(parent: N): NodeOf<N>[] {
   let content: SyntaxNodeLike | null = null;

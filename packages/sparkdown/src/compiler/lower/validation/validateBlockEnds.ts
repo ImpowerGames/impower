@@ -3,7 +3,6 @@ import type { SyntaxNodeLike } from "@impower/textmate-grammar-tree/src/tree/typ
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import { type SyntaxNode } from "@lezer/common";
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { isOneLineStorySet } from "../../syntax/alternators";
 import { keywordBraceBody, skippedHeaderToken } from "../../syntax/braceBlocks";
 import { endKeywordOf, findChildByName, nodePast, untilKeywordOf } from "../../syntax/cstTraversal";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
@@ -22,7 +21,6 @@ import {
   unclosedOnLineReport,
   type OpenBlock,
 } from "../../syntax/storyBlocks";
-import blockDiagnostics from "../../syntax/storyBlocks.diagnostics.ts";
 import { luauReportsOpenBlockAt } from "../../typecheck/bridge/LuauUnitNodes";
 import type { InkDiagnostic } from "../../types/diagnosticTypes";
 import type { SparkdownNodeName } from "../../types/documentTypes";
@@ -98,57 +96,6 @@ function closedBeforeOuterCloser(
   return !!closer && CLOSER_KEYWORDS.has(closer.name) && !own.has(closer.name);
 }
 
-const ONE_LINE_SEQUENTIAL = "LuauSparkdownSingleLineSequentialAlternatorBlock";
-const ONE_LINE_CONDITIONAL = "LuauSparkdownSingleLineConditionalAlternatorBlock";
-const STORY_CONDITIONAL = "LuauSparkdownConditionalAlternatorBlock";
-const STARTS_OPEN_LINE = nodeNameSet([
-  "LuauSparkdownAlternatorArm",
-  ONE_LINE_CONDITIONAL,
-  ONE_LINE_SEQUENTIAL,
-]);
-
-function isOneLineConditional(node: SyntaxNode): boolean {
-  return (
-    node.name === ONE_LINE_CONDITIONAL ||
-    (node.name === STORY_CONDITIONAL && isOneLineStorySet(node))
-  );
-}
-
-function oneLineConditionalLeftOpen(node: SyntaxNode, ctx: LowerContext): boolean {
-  return node.name === STORY_CONDITIONAL
-    ? !endKeywordOf(node)
-    : oneLineBlockLeftOpen(node, ctx);
-}
-
-function unclosedOneLineConditional(node: SyntaxNode, ctx: LowerContext): Reported {
-  const begin = findChildByName(node, `${node.name}_begin`);
-  const keyword = begin ? getDescendent("LuauControlKeyword", begin) : null;
-  return report(blockDiagnostics["unclosed-one-line-conditional"], { keyword: keyword ? ctx.read(keyword.from, keyword.to).trim() : "match" });
-}
-
-function oneLineBlockLeftOpen(node: SyntaxNode, ctx: LowerContext): boolean {
-  const end = endKeywordOf(node);
-  if (!end) return true;
-  const content = findChildByName(node, `${node.name}_content`);
-  const headerLine = ctx.lineNumber(node.from);
-  let lastLine = headerLine;
-  let continued = false;
-  for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (isTrivia(child)) continue;
-    const startsLine = ctx.lineNumber(child.from) !== lastLine;
-    if (
-      startsLine &&
-      (STARTS_OPEN_LINE.has(child.name) ||
-        (child.name === STORY_CONDITIONAL && isOneLineStorySet(child)))
-    ) {
-      return true;
-    }
-    if (startsLine && child.name === "LuauAlternatorSeparator") continued = true;
-    lastLine = ctx.lineNumber(child.to);
-  }
-  return !continued && ctx.lineNumber(end.from) !== headerLine;
-}
-
 const OWNS_END = nodeNameSet(["LuauEndKeyword"]);
 const OWNS_UNTIL = nodeNameSet(["LuauUntilKeyword"]);
 
@@ -176,18 +123,6 @@ function checkBlockEndNode(
   ctx: LowerContext,
   found: InkDiagnostic[],
 ): boolean {
-  if (node.name === ONE_LINE_SEQUENTIAL) {
-    if (oneLineBlockLeftOpen(node, ctx) && !luauReportsAt(node, ctx)) {
-      pushUnclosed(found, node, report(blockDiagnostics["unclosed-one-line-alternator"]), ctx);
-    }
-    return insideOpenRepeat;
-  }
-  if (isOneLineConditional(node)) {
-    if (oneLineConditionalLeftOpen(node, ctx) && !luauReportsAt(node, ctx)) {
-      pushUnclosed(found, node, unclosedOneLineConditional(node, ctx), ctx);
-    }
-    return insideOpenRepeat;
-  }
   const block = asBlock(node);
   if (block) {
     if (
@@ -232,14 +167,7 @@ export function validateBlockEnds(
 }
 
 export function holdsCheckedBlock(node: GrammarSyntaxNode<SparkdownNodeName>): boolean {
-  if (
-    END_BLOCKS[node.name] ||
-    REPEAT_LOOPS.has(node.name) ||
-    node.name === ONE_LINE_SEQUENTIAL ||
-    isOneLineConditional(node)
-  ) {
-    return true;
-  }
+  if (END_BLOCKS[node.name] || REPEAT_LOOPS.has(node.name)) return true;
   for (let child = node.firstChild; child; child = child.nextSibling) {
     if (holdsCheckedBlock(child as GrammarSyntaxNode<SparkdownNodeName>)) return true;
   }

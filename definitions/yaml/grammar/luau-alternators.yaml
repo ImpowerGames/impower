@@ -47,20 +47,6 @@ variables:
     - '{{ARM_END_ON_LINE}}'
     - '{{GLUED_ARM_END}}'
 
-  # lookaround: where a styled span's text ends in an alternator's arm: where
-  # SPAN_END says, and where the arm itself ends. A one-line alternator's arm
-  # (LuauSparkdownAlternatorArm) ends at its bar and at `end`; a glued
-  # alternator's arm (LuauSparkdownInlineGluedAlternatorArm) at its bar and
-  # the closing glue. The arm's end is not tried while a span inside it is
-  # open, so each arm reads its spans through copies (ArmInlineText,
-  # GluedArmInlineText) whose own end stops where the arm does. A block
-  # alternator's arm lines are display lines, and a bar, an `end` or a `..`
-  # there, as anywhere outside an arm, stays text inside a span.
-  ARM_SPAN_END:
-    - '{{SPAN_END}}'
-    - '{{WS}}*[|]'
-    - '{{ARM_END_WORD}}'
-
   BAR_OR_ALTERNATOR_GLUE:
     - '[|]'
     - '{{ALTERNATOR_GLUE}}'
@@ -319,12 +305,6 @@ variables:
   # lookaround: `LuauAlternatorArms` opens at a `|` beginning the line.
   LUAU_LINE_WITHOUT_ALTERNATOR_ARMS: ^(?!{{WS}}*{{LUAU_ARM_OR_EMPTY_LINE}})
 
-  LUAU_STORY_ALTERNATOR_END: '{{#OptionalWhitespace}}{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
-
-  LUAU_BAR_OR_COMMENT:
-    - '[|]'
-    - '{{LUAU_COMMENT_START}}'
-
 repository:
   AlternatorGlue:
     tag: keyword
@@ -384,9 +364,6 @@ repository:
     name: punctuation.definition.comment.content.sd
     match: .+
 
-  ArmInlineText:
-    patterns: [Escape, Raw, Glue, TextCommand, ArmMarks, PlainText]
-
   GluedArmInlineText:
     patterns: [Escape, Raw, Glue, TextCommand, GluedArmMarks, PlainText]
 
@@ -434,21 +411,6 @@ repository:
     stopBefore:
       - '[|]'
       - '{{GLUED_ARM_END}}'
-
-  # lookaround: as for `LuauSparkdownInlineGluedAlternatorArm`; the whitespace
-  # before the arm is `ExtraWhitespace`'s.
-  LuauSparkdownAlternatorArm:
-    begin: (?=\S)(?![|])
-    patterns: [Escape, ArmDivert, LuauFunctionCallShorthand, LuauInterpolatedStringExpression, ArmTag, ArmInlineText]
-    stopBefore:
-      - '{{ARM_END_ON_LINE}}'
-      - '{{NL}}'
-
-  LuauSparkdownAlternatorBlocks:
-    patterns: [
-      LuauSparkdownConditionalAlternatorBlock, LuauSparkdownSingleLineSequentialAlternatorBlock,
-      LuauSparkdownSequentialAlternatorBlock
-    ]
 
   LuauAlternatorBlocks:
     patterns: [
@@ -530,22 +492,16 @@ repository:
     name: keyword.operator.equal.luau
     match: '{{LUAU_ALTERNATOR_ARROW}}'
 
-  # lookaround: `LuauSparkdownConditionalAlternatorHead` reads the value and takes the
-  # line break after it when no bar follows on its line, so the line end
-  # this ends at is never the keyword's own (`\G`) or the head's (after the
-  # break it took, or at the next line's start), only that of
-  # `LuauSparkdownSingleLineAlternatorArms`.
+  # lookaround: `LuauSparkdownAlternatorArmLines` reads an arm that begins its line.
   LuauSparkdownConditionalAlternatorBlock:
     begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER}}'
-    patterns: [
-      LuauSparkdownAlternatorArmLines, LuauSparkdownSingleLineAlternatorArms, LuauSparkdownConditionalAlternatorHead
-    ]
+    patterns: [LuauSparkdownAlternatorArmLines, LuauSparkdownConditionalAlternatorHead]
     end:
-      - '{{LUAU_STORY_ALTERNATOR_END}}'
-      - (?!\G)(?!^)(?={{NL}})
+      - '{{STORY_ARMS_ON_LINE}}'
+      - '{{STORY_BLOCK_END}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{LINE_UNTIL}}'
 
   LuauConditionalAlternatorBlock:
     begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_SHARED_ALTERNATOR_NON_MEMBER}}{{LUAU_ALTERNATOR_CANDIDATE_AHEAD}}'
@@ -570,44 +526,32 @@ repository:
 
   LuauSparkdownSequentialAlternatorBlock:
     begin: '{{LUAU_STANDALONE_SEQUENTIAL_WORDS}}{{#OptionalWhitespace}}'
-    patterns: [LuauKeylessAlternatorSeparator, LuauSparkdownOptionBody]
-    end: '{{LUAU_STORY_ALTERNATOR_END}}'
+    patterns: [
+      LuauSparkdownBlockAfterKeyword, KeywordLineRest, LuauKeylessAlternatorSeparator, LuauSparkdownOptionBody
+    ]
+    end:
+      - '{{AFTER_STORY_KEYWORD}}{{STORY_ARMS_ON_LINE}}'
+      - '{{STORY_BLOCK_END}}'
     stopBefore:
       - '{{BEAT}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - '{{LINE_UNTIL}}'
 
-  # lookaround: the check for the head makes one of the two optional keywords
-  # present. `(?=[|])` leaves the bar to `LuauAlternatorSeparator` and, where no
-  # bar follows the word on its line, the word to its rival, which comes after it
-  # in `LuauSparkdownAlternatorBlocks`: `LuauSparkdownSequentialAlternatorBlock`,
-  # whose arms are display lines.
-  LuauSparkdownSingleLineSequentialAlternatorBlock:
-    begin: '{{#OptionalWhitespace}}(?={{LUAU_SHARED_SEQUENTIAL_HEAD}}){{LUAU_SEQUENTIAL_ALTERNATOR_WORDS}}{{#OptionalWhitespace}}(?=[|])'
-    patterns: [
-      LuauKeylessAlternatorSeparator, LuauSparkdownSingleLineConditionalAlternatorBlock,
-      LuauSparkdownSingleLineSequentialAlternatorBlock, LuauSparkdownAlternatorArm, ExtraWhitespace
-    ]
-    end: '{{LUAU_STORY_ALTERNATOR_END}}'
-    stopBefore: '{{BEAT}}'
-
-  # lookaround: comes after `LuauSparkdownSingleLineAlternatorArms` in the
-  # set's patterns, which takes a bar right after the keyword first, and
-  # after `LuauSparkdownAlternatorArmLines`, which takes the next line's
-  # start, where the set's anchor also falls when the keyword ends its line.
+  # lookaround: comes after `LuauSparkdownAlternatorArmLines` in the set's
+  # patterns, which takes the next line's start, where the set's anchor also
+  # falls when the keyword ends its line.
   # It opens only at the keyword's end (`\G`), since the set reaches its
-  # patterns again after its head. Its end takes the line break, which is
-  # what leaves the set open for the arm lines, or stops before the bar, the
-  # `end` or the `until` that the set and its arms read.
+  # patterns again after its head. Its end takes the line break, or stops before
+  # the arms, the `end` or the `until` that the set reads.
   LuauSparkdownConditionalAlternatorHead:
     begin: \G
     patterns: [
-      LuauConditionalAlternatorCondition, LuauCommentedPropertyAccess, LuauComment, LuauExpression, ExtraWhitespace
+      KeywordValueRest, LuauStoryConditionalAlternatorCondition,
+      LuauCommentedPropertyAccess, LuauComment, LuauExpression, ExtraWhitespace
     ]
     end: '{{#Newline}}'
     stopBefore:
-      - '{{WS}}*[|]'
-      - '{{END}}'
-      - '{{WS}}*{{LUAU_UNTIL}}'
+      - ^{{WS}}*[|]
+      - '{{STORY_ARMS_TO_END}}'
 
   # lookaround: the set's end steps aside at the start of the line after a
   # head that took its line break (`^`), so this opens there; it ends before
@@ -615,41 +559,11 @@ repository:
   # patterns cannot hold arm lines without the set ending at each line end.
   LuauSparkdownAlternatorArmLines:
     begin: ^
-    patterns: [LuauAlternatorSeparator, LuauSparkdownOptionBody]
+    patterns: [KeywordLineRest, LuauAlternatorSeparator, LuauSparkdownOptionBody]
     stopBefore:
       - '{{BEAT}}'
       - '{{END}}'
       - '{{WS}}*{{LUAU_UNTIL}}'
-
-  # lookaround: opens before the bar `LuauAlternatorSeparator` reads, and the
-  # rival at its end is `LuauSparkdownSingleLineConditionalAlternatorBlock`'s
-  # end: before an `end` these arms take the space and leave the `end` to the
-  # set, which takes an `end` with no space before it only after its arms, so
-  # a nested set with no arms leaves a spaced `end` to the set around it.
-  LuauSparkdownSingleLineAlternatorArms:
-    begin: (?={{WS}}*[|])
-    patterns: [
-      LuauAlternatorSeparator, LuauSparkdownSingleLineConditionalAlternatorBlock,
-      LuauSparkdownSingleLineSequentialAlternatorBlock, LuauSparkdownAlternatorArm, ExtraWhitespace
-    ]
-    end: '{{#OptionalWhitespace}}(?=end{{LUAU_NAME_END}})'
-    stopBefore:
-      - $
-      - '{{BEAT}}'
-
-  # lookaround: in an arm of a one-line set, opens where its condition does
-  # (`LUAU_EXPRESSION_START`). Its arms leave it at their `end` with no space
-  # before it, which it takes; holding no arms, it ends after the value
-  # unless a bar or a comment follows it, so it leaves a spaced `end` to the
-  # set around it, and never at the keyword's end (`\G`), where the condition
-  # opens.
-  LuauSparkdownSingleLineConditionalAlternatorBlock:
-    begin: '{{LUAU_CONDITIONAL_ALTERNATOR_WORD}}{{LUAU_STORY_CONDITIONAL_ALTERNATOR_NON_MEMBER}}{{LUAU_EXPRESSION_START}}'
-    patterns: [LuauConditionalAlternatorCondition, LuauSparkdownSingleLineAlternatorArms, ExtraWhitespace, LuauComment]
-    end:
-      - '{{#LuauEndKeyword}}(?<#LuauComment>{{LUAU_END_TRAILING_COMMENTS}})?'
-      - (?!\G)(?!{{WS}}*{{LUAU_BAR_OR_COMMENT}})
-    stopBefore: '{{BEAT}}'
 
   LuauSequentialAlternatorBlock:
     begin: '{{LUAU_STANDALONE_SEQUENTIAL_WORDS}}{{LUAU_AFTER_SEQUENTIAL_HEAD}}{{#OptionalWhitespace}}{{LUAU_ALTERNATOR_CANDIDATE_AHEAD}}'
@@ -702,11 +616,6 @@ variants:
         - '{{WS}}*{{LUAU_MEMBER_OR_METHOD_START}}'
         - '{{LUAU_ARGUMENT_BEFORE_PAREN}}'
       LUAU_AFTER_TERNARY_START: '{{LUAU_AFTER_TERNARY_IN_ARM_START}}'
-
-  Arm:
-    of: [...Marks, Nested*]
-    with:
-      SPAN_END: '{{ARM_SPAN_END}}'
 
   GluedArm:
     of: [...Marks, Nested*]

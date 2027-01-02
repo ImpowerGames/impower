@@ -8,6 +8,7 @@ import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/
 import { NativeOperator } from "../../../program/stdlib/nativeFunctions";
 import type { CompiledBlock } from "../types";
 import { findChildByName } from "../../syntax/cstTraversal";
+import { holdsTextAfterKeyword } from "../../syntax/luauTreeHelpers";
 import { AstStatWhile } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
@@ -73,7 +74,7 @@ export function lowerLuauWhileLoop(
   ctx.scopeDepth = outerScopeDepth;
   ctx.loopStack?.pop();
 
-  const tailDivert = new Divert([new Identifier(loopLabel)]);
+  const tailDivert = new Divert([new Identifier(holdsTextAfterKeyword(doBlock) ? breakLabel : loopLabel)]);
   const branch = new ConditionalSingleBranch([
     ...wrapInScope(bodyStatements),
     tailDivert,

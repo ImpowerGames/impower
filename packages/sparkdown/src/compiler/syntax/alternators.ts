@@ -67,19 +67,14 @@ export function opensAlternator(node: SyntaxNodeLike): boolean {
 
 export const STORY_SETS: ReadonlySet<string> = new Set([
   "LuauSparkdownConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
 ]);
 
 export const STORY_ALTERNATORS: ReadonlySet<string> = new Set([
   ...STORY_SETS,
   "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
 ]);
 
-const STORY_ARMS: ReadonlySet<string> = new Set([
-  "LuauSparkdownSingleLineAlternatorArms",
-  "LuauSparkdownAlternatorArmLines",
-]);
+const STORY_ARMS = "LuauSparkdownAlternatorArmLines";
 
 export const STORY_CONDITIONAL_HEAD = "LuauSparkdownConditionalAlternatorHead";
 
@@ -87,7 +82,7 @@ export function storyAlternatorArms(node: SyntaxNode): SyntaxNode | null {
   if (!STORY_SETS.has(node.name)) return null;
   const content = node.getChild(`${node.name}_content`);
   for (let child = content?.firstChild ?? null; child; child = child.nextSibling) {
-    if (STORY_ARMS.has(child.name)) return child;
+    if (child.name === STORY_ARMS) return child;
   }
   return null;
 }
@@ -127,11 +122,6 @@ export function alwaysRunsArm(candidate: SyntaxNode, text: string): boolean {
   return last === "cycle" || last === "chain" || last === "shuffle";
 }
 
-export function isOneLineStorySet(node: SyntaxNode): boolean {
-  if (node.name === "LuauSparkdownSingleLineSequentialAlternatorBlock") return true;
-  return storyAlternatorArms(node)?.name === "LuauSparkdownSingleLineAlternatorArms";
-}
-
 export function candidateOfWord(keyword: SyntaxNode): SyntaxNode | null {
   let begin: SyntaxNode | null = keyword.parent;
   while (begin && /_begin_c\d+$/.test(begin.name)) begin = begin.parent;
@@ -147,8 +137,6 @@ export function namesValue(keyword: SyntaxNode): boolean {
 const PRESERVE_WHITESPACE_ALTERNATOR_NAME_LIST: SparkdownNodeName[] = [
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
   "LuauSparkdownInlineGluedConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
 ];
 export const PRESERVE_WHITESPACE_ALTERNATOR_NAMES = nodeNameSet(
   PRESERVE_WHITESPACE_ALTERNATOR_NAME_LIST,
@@ -166,7 +154,7 @@ export function isInsideOneLineAlternator(
   names: Set<string>,
 ): boolean {
   for (let ancestor: SyntaxNode | null = node; ancestor; ancestor = ancestor.parent) {
-    if (!(names.has(ancestor.name) || isOneLineStorySet(ancestor)) || !opensAlternator(ancestor)) continue;
+    if (!names.has(ancestor.name) || !opensAlternator(ancestor)) continue;
     const span = read(ancestor.from, ancestor.to);
     if (span.includes("\n")) continue;
     return true;

@@ -541,7 +541,9 @@ repository:
   # after a mark, and only `^` tells the two apart.
   ChoiceLabelLine:
     begin: \G(?!^){{#ChoiceLabelAnchor}}
-    patterns: [SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline, Unknown]
+    patterns: [
+      KeywordLineRest, CommentAfterKeyword, SparkdownInlineComment, SparkdownBlockComment, ExtraWhitespace, Newline
+    ]
     stopBefore: '{{CHOICE_LINE_UNDER_LABEL}}'
 
   ChoiceLabelAnchor:

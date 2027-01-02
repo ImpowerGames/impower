@@ -119,38 +119,6 @@ const BARE_NUMBERS = nodeNameSet([
   "LuauNumericBinary",
 ]);
 
-function isDottedName(node: SyntaxNode): boolean {
-  if (node.name !== "LuauAccessPath") return false;
-  const parts = contentNodes(node);
-  return (
-    parts.length > 0 &&
-    parts.every(
-      (part, i) =>
-        part.name === "LuauAccessPart" &&
-        part.getChild(i === 0 ? "LuauVariable" : "LuauPropertyAccessor") !== null,
-    )
-  );
-}
-
-function isBareNumber(node: SyntaxNode): boolean {
-  if (BARE_NUMBERS.has(node.name)) return true;
-  if (node.name !== "LuauArithmeticOperation") return false;
-  const [operator, operand, ...rest] = contentNodes(node);
-  return (
-    rest.length === 0 &&
-    operator?.name === "LuauArithmeticOperator" &&
-    !!operand &&
-    BARE_NUMBERS.has(operand.name)
-  );
-}
-
-export function oneLineValueNeedsBrackets(valueNodes: readonly SyntaxNode[]): boolean {
-  const values = valueNodes.filter((node) => !isTrivia(node));
-  if (values.length !== 1) return values.length > 1;
-  const [value] = values as [SyntaxNode];
-  return !(value.name === "LuauParenthetical" || isDottedName(value) || isBareNumber(value));
-}
-
 export interface ValuedArms {
   exits: boolean;
   discarded: boolean;
@@ -330,18 +298,11 @@ function lowerArmElement(
   ctx: LowerContext,
 ): void {
   const child = part[0]!;
-  if (
-    child.name === "LuauSparkdownInlineGluedAlternatorArm" ||
-    child.name === "LuauSparkdownAlternatorArm"
-  ) {
+  if (child.name === "LuauSparkdownInlineGluedAlternatorArm") {
     const armContent = findChildByName(child, `${child.name}_content`);
     if (!armContent) return;
-    if (child.name !== "LuauSparkdownAlternatorArm") {
-      const { line, divert } = lowerArmContent(armContent, ctx, true);
-      current.body.push(...displayText(line), ...divert);
-    } else {
-      current.body.push(...armLineAsDisplayCall(lowerArmContent(armContent, ctx), ctx));
-    }
+    const { line, divert } = lowerArmContent(armContent, ctx, true);
+    current.body.push(...displayText(line), ...divert);
     return;
   }
   if (STORY_ALTERNATORS.has(child.name)) {
@@ -786,6 +747,7 @@ function storyHeadNodes(alternator: SyntaxNode): SyntaxNode[] {
     child && child.name !== "LuauAlternatorSeparator";
     child = child.nextSibling
   ) {
+    if (child.name === "KeywordLineRest" || child.name === "TextAfterKeyword") return [];
     nodes.push(child);
   }
   return nodes;
@@ -812,25 +774,6 @@ export function tokenAfter(
 interface ArmLine {
   line: ParsedObject[];
   divert: ParsedObject[];
-}
-
-function armLineAsDisplayCall({ line, divert }: ArmLine, ctx: LowerContext): ParsedObject[] {
-  const { tags, rest: text } = separateTags(line);
-  const out: ParsedObject[] = [];
-  if (text.length === 0) {
-    out.push(...line);
-  } else {
-    const open =
-      divert.length > 0 &&
-      divert.every((obj) => obj instanceof Divert || obj instanceof TunnelOnwards);
-    out.push(
-      buildDisplayCall(undefined, undefined, text, null, ctx, tags, { open }),
-    );
-  }
-  if (text.length === 0 || divert.length > 0) {
-    out.push(...divert, new Text("\n"));
-  }
-  return out;
 }
 
 function interpolationsIn(node: SyntaxNode): SyntaxNode[] {

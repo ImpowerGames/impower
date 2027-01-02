@@ -17,8 +17,4 @@ export default defineDiagnostics({
     severity: "error",
     text: "A `{{alternator}}` needs a value after the keyword, as in `{{alternator}}(value)`.",
   },
-  "unbracketed-alternator-value": {
-    severity: "error",
-    text: "On one line, put the value of `{{alternator}}` in brackets, as in `{{alternator}}(value) | ...`: without them it may only be a name, a dotted name or a number",
-  },
 });

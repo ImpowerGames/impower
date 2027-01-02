@@ -18,8 +18,6 @@ interface ParsedScripts {
 const STORY_ALTERNATORS = nodeNameSet([
   "LuauSparkdownConditionalAlternatorBlock",
   "LuauSparkdownSequentialAlternatorBlock",
-  "LuauSparkdownSingleLineConditionalAlternatorBlock",
-  "LuauSparkdownSingleLineSequentialAlternatorBlock",
   "LuauSparkdownInlineGluedConditionalAlternatorBlock",
   "LuauSparkdownInlineGluedSequentialAlternatorBlock",
 ]);

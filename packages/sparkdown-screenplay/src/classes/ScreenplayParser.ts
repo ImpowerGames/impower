@@ -455,18 +455,6 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
           tokens.push({ tag: "scene", text, from });
         }
 
-        if (name === "LuauSparkdownAlternatorArm") {
-          flushText();
-          const arm = readArm(nodeRef.node, textSource, []);
-          if (arm) {
-            action = join(arm.reading, NEWLINE);
-            flushText();
-          } else {
-            textSource = [];
-          }
-          return false;
-        }
-
         if (isAlternativesBlock(name)) {
           flushText();
           alternatives.push({ name, from, arms: name === IF_BLOCK ? [tokens.length] : [] });

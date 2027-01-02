@@ -40,8 +40,6 @@ const STORY_TEXT_CONTAINERS = new Set<SparkdownNodeName>([
   "InlineDialogue",
   "LuauStoryTextLiteral",
   "LuauStoryTextLiteral_content",
-  "LuauSparkdownAlternatorArm",
-  "LuauSparkdownAlternatorArm_content",
   "LuauSparkdownInlineGluedAlternatorArm",
   "LuauSparkdownInlineGluedAlternatorArm_content",
 ]);

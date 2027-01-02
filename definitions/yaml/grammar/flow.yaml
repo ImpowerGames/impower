@@ -136,6 +136,9 @@ variables:
     - \[\[(?!{{STORY_TEXT_DOUBLE_BRACKET_TEXT}}*\]\])
     - '[(][(](?!{{STORY_TEXT_DOUBLE_PAREN_TEXT}}*[)][)])'
 
+  # lookaround: `TextChunk` reads a longer word (`done_deal`).
+  FLOW_WORD_END: (?![\p{L}\p{M}\p{N}_])
+
   FLOW_STATEMENT_WORD:
     words: [label, done, fin]
 
@@ -204,8 +207,11 @@ repository:
     name: string.unquoted.run.luau.sd
     match: .+
 
+  # lookaround: `DialogueCharacter` reads a speaker named `label`, and `TextChunk` the word alone. `KeywordLineRest` reads the text after the word.
   LabelAnchor:
-    match: '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{#OptionalWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
+    match:
+      - '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{#RequiredWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
+      - '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{FLOW_WORD_END}}(?={{WS}}*[^\s:/-])'
 
   LabelDeclarationName:
     tag: definition(heading)
@@ -219,7 +225,9 @@ repository:
   SceneBlock:
     begin: (?={{SCENE_HEADER}})
     patterns: [Scene, $self]
-    end: '{{#LuauEndKeyword}}'
+    end:
+      - '{{STORY_TEXT_TO_END}}'
+      - '{{#LuauEndKeyword}}'
     stopBefore: (?!\G){{SCENE_HEADER}}
 
   Scene:
@@ -264,7 +272,9 @@ repository:
   BranchBlock:
     begin: (?={{BRANCH_HEADER}})
     patterns: [Branch, $self]
-    end: '{{#LuauEndKeyword}}'
+    end:
+      - '{{STORY_TEXT_TO_END}}'
+      - '{{#LuauEndKeyword}}'
     stopBefore: (?!\G){{BRANCH_END_HEADER}}
 
   Branch:
@@ -371,10 +381,10 @@ repository:
     match: '[<][-]'
 
   DoneStatement:
-    match: '{{FLOW_STATEMENT_START}}{{#DoneKeyword}}(?<#OptionalWhitespace>{{EOK}})'
+    match: '{{FLOW_STATEMENT_START}}{{#DoneKeyword}}{{FLOW_WORD_END}}'
 
   FinStatement:
-    match: '{{FLOW_STATEMENT_START}}{{#FinKeyword}}(?<#OptionalWhitespace>{{EOK}})'
+    match: '{{FLOW_STATEMENT_START}}{{#FinKeyword}}{{FLOW_WORD_END}}'
 
   DoneKeyword:
     tag: controlKeyword

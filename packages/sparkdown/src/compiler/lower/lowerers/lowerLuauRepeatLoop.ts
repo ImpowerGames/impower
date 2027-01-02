@@ -10,6 +10,7 @@ import { Identifier } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Ident
 import { UnaryExpression } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Expression/UnaryExpression";
 import type { CompiledBlock } from "../types";
 import { findChildByName, nodeAfter, untilKeywordOf } from "../../syntax/cstTraversal";
+import { holdsTextAfterKeyword } from "../../syntax/luauTreeHelpers";
 import { AstStatRepeat } from "../../typecheck/luau/Ast";
 import type { LowerContext } from "../context";
 import { lowerPlacedExpression } from "../expression/lowerExpression";
@@ -113,7 +114,7 @@ export function lowerLuauRepeatLoop(
   loopGather.AddContent(toContinue);
 
   const continueGather = new Gather(new Identifier(continueLabel), 1);
-  const toLoop = new Divert([new Identifier(loopLabel)]);
+  const toLoop = new Divert([new Identifier(holdsTextAfterKeyword(node) ? breakLabel : loopLabel)]);
   const loopBackBranch = new ConditionalSingleBranch([...nextPassScope(), toLoop]);
   loopBackBranch.ownExpression = notCond;
   loopBackBranch.isElse = false;
