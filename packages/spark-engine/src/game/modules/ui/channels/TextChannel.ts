@@ -85,7 +85,7 @@ export class TextChannel {
       | "settleMark"
     >,
     protected readonly _motions: Pick<BeatMotions, "replayTime">,
-    protected readonly _composer: Pick<BeatComposer, "entersLater" | "flush" | "knownEmpty" | "noteContent" | "noteWaiting" | "onBeat">,
+    protected readonly _composer: Pick<BeatComposer, "entersLater" | "flush" | "knownEmpty" | "noteContent" | "noteUnasked" | "noteWaiting" | "onBeat">,
     protected readonly _port: TextPort,
   ) {}
 
@@ -595,9 +595,11 @@ export class TextChannel {
         ...(hold > 0 ? { hold } : {}),
       });
     }
-    return this._port.emitSettled(
-      this._composer.onBeat(write, waiting && (waits !== undefined || writesOnReached(words))),
-    );
+    const timed = waits !== undefined || writesOnReached(words);
+    if (waiting && !timed && holdsWords(words)) {
+      this._composer.noteUnasked(write);
+    }
+    return this._port.emitSettled(this._composer.onBeat(write, waiting && timed));
   }
 
   #effectEnds(event: TextInstruction, textEffects: Record<string, TextEffect> | undefined): boolean {

@@ -59,7 +59,7 @@ export class WordWaits {
     }
   }
 
-  awaitEntry(beat: BeatWait, writes: readonly IMessage[]): (entered: readonly IMessage[], line: number) => RequestMessage | undefined {
+  awaitEntry(beat: BeatWait, writes: readonly IMessage[]): (entered: readonly IMessage[], line: number, writtenAt?: number) => RequestMessage | undefined {
     let answer: (starts?: AnsweredStarts) => void = () => {};
     beat.asks.push({
       writes,
@@ -69,9 +69,9 @@ export class WordWaits {
       entry: true,
     });
     beat.entersAfterLeave = true;
-    return (entered, line) => {
+    return (entered, line, writtenAt) => {
       if (entered.length === 0) {
-        answer();
+        answer(writtenAt === undefined ? undefined : { line: writtenAt, lag: this._port.settledStoryLag() });
         return undefined;
       }
       const { request, answered } = this.question(entered, line);

@@ -64,6 +64,8 @@ export class BeatComposer {
 
   protected _beatTimed = new WeakSet<IMessage>();
 
+  protected readonly _unasked = new WeakSet<IMessage>();
+
   protected readonly _named = new WeakSet<IMessage>();
 
   protected _beatRemovals = false;
@@ -299,6 +301,16 @@ export class BeatComposer {
     this._words.note(write, elements, text);
   }
 
+  noteUnasked(write: IMessage): void {
+    this._unasked.add(write);
+  }
+
+  holdUnasked(write: IMessage, beat: BeatWait): void {
+    if (this._unasked.has(write) && !beat.started) {
+      beat.held.push(write);
+    }
+  }
+
   entersLater(elements: readonly Element[]): boolean {
     return this.turning || this._words.entersLater(elements, this.composingBeat()?.staged);
   }
@@ -308,7 +320,7 @@ export class BeatComposer {
   }
 
   noteEntry(write: IMessage, elements: readonly Element[]): void {
-    if (!this._words.textOf(write)) {
+    if (!this._words.textOf(write) && !this._unasked.has(write)) {
       this._words.note(write, elements, { waits: "resize", until: [] });
     }
   }
@@ -321,6 +333,9 @@ export class BeatComposer {
     if (this._named.has(write)) {
       this._named.add(part);
     }
+    if (this._unasked.has(write)) {
+      this._unasked.add(part);
+    }
     written.params = { ...written.params, elements: written.params.elements!.filter((id) => !ids.includes(id)) };
     this._words.split(write, part, ids);
     if (beat?.held.includes(write)) {
@@ -329,14 +344,23 @@ export class BeatComposer {
     return part;
   }
 
-  holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[] {
+  holdWords(beat: BeatWait, writes: readonly IMessage[]): (enteredAt?: number) => IMessage[] {
     const ask = this._words.awaitEntry(beat, writes);
-    return (enters) => {
-      const current = enters && this._port.beat() === beat && !beat.started;
+    return (enteredAt) => {
+      const current = enteredAt !== undefined && this._port.beat() === beat && !beat.started;
       const entered = current ? writes.filter((write) => beat.held.includes(write)) : [];
-      const question = ask(entered, beat.time + this._port.settledStoryLag() - beat.lag);
-      const held = entered.map((write) => this.heldWrite(write as RequestMessage<string, WriteTextParams>));
-      return question ? [...held, question] : held;
+      const unasked = entered.filter((write) => this._unasked.has(write));
+      const asked = entered.filter((write) => !unasked.includes(write));
+      const line = beat.time + this._port.settledStoryLag() - beat.lag;
+      const time = Math.max(line, enteredAt ?? line);
+      beat.held = beat.held.filter((write) => !unasked.includes(write));
+      const question = ask(asked, line, unasked.length > 0 ? time : undefined);
+      const written = unasked.map((write) => {
+        const request = write as RequestMessage<string, WriteTextParams>;
+        return { ...request, params: { ...request.params, time } };
+      });
+      const held = asked.map((write) => this.heldWrite(write as RequestMessage<string, WriteTextParams>));
+      return [...written, ...held, ...(question ? [question] : [])];
     };
   }
 
@@ -1003,6 +1027,9 @@ export class BeatComposer {
   protected captureInto(c: Composition, msg: IMessage): void {
     const captured = structuredClone(msg);
     c.messages.push(captured);
+    if (this._unasked.has(msg)) {
+      this._unasked.add(captured);
+    }
     const beat = c.beat ?? c.adopted;
     if (beat && !beat.started && this._beatTimed.has(msg)) {
       this._words.captured(msg, captured);

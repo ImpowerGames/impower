@@ -47,7 +47,7 @@ interface Turn {
 interface KeptWords {
   beat: BeatWait;
   writes: IMessage[];
-  enter: (enters: boolean) => IMessage[];
+  enter: (enteredAt?: number) => IMessage[];
 }
 
 interface KeptMessage {
@@ -69,7 +69,8 @@ export interface SwapComposer {
   readonly composing: boolean;
   enterGroup(work: () => IMessage[], time: number, number?: number, entered?: () => void): void;
   settleGroup(work: () => IMessage[]): void;
-  holdWords(beat: BeatWait, writes: readonly IMessage[]): (enters: boolean) => IMessage[];
+  holdWords(beat: BeatWait, writes: readonly IMessage[]): (enteredAt?: number) => IMessage[];
+  holdUnasked(write: IMessage, beat: BeatWait): void;
   readonly holds: Pick<WaitHolds, "entered">;
   readonly group: Pick<GroupTurn, "after">;
   noteEntry(write: IMessage, elements: readonly Element[]): void;
@@ -362,7 +363,7 @@ export class SwapGroups {
       this._composer.settleGroup(() => {
         this.runWorks(group);
         waiting.forEach((element) => this.mark(element, null));
-        group.words.forEach(({ enter }) => enter(false));
+        group.words.forEach(({ enter }) => enter());
         return group.kept.flatMap(({ message }) => this.settledWrite(message));
       });
       if (this._composer.composing) {
@@ -376,7 +377,7 @@ export class SwapGroups {
     for (const group of [...this._groups.values()]) {
       this.close(group);
       group.kept.forEach(({ message }) => this.drop(message));
-      group.words.forEach(({ enter }) => enter(false));
+      group.words.forEach(({ enter }) => enter());
     }
     this._arrivals.clear();
     this._layoutMotion = undefined;
@@ -462,7 +463,7 @@ export class SwapGroups {
         return [];
       }
       const messages = group.kept.map((kept) => this.enteredMessage(kept));
-      return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(true)), ...this._composer.holds.entered()];
+      return [...messages, ...this.layoutMotion(), ...group.words.flatMap(({ enter }) => enter(this._port.shownNow())), ...this._composer.holds.entered()];
     }, this._port.shownNow(), group.number, () => this.runEntries(group, unsent));
     this._composer.group.after(() => {
       this.runEntries(group);
@@ -529,6 +530,9 @@ export class SwapGroups {
   }
 
   protected take(group: SwapGroup, message: IMessage, beat?: BeatWait): void {
+    if (beat) {
+      this._composer.holdUnasked(message, beat);
+    }
     if (!beat?.held.includes(message)) {
       group.kept.push({ message, lag: this._port.settledStoryLag() });
       return;
