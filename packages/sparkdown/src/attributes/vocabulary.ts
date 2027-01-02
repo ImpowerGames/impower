@@ -75,7 +75,7 @@ export const buildAttributeVocabulary = (
   for (const [path, scope] of Object.entries(vocabulary.folders)) {
     for (const [group, options] of Object.entries(scope.defaults)) {
       if (options.length > 1) {
-        const written = { folder: scope.name, group, options: options.join(", ") };
+        const written = { folder: scope.name, group, options };
         vocabulary.diagnostics.push({
           path,
           group,

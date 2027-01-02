@@ -17,6 +17,7 @@ import { Op } from "../../../../program/ProgramInstructions";
 // in the runtime's `VariableAssignment` handler.
 export class MultiReturnType extends ParsedObject {
   public expressions: Expression[];
+  public refused = false;
 
   constructor(expressions: Expression[]) {
     super();
@@ -31,6 +32,7 @@ export class MultiReturnType extends ParsedObject {
 
   // The values, packed into one multiple value, then `Return`.
   public override EmitProgram(emitter: ProgramEmitter): void {
+    if (this.refused) return;
     for (const expr of this.expressions) {
       emitter.emitObject(expr);
     }

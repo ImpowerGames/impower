@@ -176,8 +176,8 @@ export class ImageChannel {
     this._cleared = undefined;
   }
 
-  clearedNames(beat: Pick<Instructions, "image" | "extended">, playing = false): string[] {
-    return this._cleared?.names(beat, playing) ?? [];
+  clearedNames(beat: Pick<Instructions, "image" | "extended">, playing = false, kept: readonly string[] = []): string[] {
+    return this._cleared?.names(beat, playing, kept) ?? [];
   }
 
   clearTransient(targets: string[]): Promise<void> {
@@ -343,14 +343,28 @@ export class ImageChannel {
     );
   }
 
-  async restoreCleared(beat: Pick<Instructions, "image" | "extended">, playing = false) {
+  async restoreCleared(beat: Pick<Instructions, "image" | "extended">, playing = false, kept: readonly string[] = []) {
     const cleared = this._cleared;
     if (!cleared || this.simulating()) {
       return;
     }
-    const targets = cleared.keptTargets(beat, playing);
-    const holders = cleared.styleShows;
     this._cleared = undefined;
+    if (!cleared.restored) {
+      await this.drawCleared(cleared, cleared.keptTargets(beat, playing, kept));
+    }
+  }
+
+  async restoreClearedBeforeBeat(beat: Pick<Instructions, "image" | "extended">, kept: readonly string[]) {
+    const cleared = this._cleared;
+    if (!cleared || cleared.restored || this.simulating()) {
+      return;
+    }
+    cleared.restored = true;
+    await this.drawCleared(cleared, cleared.keptTargets(beat, true, kept));
+  }
+
+  protected async drawCleared(cleared: ClearedPictures, targets: string[]): Promise<void> {
+    const holders = cleared.styleShows;
     await Promise.all(
       targets.map(async (target) => {
         const state = ownEntry(cleared.pictures, target);

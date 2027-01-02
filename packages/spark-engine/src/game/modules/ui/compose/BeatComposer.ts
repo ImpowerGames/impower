@@ -433,7 +433,7 @@ export class BeatComposer {
     return begun;
   }
 
-  hold(standing: StandingScreen | undefined, closing?: IMessage): void {
+  hold(standing: StandingScreen | undefined, closing?: Composition["closing"]): void {
     const c = this._compose;
     if (c) {
       Object.assign(c, { standing, closing, sweep: true, heldForBeat: true });
@@ -733,7 +733,7 @@ export class BeatComposer {
     this.flush(false);
     held.heldForBeat = false;
     if (held.closing) {
-      held.messages.push(held.closing);
+      held.messages.push({ ...held.closing, params: { ...held.closing.params, ...this.openingPictures(held.messages) } } as typeof held.closing);
       held.created = new WeakSet();
     }
     held.kind = "beat";

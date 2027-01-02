@@ -113,12 +113,18 @@ const bendsNoFurtherThanItsFade = ({ wide, opacity }: BendSample, from: Shape, t
   return wide > SHAPES[from] - 1 && wide < faded + 1;
 };
 
+const WIDENS_BY = 40 / 30;
+
+const ONE_STEP = 5;
+
 const fromTheBeatsStart = (frames: BendSample[][]) => {
-  const start = firstWhere(frames, (sample) => reads(sample, "speech"));
-  expect(start, told(frames)).toBeGreaterThanOrEqual(0);
   const ended = frames.at(-1)![0]!.width;
+  const start = firstWhere(frames, (sample) => sample.width > ended + 50);
+  expect(start, told(frames)).toBeGreaterThanOrEqual(0);
   expect(frames.slice(0, start).every(([still]) => reads(still, "action") && still!.width === ended && still!.letters > 0), told(frames)).toBe(true);
-  expect(frames[start]![0]!.width, told(frames)).toBeGreaterThan(ended + 50);
+  const { width, wide } = frames[start]![0]!;
+  expect(Math.abs(wide - SHAPES.speech), told(frames)).toBeLessThan(ONE_STEP);
+  expect(wide < SHAPES.speech - 0.05, told(frames)).toBe(width < ended * WIDENS_BY - 0.05);
   return frames.slice(start);
 };
 
@@ -140,11 +146,17 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
     });
   }, 60_000);
 
-  test("bends with the frame when the editor replays the beat, before the page has reported the picture it bends from", async () => {
+  test.each([
+    ["before the page has reported the picture it bends from", true],
+    ["from a checkpoint made without a page, which holds no picture (I-5208)", false],
+  ])("bends with the frame when the editor replays the beat, %s", async (_, reported) => {
     const source = `${FRAME(CHOICE)}${LINES}`;
     await played(
       source,
       async (probe) => {
+        if (!reported) {
+          await probe("leaveReportsOut");
+        }
         const frames = fromTheBeatsStart(await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900));
         expectBendsWithSize(frames);
         await expectEnds(probe, frames, "action");
@@ -154,14 +166,16 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
   }, 60_000);
 
   test.each([
-    ["on a click", true],
-    ["when the editor replays the beat", false],
-  ])("bends with the frame %s although the page reaches the frame that starts both 12 ms late (I-4415)", async (_, play) => {
+    ["on a click", 12, true],
+    ["on a click", 30, true],
+    ["when the editor replays the beat", 12, false],
+    ["when the editor replays the beat", 30, false],
+  ])("bends with the frame %s although the page reaches the frame that starts both %i ms late (I-4415)", async (_, late, play) => {
     const source = `${FRAME(CHOICE)}${LINES}`;
     await played(
       source,
       async (probe) => {
-        await probe("makeStartsLate", 12);
+        await probe("makeStartsLate", late);
         const frames: BendSample[][] = play
           ? await probe("advance", ".box", ".frame", 900)
           : fromTheBeatsStart(await probe("replay", lineOf(source, "Hello there."), lineOf(source, "They leave."), ".box", ".frame", 900));

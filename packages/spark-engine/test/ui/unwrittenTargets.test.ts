@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import { UnwrittenTargets } from "../../src/game/modules/ui/channels/UnwrittenTargets";
 import type { Element } from "../../src/game/modules/ui/classes/helpers/Element";
 import type { ContentKind } from "../../src/game/modules/ui/compose/Presence";
+import type { ClearedRecords } from "../../src/game/modules/ui/state/UIStateStore";
 import { elementParts } from "./harness/elementParts";
 
 function unwrittenOf() {
@@ -13,6 +14,8 @@ function unwrittenOf() {
     held: new Set<Element>(),
     composing: true,
     hidden: new Set<Element>(),
+    records: { text: { dialogue: [{ text: "hello" }] } } as ClearedRecords,
+    plan: new Map<string, Element[]>(),
   };
   const contents = new Map<Element, Set<ContentKind>>();
   const contentsOf = (el: Element) => {
@@ -27,11 +30,16 @@ function unwrittenOf() {
       did.push([what, ...args]);
     };
   const targets = new UnwrittenTargets({
+    store: {
+      clearedRecords: () => now.records,
+      restoreClearedRecords: (records) => void did.push(["records", records]),
+    },
     catalog: { transientTargets: new Set(["portrait"]) } as never,
     tree,
     clears: { targets: () => now.transient },
     saved: {
       savedElements: () => now.held,
+      textRestorePlan: () => now.plan,
       unsavedSlots: (held) => (held === now.held ? now.slots : []),
       emptiedLive: (held) => (held === now.held ? now.emptied : []),
     },
@@ -47,8 +55,13 @@ function unwrittenOf() {
       noteHidden: (el, hidden) => void did.push(["hidden", el.id, hidden]),
     },
     elements: { updateElementUncounted: (el: Element, state: unknown) => void did.push(["update", el.id, state]) } as never,
-    text: { change: note("text"), writeElements: note("write") as never },
-    image: { clearTransient: note("transient"), clearAll: note("clear"), restoreOn: note("picture") } as never,
+    text: { change: note("text"), restoreOnto: note("restore"), writeElements: note("write") as never },
+    image: {
+      clearTransient: note("transient"),
+      clearAll: note("clear"),
+      forgetCleared: () => void did.push(["forget pictures"]),
+      restoreOn: note("picture"),
+    } as never,
     streams: { hold: () => void did.push(["hold"]) } as never,
   });
   return { targets, now, contentsOf, tree, root, add, did };
@@ -95,6 +108,46 @@ describe("the targets no saved content fills", () => {
       ["write", "note", [live], null, true],
       ["picture", "note", live, null],
     ]);
+  });
+});
+
+describe("the text a connection cleared", () => {
+  const cleared = async () => {
+    const parts = unwrittenOf();
+    const dialogue = parts.add(parts.root, "dialogue");
+    const action = parts.add(parts.root, "action");
+    parts.now.plan = new Map([
+      ["dialogue", [dialogue]],
+      ["action", [action]],
+    ]);
+    await parts.targets.clear({ transient: ["dialogue", "action"], slots: [] });
+    parts.did.length = 0;
+    return { ...parts, dialogue };
+  };
+
+  test("comes back once, drawn only on the elements of the targets kept", async () => {
+    const { targets, now, did, dialogue } = await cleared();
+    await targets.restoreCleared(["dialogue"]);
+    expect(did).toEqual([
+      ["records", now.records],
+      ["restore", "dialogue", [dialogue]],
+    ]);
+    await targets.restoreCleared(["dialogue"]);
+    expect(did).toHaveLength(2);
+  });
+
+  test("is gone once a beat keeps none of it", async () => {
+    const { targets, did } = await cleared();
+    await targets.restoreCleared([]);
+    await targets.restoreCleared(["dialogue"]);
+    expect(did).toEqual([]);
+  });
+
+  test("is forgotten with the pictures", async () => {
+    const { targets, did } = await cleared();
+    targets.forgetCleared();
+    await targets.restoreCleared(["dialogue"]);
+    expect(did).toEqual([["forget pictures"]]);
   });
 });
 

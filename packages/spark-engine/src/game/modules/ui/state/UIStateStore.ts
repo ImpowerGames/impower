@@ -123,6 +123,8 @@ export type ContentRecords = Pick<UIState, ContentStateKey>;
 
 export type ImageRecords = Pick<UIState, "image" | "pictureCleared">;
 
+export type ClearedRecords = Omit<ContentRecords, "image" | "line" | "loopItems">;
+
 export type StyleImageRecords = Pick<UIState, "styleImage" | "styleImageNames" | "styleConditions">;
 
 export function pickImageRecords(state: UIState): ImageRecords {
@@ -333,6 +335,20 @@ export class UIStateStore {
 
   contentRecords(): ContentRecords {
     return contentRecordsOf(this.state);
+  }
+
+  clearedRecords(): ClearedRecords {
+    const { image, line, loopItems, ...records } = contentRecordsOf(this.state);
+    return structuredClone(records);
+  }
+
+  restoreClearedRecords(records: ClearedRecords): void {
+    Object.assign(this.state, records);
+    for (const key of Object.keys(records) as (keyof ClearedRecords)[]) {
+      if (records[key] === undefined) {
+        delete this.state[key];
+      }
+    }
   }
 
   markPassing(id: string): void {

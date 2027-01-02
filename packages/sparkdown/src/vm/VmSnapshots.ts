@@ -34,6 +34,6 @@ export interface VmSnapshots {
   loadSnapshot(snapshot: SnapshotId): Done | Failed<LoadSnapshotFailure>;
   releaseSnapshot(snapshot: SnapshotId): void;
   snapshotNeeds(snapshot: SnapshotId): readonly SnapshotId[] | null;
-  snapshotsSize(snapshots: readonly SnapshotId[]): number | null;
+  snapshotsSize(snapshots: readonly SnapshotId[], within?: number): number | null;
   history(): readonly BeatRecord[];
 }

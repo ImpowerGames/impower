@@ -683,7 +683,7 @@ mod tests {
             name: "goes",
             arguments: &[],
         };
-        vm.start(&goes).unwrap();
+        vm.start(&goes, None).unwrap();
 
         let left = vm.run(&within("start"));
 

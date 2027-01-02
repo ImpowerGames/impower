@@ -11,6 +11,8 @@
         "setProgram",
         "reset",
         "reseed",
+        "sibling",
+        "defineOf",
         "start",
         "run",
         "choose",
@@ -62,6 +64,8 @@
     { "if": { "properties": { "op": { "const": "createVm" } } }, "then": { "$ref": "#/$defs/createVm" } },
     { "if": { "properties": { "op": { "const": "setProgram" } } }, "then": { "$ref": "#/$defs/setProgram" } },
     { "if": { "properties": { "op": { "const": "reset" } } }, "then": { "$ref": "#/$defs/reset" } },
+    { "if": { "properties": { "op": { "const": "sibling" } } }, "then": { "$ref": "#/$defs/createVm" } },
+    { "if": { "properties": { "op": { "const": "defineOf" } } }, "then": { "$ref": "#/$defs/defineOf" } },
     { "if": { "properties": { "op": { "const": "reseed" } } }, "then": { "$ref": "#/$defs/reseed" } },
     { "if": { "properties": { "op": { "const": "start" } } }, "then": { "$ref": "#/$defs/start" } },
     { "if": { "properties": { "op": { "const": "run" } } }, "then": { "$ref": "#/$defs/run" } },
@@ -779,6 +783,39 @@
       "required": ["diagnostics"],
       "additionalProperties": false,
       "properties": { "op": true, "diagnostics": { "$ref": "#/$defs/declarationDiagnostics" } }
+    },
+    "defineOf": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["ok", "type", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "op": true,
+            "ok": { "const": true },
+            "type": { "type": ["string", "null"] },
+            "name": { "type": "string" }
+          }
+        },
+        {
+          "$ref": "#/$defs/declined",
+          "properties": {
+            "failure": {
+              "oneOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": { "kind": { "enum": ["unknownGlobal", "staleTable", "notDefined"] } }
+                },
+                {
+                  "required": ["depth"],
+                  "additionalProperties": false,
+                  "properties": { "kind": { "const": "notTable" }, "depth": { "$ref": "#/$defs/whole" } }
+                }
+              ]
+            }
+          }
+        }
+      ]
     },
     "reseed": {
       "oneOf": [

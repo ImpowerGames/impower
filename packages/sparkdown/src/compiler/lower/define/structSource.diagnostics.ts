@@ -3,7 +3,8 @@ import { defineDiagnostics } from "../../diagnostics/defineDiagnostics.ts";
 export default defineDiagnostics({
   "keyframes-mixed": {
     severity: "error",
-    text: "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position (`(from) { … }`, `(40%) { … }`, `(to) { … }`) or every keyframe as a `{ … }` entry with an `offset`.",
+    text: "Keyframe positions and list entries cannot be mixed in one `keyframes { … }` block. Write every keyframe as a position or every keyframe as a `{ … }` entry with an `offset`.",
+    example: "keyframes { (from) { … }; (40%) { … }; (to) { … } }",
   },
   "ignored-list-field": {
     severity: "warning",
@@ -15,7 +16,8 @@ export default defineDiagnostics({
   },
   "ignored-field-beside-positions": {
     severity: "warning",
-    text: "`{{field}}` is ignored here. A `keyframes` block with positions holds only positions such as `(from)`.",
+    text: "`{{field}}` is ignored here. A `keyframes` block with positions holds only positions.",
+    example: "(from) { … }",
   },
   "keyframe-position-out-of-range": {
     severity: "error",
