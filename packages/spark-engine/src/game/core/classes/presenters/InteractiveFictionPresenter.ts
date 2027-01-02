@@ -84,7 +84,7 @@ export class InteractiveFictionPresenter implements Presenter {
       }
       const cleared = ui.getTransientTargets();
       if (!textOnly) {
-        clearStage(game, this._instructions, cleared);
+        clearStage(game, this._instructions, cleared, this._options);
       }
       const writePlan = planBeatWrites(
         this._instructions.writes,

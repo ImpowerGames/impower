@@ -320,8 +320,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   clearedPictureNames(
     beat: Pick<Instructions, "image" | "extended">,
+    playing = false,
   ): string[] {
-    return this.image.clearedNames(beat);
+    return this.image.clearedNames(beat, playing);
   }
 
   override onRestart() {
