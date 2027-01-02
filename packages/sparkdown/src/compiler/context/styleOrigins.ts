@@ -77,14 +77,19 @@ function withParents(styles: StyleTable, merged: StyleTable, inherit: (parent: S
   return inheriting;
 }
 
+function rulesIn(fields: Struct, key: string): Struct | undefined {
+  const block = blockIn(fields, key);
+  return block && !namesDefinition(block) ? block : undefined;
+}
+
 export function withoutReplacedBy(kind: Struct, style: Struct): Struct {
   let left = kind;
   for (const key of Object.keys(style)) {
-    const [block, over] = [blockIn(kind, key), blockIn(style, key)];
-    if (!block) continue;
-    const rest = over && !namesDefinition(over) ? withoutReplacedBy(block, over) : undefined;
-    const emptied = !rest || Object.keys(rest).length === 0;
-    if (rest === block && !emptied) continue;
+    const [rules, over] = [rulesIn(kind, key), rulesIn(style, key)];
+    if (!Object.hasOwn(kind, key) || (!rules && !over)) continue;
+    const rest = rules && over ? withoutReplacedBy(rules, over) : {};
+    const emptied = Object.keys(rest).length === 0;
+    if (rest === rules && !emptied) continue;
     if (left === kind) left = { ...kind };
     if (emptied) delete left[key];
     else setStructField(left, key, rest);

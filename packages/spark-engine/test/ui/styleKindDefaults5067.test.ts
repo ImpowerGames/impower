@@ -192,22 +192,37 @@ describe("a default that `override style { … }` sets for every style (#5067)",
     },
   );
 
-  test.each(["opacity = 0.5", "opacity = half"].flatMap((ofKind) => ["image.framed", "pic", "'framed'"].flatMap((picture) => ["image { … }", "(> text) { image { … } }"].map((place) => [ofKind, picture, place] as const))))(
-    "the kind's block { %s } gives way to the picture %s of a built-in style and leaves no empty rule, in %s",
-    async (ofKind, picture, place) => {
-      const inner = place.startsWith("(");
-      const placed = (field: string) => (inner ? `(> text) { ${field} }` : field);
-      const imageOf = (fields: Struct): unknown => (inner ? fields["> text"] : fields)?.["image"];
-      const plain = await gameWith();
+  const framed = { $type: "image", $name: "framed" };
+  const images: [string, unknown][] = [
+    ["image = image.framed", framed],
+    ["image = pic", framed],
+    ["image = 'framed'", "framed"],
+  ];
+  const ofEveryStyle: [string, unknown][] = [["image { opacity = 0.5 }", { opacity: "0.5" }], ["image { opacity = half }", { opacity: "0.5" }], ...images];
+  const ofButton: [string, unknown][] = [["image { color = 'red' }", { color: "red" }], ["image { color = tint }", { color: "red" }], ...images];
+  const isBlock = (value: unknown): value is Struct => typeof value === "object" && value !== null && !("$name" in value);
+
+  test.each(ofEveryStyle.flatMap(([ofKind, kindValue]) => ofButton.flatMap(([own, ownValue]) => ["%", "(> text) { % }"].map((place) => [ofKind, own, place, kindValue, ownValue] as const))))(
+    "{ %s } of the kind beneath { %s } of a built-in style, written in %s, for the style and one written `as` it",
+    async (ofKind, own, place, kindValue, ownValue) => {
+      const placed = (field: string) => place.replace("%", field);
+      const imageOf = (fields: Struct): unknown => (place === "%" ? fields : fields["> text"])?.["image"];
       const style = await gameWith(
         ...PICTURE,
         "store half = '0.5'",
-        `override style { ${placed(`image { ${ofKind} }`)} }`,
-        `override style.button { ${placed(`image = ${picture}`)} }`,
+        `override style { ${placed(ofKind)} }`,
+        `override style.button { ${placed(own)} }`,
+        "define style.box as button { color = 'red' }",
       );
-      expect(style.drawnBuiltin("button")).toEqual(plain.drawnBuiltin("button"));
-      for (const read of [style.looked, style.drawn]) expect(imageOf(read("button"))).toEqual(picture === "'framed'" ? "framed" : { $type: "image", $name: "framed" });
-      expect(imageOf(style.drawnBuiltin("card"))).toEqual({ opacity: "0.5" });
+      const merged = isBlock(kindValue) && isBlock(ownValue) ? { ...kindValue, ...ownValue } : ownValue;
+      for (const name of ["button", "box"]) {
+        const [beneath, above] = [imageOf(style.drawnBuiltin(name)), imageOf(style.drawn(name))];
+        expect(imageOf(style.looked(name)), name).toEqual(merged);
+        expect(isBlock(beneath) && isBlock(above) ? { ...beneath, ...above } : above, name).toEqual(merged);
+        if (isBlock(kindValue) || isBlock(ownValue)) expect(beneath, name).toEqual(isBlock(kindValue) && isBlock(ownValue) ? kindValue : undefined);
+        if (beneath === undefined) expect(style.drawnBuiltin(name), name).not.toHaveProperty("> text");
+      }
+      expect(imageOf(style.drawnBuiltin("card"))).toEqual(kindValue);
     },
   );
 });
