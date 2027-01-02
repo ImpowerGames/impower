@@ -1,6 +1,7 @@
 import type { ImageInstruction } from "../../../core/types/Instruction";
 import type { PictureFraming } from "../classes/messages/WriteImageMessage";
 import type { ImageState } from "../types/ImageState";
+import { startsLast, travelStart } from "./pictureTravels";
 
 const lastControls = (events: readonly ImageState[] | undefined) => ({
   picture: events?.findLast((e) => e.assets?.length)?.control,
@@ -12,20 +13,36 @@ export const pictureShown = (events: readonly ImageState[] | undefined): boolean
   return picture === "show" && layer !== "hide";
 };
 
-export const hiddenIn = <T>(
+export interface ReachedPictures<T> {
+  shown: ReadonlySet<T>;
+  hidden: ReadonlySet<T>;
+}
+
+export const reachedPictures = <T>(
   image: Readonly<Record<string, readonly ImageState[]>> | undefined,
   reached: (target: string) => readonly T[],
-): Set<T> => {
+): ReachedPictures<T> => {
+  const pictured = new Set<T>();
   const hidden = new Set<T>();
   for (const [target, events] of Object.entries(image ?? {})) {
     const { picture, layer } = lastControls(events);
-    if (picture === "hide" || layer === "hide") {
-      reached(target).forEach((holder) => hidden.add(holder));
-    } else if (picture || layer) {
-      reached(target).forEach((holder) => hidden.delete(holder));
+    if (!picture && !layer) {
+      continue;
+    }
+    for (const holder of reached(target)) {
+      if (picture === "show") {
+        pictured.add(holder);
+      } else if (picture) {
+        pictured.delete(holder);
+      }
+      if (picture === "hide" || layer === "hide") {
+        hidden.add(holder);
+      } else {
+        hidden.delete(holder);
+      }
     }
   }
-  return hidden;
+  return { shown: new Set([...pictured].filter((holder) => !hidden.has(holder))), hidden };
 };
 
 export const onlyAnimates = (sequence: readonly ImageInstruction[] | null): boolean =>
@@ -97,9 +114,8 @@ export const nextPictureView = (
     return { picture: view.picture };
   }
   if (e.control === "animate" && e.to && view.picture) {
-    const start = e.after ?? 0;
-    return start >= (view.travelStart ?? -Infinity)
-      ? { picture: true, framing: framingOf(e.to), travelStart: start, ...(view.show ? { show: view.show } : {}) }
+    return startsLast(e, view.travelStart)
+      ? { picture: true, framing: framingOf(e.to), travelStart: travelStart(e), ...(view.show ? { show: view.show } : {}) }
       : view;
   }
   return view;

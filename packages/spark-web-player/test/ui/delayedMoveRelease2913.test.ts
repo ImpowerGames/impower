@@ -59,14 +59,13 @@ function picture(name: string, srcs: string[], vector: boolean): WriteImageParam
   };
 }
 
-function delayedMove(delay: string): WriteImageParams["instructions"][number] {
-  return {
-    control: "animate",
-    travel: {
-      framing: { x: 0, y: 0.5, zoom: 1 },
-      timing: { delay, duration: "1s", easing: "linear" },
-    },
-  };
+function moveLater(write: WriteImageParams, delay: string): void {
+  write.travels = [{
+    instruction: write.instructions.length,
+    framing: { x: 0, y: 0.5, zoom: 1 },
+    timing: { delay, duration: "1s", easing: "linear" },
+  }];
+  write.instructions.push({ control: "animate" });
 }
 
 async function setup() {
@@ -192,7 +191,7 @@ test.each([
 ])("a layered $label picture shown and moved in one beat paints the framed box when its move starts", async ({ vector, srcs }) => {
   const t = await setup();
   const write = picture("badges", srcs, vector);
-  write.instructions.push(delayedMove("0.6s"));
+  moveLater(write, "0.6s");
   t.send(write);
   await until(() => t.applied() === 1 && !!t.canvas(), "the picture's beat");
   const span = t.span()!;
@@ -237,7 +236,7 @@ test("a layered morph canvas drawn only from bitmaps, shown and moved in one bea
     }],
     epoch: 0,
   } as never;
-  write.instructions.push(delayedMove("0.6s"));
+  moveLater(write, "0.6s");
   t.send(write);
   await until(() => t.applied() === 1 && t.canvas()?.width === 800, "the layered canvas at its first box");
   const span = t.span()!;

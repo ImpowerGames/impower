@@ -14,21 +14,24 @@ const CLOSED_BRANCH = `scene A
   choose
     * Go
       Went.
-  then (first)
+  then
+    label first
     Hi.
   end
   branch x
     choose
       * Stay
         Stayed.
-    then (inside)
+    then
+      label inside
       Inside the branch.
     end
   end
   choose
     * Again
       Again.
-  then (after)
+  then
+    label after
     After the branch.
   end
   branch y
@@ -72,9 +75,9 @@ describe("provider · outline and folding after a closed branch", () => {
       const s = scene?.children?.find((c) => c.name === name);
       return [s?.range.start.line, s?.range.end.line];
     };
-    expect([scene?.range.start.line, scene?.range.end.line]).toEqual([0, 24]);
-    expect(range("x")).toEqual([7, 14]);
-    expect(range("y")).toEqual([21, 23]);
+    expect([scene?.range.start.line, scene?.range.end.line]).toEqual([0, 27]);
+    expect(range("x")).toEqual([8, 16]);
+    expect(range("y")).toEqual([24, 26]);
   });
 
   test("each scene and branch folds up to its end", () => {
@@ -83,9 +86,9 @@ describe("provider · outline and folding after a closed branch", () => {
       .filter((f) => f.kind === "scene" || f.kind === "branch")
       .map((f) => [f.kind, f.startLine, f.endLine]);
     expect(folds).toEqual([
-      ["scene", 0, 24],
-      ["branch", 7, 14],
-      ["branch", 21, 23],
+      ["scene", 0, 27],
+      ["branch", 8, 16],
+      ["branch", 24, 26],
     ]);
   });
 });
@@ -99,14 +102,16 @@ const NESTED_FUNCTION = `scene A
   choose
     * Again
       Again.
-  then (after)
+  then
+    label after
     After.
   end
 end
 choose
   * Top
     Top.
-then (toplabel)
+then
+  label toplabel
   Top.
 end
 `;
@@ -117,7 +122,7 @@ describe("provider · outline and folding around a nested function", () => {
     const symbols = getDocumentSymbols(document, annotations, tree);
     expect(declarationNames(symbols)).toEqual(["A", "toplabel"]);
     const [scene] = symbols;
-    expect([scene?.range.start.line, scene?.range.end.line]).toEqual([0, 12]);
+    expect([scene?.range.start.line, scene?.range.end.line]).toEqual([0, 13]);
     expect(declarationNames(scene?.children)).toEqual(["x", "after"]);
     const x = scene?.children?.[0];
     expect([x?.range.start.line, x?.range.end.line]).toEqual([1, 5]);
@@ -143,7 +148,7 @@ describe("provider · outline and folding around a nested function", () => {
 
   test("a top-level function folds up to its own end, the range the outline gives it", () => {
     const { document, annotations, tree } = setup(
-      "function helper()\n  return 1\nend\nchoose\n  * Top\n    Top.\nthen (toplabel)\n  Top.\nend\n",
+      "function helper()\n  return 1\nend\nchoose\n  * Top\n    Top.\nthen\n  label toplabel\n  Top.\nend\n",
     );
     const [helper] = getDocumentSymbols(document, annotations, tree);
     expect([helper?.range.start.line, helper?.range.end.line]).toEqual([0, 2]);
@@ -176,7 +181,7 @@ end
       .filter((f) => f.kind !== "indent")
       .map((f) => [f.kind, f.startLine, f.endLine]);
     expect(folds).toEqual([
-      ["scene", 0, 12],
+      ["scene", 0, 13],
       ["branch", 1, 5],
       ["function", 2, 4],
     ]);

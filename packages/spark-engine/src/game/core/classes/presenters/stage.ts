@@ -1,10 +1,12 @@
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
+import type { PresentOptions } from "./Presenter";
 
 export function clearStage(
   game: Game,
   instructions: Instructions,
   transientLayers: string[],
+  { preview, instant }: Pick<PresentOptions, "preview" | "instant">,
 ): void {
   if (!instructions.extended) {
     const written = new Set(
@@ -16,7 +18,7 @@ export function clearStage(
     game.module.ui.image.clearMarked(cleared, true);
     game.module.ui.redrawStylePictures(cleared);
   }
-  game.module.ui.image.restoreCleared(instructions);
+  game.module.ui.image.restoreCleared(instructions, Boolean(preview) && !instant);
 }
 
 export function applyLayoutDirectives(

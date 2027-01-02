@@ -277,9 +277,15 @@ export function layoutStreamCallers(
   return callers;
 }
 
+export interface LineRegion {
+  path: LayoutTreePath;
+  template?: { owner: StreamNode; index: number };
+}
+
 export interface TemplatedPaths {
   owners: ReadonlyMap<ElementNode, readonly LayoutTreePath[]>;
   regions: ReadonlyMap<object, readonly LayoutTreePath[]>;
+  lineRegions: ReadonlyMap<object, readonly LineRegion[]>;
 }
 
 const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
@@ -287,26 +293,46 @@ const pathsBySparkle = new WeakMap<object, Map<string, TemplatedPaths>>();
 const samePath = (a: LayoutTreePath, b: LayoutTreePath): boolean =>
   a.length === b.length && a.every((step, index) => step === b[index]);
 
+const noteRegions = <Region>(
+  regions: Map<object, Region[]>,
+  path: LayoutTreePath,
+  region: (before: LayoutTreePath) => Region,
+  same: (region: Region, other: Region) => boolean,
+): void =>
+  path.forEach((step, index) => {
+    if (step.kind !== "branch" && step.kind !== "loop") {
+      return;
+    }
+    const found = region(path.slice(0, index));
+    const known = regions.get(step.node) ?? [];
+    if (!known.some((other) => same(other, found))) {
+      regions.set(step.node, [...known, found]);
+    }
+  });
+
+const sameLineRegion = (a: LineRegion, b: LineRegion): boolean =>
+  samePath(a.path, b.path) && a.template?.owner === b.template?.owner && a.template?.index === b.template?.index;
+
 function findTemplatedPaths(sparkle: SparkProgram["sparkle"] | undefined, layoutName: string): TemplatedPaths {
   const owners = new Map<ElementNode, LayoutTreePath[]>();
   const regions = new Map<object, LayoutTreePath[]>();
-  walkLayoutTree(sparkle, layoutName, ({ node, template, path }) => {
-    if (template || !isTemplated(node)) {
+  const lineRegions = new Map<object, LineRegion[]>();
+  walkLayoutTree(sparkle, layoutName, ({ node, cast, template, around, path }) => {
+    if (!isTemplated(node)) {
+      if (!cast && lineNames(node, around).length > 0) {
+        const at = template && { template: { owner: template.owner, index: template.index } };
+        noteRegions(lineRegions, path, (before) => ({ path: before, ...at }), sameLineRegion);
+      }
+      return;
+    }
+    if (template) {
       return;
     }
     owners.set(node, [...(owners.get(node) ?? []), path]);
-    path.forEach((step, index) => {
-      if (step.kind !== "branch" && step.kind !== "loop") {
-        return;
-      }
-      const before = path.slice(0, index);
-      const known = regions.get(step.node) ?? [];
-      if (!known.some((other) => samePath(other, before))) {
-        regions.set(step.node, [...known, before]);
-      }
-    });
+    noteRegions(regions, path, (before) => before, samePath);
   });
-  return { owners, regions };
+  regions.forEach((_paths, node) => lineRegions.delete(node));
+  return { owners, regions, lineRegions };
 }
 
 export function templatedPaths(

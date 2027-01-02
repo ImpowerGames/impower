@@ -28,12 +28,15 @@ describe("how long a picture write moves", () => {
   const playing = (delay: string, duration: string, iterations: number | "infinite" = 1) => ({ timing: { delay, duration, iterations } }) as never;
 
   test("covers every pass of what ends, one instruction after another", () => {
-    expect(pictureWriteLength([])).toBe(0);
+    expect(pictureWriteLength({ instructions: [] })).toBe(0);
     expect(
-      pictureWriteLength([
-        { control: "show", content: { background: "", imageNames: "", srcs: [], enterAnimations: [playing("1s", "2s", 3)], previousHideAnimations: [playing("0s", "4s")] } },
-        { control: "animate", targetAnimations: [playing("0s", "0.5s")], travel: { timing: { delay: "0s", duration: "2s", easing: "ease" } } },
-      ]),
+      pictureWriteLength({
+        instructions: [
+          { control: "show", content: { background: "", imageNames: "", srcs: [], enterAnimations: [playing("1s", "2s", 3)], previousHideAnimations: [playing("0s", "4s")] } },
+          { control: "animate", targetAnimations: [playing("0s", "0.5s")] },
+        ],
+        travels: [{ instruction: 1, timing: { delay: "0s", duration: "2s", easing: "ease" } }],
+      }),
     ).toBe(9500);
   });
 
@@ -43,8 +46,8 @@ describe("how long a picture write moves", () => {
       { timing: { delay: 0, duration: 9, iterations: "infinite" } },
     ] as never;
     const content = { background: "", imageNames: "", srcs: [], enterAnimations: [playing("0s", "8s", "infinite")] };
-    expect(pictureWriteLength([{ control: "show", content: { ...content, morph: { plays, epoch: 0 } } }])).toBe(900);
-    expect(pictureWriteLength([{ control: "show", content: { ...content, pictures: [{ layer: 0, span: 1, files: [{ src: "a", name: "a", plays }] }] } }])).toBe(900);
+    expect(pictureWriteLength({ instructions: [{ control: "show", content: { ...content, morph: { plays, epoch: 0 } } }] })).toBe(900);
+    expect(pictureWriteLength({ instructions: [{ control: "show", content: { ...content, pictures: [{ layer: 0, span: 1, files: [{ src: "a", name: "a", plays }] }] } }] })).toBe(900);
   });
 
   test("lasts until a morph with its longest pauses and every replay is done, and no time for one that follows speech", () => {
@@ -60,7 +63,7 @@ describe("how long a picture write moves", () => {
       replay: [{ from: 0.25, to: 0.75, chance: 1, count: 2, delay_min: 0.5, delay_max: 0.5 }],
     };
     const lengthOf = (given: MorphTiming) =>
-      pictureWriteLength([{ control: "show", content: { background: "", imageNames: "", srcs: [], morph: { plays: [{ timing: given }] as never, epoch: 0 } } }]);
+      pictureWriteLength({ instructions: [{ control: "show", content: { background: "", imageNames: "", srcs: [], morph: { plays: [{ timing: given }] as never, epoch: 0 } } }] });
     const end = lengthOf(timing) / 1000;
     const longest = new MorphTimeline(timing, () => 1);
     expect(end).toBe(24);

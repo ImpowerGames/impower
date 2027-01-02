@@ -227,6 +227,15 @@ export type BlankValue = string | number | readonly string[];
 
 export type BlankValues = Readonly<Record<string, BlankValue>>;
 
+export interface ReportedData {
+  values: BlankValues;
+}
+
+export const reportedValuesOf = (data: unknown): BlankValues => {
+  const values = (data as Partial<ReportedData> | null | undefined)?.values;
+  return typeof values === "object" && values ? values : {};
+};
+
 declare const reported: unique symbol;
 
 export interface Reported {

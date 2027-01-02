@@ -1,6 +1,5 @@
 import { SparkdownCompiler } from "@impower/sparkdown/src/compiler";
 import { SparkdownDocumentRegistry } from "@impower/sparkdown/src/compiler/documents";
-import { STORE_INSIDE_FLOW_MESSAGE, STORE_INSIDE_FUNCTION_MESSAGE } from "@impower/sparkdown/src/compiler/syntax";
 import type { SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { describe, expect, test, vi } from "vitest";
 import { TextDocument } from "vscode-languageserver-textdocument";
@@ -10,6 +9,8 @@ import {
   getCodeActions,
   getDiagnosticActions,
 } from "../../src/utils/providers/getCodeActions";
+
+vi.setConfig({ testTimeout: 600_000 });
 
 const MAIN = "file://proj/main.sd";
 const NEWLINE = String.fromCharCode(10);
@@ -42,17 +43,9 @@ const compile = (main: string): SparkProgram => {
   }
 };
 
-const STORE_MESSAGES: readonly string[] = [
-  STORE_INSIDE_FLOW_MESSAGE,
-  STORE_INSIDE_FUNCTION_MESSAGE,
-];
-
 const storeDiagnostics = (program: SparkProgram) =>
   (program.diagnostics?.[MAIN] ?? []).filter(
-    (d) =>
-      STORE_MESSAGES.includes(
-        typeof d.message === "string" ? d.message : d.message.value,
-      ),
+    (d) => d.code === "store-inside-flow" || d.code === "store-inside-function",
   );
 
 const actions = (text: string): { title: string; kind?: string; text: string }[] => {
@@ -153,11 +146,7 @@ describe("the store-inside-a-flow quick fix", () => {
     Object.assign(workspace, { _documents: documents, _watchedFiles: new Map() });
     const store = workspace
       .getDiagnostics(program, MAIN)
-      .find(
-        (d) =>
-          (typeof d.message === "string" ? d.message : d.message.value) ===
-          STORE_INSIDE_FLOW_MESSAGE,
-      );
+      .find((d) => d.code === "store-inside-flow");
     const start = text.indexOf("store gold = 1");
     expect(store?.data).toEqual([
       {

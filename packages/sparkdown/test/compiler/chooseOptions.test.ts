@@ -802,7 +802,7 @@ describe("the messages on a menu whose blocks hold options", () => {
   });
 
   it("holds no warning on an option's label in a condition, and one on an unknown name", async () => {
-    const menu = (name: string) => withShop(["* (first) First", `if ${name} > 0 then`, "  * Held", "end", ...LAST]);
+    const menu = (name: string) => withShop(["* label first", "  First", `if ${name} > 0 then`, "  * Held", "end", ...LAST]);
     expect(await typedMessagesOf(menu("first"))).toEqual([]);
     expect(await typedMessagesOf(menu("shop"))).toEqual([]);
     const unknown = menu("frist");

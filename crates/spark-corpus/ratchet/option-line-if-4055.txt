@@ -11,8 +11,3 @@ if-has-pick-bunny-pick-the-lock-966aa7a9
 if-has-pick-bunny-pick-the-lock-b971aa10
 if-you-dare-5d992a96
 if-you-dare-d84d4e39
-label-if-allowed-first
-label-if-gold-5-buy-a-horse-491f984f
-label-if-gold-5-buy-a-horse-e55a960a
-label-if-has-pick-bunny-pick-the-lock
-label-if-you-dare
