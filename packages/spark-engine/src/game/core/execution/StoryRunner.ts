@@ -63,12 +63,12 @@ export interface RunnerHost {
   readonly reachedTarget: boolean;
   readonly interpreter: Pick<
     InterpreterModule,
+    | "copyState"
     | "flush"
     | "nextBeat"
     | "queue"
     | "queuedBeats"
     | "shouldFlush"
-    | "state"
   >;
   readonly inspector: Pick<
     DebugInspector,
@@ -550,10 +550,10 @@ export class StoryRunner {
   }
 
   protected noteBeatStart(): void {
-    const { state, queuedBeats } = this._host.interpreter;
+    const { interpreter } = this._host;
     this._beatStart = {
-      interpreter: structuredClone(state),
-      queued: queuedBeats.length,
+      interpreter: interpreter.copyState(),
+      queued: interpreter.queuedBeats.length,
     };
   }
 

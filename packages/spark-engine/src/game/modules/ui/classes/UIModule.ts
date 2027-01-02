@@ -320,8 +320,9 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
 
   clearedPictureNames(
     beat: Pick<Instructions, "image" | "extended">,
+    playing = false,
   ): string[] {
-    return this.image.clearedNames(beat);
+    return this.image.clearedNames(beat, playing);
   }
 
   override onRestart() {
@@ -802,7 +803,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.parts.openShowings.openLayoutsAfter(instructions);
   }
 
-  openedLayoutsAfter(instructions: LayoutInstruction[]): string[] {
+  openedLayoutsAfter(instructions: readonly LayoutInstruction[]): string[] {
     return this.parts.openShowings.openedLayoutsAfter(instructions);
   }
 
