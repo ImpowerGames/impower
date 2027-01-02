@@ -559,7 +559,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   endCompose(options?: EndComposeOptions): Promise<void> {
-    return this.composer.end({ ...options, passes: this._passing });
+    return this.composer.end({ ...options, passes: this._sendingPassedLine });
   }
 
   startBeat(): number {
@@ -608,14 +608,14 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.motions.wordsTime(time);
   }
 
-  protected _passing?: true;
+  protected _sendingPassedLine?: true;
 
   passLine(work: () => void): void {
-    this._passing = true;
+    this._sendingPassedLine = true;
     try {
       work();
     } finally {
-      this._passing = undefined;
+      this._sendingPassedLine = undefined;
     }
   }
 
