@@ -245,6 +245,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override onReset() {
+    this.parts.openShowings.reach(undefined);
     this.parts.replayedBranches.forget();
     this.bindings.refs.releaseAll();
     this.streamSettings.forgetRefused();
@@ -263,6 +264,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   }
 
   override async onLoad() {
+    this.parts.openShowings.reach(undefined);
     this.styleImages.forgetCarriedStyleImages();
     this.styleImages.bends.forget();
     const autos = this.stateStore.loaded();

@@ -152,6 +152,8 @@ function channelOf(places: Record<string, string[]>) {
       showsMovieStill: () => false,
       placedElements: reach,
       picturePlace: (target) => target,
+      noteCleared: () => {},
+      noteWrote: () => {},
       pictureEmptied: (el, emptied) => (emptied ? emptied.includes(el.id) : now.emptied.has(el.id)),
       withoutEmptiedLive: (target) => reach(target).filter((el) => !now.emptied.has(el.id)),
       holdsRoom: (el) => now.room.has(el.id),

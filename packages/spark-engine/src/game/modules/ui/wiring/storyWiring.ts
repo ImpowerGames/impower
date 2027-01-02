@@ -18,6 +18,7 @@ import { UIStateStore } from "../state/UIStateStore";
 import { ElementTree } from "../tree/ElementTree";
 import { diagnosticsAtBinding } from "../utils/diagnosticsAtBinding";
 import { LiveClears } from "../utils/liveClears";
+import { ShownClears } from "../utils/ShownClears";
 import { LiveStreamSettings } from "../utils/liveStreamSettings";
 import type { BranchReads } from "../utils/standingBranches";
 import { streamKey } from "../utils/streamTemplate";
@@ -152,7 +153,20 @@ export const wireScopes = ({ game, simulating }: UIHost, ui: UICollaborators): v
 
 export const wireLayoutRecords = ({ game }: UIHost, ui: UICollaborators): void => {
   ui.stateStore = new UIStateStore();
-  ui.openShowings = new OpenShowings({ store: ui.stateStore, catalog: ui.catalog, layouts: ui.layouts });
+  ui.shownClears = new ShownClears({
+    state: () => ui.stateStore.state,
+    catalog: () => ui.catalog,
+    clears: () => ui.clears,
+    picturePlace: (target) => ui.openShowings.picturePlace(target),
+    openRoots: () => ui.openShowings.rootsIn(ui.openShowings.reached),
+    watched: () => Boolean(game().program?.styleImages),
+  });
+  ui.openShowings = new OpenShowings({
+    store: ui.stateStore,
+    catalog: ui.catalog,
+    layouts: ui.layouts,
+    shownClears: ui.shownClears,
+  });
   ui.replayedBranches = new ReplayedBranches(
     { store: ui.stateStore, showings: ui.openShowings, bindings: ui.bindings, reads: branchReads(ui) },
     () => game().program?.sparkle,

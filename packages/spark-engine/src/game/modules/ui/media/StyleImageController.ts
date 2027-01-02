@@ -290,7 +290,9 @@ export class StyleImageController<B extends LineBeat> {
       return {};
     }
     const tested = new Set(this.styleImagesOf(element).flatMap((conditions) => styleConditionKeys(conditions)));
-    const kept = reaching.some(([, changed]) => !changed.some((condition) => tested.has(condition)));
+    const kept = reaching.some(
+      ([, ended]) => !ended.some((condition) => tested.has(condition)) && !this._port.pictureEmptied(element, ended),
+    );
     return kept && !this._port.pictureEmptied(element) ? { held: true } : { due: true };
   }
 
@@ -453,9 +455,9 @@ export class StyleImageController<B extends LineBeat> {
     void this._port.image().restoreOn(styleImageTarget(element), element, pictureShown(shows) ? shows : null);
   }
 
-  forgetStyleImageShows(target: string, kept: ReadonlySet<Element> = new Set()): void {
+  forgetStyleImageShows(target: string, stays: (element: Element) => boolean = () => false): void {
     for (const element of this.styleImageReach(target)) {
-      if (!kept.has(element)) {
+      if (!stays(element)) {
         delete this._store.state.styleImage?.[element.id]?.shows;
       }
     }
@@ -480,6 +482,10 @@ export class StyleImageController<B extends LineBeat> {
   }
 
   emptyStyleImageShows(target: string, paths: readonly string[]): void {
+    const { holds } = ownEntry(this._store.state.styleImageNames, target.split(" ")[0]!) ?? { holds: {} };
+    for (const [key, ended] of Object.entries(holds)) {
+      holds[key] = [...new Set([...ended, ...paths])].sort();
+    }
     for (const element of this.styleImageHolders(target)) {
       const record = this._store.state.styleImage?.[element.id];
       if (record?.shows && this._port.pictureEmptied(element, paths)) {

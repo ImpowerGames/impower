@@ -4,10 +4,12 @@ import type { LayoutCatalog } from "../inspect/LayoutCatalog";
 import type { OpenLayout, UIStateStore } from "../state/UIStateStore";
 import { pathKey, samePath, showingName } from "./layoutPaths";
 import { ALWAYS_OPEN_LAYOUTS } from "./layoutTree";
+import type { ShownClears } from "../utils/ShownClears";
 import type { MountedLayouts } from "./MountedLayouts";
 import {
   besidePage,
   keysClosedBy,
+  nextOpenLayouts,
   openKeys,
   openLayoutsAfter,
   openNames,
@@ -16,8 +18,9 @@ import {
 
 export interface OpenShowingParts {
   readonly store: Pick<UIStateStore, "recordOpen" | "state">;
-  readonly catalog: Pick<LayoutCatalog, "indexedPlace" | "pathsTo" | "tree">;
+  readonly catalog: Pick<LayoutCatalog, "indexedPlace" | "pathsTo" | "rootOf" | "tree">;
   readonly layouts: Pick<MountedLayouts, "named">;
+  readonly shownClears: Pick<ShownClears, "beginLine" | "moved" | "settleLine">;
 }
 
 export class OpenShowings {
@@ -31,6 +34,7 @@ export class OpenShowings {
 
   reach(layouts: readonly OpenLayout[] | undefined): void {
     this._afterBeat = layouts;
+    this._parts.shownClears.beginLine(Boolean(layouts));
   }
 
   open(): OpenLayout[] | undefined {
@@ -39,7 +43,22 @@ export class OpenShowings {
   }
 
   record(instructions: readonly LayoutInstruction[]): void {
-    this._parts.store.recordOpen(this.layoutsAfter(instructions));
+    const { store, catalog, shownClears } = this._parts;
+    let open = this.open();
+    for (const e of instructions) {
+      const next = nextOpenLayouts(open, e, catalog.tree);
+      if (next !== open) {
+        shownClears.moved(this.rootsIn(open), this.rootsIn(next));
+      }
+      open = next;
+    }
+    shownClears.settleLine(this.rootsIn(open));
+    store.recordOpen(open);
+  }
+
+  rootsIn(open: readonly OpenLayout[] = []): string[] {
+    const { catalog } = this._parts;
+    return open.flatMap(({ path }) => catalog.tree.showings(path).flatMap(({ root }) => catalog.rootOf(root) ?? []));
   }
 
   note(instructions: readonly LayoutInstruction[]): void {
