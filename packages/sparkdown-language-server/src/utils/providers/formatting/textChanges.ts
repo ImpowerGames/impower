@@ -7,15 +7,12 @@ export interface TextChange extends Span {
   insert: string;
 }
 
-export const changesOfEdits = (document: SparkdownDocument, edits: readonly TextEdit[]): ChangeSet =>
-  ChangeSet.of(
-    edits.map(({ range, newText }) => ({
-      from: document.offsetAt(range.start),
-      to: document.offsetAt(range.end),
-      insert: newText,
-    })),
-    document.length,
-  );
+export const changesOfEdits = (document: SparkdownDocument, edits: readonly TextEdit[]): TextChange[] =>
+  edits.map(({ range, newText }) => ({
+    from: document.offsetAt(range.start),
+    to: document.offsetAt(range.end),
+    insert: newText,
+  }));
 
 export function editsOfChanges(document: SparkdownDocument, changes: ChangeSet): TextEdit[] {
   const edits: TextEdit[] = [];

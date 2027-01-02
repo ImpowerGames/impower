@@ -82,6 +82,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+const MOVING_LINES = new Set([
+  "a line to move",
+  "code after a comment that closes below a return type",
+  "code after a comment that closes behind its own text",
+]);
+
 describe("a format with no rewrite", () => {
   test("writes the edits it wrote when rewrites and spacing were settled afterwards", () => {
     expect(editsOf(readSource(SPACED_ONLY)).map(written)).toEqual([
@@ -118,11 +124,11 @@ describe("a format with a rewrite", () => {
     expect(formatSource(formatted)).toBe(formatted);
   });
 
-  test.each(rewritten)("computes the whitespace once for %s", (_name, source) => {
+  test.each(rewritten)("computes the whitespace once, and again only after moving lines, for %s", (name, source) => {
     const script = readSource(source);
     const endFile = vi.spyOn(BlankLines.prototype, "endFile");
     expect(editsOf(script).length).toBeGreaterThan(0);
-    expect(endFile).toHaveBeenCalledOnce();
+    expect(endFile).toHaveBeenCalledTimes(MOVING_LINES.has(name) ? 2 : 1);
   });
 
   test.each(rewritten)("writes edits in order, apart, and only where the text changes for %s", (_name, source, formatted) => {
@@ -136,6 +142,14 @@ describe("a format with a rewrite", () => {
       expect(script.document.getText(edit.range)).not.toBe(edit.newText);
       end = to;
     }
+  });
+
+  test("indents a selection inside an else as the script stands when the selection is too small to fold it", () => {
+    const lines = ["function f(a)", "  if a == 1 then", "    g()", "  else", "    if a == 2 then", "h()", "    end", "  end", "end"];
+    const selected = { start: { line: 5, character: 0 }, end: { line: 5, character: lines[5]!.length } };
+    const formatted = [...lines];
+    formatted[5] = "      h()";
+    expect(formatSource(text(lines), { range: selected })).toBe(text(formatted));
   });
 
   test("writes no edit on a line that stays the same", () => {

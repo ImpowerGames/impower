@@ -12,9 +12,8 @@ import { FormattingEdits, type Span } from "./formatting/formattingEdits";
 import { formattingScope, type FormattingScope, requestedSpan } from "./formatting/formattingScope";
 import { HeldScript } from "./formatting/heldScript";
 import { LineIndentation } from "./formatting/lineIndentation";
-import { type FormatRequest, readRewritten } from "./formatting/rewrittenScript";
+import { formatRewritten, type FormatRequest } from "./formatting/rewrittenScript";
 import { failOnOverlap, type OverlapReporter, resolveFormattingConflicts } from "./formatting/settleEdits";
-import { changesOfEdits, editsOfChanges } from "./formatting/textChanges";
 import { isSpacingMark, TokenSpacing } from "./formatting/tokenSpacing";
 
 interface MarkHandlers {
@@ -84,14 +83,7 @@ export const getDocumentFormattingEdits = (
     typedAt: formattingOnType,
   };
   if (!tree) return whitespaceEdits(document, tree, annotations, options, request, reportOverlap);
-  const { changes, result } = readRewritten(
-    new HeldScript(document, tree, annotator),
-    request,
-    reportOverlap,
-    (script, here) => {
-      const edits = whitespaceEdits(script.document, script.tree, script.annotations(), options, here, reportOverlap);
-      return { edits, spacing: changesOfEdits(script.document, edits) };
-    },
+  return formatRewritten(new HeldScript(document, tree, annotator), request, reportOverlap, (script, here) =>
+    whitespaceEdits(script.document, script.tree, script.annotations(), options, here, reportOverlap),
   );
-  return changes.empty ? result.edits : editsOfChanges(document, changes.compose(result.spacing));
 };

@@ -1,11 +1,11 @@
 import { ChangeSet } from "@codemirror/state";
-import { type Position } from "vscode-languageserver";
+import { type Position, type TextEdit } from "vscode-languageserver";
 import { linesToMove, withoutKeywordLines } from "../blockLineBreaks";
 import { type FormattingScope, scopeThrough } from "./formattingScope";
 import { type HeldScript, type Script } from "./heldScript";
 import { findRewrites } from "./rewrites/findRewrites";
 import { type OverlapReporter } from "./settleEdits";
-import { type TextChange } from "./textChanges";
+import { changesOfEdits, editsOfChanges, type TextChange } from "./textChanges";
 
 const MAX_REWRITE_PASSES = 8;
 
@@ -14,15 +14,16 @@ export interface FormatRequest {
   typedAt?: Position;
 }
 
+type Stage = "rewrite" | "move" | "checkMoved";
+
 interface Step {
+  stage: Stage;
   onto: ChangeSet;
   changes: readonly TextChange[];
-  movesLines: boolean;
 }
 
-interface Rewritten<T> {
-  changes: ChangeSet;
-  result: T;
+interface Formatted {
+  edits: TextEdit[];
 }
 
 function requestThrough(
@@ -54,36 +55,47 @@ function keepApart(script: Script, changes: readonly TextChange[], reportOverlap
   return kept;
 }
 
-export function readRewritten<T>(
+const applying = (onto: ChangeSet, changes: readonly TextChange[]): ChangeSet =>
+  onto.compose(ChangeSet.of(changes, onto.newLength));
+
+export function formatRewritten(
   held: HeldScript,
   request: FormatRequest,
   reportOverlap: OverlapReporter,
-  read: (script: Script, request: FormatRequest) => T,
-): Rewritten<T> {
+  space: (script: Script, request: FormatRequest) => TextEdit[],
+): TextEdit[] {
   let mayMoveLines = !request.typedAt;
-  let step: Step = { onto: ChangeSet.empty(held.document.length), changes: [], movesLines: false };
+  let step: Step = { stage: "rewrite", onto: ChangeSet.empty(held.document.length), changes: [] };
   for (let pass = 0; ; pass += 1) {
-    const { onto, changes, movesLines } = step;
-    const applied = onto.compose(ChangeSet.of(changes, onto.newLength));
-    const next = held.withChanges(applied, (script): Step | Rewritten<T> => {
-      if (movesLines) {
-        const kept = withoutKeywordLines(script.document, script.tree, changes);
-        if (kept.length < changes.length) return { onto, changes: kept, movesLines };
-      }
+    const { stage, onto, changes } = step;
+    const applied = applying(onto, changes);
+    const next = held.withChanges(applied, (script): Step | Formatted => {
+      const { document, tree } = script;
       const here = requestThrough(request, held, script, applied);
+      if (stage === "move") {
+        const moves = linesToMove(document, tree, here.scope);
+        return moves.length > 0
+          ? { stage: "checkMoved", onto: applied, changes: moves }
+          : { edits: editsOfChanges(held.document, applied) };
+      }
+      if (stage === "checkMoved") {
+        const kept = withoutKeywordLines(document, tree, changes);
+        if (kept.length < changes.length) return { stage, onto, changes: kept };
+      }
       const rewrites =
-        pass < MAX_REWRITE_PASSES
-          ? keepApart(script, findRewrites(script.document, script.tree, here.scope), reportOverlap)
-          : [];
-      if (rewrites.length > 0) return { onto: applied, changes: rewrites, movesLines: false };
+        pass < MAX_REWRITE_PASSES ? keepApart(script, findRewrites(document, tree, here.scope), reportOverlap) : [];
+      if (rewrites.length > 0) return { stage: "rewrite", onto: applied, changes: rewrites };
+      const edits = space(script, here);
+      const spacing = changesOfEdits(document, edits);
       if (mayMoveLines) {
         mayMoveLines = false;
-        const moves = linesToMove(script.document, script.tree, here.scope);
-        if (moves.length > 0) return { onto: applied, changes: moves, movesLines: true };
+        if (linesToMove(document, tree, here.scope).length > 0) {
+          return { stage: "move", onto: applied, changes: spacing };
+        }
       }
-      return { changes: applied, result: read(script, here) };
+      return { edits: applied.empty ? edits : editsOfChanges(held.document, applying(applied, spacing)) };
     });
-    if ("result" in next) return next;
+    if ("edits" in next) return next.edits;
     step = next;
   }
 }
