@@ -1,0 +1,419 @@
+sparkdown [0..418]
+ ├─ LuauLayout [0..417]
+ │   ├─ LuauLayout_begin [0..7]
+ │   │   ├─ LuauLayout_begin_c1 0
+ │   │   │   └─ OptionalWhitespace 0
+ │   │   ├─ LuauLayout_begin_c2 0
+ │   │   ├─ LuauLayout_begin_c3 0
+ │   │   ├─ LuauLayout_begin_c4 [0..6]
+ │   │   │   └─ LuauLayoutKeyword [0..6]: "layout"
+ │   │   ├─ LuauLayout_begin_c5 [6..7]
+ │   │   │   └─ OptionalWhitespace [6..7]: " "
+ │   │   └─ LuauLayout_begin_c6 7
+ │   ├─ LuauLayout_content [7..417]
+ │   │   ├─ LuauLayoutNameHeader [7..11]
+ │   │   │   ├─ LuauLayoutNameHeader_begin [7..10]
+ │   │   │   │   └─ LuauLayoutNameHeader_begin_c1 [7..10]
+ │   │   │   │       └─ LuauDefineName [7..10]: "hud"
+ │   │   │   └─ LuauLayoutNameHeader_end [10..11]
+ │   │   │       └─ LuauLayoutNameHeader_end_c1 [10..11]
+ │   │   │           └─ Whitespace [10..11]: " "
+ │   │   └─ LuauSparkleBraceBody [11..417]
+ │   │       ├─ LuauSparkleBraceBody_begin [11..12]
+ │   │       │   └─ LuauSparkleBraceBody_begin_c1 [11..12]
+ │   │       │       └─ LuauStructBlockOpen [11..12]: "{"
+ │   │       ├─ LuauSparkleBraceBody_content [12..416]
+ │   │       │   ├─ Newline [12..13]: "\n"
+ │   │       │   ├─ Whitespace [13..15]: "  "
+ │   │       │   ├─ LuauSparkleElement [15..37]
+ │   │       │   │   ├─ LuauSparkleElement_begin [15..20]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [15..20]
+ │   │       │   │   │       └─ BuiltinComponentName [15..20]: "image"
+ │   │       │   │   ├─ LuauSparkleElement_content [20..37]
+ │   │       │   │   │   └─ LuauSparkleElementParts [20..37]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [20..37]
+ │   │       │   │   │           ├─ RequiredWhitespace [20..21]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [21..37]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [21..22]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [21..22]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [22..25]
+ │   │       │   │   │               │   └─ StyleAttributeName [22..25]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [25..26]
+ │   │       │   │   │               │   └─ EqualOperator [25..26]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [26..37]
+ │   │       │   │   │                   └─ LuauSparklePictureReference [26..37]
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c1 [26..31]
+ │   │       │   │   │                       │   └─ LuauVariableName [26..31]: "image"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c2 [31..32]
+ │   │       │   │   │                       │   └─ LuauAccessorOperator [31..32]: "."
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c3 [32..37]
+ │   │       │   │   │                       │   └─ LuauPropertyName [32..37]: "paper"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c4 37
+ │   │       │   │   │                       └─ LuauSparklePictureReference_c5 37
+ │   │       │   │   └─ LuauSparkleElement_end 37
+ │   │       │   ├─ Newline [37..38]: "\n"
+ │   │       │   ├─ Whitespace [38..40]: "  "
+ │   │       │   ├─ LuauSparkleElement [40..84]
+ │   │       │   │   ├─ LuauSparkleElement_begin [40..45]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [40..45]
+ │   │       │   │   │       └─ BuiltinComponentName [40..45]: "image"
+ │   │       │   │   ├─ LuauSparkleElement_content [45..84]
+ │   │       │   │   │   └─ LuauSparkleElementParts [45..84]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [45..84]
+ │   │       │   │   │           ├─ LuauSparkleElementClass [45..50]
+ │   │       │   │   │           │   ├─ LuauSparkleElementClass_c1 [45..46]
+ │   │       │   │   │           │   │   └─ LuauSparkleClassDot [45..46]: "."
+ │   │       │   │   │           │   └─ LuauSparkleElementClass_c2 [46..50]
+ │   │       │   │   │           │       └─ LuauSparkleClassName [46..50]: "wide"
+ │   │       │   │   │           ├─ RequiredWhitespace [50..51]: " "
+ │   │       │   │   │           ├─ LuauSparklePropAttribute [51..73]
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c1 [51..52]
+ │   │       │   │   │           │   │   └─ StyleAttributeOperator [51..52]: "#"
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c2 [52..55]
+ │   │       │   │   │           │   │   └─ StyleAttributeName [52..55]: "src"
+ │   │       │   │   │           │   ├─ LuauSparklePropAttribute_c3 [56..57]
+ │   │       │   │   │           │   │   └─ EqualOperator [56..57]: "="
+ │   │       │   │   │           │   └─ LuauSparklePropAttribute_c4 [58..73]
+ │   │       │   │   │           │       └─ LuauSparklePictureReference [58..73]
+ │   │       │   │   │           │           ├─ LuauSparklePictureReference_c1 [58..63]
+ │   │       │   │   │           │           │   └─ LuauVariableName [58..63]: "image"
+ │   │       │   │   │           │           ├─ LuauSparklePictureReference_c2 [63..64]
+ │   │       │   │   │           │           │   └─ LuauAccessorOperator [63..64]: "."
+ │   │       │   │   │           │           ├─ LuauSparklePictureReference_c3 [64..73]
+ │   │       │   │   │           │           │   └─ LuauPropertyName [64..73]: "mia@night"
+ │   │       │   │   │           │           ├─ LuauSparklePictureReference_c4 73
+ │   │       │   │   │           │           └─ LuauSparklePictureReference_c5 73
+ │   │       │   │   │           ├─ RequiredWhitespace [73..74]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [74..84]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [74..75]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [74..75]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [75..82]
+ │   │       │   │   │               │   └─ StyleAttributeName [75..82]: "opacity"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [82..83]
+ │   │       │   │   │               │   └─ EqualOperator [82..83]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [83..84]
+ │   │       │   │   │                   └─ InlinePropLiteralValue [83..84]
+ │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [83..84]
+ │   │       │   │   │                           └─ InlinePropNumericValue [83..84]: "1"
+ │   │       │   │   └─ LuauSparkleElement_end 84
+ │   │       │   ├─ Newline [84..85]: "\n"
+ │   │       │   ├─ Whitespace [85..87]: "  "
+ │   │       │   ├─ LuauSparkleElement [87..116]
+ │   │       │   │   ├─ LuauSparkleElement_begin [87..92]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [87..92]
+ │   │       │   │   │       └─ BuiltinComponentName [87..92]: "image"
+ │   │       │   │   ├─ LuauSparkleElement_content [92..116]
+ │   │       │   │   │   └─ LuauSparkleElementParts [92..116]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [92..116]
+ │   │       │   │   │           ├─ RequiredWhitespace [92..93]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [93..116]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [93..94]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [93..94]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [94..97]
+ │   │       │   │   │               │   └─ StyleAttributeName [94..97]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [97..98]
+ │   │       │   │   │               │   └─ EqualOperator [97..98]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [98..116]
+ │   │       │   │   │                   └─ LuauSparklePictureReference [98..116]
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c1 [98..103]
+ │   │       │   │   │                       │   └─ LuauVariableName [98..103]: "image"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c2 [103..104]
+ │   │       │   │   │                       │   └─ LuauAccessorOperator [103..104]: "."
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c3 [104..107]
+ │   │       │   │   │                       │   └─ LuauPropertyName [104..107]: "mia"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c4 [107..116]
+ │   │       │   │   │                       │   └─ AssetCommandFilter [107..116]
+ │   │       │   │   │                       │       ├─ AssetCommandFilter_c1 [107..108]
+ │   │       │   │   │                       │       │   └─ AssetCommandFilterOperator [107..108]: ":"
+ │   │       │   │   │                       │       └─ AssetCommandFilter_c2 [108..116]
+ │   │       │   │   │                       │           └─ AssetCommandFilterName [108..116]: "face.sad"
+ │   │       │   │   │                       └─ LuauSparklePictureReference_c5 116
+ │   │       │   │   └─ LuauSparkleElement_end 116
+ │   │       │   ├─ Newline [116..117]: "\n"
+ │   │       │   ├─ Whitespace [117..119]: "  "
+ │   │       │   ├─ LuauSparkleElement [119..154]
+ │   │       │   │   ├─ LuauSparkleElement_begin [119..124]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [119..124]
+ │   │       │   │   │       └─ BuiltinComponentName [119..124]: "image"
+ │   │       │   │   ├─ LuauSparkleElement_content [124..154]
+ │   │       │   │   │   └─ LuauSparkleElementParts [124..154]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [124..154]
+ │   │       │   │   │           ├─ RequiredWhitespace [124..125]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [125..154]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [125..126]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [125..126]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [126..129]
+ │   │       │   │   │               │   └─ StyleAttributeName [126..129]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [129..130]
+ │   │       │   │   │               │   └─ EqualOperator [129..130]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [130..154]
+ │   │       │   │   │                   └─ LuauSparklePictureReference [130..154]
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c1 [130..135]
+ │   │       │   │   │                       │   └─ LuauVariableName [130..135]: "image"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c2 [135..136]
+ │   │       │   │   │                       │   └─ LuauAccessorOperator [135..136]: "."
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c3 [136..139]
+ │   │       │   │   │                       │   └─ LuauPropertyName [136..139]: "mia"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c4 [139..148]
+ │   │       │   │   │                       │   └─ AssetCommandFilter [139..148]
+ │   │       │   │   │                       │       ├─ AssetCommandFilter_c1 [139..140]
+ │   │       │   │   │                       │       │   └─ AssetCommandFilterOperator [139..140]: ":"
+ │   │       │   │   │                       │       └─ AssetCommandFilter_c2 [140..148]
+ │   │       │   │   │                       │           └─ AssetCommandFilterName [140..148]: "face.sad"
+ │   │       │   │   │                       └─ LuauSparklePictureReference_c5 [148..154]
+ │   │       │   │   │                           └─ LuauSparklePictureSurplus [148..154]: ".extra"
+ │   │       │   │   └─ LuauSparkleElement_end 154
+ │   │       │   ├─ Newline [154..155]: "\n"
+ │   │       │   ├─ Whitespace [155..157]: "  "
+ │   │       │   ├─ LuauSparkleElement [157..186]
+ │   │       │   │   ├─ LuauSparkleElement_begin [157..162]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [157..162]
+ │   │       │   │   │       └─ BuiltinComponentName [157..162]: "image"
+ │   │       │   │   ├─ LuauSparkleElement_content [162..186]
+ │   │       │   │   │   └─ LuauSparkleElementParts [162..186]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [162..186]
+ │   │       │   │   │           ├─ RequiredWhitespace [162..163]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [163..186]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [163..164]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [163..164]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [164..167]
+ │   │       │   │   │               │   └─ StyleAttributeName [164..167]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [167..168]
+ │   │       │   │   │               │   └─ EqualOperator [167..168]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [168..186]
+ │   │       │   │   │                   └─ LuauSparklePictureReference [168..186]
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c1 [168..173]
+ │   │       │   │   │                       │   └─ LuauVariableName [168..173]: "image"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c2 [173..174]
+ │   │       │   │   │                       │   └─ LuauAccessorOperator [173..174]: "."
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c3 [174..177]
+ │   │       │   │   │                       │   └─ LuauPropertyName [174..177]: "mia"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c4 177
+ │   │       │   │   │                       └─ LuauSparklePictureReference_c5 [177..186]
+ │   │       │   │   │                           └─ LuauSparklePictureSurplus [177..186]: ".face.sad"
+ │   │       │   │   └─ LuauSparkleElement_end 186
+ │   │       │   ├─ Newline [186..187]: "\n"
+ │   │       │   ├─ Whitespace [187..189]: "  "
+ │   │       │   ├─ LuauSparkleElement [189..251]
+ │   │       │   │   ├─ LuauSparkleElement_begin [189..194]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [189..194]
+ │   │       │   │   │       └─ BuiltinComponentName [189..194]: "image"
+ │   │       │   │   ├─ LuauSparkleElement_content [194..251]
+ │   │       │   │   │   ├─ LuauSparkleElementParts [194..195]
+ │   │       │   │   │   │   └─ LuauSparkleElementParts_c1 [194..195]
+ │   │       │   │   │   │       └─ RequiredWhitespace [194..195]: " "
+ │   │       │   │   │   ├─ LuauSparklePropClosureAttribute [195..224]
+ │   │       │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin [195..204]
+ │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c1 [195..196]
+ │   │       │   │   │   │   │   │   └─ StyleAttributeOperator [195..196]: "#"
+ │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c2 [196..203]
+ │   │       │   │   │   │   │   │   └─ StyleAttributeName [196..203]: "opacity"
+ │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c3 203
+ │   │       │   │   │   │   │   ├─ LuauSparklePropClosureAttribute_begin_c4 [203..204]
+ │   │       │   │   │   │   │   │   └─ EqualOperator [203..204]: "="
+ │   │       │   │   │   │   │   └─ LuauSparklePropClosureAttribute_begin_c5 204
+ │   │       │   │   │   │   ├─ LuauSparklePropClosureAttribute_content [204..224]
+ │   │       │   │   │   │   │   ├─ LuauSparklePropClosure [204..207]
+ │   │       │   │   │   │   │   │   ├─ LuauSparklePropClosure_begin [204..205]
+ │   │       │   │   │   │   │   │   │   └─ LuauSparklePropClosure_begin_c1 [204..205]
+ │   │       │   │   │   │   │   │   │       └─ PunctuationBraceOpen [204..205]: "{"
+ │   │       │   │   │   │   │   │   ├─ LuauSparklePropClosure_content [205..206]
+ │   │       │   │   │   │   │   │   │   └─ LuauNumericDecimal [205..206]
+ │   │       │   │   │   │   │   │   │       ├─ LuauNumericDecimal_c1 [205..206]: "1"
+ │   │       │   │   │   │   │   │   │       └─ LuauNumericDecimal_c2 206
+ │   │       │   │   │   │   │   │   └─ LuauSparklePropClosure_end [206..207]
+ │   │       │   │   │   │   │   │       └─ LuauSparklePropClosure_end_c1 [206..207]
+ │   │       │   │   │   │   │   │           └─ PunctuationBraceClose [206..207]: "}"
+ │   │       │   │   │   │   │   └─ LuauSparkleElementParts [207..224]
+ │   │       │   │   │   │   │       └─ LuauSparkleElementParts_c1 [207..224]
+ │   │       │   │   │   │   │           ├─ RequiredWhitespace [207..208]: " "
+ │   │       │   │   │   │   │           └─ LuauSparklePropAttribute [208..224]
+ │   │       │   │   │   │   │               ├─ LuauSparklePropAttribute_c1 [208..209]
+ │   │       │   │   │   │   │               │   └─ StyleAttributeOperator [208..209]: "#"
+ │   │       │   │   │   │   │               ├─ LuauSparklePropAttribute_c2 [209..212]
+ │   │       │   │   │   │   │               │   └─ StyleAttributeName [209..212]: "src"
+ │   │       │   │   │   │   │               ├─ LuauSparklePropAttribute_c3 [212..213]
+ │   │       │   │   │   │   │               │   └─ EqualOperator [212..213]: "="
+ │   │       │   │   │   │   │               └─ LuauSparklePropAttribute_c4 [213..224]
+ │   │       │   │   │   │   │                   └─ LuauSparklePictureReference [213..224]
+ │   │       │   │   │   │   │                       ├─ LuauSparklePictureReference_c1 [213..218]
+ │   │       │   │   │   │   │                       │   └─ LuauVariableName [213..218]: "image"
+ │   │       │   │   │   │   │                       ├─ LuauSparklePictureReference_c2 [218..219]
+ │   │       │   │   │   │   │                       │   └─ LuauAccessorOperator [218..219]: "."
+ │   │       │   │   │   │   │                       ├─ LuauSparklePictureReference_c3 [219..224]
+ │   │       │   │   │   │   │                       │   └─ LuauPropertyName [219..224]: "paper"
+ │   │       │   │   │   │   │                       ├─ LuauSparklePictureReference_c4 224
+ │   │       │   │   │   │   │                       └─ LuauSparklePictureReference_c5 224
+ │   │       │   │   │   │   └─ LuauSparklePropClosureAttribute_end 224
+ │   │       │   │   │   ├─ LuauSparkleElementAssign [224..225]
+ │   │       │   │   │   │   └─ LuauSparkleElementAssign_c1 [224..225]
+ │   │       │   │   │   │       └─ Whitespace [224..225]: " "
+ │   │       │   │   │   └─ LuauSparkleElementBlock [225..251]
+ │   │       │   │   │       ├─ LuauSparkleElementBlock_begin [225..226]
+ │   │       │   │   │       │   └─ LuauSparkleElementBlock_begin_c1 [225..226]
+ │   │       │   │   │       │       └─ LuauStructBlockOpen [225..226]: "{"
+ │   │       │   │   │       ├─ LuauSparkleElementBlock_content [226..250]
+ │   │       │   │   │       │   ├─ Whitespace [226..227]: " "
+ │   │       │   │   │       │   ├─ LuauSparkleElement [227..249]
+ │   │       │   │   │       │   │   ├─ LuauSparkleElement_begin [227..234]
+ │   │       │   │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [227..234]
+ │   │       │   │   │       │   │   │       └─ BuiltinComponentName [227..234]: "picture"
+ │   │       │   │   │       │   │   ├─ LuauSparkleElement_content [234..249]
+ │   │       │   │   │       │   │   │   └─ LuauSparkleElementParts [234..249]
+ │   │       │   │   │       │   │   │       └─ LuauSparkleElementParts_c1 [234..249]
+ │   │       │   │   │       │   │   │           ├─ RequiredWhitespace [234..235]: " "
+ │   │       │   │   │       │   │   │           └─ LuauSparklePropAttribute [235..249]
+ │   │       │   │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [235..236]
+ │   │       │   │   │       │   │   │               │   └─ StyleAttributeOperator [235..236]: "#"
+ │   │       │   │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [236..239]
+ │   │       │   │   │       │   │   │               │   └─ StyleAttributeName [236..239]: "src"
+ │   │       │   │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [239..240]
+ │   │       │   │   │       │   │   │               │   └─ EqualOperator [239..240]: "="
+ │   │       │   │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [240..249]
+ │   │       │   │   │       │   │   │                   └─ InlinePropLiteralValue [240..249]
+ │   │       │   │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [240..249]
+ │   │       │   │   │       │   │   │                           └─ InlinePropWordValue [240..249]
+ │   │       │   │   │       │   │   │                               └─ InlinePropWordValue_c1 [240..249]
+ │   │       │   │   │       │   │   │                                   └─ UnquotedString [240..249]: "image.png"
+ │   │       │   │   │       │   │   └─ LuauSparkleElement_end 249
+ │   │       │   │   │       │   └─ Whitespace [249..250]: " "
+ │   │       │   │   │       └─ LuauSparkleElementBlock_end [250..251]
+ │   │       │   │   │           └─ LuauSparkleElementBlock_end_c1 [250..251]
+ │   │       │   │   │               └─ LuauStructBlockClose [250..251]: "}"
+ │   │       │   │   └─ LuauSparkleElement_end 251
+ │   │       │   ├─ Newline [251..252]: "\n"
+ │   │       │   ├─ Whitespace [252..254]: "  "
+ │   │       │   ├─ LuauSparkleElement [254..259]
+ │   │       │   │   ├─ LuauSparkleElement_begin [254..259]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [254..259]
+ │   │       │   │   │       └─ BuiltinComponentName [254..259]: "image"
+ │   │       │   │   └─ LuauSparkleElement_end 259
+ │   │       │   ├─ Newline [259..260]: "\n"
+ │   │       │   ├─ LuauSparkleElementContinuation [260..280]
+ │   │       │   │   ├─ LuauSparkleElementContinuation_begin [260..264]
+ │   │       │   │   │   └─ LuauSparkleElementContinuation_begin_c1 [260..264]
+ │   │       │   │   │       └─ OptionalWhitespace [260..264]: "    "
+ │   │       │   │   ├─ LuauSparkleElementContinuation_content [264..280]
+ │   │       │   │   │   └─ LuauSparkleElementParts [264..280]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [264..280]
+ │   │       │   │   │           └─ LuauSparklePropAttribute [264..280]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [264..265]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [264..265]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [265..268]
+ │   │       │   │   │               │   └─ StyleAttributeName [265..268]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [268..269]
+ │   │       │   │   │               │   └─ EqualOperator [268..269]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [269..280]
+ │   │       │   │   │                   └─ LuauSparklePictureReference [269..280]
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c1 [269..274]
+ │   │       │   │   │                       │   └─ LuauVariableName [269..274]: "image"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c2 [274..275]
+ │   │       │   │   │                       │   └─ LuauAccessorOperator [274..275]: "."
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c3 [275..280]
+ │   │       │   │   │                       │   └─ LuauPropertyName [275..280]: "paper"
+ │   │       │   │   │                       ├─ LuauSparklePictureReference_c4 280
+ │   │       │   │   │                       └─ LuauSparklePictureReference_c5 280
+ │   │       │   │   └─ LuauSparkleElementContinuation_end 280
+ │   │       │   ├─ Newline [280..281]: "\n"
+ │   │       │   ├─ Whitespace [281..283]: "  "
+ │   │       │   ├─ LuauSparkleElement [283..305]
+ │   │       │   │   ├─ LuauSparkleElement_begin [283..290]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [283..290]
+ │   │       │   │   │       └─ BuiltinComponentName [283..290]: "picture"
+ │   │       │   │   ├─ LuauSparkleElement_content [290..305]
+ │   │       │   │   │   └─ LuauSparkleElementParts [290..305]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [290..305]
+ │   │       │   │   │           ├─ RequiredWhitespace [290..291]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [291..305]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [291..292]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [291..292]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [292..295]
+ │   │       │   │   │               │   └─ StyleAttributeName [292..295]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [295..296]
+ │   │       │   │   │               │   └─ EqualOperator [295..296]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [296..305]
+ │   │       │   │   │                   └─ InlinePropLiteralValue [296..305]
+ │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [296..305]
+ │   │       │   │   │                           └─ InlinePropWordValue [296..305]
+ │   │       │   │   │                               └─ InlinePropWordValue_c1 [296..305]
+ │   │       │   │   │                                   └─ UnquotedString [296..305]: "image.png"
+ │   │       │   │   └─ LuauSparkleElement_end 305
+ │   │       │   ├─ Newline [305..306]: "\n"
+ │   │       │   ├─ Whitespace [306..308]: "  "
+ │   │       │   ├─ LuauSparkleElement [308..334]
+ │   │       │   │   ├─ LuauSparkleElement_begin [308..315]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [308..315]
+ │   │       │   │   │       └─ BuiltinComponentName [308..315]: "picture"
+ │   │       │   │   ├─ LuauSparkleElement_content [315..334]
+ │   │       │   │   │   └─ LuauSparkleElementParts [315..334]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [315..334]
+ │   │       │   │   │           ├─ RequiredWhitespace [315..316]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [316..334]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [316..317]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [316..317]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [317..320]
+ │   │       │   │   │               │   └─ StyleAttributeName [317..320]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [320..321]
+ │   │       │   │   │               │   └─ EqualOperator [320..321]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [321..334]
+ │   │       │   │   │                   └─ InlinePropLiteralValue [321..334]
+ │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [321..334]
+ │   │       │   │   │                           └─ InlinePropWordValue [321..334]
+ │   │       │   │   │                               └─ InlinePropWordValue_c1 [321..334]
+ │   │       │   │   │                                   └─ UnquotedString [321..334]: "image.min.png"
+ │   │       │   │   └─ LuauSparkleElement_end 334
+ │   │       │   ├─ Newline [334..335]: "\n"
+ │   │       │   ├─ Whitespace [335..337]: "  "
+ │   │       │   ├─ LuauSparkleElement [337..374]
+ │   │       │   │   ├─ LuauSparkleElement_begin [337..344]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [337..344]
+ │   │       │   │   │       └─ BuiltinComponentName [337..344]: "picture"
+ │   │       │   │   ├─ LuauSparkleElement_content [344..374]
+ │   │       │   │   │   └─ LuauSparkleElementParts [344..374]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [344..374]
+ │   │       │   │   │           ├─ RequiredWhitespace [344..345]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [345..374]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [345..346]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [345..346]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [346..349]
+ │   │       │   │   │               │   └─ StyleAttributeName [346..349]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [349..350]
+ │   │       │   │   │               │   └─ EqualOperator [349..350]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [350..374]
+ │   │       │   │   │                   └─ InlinePropLiteralValue [350..374]
+ │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [350..374]
+ │   │       │   │   │                           └─ InlinePropWordValue [350..374]
+ │   │       │   │   │                               └─ InlinePropWordValue_c1 [350..374]
+ │   │       │   │   │                                   └─ UnquotedString [350..374]: "image.example:8080/a.png"
+ │   │       │   │   └─ LuauSparkleElement_end 374
+ │   │       │   ├─ Newline [374..375]: "\n"
+ │   │       │   ├─ Whitespace [375..377]: "  "
+ │   │       │   ├─ LuauSparkleElement [377..415]
+ │   │       │   │   ├─ LuauSparkleElement_begin [377..384]
+ │   │       │   │   │   └─ LuauSparkleElement_begin_c1 [377..384]
+ │   │       │   │   │       └─ BuiltinComponentName [377..384]: "picture"
+ │   │       │   │   ├─ LuauSparkleElement_content [384..415]
+ │   │       │   │   │   └─ LuauSparkleElementParts [384..415]
+ │   │       │   │   │       └─ LuauSparkleElementParts_c1 [384..415]
+ │   │       │   │   │           ├─ RequiredWhitespace [384..385]: " "
+ │   │       │   │   │           └─ LuauSparklePropAttribute [385..415]
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c1 [385..386]
+ │   │       │   │   │               │   └─ StyleAttributeOperator [385..386]: "#"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c2 [386..389]
+ │   │       │   │   │               │   └─ StyleAttributeName [386..389]: "src"
+ │   │       │   │   │               ├─ LuauSparklePropAttribute_c3 [389..390]
+ │   │       │   │   │               │   └─ EqualOperator [389..390]: "="
+ │   │       │   │   │               └─ LuauSparklePropAttribute_c4 [390..415]
+ │   │       │   │   │                   └─ InlinePropLiteralValue [390..415]
+ │   │       │   │   │                       └─ InlinePropLiteralValue_c1 [390..415]
+ │   │       │   │   │                           └─ InlinePropWordValue [390..415]
+ │   │       │   │   │                               └─ InlinePropWordValue_c1 [390..415]
+ │   │       │   │   │                                   └─ UnquotedString [390..415]: "https://example.com/a.png"
+ │   │       │   │   └─ LuauSparkleElement_end 415
+ │   │       │   └─ Newline [415..416]: "\n"
+ │   │       └─ LuauSparkleBraceBody_end [416..417]
+ │   │           └─ LuauSparkleBraceBody_end_c1 [416..417]
+ │   │               └─ LuauStructBlockClose [416..417]: "}"
+ │   └─ LuauLayout_end 417
+ │       └─ LuauLayout_end_c1 417
+ └─ Newline [417..418]: "\n"

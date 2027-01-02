@@ -35,7 +35,7 @@ import {
 } from "./reactiveRegions";
 import type { ReactiveTreePort } from "./ReactiveTreePort";
 import { RegionLifetimes } from "./RegionLifetimes";
-import type { SparkleDomRenderer } from "./SparkleDomRenderer";
+import { imageKey, type SparkleDomRenderer } from "./SparkleDomRenderer";
 import { depsOf, noDeps, type ReactiveDeps, type ReactiveEnv } from "./storyValues";
 import type { VmBindingRuntime } from "./VmBindingRuntime";
 
@@ -371,8 +371,8 @@ export class ReactiveTreeReconciler {
       return;
     }
     scope.swept = this._departures;
-    const { texts, attrs, styles, sliderFills, streams, casts } = scope;
-    for (const entries of [texts, attrs, styles, sliderFills, streams, casts]) {
+    const { texts, attrs, styles, sliderFills, images, streams, casts } = scope;
+    for (const entries of [texts, attrs, styles, sliderFills, images, streams, casts]) {
       keepOnly(entries as { element: Element }[], ({ element }) => !this._departed.has(element));
     }
     keepOnly(scope.regions, isLive);
@@ -457,6 +457,19 @@ export class ReactiveTreeReconciler {
           this._port.updateElement(entry.element, {
             style: { "--_fill-percentage": pct },
           });
+        }
+      }
+    }
+    for (const entry of scope.images) {
+      if (envScope || this.depsChanged(entry.deps, changes)) {
+        const { value: image, deps } = this._bindings.tracked(() =>
+          this._props.resolveImage(entry.source, scope.env),
+        );
+        entry.deps = deps;
+        const next = imageKey(image);
+        if (this._refreshAll || next !== entry.last) {
+          entry.last = next;
+          this._port.updateImage(entry.element, image);
         }
       }
     }

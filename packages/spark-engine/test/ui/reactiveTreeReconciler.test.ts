@@ -169,7 +169,7 @@ function layoutOf(initial: Record<string, Stored>, components: ComponentNode[] =
       return el;
     },
     updateElement: (el, state) => updateElement(el, state as { content?: { text?: string } }),
-    createImage: () => {},
+    createImage: (parent) => parent,
     mountChildren: (parent: Element, children: BodyNode[], scope: ReactiveScope) =>
       void reconciler.mountChildren(parent, children, scope, null),
     created: () => {},
@@ -221,6 +221,7 @@ function layoutOf(initial: Record<string, Stored>, components: ComponentNode[] =
       mountStream: (parent) => new Element(parent, String((ids += 1)), "div", "stream"),
       mountCast: (parent) => new Element(parent, String((ids += 1)), "div", "cast"),
       updateElement: (el, state) => updateElement(el, state as { content?: { text?: string } }),
+      updateImage: () => {},
       moveElement: (el, before) => {
         const { children } = el.parent!;
         if (children[children.indexOf(el) + 1] !== (before ?? undefined)) {

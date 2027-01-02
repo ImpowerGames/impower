@@ -1,12 +1,14 @@
 import { report, type Reported } from "../../diagnostics/defineDiagnostics.ts";
 import {
   isPictureWithOptions,
+  readImageSourceOptions,
   readStyleImageSliceProps,
   readStylePictureProps,
   STYLE_IMAGE_SLICE_HOSTS,
   STYLE_PICTURE_HOSTS,
   type StyleImageSliceProp,
 } from "../../documents/stylePictureProp";
+import type { SyntaxNode } from "@lezer/common";
 import { sparkleAttributeName } from "../../syntax/braceBlocks";
 import { firstDescendant, hasAncestorNamed } from "../../syntax/cstTraversal";
 import { findExplicitChild, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
@@ -118,8 +120,17 @@ function checkPropClosure(node: NodeView): Outcome[] {
   return [];
 }
 
+function checkImageSource(node: NodeView): Outcome[] {
+  const found = node.inTree((tree, text) => {
+    const options = readImageSourceOptions(tree as SyntaxNode, text);
+    return options && { from: options.from - tree.from, to: options.to - tree.from };
+  });
+  if (!found) return [];
+  return [validationDiagnostic(report(diagnostics["options-on-background-image"]), node.from + found.from, node.from + found.to)];
+}
+
 function checkPropAttributeNode(node: NodeView, place: ScriptPlace): Outcome[] {
-  const outcomes: Outcome[] = [];
+  const outcomes: Outcome[] = checkImageSource(node);
   if (node.name === "LuauSparklePropParenAttribute") {
     const content = findExplicitChild(node, "LuauSparklePropParenAttribute_content");
     const overflow = content && firstDescendant(content, PROP_PAREN_OVERFLOW);

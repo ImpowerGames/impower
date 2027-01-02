@@ -4,7 +4,7 @@ import { SparkdownAnnotator } from "../SparkdownAnnotator";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { readSourceDirective } from "../../syntax/directives";
 import { pictureReferenceParts } from "../../syntax/luauTreeHelpers";
-import { readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
+import { namesPicture, readStylePictureProps, STYLE_PICTURE_HOSTS } from "../stylePictureProp";
 
 export class ImplicitAnnotator extends SparkdownAnnotator<
   SparkdownAnnotation<string>
@@ -22,7 +22,7 @@ export class ImplicitAnnotator extends SparkdownAnnotator<
       }
     }
     const picture = pictureReferenceParts(nodeRef.node);
-    if (picture && picture.options.length > 0) {
+    if (picture && picture.options.length > 0 && namesPicture(nodeRef.node, (from, to) => this.read(from, to))) {
       annotations.push(SparkdownAnnotation.mark("filteredimage").range(picture.name.from, picture.optionsEnd));
     }
     if (STYLE_PICTURE_HOSTS.has(nodeRef.name)) {

@@ -28,7 +28,7 @@ import {
   type AstExpr,
 } from "../typecheck/luau/Ast";
 import { PICTURE_KIND, pictureReferenceParts } from "../syntax/luauTreeHelpers";
-import { stylePictureName, type StylePictureName } from "../syntax/pictureReference";
+import { drawsSource, IMAGE_SOURCE_PROP, stylePictureName, type StylePictureName } from "../syntax/pictureReference";
 import { readSelectorPath, subjectsAlong } from "../syntax/styleSyntax";
 
 export const STYLE_PICTURE_HOSTS: ReadonlySet<string> = new Set([
@@ -215,16 +215,44 @@ export const readImageElementContent = (
   read: (from: number, to: number) => string,
   owners: ContinuationOwners,
 ): { text: string; from: number; to: number } | undefined => {
-  if (!ELEMENT_CONTENT.has(node.name)) return undefined;
+  if (!ELEMENT_CONTENT.has(node.name) || owningElementName(node, read, owners) !== "image") return undefined;
+  return quotedPicture(read, node.from, node.to);
+};
+
+const owningElementName = (
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+  owners?: ContinuationOwners,
+): string | undefined => {
   let owner = node.parent;
   while (owner && owner.name !== "LuauSparkleElement" && owner.name !== "LuauSparkleElementContinuation") {
     owner = owner.parent;
   }
   const element = owner?.name === "LuauSparkleElementContinuation" ? continuedElement(owner, owners) : owner;
-  if (!element) return undefined;
-  const { name } = sparkleElementKeyParts(element);
-  if (!name || read(name.from, name.to).trim() !== "image") return undefined;
-  return quotedPicture(read, node.from, node.to);
+  const name = element && sparkleElementKeyParts(element).name;
+  return name ? read(name.from, name.to).trim() : undefined;
+};
+
+const isImageSource = (attribute: SyntaxNode, read: (from: number, to: number) => string): boolean => {
+  const key = sparkleAttributeName(attribute);
+  return !!key && read(key.from, key.to).trim() === IMAGE_SOURCE_PROP;
+};
+
+export const namesPicture = (reference: SyntaxNode, read: (from: number, to: number) => string): boolean => {
+  let attribute: SyntaxNode | null = reference;
+  while (attribute && attribute.name !== "LuauSparklePropAttribute") attribute = attribute.parent;
+  return !attribute || !isImageSource(attribute, read) || drawsSource(owningElementName(attribute, read) ?? "", IMAGE_SOURCE_PROP);
+};
+
+export const readImageSourceOptions = (
+  node: SyntaxNode,
+  read: (from: number, to: number) => string,
+): { from: number; to: number } | undefined => {
+  if (node.name !== "LuauSparklePropAttribute" || !isImageSource(node, read)) return undefined;
+  const picture = pictureReferenceParts(firstDescendantIn(node, INLINE_REFERENCE));
+  return picture?.options.length && namesPicture(node, read)
+    ? { from: picture.name.from, to: picture.optionsEnd }
+    : undefined;
 };
 
 const SPARKLE_HOSTS = new Set(["LuauLayout", "LuauComponent"]);

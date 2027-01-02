@@ -13,6 +13,7 @@ export interface ReactiveTreePort {
   mountStream(parent: Element, node: StreamNode, scope: ReactiveScope, before: Element | null): Element;
   mountCast(parent: Element, node: StreamNode, scope: ReactiveScope, before: Element | null): Element;
   updateElement(element: Element, state: ElementState): void;
+  updateImage(element: Element, image: unknown): void;
   moveElement(element: Element, before: Element | null): void;
   destroyElement(element: Element): void;
   rewriteCast(cast: MountedCast, id: number, view: CastEntryView): void;

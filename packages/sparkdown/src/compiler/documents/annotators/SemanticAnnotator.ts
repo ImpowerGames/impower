@@ -13,6 +13,7 @@ import { type ConfigField, type ConfigValue, readConfigDefine } from "../../lowe
 import { AstExprGlobal, AstExprIndexName, AstExprLocal, AstExprSparkdownPicture } from "../../typecheck/luau/Ast";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator, type SparkdownAnnotatorSnapshot } from "../SparkdownAnnotator";
+import { namesPicture } from "../stylePictureProp";
 import {
   FUNCTION_SCOPE_NAMES,
   GLOBAL_SCOPE,
@@ -446,6 +447,7 @@ export class SemanticAnnotator extends SparkdownAnnotator<
       }
     }
     const picture = pictureReferenceAround(node);
+    if (picture && !namesPicture(picture, read)) return null;
     if (picture && (picture.name === "LuauSparklePictureReference" || isWholeFieldValue(picture))) {
       return node.name === "LuauVariableName" ? REFERENCE_KIND : REFERENCE_NAME;
     }

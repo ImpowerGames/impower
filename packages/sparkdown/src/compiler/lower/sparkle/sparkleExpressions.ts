@@ -7,7 +7,7 @@ import { ReturnType } from "../../../inkjs/compiler/Parser/ParsedHierarchy/Retur
 import { firstDescendant } from "../../syntax/cstTraversal";
 import { documentTag } from "../../syntax/parser";
 import { pictureReferenceParts } from "../../syntax/luauTreeHelpers";
-import { pictureValue } from "../../syntax/pictureReference";
+import { drawsSource, IMAGE_SOURCE_PROP, pictureValue } from "../../syntax/pictureReference";
 import { isExplicitRuleName, nodeNameSet, propClosureHoldsExpression } from "../../syntax/ruleNames";
 import { sparkleAttributeName, sparkleClosureAttributeEnd } from "../../syntax/braceBlocks";
 import { VALUE_CHECKED_PROPS } from "../../syntax/swapProp";
@@ -400,13 +400,14 @@ function propAttributes(node: SyntaxNode): SyntaxNode[] {
   return out;
 }
 
-function readProps(lineNode: SyntaxNode, ctx: LowerContext): Record<string, PropValue> {
+function readProps(lineNode: SyntaxNode, tag: string, ctx: LowerContext): Record<string, PropValue> {
   const props: Record<string, PropValue> = {};
   for (const attr of propAttributes(lineNode)) {
     const nameNode = sparkleAttributeName(attr);
     const name = nameNode ? ctx.read(nameNode.from, nameNode.to).trim() : "";
     if (!name) continue;
-    const value = readProp(attr, ctx) ?? (VALUE_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
+    const takesPicture = name !== IMAGE_SOURCE_PROP || drawsSource(tag, name);
+    const value = readProp(attr, takesPicture, ctx) ?? (VALUE_CHECKED_PROPS.has(name) ? emptyValue(attr) : undefined);
     if (value) {
       setStructField(props, name, locateProp(value, bindingSpan(attr.from, sparkleClosureAttributeEnd(attr), ctx)));
     }
@@ -418,7 +419,7 @@ function emptyValue(attr: SyntaxNode): PropValue | undefined {
   return attr.name === "LuauSparklePropParenAttribute" ? undefined : { kind: "literal", value: "" };
 }
 
-function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
+function readProp(attr: SyntaxNode, takesPicture: boolean, ctx: LowerContext): PropValue | undefined {
   const closure = firstDescendant(attr, PROP_CLOSURE);
   if (closure) {
     if (!propClosureHoldsExpression(closure)) return undefined;
@@ -444,7 +445,12 @@ function readProp(attr: SyntaxNode, ctx: LowerContext): PropValue | undefined {
   }
   const picture = pictureReferenceParts(firstDescendant(attr, PROP_PICTURE));
   if (picture) {
-    return { kind: "literal", value: pictureValue(ctx.read(picture.name.from, picture.optionsEnd)) };
+    return {
+      kind: "literal",
+      value: takesPicture
+        ? pictureValue(ctx.read(picture.name.from, picture.optionsEnd))
+        : ctx.read(picture.node.from, picture.node.to),
+    };
   }
   const literal = firstDescendant(attr, PROP_LITERAL);
   if (literal) {
@@ -550,11 +556,11 @@ export function partClasses(parts: SyntaxNode[], ctx: LowerContext): string[] {
     .filter(Boolean);
 }
 
-export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts {
+export function readParts(parts: SyntaxNode[], tag: string, ctx: LowerContext): ElementParts {
   const out: ElementParts = { classes: partClasses(parts, ctx), props: {}, events: [] };
   for (const part of parts) {
     if (part.name === "LuauSparklePropClosureAttribute") {
-      out.props = { ...out.props, ...readProps(part, ctx) };
+      out.props = { ...out.props, ...readProps(part, tag, ctx) };
       continue;
     }
     if (part.name !== "LuauSparkleEventClosureAttribute") {
@@ -565,7 +571,7 @@ export function readParts(parts: SyntaxNode[], ctx: LowerContext): ElementParts 
           locateProp(out.content[0]!, bindingSpan(contentNode.from, contentNode.to, ctx));
         }
       }
-      out.props = { ...out.props, ...readProps(part, ctx) };
+      out.props = { ...out.props, ...readProps(part, tag, ctx) };
     }
     out.events.push(...readEvents(part, ctx));
   }

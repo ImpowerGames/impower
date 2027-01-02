@@ -42,6 +42,8 @@ export interface ScreenElementPort {
   restored(): boolean;
 }
 
+const PICTURE_FILE_NAME = "object";
+
 const sanitizeIdPart = (s: string): string => s.trim().replace(/[^A-Za-z0-9]+/g, "_") || "el";
 
 const generateId = (parent: Element | null, name: string, type: string): string => {
@@ -98,32 +100,54 @@ export class ScreenElements {
     return el;
   }
 
-  createImage(parent: Element | null, imageAssets: unknown[], property: string, state?: ElementState): Element {
-    const { pictures, showing } = this._parts;
-    const { background, src } = pictures.withPictureLooks(() => ({
+  protected drawing(imageAssets: unknown[]): { background: string; src: string | null | undefined } {
+    const { pictures } = this._parts;
+    return pictures.withPictureLooks(() => ({
       background: imageAssets
         .map((a) => pictures.getBackgroundImageFromValue(a))
         .reverse()
         .join(", "),
       src: imageAssets.flatMap((a) => pictures.getImageSrcsFromValue(a))[0],
     }));
+  }
+
+  createImage(parent: Element | null, imageAssets: unknown[], property: string, state?: ElementState): Element {
+    const { background, src } = this.drawing(imageAssets);
+    const painted = { [property]: pictureStyleValue(property, background) };
     const el = this.createElement(parent, {
       name: PICTURE_ELEMENT_NAME,
       type: "span",
       ...state,
-      style: { ...(state?.style || {}), [property]: pictureStyleValue(property, background) },
+      style: { ...(state?.style || {}), ...painted },
     });
+    this.clearEntryUpdates(el, painted, {});
     if (background) {
-      showing.noteContent(el, true);
+      this._parts.showing.noteContent(el, true);
     }
     if (src) {
-      this.createElement(el, {
-        name: "object",
-        type: "img",
-        attributes: { src },
-      });
+      this.createImageFile(el, src);
     }
     return el;
+  }
+
+  protected createImageFile(picture: Element, src: string): void {
+    const attributes = { src };
+    const file = this.createElement(picture, { name: PICTURE_FILE_NAME, type: "img", attributes });
+    this.clearEntryUpdates(file, {}, attributes);
+  }
+
+  updateImage(picture: Element, imageAssets: unknown[], property: string): void {
+    const { background, src } = this.drawing(imageAssets);
+    this.updateElement(picture, { style: { [property]: pictureStyleValue(property, background) } });
+    this._parts.showing.noteContent(picture, Boolean(background));
+    const file = picture.findChild(PICTURE_FILE_NAME);
+    if (file && src) {
+      this.updateElement(file, { attributes: { src } });
+    } else if (file) {
+      this.destroyElement(file);
+    } else if (src) {
+      this.createImageFile(picture, src);
+    }
   }
 
   destroyElement(element: Element, retired = false): void {

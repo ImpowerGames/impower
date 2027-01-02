@@ -355,7 +355,10 @@ export class PictureResolver {
 
   getBackgroundImageFromValue(value: unknown): string | undefined {
     const name = nameOf(value);
-    return name === undefined ? undefined : this.getBackgroundImageFromString(name);
+    if (name === undefined || (typeof value !== "string" && !this.pictureLook("", name))) {
+      return undefined;
+    }
+    return this.getBackgroundImageFromString(name);
   }
 
   getTravelTiming(

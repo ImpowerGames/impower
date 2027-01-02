@@ -38,9 +38,17 @@ export class PropResolver {
     return shown == null ? null : String(shown);
   }
 
+  resolveImage(propValue: PropValue, env: ReactiveEnv): PictureValue | string | undefined {
+    const value = this.resolveProp(propValue, env);
+    if (value == null || typeof value === "boolean") {
+      return undefined;
+    }
+    return this.pictureIn(value) ?? this.textOf(value, propValue.kind === "binding" ? propValue.binding : undefined);
+  }
+
   protected pictureIn(value: unknown): PictureValue | undefined {
     const named = isStoryRef(value) ? this._bindings.namesOf(value) : value;
-    return isPictureValue(named) ? named : undefined;
+    return isPictureValue(named) ? { $type: named.$type, $name: named.$name } : undefined;
   }
 
   resolveShown(propValue: PropValue, env: ReactiveEnv): unknown {

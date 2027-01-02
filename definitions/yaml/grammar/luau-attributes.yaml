@@ -256,6 +256,10 @@ variables:
   SPARKLE_PICTURE_PROP:
     words: [backgroundImage, background_image, bgImage, bg_image, image]
 
+  SPARKLE_SOURCE_PROP:
+    - '{{SPARKLE_PICTURE_PROP}}'
+    - src
+
   SPARKLE_PICTURE_VALUE: 'image[.]{{LUAU_IDENTIFIER}}{{SPARKLE_UNQUOTED_VALUE}}?{{SPARKLE_VALUE_END}}'
 
   SPARKLE_EVENT_VALUE:
@@ -580,8 +584,8 @@ repository:
       LuauComment, LuauSparkleStraySlash, LuauSparkleBlockAssign, LuauSparkleElementContinuation, Whitespace, Newline,
       LuauStructBlockSeparator, LuauStructBlockTrailingComma, LuauStructBlockEntryComma, LuauSparkleBlockIf,
       LuauSparkleBlockFor, LuauSparkleBlockMatch, LuauStructBlockItemMark, LuauStructInvalidHeader,
-      LuauSparkleSlotElement, LuauSparkleFillElement, LuauSparkleElement, LuauSparkleElementBlock,
-      LuauSparkleBlockUnknown
+      LuauSparkleSlotElement, LuauSparkleFillElement, LuauSparkleImageElement, LuauSparkleElement,
+      LuauSparkleElementBlock, LuauSparkleBlockUnknown
     ]
 
   LuauSparkleElement:
@@ -1045,6 +1049,21 @@ variants:
     of: [LuauSparklePropAttribute]
     match: '{{#StyleAttributeOperator}}(?<#StyleAttributeName>{{SPARKLE_PICTURE_PROP}}){{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparklePictureReference>{{SPARKLE_PICTURE_VALUE}})'
 
+  LuauSparkleImage:
+    from: LuauSparkle
+    node: $original
+    of: [
+      LuauSparkleElementParts, LuauSparkleElementPart, LuauSparkleEventClosureAttribute, LuauSparklePropClosureAttribute
+    ]
+    replace:
+      LuauSparklePicturePropAttribute: LuauSparkleSourcePropAttribute
+
+  LuauSparkleSource:
+    from: LuauSparkle
+    node: $original
+    of: [LuauSparklePropAttribute]
+    match: '{{#StyleAttributeOperator}}(?<#StyleAttributeName>{{SPARKLE_SOURCE_PROP}}){{WS}}*{{#EqualOperator}}{{WS}}*(?<#LuauSparklePictureReference>{{SPARKLE_PICTURE_VALUE}})'
+
   # lookaround: an attribute's value ends at whitespace, and `LuauSparkleElementParts` reads the class, the attribute or the content after it (`@click=f(1)+2 .wide "Over"`), which in Luau would be a member or an argument of the value.
   LuauSparkleValue:
     from: Luau
@@ -1065,6 +1084,19 @@ variants:
     begin: ^(?={{WS}}*[.#@"']){{#OptionalWhitespace}}
     replace:
       LuauSparkleCallArguments: ~
+      LuauSparkleElementParts: LuauSparkleImageElementParts
+      LuauSparkleEventClosureAttribute: LuauSparkleImageEventClosureAttribute
+      LuauSparklePropClosureAttribute: LuauSparkleImagePropClosureAttribute
+
+  LuauSparkleImageElement:
+    from: LuauSparkleElement
+    node: $original
+    of: [LuauSparkleElement]
+    begin: (?<#BuiltinComponentName>image{{SPARKLE_KEYWORD_END}})
+    replace:
+      LuauSparkleElementParts: LuauSparkleImageElementParts
+      LuauSparkleEventClosureAttribute: LuauSparkleImageEventClosureAttribute
+      LuauSparklePropClosureAttribute: LuauSparkleImagePropClosureAttribute
 
   LuauSparkleSlotElement:
     from: LuauSparkleElement

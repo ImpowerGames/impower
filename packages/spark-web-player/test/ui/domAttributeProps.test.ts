@@ -23,13 +23,13 @@ describe("dom attribute props", () => {
   test("absolute and protocol-relative URLs survive in a prop value", async () => {
     const h = await render(`replace layout main {
   link "Docs" #href="https://example.com/a/b?x=1"
-  image #src="//cdn.example.com/x.png"
+  picture #src="//cdn.example.com/x.png"
 }
 `);
     expect(h.overlay.querySelector("a")?.getAttribute("href")).toBe(
       "https://example.com/a/b?x=1",
     );
-    expect(h.overlay.querySelector(".main .image")?.getAttribute("src")).toBe(
+    expect(h.overlay.querySelector(".main .picture")?.getAttribute("src")).toBe(
       "//cdn.example.com/x.png",
     );
   });

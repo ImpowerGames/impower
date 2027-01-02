@@ -104,7 +104,7 @@ function streamOf(state: StreamState = { entries: [], current: 0 }) {
   const dom = new SparkleDomRenderer<ReactiveScope>(bindings, props, {
     createElement: (parent, { name = "" }, before) => create(parent, name, before),
     updateElement: () => {},
-    createImage: () => {},
+    createImage: (parent) => parent,
     mountChildren: (parent: Element, children: BodyNode[], scope: ReactiveScope) => void reconciler.mountChildren(parent, children, scope, null),
     created: () => {},
     mounted: () => {},
