@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { BatchElementsMessage } from "../../src/game/modules/ui/classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "../../src/game/modules/ui/classes/messages/CreateElementMessage";
 import { DestroyElementMessage } from "../../src/game/modules/ui/classes/messages/DestroyElementMessage";
@@ -90,6 +90,39 @@ end
 
 const PHONE = "[[open phone using fade over 1s]]";
 
+const withBuiltInTextbox = (lines: string) => `define font.fancy {
+  src = "https://example.com/fancy.woff2"
+}
+
+define image.dusk {
+  src = "https://example.com/dusk.png"
+}
+
+layout phone {
+  handset { text "Phone" }
+}
+
+layout letter {
+  page { text "Letter" }
+}
+
+define style.letter {
+  font_family = "fancy"
+}
+
+scene start
+  First.
+${lines
+  .split("\n")
+  .map((line) => `  ${line}`)
+  .join("\n")}
+end
+`;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 const LONG = "Many words that take their time.";
 
 class LinePage {
@@ -99,7 +132,11 @@ class LinePage {
   ) {}
 
   static async open(lines: string, options: StoryOptions = {}): Promise<LinePage> {
-    const page = await TimedPage.open(source(lines, options), {
+    return LinePage.play(source(lines, options), options);
+  }
+
+  static async play(story: string, options: StoryOptions = {}): Promise<LinePage> {
+    const page = await TimedPage.open(story, {
       assets: [INTRO, { uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as never,
       holdAssets: options.holdAssets,
     });
@@ -289,6 +326,50 @@ describe("a line with only directives starts together with the line after it (#5
   });
 });
 
+describe("with the built-in text box, whose mark shows that a line waits for a click (#5177)", () => {
+  const LETTER = "[[open letter using fade over 1s]]";
+
+  const marksShown = (line: LinePage) =>
+    wire(line.messages)
+      .flatMap(({ method, params }) => (method === "ui/presence" ? params.effects : []))
+      .filter(({ presence, element }: any) => presence === "show" && element.includes("continuemark"));
+
+  test("directives start together with the words", async () => {
+    const line = await LinePage.play(withBuiltInTextbox(`${PHONE}\nWords.`));
+    await line.click();
+    await line.page.run(20);
+    expect(line.batchWith("fadein")).toBe(line.batchWith("Words."));
+    expect(marksShown(line)).toEqual([]);
+  });
+
+  const mountedLate = async (next: string): Promise<LinePage> => {
+    const line = await LinePage.play(withBuiltInTextbox(`${LETTER}\n${next}`), { holdAssets: true });
+    await line.click();
+    await line.page.run(50);
+    expect(line.sent("fadein")).toBe(false);
+    line.page.h.releaseAssets();
+    await flushMicrotasks(30);
+    return line;
+  };
+
+  test("directives whose layout takes longer to open than the lead time still start together with the words", async () => {
+    const line = await mountedLate("Words.");
+    expect(marksShown(line)).toEqual([]);
+    expect(line.batchWith("fadein")).toBe(line.batchWith("Words."));
+    expect(line.batchWith("fadein").params.time).toBeGreaterThan(line.page.now);
+  });
+
+  test("directives whose layout takes longer to open than the lead time still wait for the files of the next line", async () => {
+    const line = await mountedLate("[[show backdrop dusk]] Words.");
+    await line.page.run(500);
+    expect(line.sent("fadein")).toBe(false);
+    expect(marksShown(line)).toEqual([]);
+    line.page.h.releaseAssets();
+    await line.page.run(100);
+    expect(line.batchWith("fadein")).toBe(line.batchWith("Words."));
+  });
+});
+
 describe("what keeps its own start (#5177)", () => {
   test.each([
     ["words that come after a pause", "<wait=1> Words."],
@@ -399,21 +480,19 @@ describe("the files of the next line (#5177)", () => {
   });
 
   test("a file that cannot be loaded lets both start", async () => {
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const line = await waiting();
     const from = line.page.now;
     expect(line.failLoads()).toBeGreaterThan(0);
     await startsTogether(line, from);
-    warned.mockRestore();
   });
 
   test("the limit on a line's wait for its files lets both start", async () => {
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
     const line = await waiting();
     const from = line.page.now;
     line.page.h.flushTimers();
     await startsTogether(line, from);
-    warned.mockRestore();
   });
 
   test("a click during the wait does what it does for a line that waits for its own files", async () => {

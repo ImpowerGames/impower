@@ -556,7 +556,6 @@ export class Coordinator<G extends Game> {
     }
     let moved = false;
     if (!this._game.paused && this._game.presents(this)) {
-      this._onTick?.(0);
       moved = this.shouldContinue() === 1;
       if (moved) {
         this._game.autoAdvancedToContinue();
