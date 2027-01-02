@@ -119,7 +119,7 @@ describe("`cutscene` opens by itself (I-5001)", () => {
 describe("`style.layouts` belongs to the built-in definitions (I-5001)", () => {
   const LOOK = '{\n  color = "red"\n  (>> bold) {\n    color = "blue"\n  }\n}\n';
 
-  test.each(["override", "replace"])("`%s style.layouts` gets one warning and changes nothing", (header) => {
+  test.each(["define", "override", "replace"])("`%s style.layouts` gets one warning and changes nothing", (header) => {
     const text = `${header} style.layouts ${LOOK}`;
     expect(reports(text)).toEqual([`1 warning layouts: ${coded("part-style-of-root", { name: "layouts" })}`]);
     expect(plain(styleOf(text, "layouts"))).toEqual(plain(styleOf("", "layouts")));
