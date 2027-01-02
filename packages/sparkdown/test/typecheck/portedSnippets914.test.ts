@@ -8,7 +8,6 @@ import { analyzedState, DEADLINE, disposeAnalyses, newAnalysis, newCompiler } fr
 import { checkWithOfficialLuau, closeOfficialSession } from "../luau-conformance/officialCheck";
 import type { PortedCase, PortedCheck } from "../luau-conformance/typecheck/portedCases";
 import { withShallowerSnippets } from "../luau-conformance/typecheck/shallowerSnippets";
-import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
@@ -72,7 +71,7 @@ async function shipped(analysis: SparkdownAnalysis, uri: string, source: string)
   const result = await analysis.check(documents, names, DEADLINE, undefined, definitionNames);
   if (result.status !== "ok") return [`${result.status} ${result.message ?? ""}`];
   return result.documents[0]!.diagnostics.map((diagnostic) =>
-    written(diagnostic.start.line - HEADER_LINES, diagnostic.start.character, wordedCode(diagnostic), wordedText(diagnostic)),
+    written(diagnostic.start.line - HEADER_LINES, diagnostic.start.character, diagnostic.report.code, diagnostic.report.message.value),
   );
 }
 

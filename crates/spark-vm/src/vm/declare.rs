@@ -3,6 +3,7 @@
 //! A program lists its declarations in the order they run, and making a story of the program runs each one, to its end, in a frame of its own. An error in a declaration is no error of the story: it becomes a [`DeclarationDiagnostic`], which says which declaration was running and how many of its globals it had declared. A declaration guards the code of each value it computes, so an error there leaves nil for the value and the declaration goes on after it, and an error outside any guard ends the declaration it is in and no other.
 
 use alloc::collections::BTreeSet;
+use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::mem;
 
@@ -17,6 +18,7 @@ use crate::error::{DeclarationDiagnostic, Diagnostic, Fault};
 use crate::heap::{Heap, Kept, Marker, StringId, TableId, Trace};
 use crate::host::Host;
 use crate::native::VmAbort;
+use crate::save::Anchors;
 use crate::value::{SymbolRef, Value};
 
 /// The code of one value that a declaration computes, which an error inside leaves.
@@ -62,6 +64,8 @@ pub(super) struct Initial {
     objects: Option<Kept>,
     /// The definitions that wait for another.
     waiting: WaitingDefinitions,
+    /// What they made, and where it stands.
+    anchors: Arc<Anchors>,
     /// Whether they raised a warning.
     warned: bool,
 }
@@ -93,6 +97,14 @@ impl Initial {
         waiting.beside(&self.waiting, is_new, stands)
     }
 
+    /// What the declarations made of what a story holds that went back to a snapshot of another version of the program, whose story had `anchors`.
+    pub(super) fn anchors_beside(&self, anchors: &Arc<Anchors>) -> Arc<Anchors> {
+        if Arc::ptr_eq(anchors, &self.anchors) {
+            return Arc::clone(anchors);
+        }
+        Arc::new(anchors.beside(&self.anchors))
+    }
+
     /// Gives a story that went back to a snapshot of another version of `program` what the declarations of this one gave the constants, and the globals that the snapshot knows nothing of, with what their tables and captured variables held. `known` is what the snapshot keeps.
     pub(super) fn give(
         &self,
@@ -117,6 +129,7 @@ impl Trace for Initial {
             marker.value(global.value());
         }
         self.waiting.trace(marker);
+        self.anchors.trace(marker);
         if let Some(objects) = &self.objects {
             objects.trace(marker);
         }
@@ -133,12 +146,14 @@ impl Story {
     /// Keeps what the declarations left, which raised a warning where `warned` says so, in the place of what they left before.
     fn note_initial(&mut self, warned: bool) {
         let objects = (!self.snapshots.is_empty()).then(|| self.heap.keep_all());
+        self.anchors = Arc::new(self.anchors_made());
         let before = mem::replace(
             &mut self.initial,
             Initial {
                 globals: self.globals.assigned(&self.heap),
                 objects,
                 waiting: self.definitions.waiting().clone(),
+                anchors: Arc::clone(&self.anchors),
                 warned,
             },
         );

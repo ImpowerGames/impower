@@ -1,9 +1,6 @@
 import type { RangeSet } from "@codemirror/state";
-import { ErrorType } from "../types/Error";
 import {
-  DiagnosticSeverity,
   FAST_TIER_ORIGIN,
-  LOWERING_CODE,
   type AnnotatedRangeValue,
   type InkDiagnostic,
   type LoweredBlockLike,
@@ -15,22 +12,13 @@ import structDiagnostics from "../lower/define/structSource.diagnostics.ts";
 import declarationDiagnostics from "../syntax/declarations.diagnostics.ts";
 import amendTargetDiagnostics from "../validators/statement/amendTargets.diagnostics.ts";
 import { isConfigDefineKind } from "../syntax/defineSyntax";
-import { diagnosticMarkup, report, type Reported } from "./defineDiagnostics.ts";
+import { report, type Reported } from "./defineDiagnostics.ts";
 import { publishedDataField, publishedPlaces, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
 
 export interface LoweredStatements<Block extends LoweredBlockLike = LoweredBlockLike> {
   compilations: RangeSet<AnnotatedRangeValue<Block>>;
   topLevel(): ReadonlyMap<number, boolean>;
 }
-
-export const severityOf = (type: ErrorType): DiagnosticSeverity =>
-  type === ErrorType.Error
-    ? DiagnosticSeverity.Error
-    : type === ErrorType.Warning
-      ? DiagnosticSeverity.Warning
-      : type === ErrorType.Hint
-        ? DiagnosticSeverity.Hint
-        : DiagnosticSeverity.Information;
 
 const isPlaced = ({ start, end }: Range): boolean =>
   start.character >= 0 && (start.line < end.line || (start.line === end.line && start.character <= end.character));
@@ -76,16 +64,13 @@ function loweredDiagnostic(uri: string, diagnostic: InkDiagnostic, line: number)
     end: { line: source.endLineNumber - 1 + line, character: source.endCharacterNumber - 1 },
   };
   if (!isPlaced(range)) return undefined;
-  const placed = diagnostic.messageLinesInChunk ? withWordedLines(diagnostic, (n) => n + line) : diagnostic;
-  const worded = placed.report
-    ? wordingOfReport(placed.report)
-    : { severity: severityOf(placed.severity), code: placed.code ?? LOWERING_CODE, message: diagnosticMarkup(placed.message) };
+  const { report } = diagnostic.messageLinesInChunk ? withWordedLines(diagnostic, (n) => n + line) : diagnostic;
   return {
     range,
-    ...worded,
-    ...publishedDataField(data, placed.report),
+    ...wordingOfReport(report),
+    ...publishedDataField(data, report),
     ...(tags?.length ? { tags } : {}),
-    relatedInformation: publishedPlaces(undefined, { uri, range }, placed.report),
+    relatedInformation: publishedPlaces(undefined, { uri, range }, report),
     source: LANGUAGE_NAME,
   };
 }

@@ -57,6 +57,10 @@ an-interpolation-line-that-ends-with-marks-and-a-tag-or-comment-7
 an-interpolation-line-that-ends-with-marks-and-a-tag-or-comment-8
 an-interpolation-line-that-ends-with-marks-and-a-tag-or-comment-9
 carries-a-caption-s-own-waiting-line-end
+carries-a-caption-s-own-waiting-line-end-2
+carries-a-caption-s-own-waiting-line-end-3
+carries-what-showed-after-it-through-a-save
+carries-what-showed-after-it-through-a-save-2
 closes-its-line-before-a-function-another-script-of-the-project-defines
 dialogue-a-branch-s-first-line-keeps-the-routing-of-the-line-it-joins
 dialogue-a-branch-s-first-line-keeps-the-routing-of-the-line-it-joins-2
@@ -75,6 +79,8 @@ dialogue-block-a-then-b-52ed9afd
 dialogue-block-a-then-b-6e2880fd
 dialogue-block-a-then-b-b29b9c35
 dialogue-block-a-then-b-be2d6f1d
+drops-what-it-carries-when-the-host-jumps-elsewhere
+drops-what-it-carries-when-the-host-jumps-elsewhere-2
 ends-its-step-before-a-stdlib-function-pcall-calls-directly
 ends-its-step-where-something-shows-and-the-next-continue-starts-with-it
 heading-a-branch-s-first-line-keeps-the-routing-of-the-line-it-joins
@@ -97,6 +103,8 @@ heading-block-a-then-b-d1063975
 is-an-error-and-joins-nothing
 keeps-what-it-carries-through-a-host-s-function-call
 only-the-last-display-statement-before-the-first-choice-runs-on
+runs-the-step-that-shows-after-it-once-before-the-next-continue
+runs-the-step-that-shows-after-it-once-before-the-next-continue-2
 runs-through-a-conditional-that-only-runs-logic
 runs-through-a-pure-stdlib-call
 runs-through-an-external-another-script-of-the-project-declares

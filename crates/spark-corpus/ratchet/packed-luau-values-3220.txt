@@ -1,3 +1,9 @@
+a-closure-capturing-one-local-made-before-a-statement-whose-call-pauses
+a-closure-capturing-one-local-made-before-a-statement-whose-call-pauses-2
+a-closure-capturing-several-locals-made-before-a-statement-whos-c4ad10ed
+a-closure-capturing-several-locals-made-before-a-statement-whos-c4ad10ed-2
+a-table-of-three-closures-and-a-call-that-pauses
+a-table-of-three-closures-and-a-call-that-pauses-2
 emits-make-closure-for-functions-and-define-methods-with-and-wi-e9c5ec7c
 gives-a-byte-string-the-text-whose-characters-up-to-u-00-ff-are-0afc959c
 gives-a-byte-string-the-text-whose-characters-up-to-u-00-ff-are-0afc959c-2
@@ -6,3 +12,5 @@ packs-a-define-s-bracket-keys-and-its-name-lists-as-their-bytes
 packs-a-library-constant-as-its-bytes
 spreads-every-value-of-a-final-unkeyed-call-and-only-the-first-0df4512a
 stores-a-hexadecimal-and-a-float-bracket-key-under-the-number-it-spells
+two-closures-passed-to-a-call-that-pauses
+two-closures-passed-to-a-call-that-pauses-2

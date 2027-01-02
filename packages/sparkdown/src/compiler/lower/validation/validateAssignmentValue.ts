@@ -47,7 +47,7 @@ import {
   nextLuauToken,
   readLuauExpressionAfter,
 } from "../../typecheck/bridge/readLuauAst";
-import { LOWERING_CODE } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 import { storyRunOnStart } from "../../typecheck/bridge/luauStatementError";
 import type { LowerContext } from "../context";
 import { commaBeforeStatement, typeOperatorLineValue } from "../luau/lineContinuation";
@@ -675,7 +675,7 @@ function reportParseError(
   ctx: LowerContext,
 ): void {
   ctx.diagnostics?.push({
-    report: reportUpstream(LOWERING_CODE, "error", message),
+    report: reportUpstream(SYNTAX_ERROR_CODE, "error", message),
     source: makeSource(range.from, range.to, ctx),
   });
 }

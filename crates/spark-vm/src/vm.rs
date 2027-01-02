@@ -28,6 +28,7 @@ mod piece;
 mod place;
 mod placement;
 mod random;
+mod saving;
 mod start;
 mod step;
 mod text;
@@ -50,6 +51,7 @@ use crate::host::Host;
 use crate::native::{Library, VmAbort};
 use crate::reactive::Tracker;
 use crate::refs::Refs;
+use crate::save::Anchors;
 use crate::search::Script;
 use crate::snapshot::{BeatHistory, Snapshots};
 use crate::story_part::{Escapes, Space};
@@ -60,6 +62,9 @@ pub use choice::{Choice, ChooseError, Menu};
 pub use define::{Amending, Clearing, Define, DefineError, DefineName, DefinitionName};
 pub use flow::{Ending, Standing, Status};
 pub use output::{Beat, LineEnd};
+pub use saving::{
+    ChosenAgain, LoadError, LoadReport, Loaded, MenuTaken, SaveAtError, WriteSaveError,
+};
 pub use start::{StartError, StartTarget};
 pub use step::{ConditionTaken, RunOptions, RunResult, Stop, TunnelAtBase};
 pub use update::Declarations;
@@ -67,28 +72,45 @@ pub use values::HostField;
 pub use work::{Meter, Strings};
 
 pub(crate) use call::Caller;
+pub(crate) use capture::Place as StandingPlace;
+pub(crate) use choice::{Choices, Offer};
+pub(crate) use count::Visits;
+pub(crate) use flow::Position;
+pub(crate) use frame::{Answer, Captured as CapturedLocal, FrameKind, Frames, LocalSlot};
+pub(crate) use globals::Access;
+pub(crate) use land::flow_symbol;
+pub(crate) use output::{Carried, Joining, Line};
+pub(crate) use piece::{Piece, TextKind};
+pub(crate) use placement::{
+    Anchor, BodyOf, Bound, ChoiceCode, Form, Forms, Head, Level, Listing, Offset, Owners, PartKind,
+    PartList, PartRef, Print, Role, Source, SymbolForm, Window, choices_of, prints_of,
+};
+pub(crate) use random::Random;
+pub(crate) use saving::{
+    LoadedFrame, LoadedGlobal, LoadedLocal, LoadedMoment, LoadedOffer, LoadedStanding,
+    LoadedThread, Moment,
+};
+pub(crate) use thread::Threads;
+pub(crate) use translate::{Binding, binding_of};
+pub(crate) use update::Lost;
+
 use call::{Catch, Waited};
 use capture::{Base, Captured};
-use choice::Choices;
 use count::Counts;
 use declare::{Declaring, Initial};
 use define::Definitions;
 use digest::KnownDigests;
-use flow::{Ended, Position};
-use frame::Frames;
+use flow::Ended;
 use globals::Globals;
 use land::in_function;
 use level::Callee;
 use library::LibraryTables;
 use link::Linked;
 use meta::Metanames;
-use output::{Line, Reading};
+use output::Reading;
 use place::Marked;
-use random::Random;
 use start::Beginning;
 use text::Identities;
-use thread::Threads;
-use update::Lost;
 use writes::Writes;
 
 /// A story VM over one program, which reaches its environment through the host `H`.
@@ -249,8 +271,12 @@ pub(crate) struct Story {
     version: u64,
     /// What the declarations left when they last ran.
     initial: Initial,
+    /// What the declarations made of what the story holds, and where it stands.
+    anchors: Arc<Anchors>,
     /// The symbols that values name and no program of the VM's holds any longer.
     lost: Lost,
+    /// How many of the newest records a save holds.
+    save_history: usize,
     /// The verdicts a caller gave, which are no part of the story: a snapshot holds none, and a reset keeps them.
     script: Script,
     /// What the story wrote, while its writes are tracked. It is the caller's record of the story and no part of it, so no snapshot holds it.
@@ -412,7 +438,9 @@ impl Story {
             base: None,
             version: 0,
             initial: Initial::default(),
+            anchors: Arc::default(),
             lost: Lost::default(),
+            save_history: options.save_history.max(1) as usize,
             script: Script::default(),
             writes: None,
             digests: KnownDigests::default(),
@@ -471,10 +499,11 @@ impl Story {
                 choices: &self.choices,
                 globals: &self.globals,
                 definitions: &self.definitions,
+                initial: &self.initial,
+                anchors: &self.anchors,
                 tracker: &self.tracker,
                 library: self.library_tables.as_ref(),
                 snapshots: &self.snapshots,
-                initial: &self.initial,
             };
             self.heap.collect(&roots);
             self.refs.forget_freed(&self.heap);
@@ -501,10 +530,11 @@ struct Roots<'story> {
     choices: &'story Choices,
     globals: &'story Globals,
     definitions: &'story Definitions,
+    initial: &'story Initial,
+    anchors: &'story Anchors,
     tracker: &'story Tracker,
     library: Option<&'story LibraryTables>,
     snapshots: &'story Snapshots<Captured>,
-    initial: &'story Initial,
 }
 
 impl Trace for Roots<'_> {
@@ -536,12 +566,13 @@ impl Trace for Roots<'_> {
         self.choices.trace(marker);
         self.globals.trace(marker);
         self.definitions.trace(marker);
+        self.initial.trace(marker);
+        self.anchors.trace(marker);
         self.tracker.trace(marker);
         if let Some(tables) = self.library {
             tables.trace(marker);
         }
         self.snapshots.trace(marker);
-        self.initial.trace(marker);
     }
 }
 

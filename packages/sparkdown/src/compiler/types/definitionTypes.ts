@@ -67,6 +67,11 @@ export interface WrittenValues {
   own?: OwnValues;
 }
 
+export interface DefinitionTarget {
+  readonly type: string;
+  readonly name: string;
+}
+
 export interface DefinitionAmendment {
   mode: AmendMode;
   type: string;
@@ -75,4 +80,8 @@ export interface DefinitionAmendment {
   cleared?: ClearedKeys;
   variables?: Record<string, unknown>;
   tree?: true;
+}
+
+export interface RedefinedBlockLookup {
+  has(uri: string, from: number): boolean;
 }

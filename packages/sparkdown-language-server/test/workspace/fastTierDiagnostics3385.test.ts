@@ -900,12 +900,12 @@ describe("the script and syntax rules are published from the language server's o
 
 describe("an edited script's lowering diagnostics and own lints are published from the language server's own lowering while the compile is held (#3402)", () => {
   const CLEAN = "define character.hero {\n  name = \"Hero\"\n}\n\nfunction tally()\n  return 1\nend\n\nscene start\n  It costs {tally()} coins.\n  [[show missing_a]]\n  Middle line.\nend\n";
-  const OWN = /^\S+ \d* (lowering|validation|SyntaxError|top-level-statement|LocalUnused) /;
+  const OWN = /^\S+ \d* (SyntaxError|top-level-statement|LocalUnused) /;
   const own = (shown: string[]) => shown.filter((d) => OWN.test(d)).sort();
   const once = (shown: string[]) => expect([...new Set(shown)]).toEqual(shown);
   const EDITS: [label: string, at: Range, text: string, typed: string, expected: RegExp[]][] = [
-    ["an unfinished interpolation", { start: { line: 9, character: 12 }, end: { line: 9, character: 19 } }, "1 +", CLEAN.replace("{tally()}", "{1 +}"), [/^9:15-9:16 1 lowering Expected identifier when parsing expression, got '}'$/]],
-    ["an unterminated string in a define property", { start: { line: 1, character: 14 }, end: { line: 1, character: 15 } }, "", CLEAN.replace('"Hero"', '"Hero'), [/^1:9-1:14 1 validation Malformed string/]],
+    ["an unfinished interpolation", { start: { line: 9, character: 12 }, end: { line: 9, character: 19 } }, "1 +", CLEAN.replace("{tally()}", "{1 +}"), [/^9:15-9:16 1 SyntaxError Expected identifier when parsing expression, got '}'$/]],
+    ["an unterminated string in a define property", { start: { line: 1, character: 14 }, end: { line: 1, character: 15 } }, "", CLEAN.replace('"Hero"', '"Hero'), [/^1:9-1:14 1 SyntaxError Malformed string/]],
     ["a statement outside every scene", point(3, 0), "The house is quiet.\n", CLEAN.replace("}\n\nfunction", "}\nThe house is quiet.\n\nfunction"), [/^3:0-3:19 1 top-level-statement statement must be inside a scene/]],
     ["an unused local", point(5, 0), "  local spare = 2\n", CLEAN.replace("  return 1", "  local spare = 2\n  return 1"), [/^5:8-5:13 2 LocalUnused /]],
   ];

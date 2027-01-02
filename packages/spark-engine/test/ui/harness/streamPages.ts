@@ -11,6 +11,7 @@ export interface PhoneOptions {
   bubble?: string;
   look?: string;
   beside?: string;
+  parts?: string;
   extra?: string;
 }
 
@@ -20,7 +21,7 @@ export const BUBBLE = `  transition_property = "opacity, translate, layout"
   (@hide) { opacity = 0, transition_duration = "0.22s" }`;
 
 export const phone = (
-  { stream = "#replace=run", incoming = "", outgoing = "#add=after", bubble = BUBBLE, beside = "", extra = "" }: PhoneOptions,
+  { stream = "#replace=run", incoming = "", outgoing = "#add=after", bubble = BUBBLE, beside = "", parts = "", extra = "" }: PhoneOptions,
   lines: string,
 ): string => `override config.ui {
   layouts_initial = { }
@@ -77,6 +78,7 @@ define style.phone {
   (>> bubble) {
   ${bubble}
   }
+${parts}
 }
 
 ${extra}

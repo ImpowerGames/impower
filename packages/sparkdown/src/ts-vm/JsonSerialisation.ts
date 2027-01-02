@@ -25,6 +25,7 @@ import { throwNullException } from "./NullException";
 import { SimpleJson } from "./SimpleJson";
 import { namingTable } from "./NamedDefinitions";
 import { completeOldChanges } from "./StdLib";
+import { libraryTable, libraryTableName } from "./libraryTables";
 import { blockFields, blockMetaAt, blockOrigin, blockPlace, definitionNamedBy, isBlock, isBlockAt, isEndedBlock, noteEndedBlock } from "./definitionBlocks";
 import { storedFieldNames } from "./storedFields";
 import { stdLibMarker, stdLibMarkerName } from "./StdLibMarker";
@@ -33,8 +34,10 @@ import {
   changedDefinitionOf,
   changedPaths,
   changesAt,
+  definitionMarksOf,
   definitionOf,
   holdsMember,
+  isDefinitionMark,
   metaText,
   setOwnField,
   shadowedField,
@@ -125,13 +128,13 @@ export class JsonSerialisation {
   private static _loadSessionConstantCells = new Set<VariablePointerValue>();
 
   private static _loadSessionAnchorResolver:
-    | ((anchor: string) => { table: ObjectValue; restore: boolean; isOwn: boolean } | null)
+    | ((anchor: string) => { table: ObjectValue; restore: boolean; isOwn: boolean; isDefinitionMetatable: boolean } | null)
     | null = null;
 
   public static SetLoadSessionAnchorResolver(
     resolve: (
       anchor: string,
-    ) => { table: ObjectValue; restore: boolean; isOwn: boolean } | null,
+    ) => { table: ObjectValue; restore: boolean; isOwn: boolean; isDefinitionMetatable: boolean } | null,
   ): void {
     this._loadSessionAnchorResolver = resolve;
   }
@@ -247,7 +250,7 @@ export class JsonSerialisation {
     anchor: string,
     objid: unknown,
     token?: Record<string, any>,
-  ): { table: ObjectValue; restore: boolean } | null {
+  ): { table: ObjectValue; restore: boolean; isDefinitionMetatable: boolean } | null {
     const found = this._loadSessionAnchorResolver?.(anchor) ?? null;
     if (!found?.isOwn || found.table.value === null || (token && !this.loadsInto(found.table, token))) return null;
     if (objid !== undefined) {
@@ -488,6 +491,8 @@ export class JsonSerialisation {
           if (token["old"] === true) this._changedDefinitionsOfOldSaves.set(obj, cls);
         }
       } else if (cls instanceof ObjectValue) {
+        const held = changedDefinitionOf(obj) ? null : obj.metatable;
+        if (held?.value?.get("__index") === cls && this.saysIndexAlone(held)) continue;
         const mt = new Map<string, AbstractValue>();
         mt.set("__index", cls);
         obj.metatable = new ObjectValue(mt);
@@ -523,6 +528,15 @@ export class JsonSerialisation {
 
   static readonly DEFINE_KIND_MARKER = "__defineParent";
 
+  static defineGlobalOf(table: ObjectValue): string | null {
+    const [kind, name] = [metaText(table, this.DEFINE_KIND_MARKER), metaText(table, this.DEFINE_MARKER)];
+    return kind && name ? `$${kind}_${name}` : name;
+  }
+
+  private static saysIndexAlone(metatable: ObjectValue): boolean {
+    return metatable.value!.size === 1 && !metatable.isFrozen && !metatable.metatable;
+  }
+
   static defineSerializationInfo(
     objVal: ObjectValue,
   ): { kind: "named" | "instance"; name: string; storeNames: Set<string> } | null {
@@ -538,7 +552,7 @@ export class JsonSerialisation {
       };
     }
     const indexTarget = mtMap.get("__index");
-    if (indexTarget instanceof ObjectValue) {
+    if (indexTarget instanceof ObjectValue && (changedDefinitionOf(objVal) || this.saysIndexAlone(mt))) {
       const idxMt = indexTarget.metatable;
       const idxMap =
         idxMt instanceof ObjectValue
@@ -687,6 +701,17 @@ export class JsonSerialisation {
     if (stdFnName !== null) {
       writer.WriteObjectStart();
       writer.WriteProperty("stdfn", stdFnName);
+      writer.WriteObjectEnd();
+      return;
+    }
+    const library = libraryTableName(objVal);
+    if (library !== null) {
+      writer.WriteObjectStart();
+      writer.WritePropertyStart("obj");
+      writer.WriteObjectStart();
+      writer.WriteObjectEnd();
+      writer.WritePropertyEnd();
+      writer.WriteProperty("library", library);
       writer.WriteObjectEnd();
       return;
     }
@@ -1001,6 +1026,13 @@ export class JsonSerialisation {
         return stdLibMarker(String(obj["stdfn"]));
       }
 
+      if (obj["library"] !== undefined) {
+        const library = libraryTable(String(obj["library"]));
+        if (!library) throw new Error("The save names a library that this engine does not have.");
+        if (obj["objid"] !== undefined) this._loadSessionObjectsById.set(parseInt(obj["objid"]), library);
+        return library;
+      }
+
       if (obj["objref"] !== undefined) {
         if (obj["anchor"] !== undefined) {
           const anchored = JsonSerialisation.anchoredReferenceForLoad(String(obj["anchor"]), obj["objref"]);
@@ -1030,7 +1062,10 @@ export class JsonSerialisation {
           const target = anchored.restore
             ? (table.value as Map<string, AbstractValue>)
             : new Map<string, AbstractValue>();
+          const keepsMarks = anchored.restore && anchored.isDefinitionMetatable;
+          const marks = keepsMarks ? definitionMarksOf(table) : [];
           if (anchored.restore && (!isDefine || obj["changed"] !== undefined)) target.clear();
+          for (const [key, mark] of marks) target.set(key, mark);
           for (const key in objContent) {
             if (!Object.prototype.hasOwnProperty.call(objContent, key))
               continue;
@@ -1038,7 +1073,7 @@ export class JsonSerialisation {
             const childVal = asOrNull(child, AbstractValue);
             if (childVal && isDefine && anchored.restore && holdsMember(table, key)) {
               setOwnField(table, key, childVal);
-            } else if (childVal) {
+            } else if (childVal && !(keepsMarks && isDefinitionMark(key))) {
               target.set(key, childVal);
             }
           }
@@ -1047,7 +1082,7 @@ export class JsonSerialisation {
               ? this.JTokenToRuntimeObject(obj["mt"])
               : null;
           if (anchored.restore) {
-            if (obj["changed"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
+            if (obj["defref"] !== undefined) JsonSerialisation._pendingDefineRefs.push({ obj: table, token: obj });
             table.RestoreFrozen(!!obj["frz"]);
             if (!isDefine) {
               const isEnded = obj["mt"] !== undefined || obj["within"]?.length === 0;

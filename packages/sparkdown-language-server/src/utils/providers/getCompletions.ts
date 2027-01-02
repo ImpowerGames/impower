@@ -7,6 +7,7 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { resolveAttributes, type AttributeVocabulary } from "@impower/sparkdown/src/attributes";
 import { SparkdownAnnotations } from "@impower/sparkdown/src/compiler/documents";
 import { type DeclarationType } from "@impower/sparkdown/src/compiler/documents";
+import { isGluedOptionDivert } from "@impower/sparkdown/src/compiler/lower";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
 import { SparkdownNodeName } from "@impower/sparkdown/src/compiler/types";
@@ -1947,6 +1948,96 @@ const enclosingRule = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
   return parent as GrammarSyntaxNode<SparkdownNodeName> | null;
 };
 
+const SHOWN_VALUE_HOLDERS: SparkdownNodeName[] = [
+  "LuauAlternatorSeparator",
+  "LuauAlternatorArms",
+  "LuauSequentialAlternatorBlock",
+  "LuauConditionalAlternatorBlock",
+  "LuauSparkdownInlineGluedAlternatorArm",
+  "LuauSparkdownInlineGluedSequentialAlternatorBlock",
+  "LuauSparkdownInlineGluedConditionalAlternatorBlock",
+  "LuauParenthetical",
+  "LuauTernaryExpression",
+  "LuauThenExpression",
+  "LuauElseExpression",
+  "LuauThenNextLineArm",
+  "LuauInterpolatedStringExpression",
+  "LuauDoubleQuotedStringInterpolation",
+  "LuauDoubleQuotedString",
+  "LuauBacktickStringInterpolation",
+  "LuauInterpolatedString",
+  "LuauStoryTextInterpolation",
+  "LuauStoryTextLiteral",
+];
+
+const SHOWN_TEXT_PREFIXES = ["StoryText", "Arm", "GluedArm", "Nested"];
+
+const isLogicalOperation = (node: GrammarSyntaxNode<SparkdownNodeName>) => isExplicitRuleName(node.name, "LuauLogicalOperation");
+
+const significantSibling = (node: GrammarSyntaxNode<SparkdownNodeName>, side: "nextSibling" | "prevSibling") => {
+  let sibling = node[side];
+  while (sibling && isWhitespaceNode(sibling.name as SparkdownNodeName)) sibling = sibling[side];
+  return sibling;
+};
+
+const logicalOperatorOf = (operation: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
+  const operator = getDescendent(["LuauLogicalOperator", "LuauSparkdownExplicitLogicalOperator"], operation);
+  return operator ? read(operator.from, operator.to).trim() : "";
+};
+
+const isNegated = (operand: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
+  const before = significantSibling(operand, "prevSibling");
+  return !!before && isExplicitRuleName(before.name, "LuauLogicalOperator") && read(before.from, before.to).trim() === "not";
+};
+
+const isLostFirstOperand = (node: GrammarSyntaxNode<SparkdownNodeName>, read: (from: number, to: number) => string) => {
+  let next = significantSibling(node, "nextSibling") as GrammarSyntaxNode<SparkdownNodeName> | null;
+  while (next && isExplicitRuleName(next.name, "LuauTypeCastOperation")) {
+    next = significantSibling(next, "nextSibling") as GrammarSyntaxNode<SparkdownNodeName> | null;
+  }
+  if (!next?.name.endsWith("Operation")) return false;
+  return !isLogicalOperation(next) || logicalOperatorOf(next, read) !== "or";
+};
+
+const holdsArguments = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
+  if (!isExplicitRuleName(node.name, "LuauParenthetical")) return false;
+  const before = significantSibling(node, "prevSibling")?.name;
+  return before !== undefined && !before.endsWith("Operator") && !isExplicitRuleName(before, "LuauAlternatorSeparator");
+};
+
+const showsOperand = (
+  holder: GrammarSyntaxNode<SparkdownNodeName>,
+  operand: GrammarSyntaxNode<SparkdownNodeName>,
+  read: (from: number, to: number) => string,
+) => {
+  if (isLogicalOperation(holder)) return !isNegated(operand, read);
+  return (
+    SHOWN_TEXT_PREFIXES.some((prefix) => holder.name.startsWith(prefix)) ||
+    SHOWN_VALUE_HOLDERS.some((name) => isExplicitRuleName(holder.name, name))
+  );
+};
+
+const isShownInChoiceText = (stack: GrammarSyntaxNode<SparkdownNodeName>[], read: (from: number, to: number) => string) => {
+  const choice = stack.find((n) => n.name === "Choice");
+  if (!choice) return false;
+  let rule: GrammarSyntaxNode<SparkdownNodeName> | null =
+    stack.find((n) => LUAU_DIVERT_PLACES.some((place) => isExplicitRuleName(n.name, place))) ?? null;
+  if (!rule) {
+    const divert = stack.find((n) => n.name === "Divert");
+    return !!divert && isGluedOptionDivert(choice, divert);
+  }
+  let bindsLoosest = false;
+  while (rule && !rule.name.startsWith("Choice")) {
+    if (isLostFirstOperand(rule, read) || holdsArguments(rule)) return false;
+    const holder = enclosingRule(rule);
+    const inOperation = holder?.name.endsWith("Operation") ?? false;
+    bindsLoosest = inOperation && (bindsLoosest || (isLogicalOperation(rule) && logicalOperatorOf(rule, read) !== "not"));
+    if (holder && !bindsLoosest && !holder.name.startsWith("Choice") && !showsOperand(holder, rule, read)) return false;
+    rule = holder;
+  }
+  return rule !== null;
+};
+
 const isInChoiceText = (node: GrammarSyntaxNode<SparkdownNodeName>) => {
   for (let rule = enclosingRule(node); rule; rule = enclosingRule(rule)) {
     if (rule.name.startsWith("Choice")) return true;
@@ -3822,6 +3913,10 @@ const completionsAt = (
     return buildCompletions();
   }
 
+  const divertPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "DivertPath"));
+  if ((inLuauDivert || divertMark === "DivertMark" || divertPathNode) && isShownInChoiceText(leftStack, read)) {
+    return buildCompletions();
+  }
   if (
     !isWhitespaceNode(leftStack[0]?.name) &&
     (inLuauDivert ||
@@ -3881,7 +3976,6 @@ const completionsAt = (
     }
     return buildCompletions();
   }
-  const divertPathNode = leftStack.find((n) => isExplicitRuleName(n.type.name, "DivertPath"));
   if (
     divertPathNode &&
     (leftStack[0]?.name === "PunctuationAccessor" ||

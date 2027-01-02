@@ -11,7 +11,6 @@ import { frontMatterTypecheckSetting } from "../../src/compiler/typecheck/bridge
 import type { TypecheckDiagnostic } from "../../src/compiler/typecheck/bridge/unitDiagnostics";
 import type { SparkProgram } from "../../src/compiler/types/programTypes";
 import type { TypecheckModeName } from "../../src/compiler/types/typecheckModes";
-import { wordedCode, wordedText } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 export const URI = "inmemory:///main.sd";
 export const DEADLINE = { deadlineMs: 60000 };
@@ -66,7 +65,7 @@ export function analyzedState(compiler: SparkdownCompiler, uris: readonly string
 
 export const line = (diagnostic: TypecheckDiagnostic): string => {
   const { start, end } = diagnostic;
-  return `${start.line}:${start.character}-${end.line}:${end.character} ${wordedCode(diagnostic)}: ${wordedText(diagnostic)}`;
+  return `${start.line}:${start.character}-${end.line}:${end.character} ${diagnostic.report.code}: ${diagnostic.report.message.value}`;
 };
 
 export function currentCheckerDiagnostics({ documents, names, definitionNames }: Analyzed): Record<string, string[]> {

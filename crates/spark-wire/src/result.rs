@@ -38,6 +38,13 @@
 //! | needs | an optional list of snapshots, which is none for a snapshot that was let go |
 //! | history | a list of records, each its snapshot, waited, rewind floor and decisions fixed as flags, and the decisions as a list of addresses |
 //! | snapshot | the number of its id, as a `u64` |
+//! | saved | a flag: 1 and then the save's text as bytes, or 0 and then kind 0 for a story in a beat whose start was not kept or 1 for want of memory |
+//! | saved snapshot | a flag: 1 and then the save's text as bytes, or 0 and then kind 0 for a snapshot that was let go, 1 for one that cannot be restored or 2 for want of memory |
+//! | parsed save | a flag: 1 and then the save's header, or 0 and then the save's failure |
+//! | save's header | format as an `i64`, then engine, engine version and game version as bytes |
+//! | save's failure | kind 0 for a text that is unreadable, then message as bytes; kind 1 for a newer format, then the format as an `i64` and message as bytes; or kind 2 for a save with no place in the program, then the flow its newest beat stood in as bytes and message as bytes |
+//! | checked save | a flag: 1 with nothing after, or 0 and then the save's failure |
+//! | loaded save | a flag: 1 and then the save's header, beat and beats as `u32`s, exact as a flag, list of warnings as bytes, chosen (0 none, 1 taken, 2 unplaced), the menu that was passed as an optional value, which is the menu and then the choice's index as a `u32`, and list of diagnostics; or 0 and then the save's failure |
 //! | cursors | how many verdicts were taken as a `u32`, then a list of condition sites, each an address and how many were taken there as a `u32`, and a list of menu sites, each an optional address and how many |
 //! | write summary | list of the globals' names as bytes, list of the tables' ids as `u64`s, captures as a `u32`, list of the visits' count ids as `u32`s, calls as a `u64`, random as a flag |
 //! | stop | kind 0 for a beat, then the beat; kind 1 for choices, then the menu; kind 2 for a choice that a verdict took, then the menu and the choice's index as a `u32`; kind 3 for ended, then ending (0 none, 1 fin, 2 out, 3 error), last as an optional beat, address as an optional address, tunnel return as a flag; kind 4 for a step limit and 5 for a depth limit, each with nothing after; kind 7 for a decision, then its site as an address, its value as an optional flag and the list of addresses of the choices raised; or kind 8 for a scene that was left, then the name of the scene the story stands in as bytes |
@@ -53,19 +60,21 @@
 //!
 //! A status, a stop's kind and an ending are numbered in the order `docs/engine/vm-surface.md` lists them, so a stop's kind 6 is that of a breakpoint, and a value's kind as the packed program numbers the kinds of a value.
 
+use alloc::string::String;
 use alloc::vec::Vec;
 
 use spark_program::Address;
 use spark_vm::refs::{Scalar, SetEntryError, ValueRef};
 use spark_vm::{
-    Beat, BeatRecord, CallError, Called, Choice, ConditionTaken, DecisionCursors,
+    Beat, BeatRecord, CallError, Called, Choice, ChosenAgain, ConditionTaken, DecisionCursors,
     DeclarationDiagnostic, Declarations, Declared, Deps, Diagnostic, Ending, GlobalError,
-    LoadSnapshotError, Menu, RestoreError, RunResult, SetGlobalError, Severity, SnapshotId,
-    Standing, StartError, Status, Stop, StoryPart, SurfaceValue, TrackedCall, TrackedCallError,
-    TrackedError, TrackedText, TrackedTextError, Variable, WriteSummary,
+    LoadSnapshotError, Loaded, Menu, RestoreError, RunResult, SaveAtError, SaveHeader,
+    SetGlobalError, Severity, SnapshotId, Standing, StartError, Status, Stop, StoryPart,
+    SurfaceValue, TrackedCall, TrackedCallError, TrackedError, TrackedText, TrackedTextError,
+    Variable, WriteSaveError, WriteSummary,
 };
 
-use crate::failure::{ProgramFailure, UpdateFailure};
+use crate::failure::{ProgramFailure, SaveFailure, UpdateFailure};
 use crate::writer::Writer;
 
 /// The wire form of what making a VM returned: what its declarations raised, or why no VM was made.
@@ -207,6 +216,137 @@ pub fn history(history: &[BeatRecord]) -> Vec<u8> {
         });
     });
     writer.finish()
+}
+
+/// The wire form of what saving a story returned: the save's text, or why there is none.
+#[must_use]
+pub fn saved(saved: &Result<String, WriteSaveError>) -> Vec<u8> {
+    let error = match saved {
+        Ok(save) => match written(save) {
+            Some(written) => return written,
+            None => WriteSaveError::NoMemory,
+        },
+        Err(error) => *error,
+    };
+    refused(match error {
+        WriteSaveError::NoBeatStart => 0,
+        WriteSaveError::NoMemory => 1,
+    })
+}
+
+/// The wire form of what saving a snapshot returned: the save's text, or why there is none.
+#[must_use]
+pub fn saved_at(saved: &Result<String, SaveAtError>) -> Vec<u8> {
+    let error = match saved {
+        Ok(save) => match written(save) {
+            Some(written) => return written,
+            None => SaveAtError::NoMemory,
+        },
+        Err(error) => *error,
+    };
+    refused(match error {
+        SaveAtError::StaleSnapshot => 0,
+        SaveAtError::Unrestorable => 1,
+        SaveAtError::NoMemory => 2,
+    })
+}
+
+/// The flag and the text of a save, or `None` where there is no memory for a second copy of it.
+fn written(save: &str) -> Option<Vec<u8>> {
+    let mut writer = Writer::with_room(save.len().checked_add(5)?)?;
+    writer.flag(true);
+    writer.bytes(save.as_bytes());
+    Some(writer.finish())
+}
+
+/// The flag of an operation that was declined, with why as `kind`.
+fn refused(kind: u8) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(false);
+    writer.u8(kind);
+    writer.finish()
+}
+
+/// The wire form of what reading a save's header returned: the header, or why the text is no save this VM reads.
+#[must_use]
+pub fn parsed_save(parsed: Result<&SaveHeader, &SaveFailure>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(parsed.is_ok());
+    match parsed {
+        Ok(header) => write_save_header(&mut writer, header),
+        Err(failure) => write_save_failure(&mut writer, failure),
+    }
+    writer.finish()
+}
+
+/// The wire form of what checking a save returned: that it would be loaded, or why it would not.
+#[must_use]
+pub fn checked_save(checked: &Result<(), SaveFailure>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(checked.is_ok());
+    if let Err(failure) = checked {
+        write_save_failure(&mut writer, failure);
+    }
+    writer.finish()
+}
+
+/// The wire form of what loading a save returned: what was loaded, or why nothing was.
+#[must_use]
+pub fn loaded_save(loaded: &Result<Loaded, SaveFailure>) -> Vec<u8> {
+    let mut writer = Writer::default();
+    writer.flag(loaded.is_ok());
+    match loaded {
+        Ok(loaded) => write_loaded(&mut writer, loaded),
+        Err(failure) => write_save_failure(&mut writer, failure),
+    }
+    writer.finish()
+}
+
+fn write_loaded(writer: &mut Writer, loaded: &Loaded) {
+    let report = &loaded.report;
+    write_save_header(writer, &report.header);
+    writer.count(report.beat);
+    writer.count(report.beats);
+    writer.flag(report.exact);
+    writer.list(&report.warnings, |writer, warning| {
+        writer.bytes(warning.as_bytes());
+    });
+    writer.u8(match report.chosen {
+        None => 0,
+        Some(ChosenAgain::Taken) => 1,
+        Some(ChosenAgain::Unplaced) => 2,
+    });
+    writer.option(loaded.chose.as_ref(), |writer, taken| {
+        write_menu(writer, &taken.menu);
+        writer.count(taken.index);
+    });
+    writer.list(&loaded.diagnostics, write_diagnostic);
+}
+
+fn write_save_header(writer: &mut Writer, header: &SaveHeader) {
+    writer.i64(header.format);
+    writer.bytes(header.engine.as_bytes());
+    writer.bytes(header.engine_version.as_bytes());
+    writer.bytes(header.game_version.as_bytes());
+}
+
+fn write_save_failure(writer: &mut Writer, failure: &SaveFailure) {
+    match failure {
+        SaveFailure::Unreadable { message } => {
+            writer.u8(0);
+            writer.bytes(message.as_bytes());
+        }
+        SaveFailure::NewerFormat { format, message } => {
+            writer.u8(1);
+            writer.i64(*format);
+            writer.bytes(message.as_bytes());
+        }
+        SaveFailure::Unplaced { flow, message } => {
+            writer.u8(2);
+            writer.bytes(flow.as_bytes());
+            writer.bytes(message.as_bytes());
+        }
+    }
 }
 
 fn write_snapshot(writer: &mut Writer, snapshot: &SnapshotId) {
@@ -628,6 +768,7 @@ fn write_condition(writer: &mut Writer, condition: &ConditionTaken) {
 #[cfg(test)]
 mod tests {
     use alloc::borrow::ToOwned;
+    use alloc::string::ToString;
     use alloc::sync::Arc;
     use alloc::vec;
     use alloc::vec::Vec;
@@ -635,10 +776,12 @@ mod tests {
     use spark_program::{Address, ChunkId};
     use spark_vm::refs::{FunctionId, Scalar, SetEntryError, TableRefId, ValueRef};
     use spark_vm::{
-        Beat, BeatRecord, CallError, Called, Choice, CompiledTag, ConditionTaken, DecisionCursors,
-        DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending, GlobalError,
-        LoadSnapshotError, Menu, RestoreError, RunResult, Severity, SiteCursor, SnapshotId,
-        Standing, StartError, Status, Stop, StoryPart, SurfaceValue, Variable, WriteSummary,
+        Beat, BeatRecord, CallError, Called, Choice, ChosenAgain, CompiledTag, ConditionTaken,
+        DecisionCursors, DeclarationDiagnostic, Declarations, Declared, Diagnostic, Ending,
+        GlobalError, LoadError, LoadReport, LoadSnapshotError, Loaded, Menu, MenuTaken,
+        RestoreError, RunResult, SaveAtError, SaveHeader, SaveReadError, Severity, SiteCursor,
+        SnapshotId, Standing, StartError, Status, Stop, StoryPart, SurfaceValue, Variable,
+        WriteSaveError, WriteSummary,
     };
     use spark_vm::{
         Deps, SetGlobalError, TrackedCall, TrackedCallError, TrackedError, TrackedText,
@@ -646,11 +789,12 @@ mod tests {
     };
 
     use super::{
-        assigned_global, called, changes, cursors, declared, diagnostics, global, history,
-        loaded_snapshot, made, needs, program_set, restored, run, stack, standing, started,
-        tracked_call, tracked_text, variables, write_summary, written_entry,
+        assigned_global, called, changes, checked_save, cursors, declared, diagnostics, global,
+        history, loaded_save, loaded_snapshot, made, needs, parsed_save, program_set, restored,
+        run, saved, saved_at, stack, standing, started, tracked_call, tracked_text, variables,
+        write_summary, written_entry,
     };
-    use crate::failure::{ProgramFailure, UpdateFailure};
+    use crate::failure::{ProgramFailure, SaveFailure, UpdateFailure};
 
     const AT: [u8; 8] = [12, 0, 0x20, 0, 0, 0, 0, 0];
 
@@ -739,6 +883,123 @@ mod tests {
         assert_eq!(history(&[]), [0; 4]);
         let written = [&[1, 0, 0, 0][..], &ID, &[1, 0, 1, 1, 0, 0, 0], &AT].concat();
         assert_eq!(history(&[record]), written);
+    }
+
+    /// `text` as bytes are written.
+    fn text(text: &str) -> Vec<u8> {
+        let length = u32::try_from(text.len()).unwrap();
+        [&length.to_le_bytes()[..], text.as_bytes()].concat()
+    }
+
+    fn header() -> SaveHeader {
+        SaveHeader {
+            format: 3,
+            engine: "program".to_owned(),
+            engine_version: "2".to_owned(),
+            game_version: "1.0".to_owned(),
+        }
+    }
+
+    fn header_bytes() -> Vec<u8> {
+        let format = [3, 0, 0, 0, 0, 0, 0, 0];
+        [&format[..], &text("program"), &text("2"), &text("1.0")].concat()
+    }
+
+    #[test]
+    fn a_save_is_the_flag_and_its_text_or_why_none_was_written() {
+        let save = [&[1][..], &text("{}")].concat();
+
+        assert_eq!(saved(&Ok("{}".to_owned())), save);
+        assert_eq!(saved(&Err(WriteSaveError::NoBeatStart)), [0, 0]);
+        assert_eq!(saved(&Err(WriteSaveError::NoMemory)), [0, 1]);
+        assert_eq!(saved_at(&Ok("{}".to_owned())), save);
+        assert_eq!(saved_at(&Err(SaveAtError::StaleSnapshot)), [0, 0]);
+        assert_eq!(saved_at(&Err(SaveAtError::Unrestorable)), [0, 1]);
+        assert_eq!(saved_at(&Err(SaveAtError::NoMemory)), [0, 2]);
+    }
+
+    #[test]
+    fn a_read_save_is_the_flag_and_its_header_or_why_it_was_refused() {
+        let unread = SaveReadError::Unreadable {
+            message: "No.".to_owned(),
+        };
+        let newer = SaveReadError::NewerFormat { format: 4 };
+        let newer_message = newer.to_string();
+        let unplaced = LoadError::Unplaced {
+            flow: "side".to_owned(),
+        };
+        let unplaced_message = unplaced.to_string();
+        let unread = SaveFailure::from(unread);
+        let newer = SaveFailure::from(newer);
+        let unplaced = SaveFailure::from(unplaced);
+
+        assert_eq!(
+            parsed_save(Ok(&header())),
+            [&[1][..], &header_bytes()].concat()
+        );
+        let refused = [&[0, 0][..], &text("No.")].concat();
+        assert_eq!(parsed_save(Err(&unread)), refused);
+        let refused = [&[0, 1, 4, 0, 0, 0, 0, 0, 0, 0][..], &text(&newer_message)].concat();
+        assert_eq!(parsed_save(Err(&newer)), refused);
+        let refused = [&[0, 2][..], &text("side"), &text(&unplaced_message)].concat();
+        assert_eq!(checked_save(&Err(unplaced.clone())), refused);
+        assert_eq!(loaded_save(&Err(unplaced)), refused);
+        assert_eq!(checked_save(&Ok(())), [1]);
+    }
+
+    #[test]
+    fn a_loaded_save_is_its_report_the_menu_it_passed_and_what_was_raised() {
+        let report = LoadReport {
+            header: header(),
+            beat: 1,
+            beats: 2,
+            exact: true,
+            warnings: vec!["Hm.".to_owned()],
+            chosen: None,
+        };
+        let loaded = Loaded {
+            report: report.clone(),
+            chose: None,
+            diagnostics: Vec::new(),
+        };
+        let counts = [1, 0, 0, 0, 2, 0, 0, 0, 1, 1, 0, 0, 0];
+        let start = [&[1][..], &header_bytes(), &counts, &text("Hm.")].concat();
+
+        let written = [&start[..], &[0, 0], &[0; 4]].concat();
+        assert_eq!(loaded_save(&Ok(loaded)), written);
+
+        let choice = Choice {
+            address: at(),
+            parts: Vec::new(),
+            tags: Vec::new(),
+        };
+        let menu = Menu {
+            site: Some(at()),
+            caption: None,
+            choices: vec![choice],
+        };
+        let warning = Diagnostic {
+            severity: Severity::Warning,
+            message: "Mind.".to_owned(),
+            address: None,
+        };
+        let taken = |chosen| Loaded {
+            report: LoadReport {
+                chosen: Some(chosen),
+                ..report.clone()
+            },
+            chose: Some(MenuTaken {
+                menu: menu.clone(),
+                index: 0,
+            }),
+            diagnostics: vec![warning.clone()],
+        };
+        let menu = [&[1, 1][..], &AT, &[0, 1, 0, 0, 0], &AT, &[0; 8], &[0; 4]].concat();
+        let raised = [&[1, 0, 0, 0, 1][..], &text("Mind."), &[0]].concat();
+        for (chosen, kind) in [(ChosenAgain::Taken, 1), (ChosenAgain::Unplaced, 2)] {
+            let written = [&start[..], &[kind], &menu, &raised].concat();
+            assert_eq!(loaded_save(&Ok(taken(chosen))), written);
+        }
     }
 
     #[test]

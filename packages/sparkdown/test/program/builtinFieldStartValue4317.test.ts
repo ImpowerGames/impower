@@ -74,9 +74,9 @@ describe("a starting value that reads a built-in definition's field", () => {
   test.each<[name: string, source: string, error: string]>([
     ["a built-in kind alone", "store c = color\n", coded("starting-value-builtin", { name: "color", store: "c" })],
     [
-      "a definition of a kind of settings, written again to read the store",
-      "store c = framing.left\ndefine framing.left {\n  zoom = c\n}\n",
-      coded("starting-value-built-later", { name: "framing.left", store: "c" }),
+      "a definition the script writes below it",
+      "store c = framing.sofa\ndefine framing.sofa {\n  zoom = c\n}\n",
+      coded("starting-value-built-later", { name: "framing.sofa", store: "c" }),
     ],
     [
       "a kind, written again to read the store",
@@ -89,8 +89,15 @@ describe("a starting value that reads a built-in definition's field", () => {
       Object.values(program.diagnostics ?? {}).flat().filter(({ severity }) => severity === 1).map(reportText);
     expect(errors(editor)).toEqual([error]);
     expect(errors(player)).toEqual([error]);
-    const redefined = Object.values(editor.program.diagnostics ?? {}).flat().filter(({ code }) => code === "redefined-builtin");
-    expect(redefined).toHaveLength(source.includes("define framing.left") ? 1 : 0);
+  });
+
+  test("a redefinition of a built-in that reads the store does not stop the store from starting with the built-in", () => {
+    const [editor, player] = both("store c = framing.left\ndefine framing.left {\n  zoom = c\n}\n");
+    const redefined = coded("redefined-builtin", { definition: "framing `left`", form: "override framing.left { … }" });
+    for (const { program, compiler } of [editor, player]) {
+      expect(Object.values(program.diagnostics ?? {}).flat().filter(({ severity }) => severity === 1).map(reportText)).toEqual([redefined]);
+      expect(startOf(compiler)).toMatchObject({ x: "0%", y: "50%" });
+    }
   });
 
   test.each([

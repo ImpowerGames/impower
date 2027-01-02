@@ -87,7 +87,7 @@ describe.each(MODES)("a builtin's name in an %s compile", (_mode, seeded) => {
     ]);
   });
 
-  test("a builtin instance or root may be defined with a warning, and a second define of a root is a duplicate", () => {
+  test("a define of a builtin instance or root is a redefinition, and so is each further one", () => {
     const again = (at: string, definition: string, target: string, line?: number) =>
       `${at} ${line === undefined ? coded("redefined-builtin", { definition, form: `override ${target} { … }` }) : coded("redefinition", { definition, line, form: `override ${target} { … }` })}`;
     expect(compiled(`define color.slate80 {\n}\n${START}`, seeded)).toEqual([
@@ -198,7 +198,7 @@ describe("two kinds of declaration share a name", () => {
     ["a store, then two consts", `store X = 1\nconst X = 1\nconst X = 2\n`, [duplicate("4:6-4:7", "X", "store", 4), duplicate("5:6-5:7", "X", "const", 5)]],
     ["a const, a define and a function", `const X = 1\n${define}${fn}`, [duplicate("4:7-4:8", "X", "const", 4), duplicate("7:9-7:10", "X", "const", 4)]],
     ["two stores, then a const", "store X = 1\nstore X = 2\nconst X = 3\n", [duplicate("4:6-4:7", "X", "store", 4), duplicate("5:6-5:7", "X", "store", 4)]],
-    ["two defines, then a const", `${define}${define}const X = 1\n`, [duplicate("6:7-6:8", "X", "define", 4), duplicate("9:6-9:7", "X", "define", 4)]],
+    ["two defines, then a const", `${define}${define}const X = 1\n`, [`6:7-6:8 ${coded("redefinition", { definition: "`X`", form: "override X { … }", line: 4 })}`, duplicate("9:6-9:7", "X", "define", 4)]],
     ["a label, a store and a const", "scene q\n  label X\n  Hi.\nend\nstore X = 1\nconst X = 2\n", [duplicate("7:6-7:7", "X", "label", 5), duplicate("8:6-8:7", "X", "store", 8)]],
     ["a branch, a store and a const", "scene q\n  -> X\n  branch X\n    Hi.\n  end\nend\nstore X = 1\nconst X = 2\n", [duplicate("9:6-9:7", "X", "branch", 6), duplicate("10:6-10:7", "X", "store", 10)]],
     ["a store, a label and a const", "store X = 1\nscene q\n  label X\n  Hi.\nend\nconst X = 2\n", [duplicate("5:8-5:9", "X", "store", 4), duplicate("8:6-8:7", "X", "store", 4)]],

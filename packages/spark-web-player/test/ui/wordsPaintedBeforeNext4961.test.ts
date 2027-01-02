@@ -121,7 +121,7 @@ const APPEARS = SOURCE({
   line: `MIA: [[mia]] ${SHORT}`,
 });
 
-const PULSES = `define animation.pulse {
+const PULSES = `override animation.pulse {
   keyframes = { { opacity = 0 }, { opacity = 1 } }
   timing {
     duration = 5
