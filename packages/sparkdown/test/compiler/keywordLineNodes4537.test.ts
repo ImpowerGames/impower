@@ -235,6 +235,12 @@ describe("a block after other code on its line is code (I-4537)", () => {
     expect(shownBy(script, context)).toEqual(shown);
   });
 
+  test("text after such a block is code too, in an option as on a line of its own", () => {
+    for (const lines of [["n = 1; do n = 2 end He left."], ["cycle", "  | n = 1; do n = 2 end He left.", "  | Two.", "end"]]) {
+      expect(reportsIn(inScene(...lines), 1).map(([, report]) => report)).toEqual(expect.arrayContaining(["Incomplete statement: expected assignment or a function call"]));
+    }
+  });
+
   const TEXT_ARMS: [alternator: string, line: string][] = [
     ["queue", "local a = 1; queue | One. | Two. end"],
     ["cycle", "n = 1; cycle | One | Two end"],

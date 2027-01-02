@@ -96,7 +96,6 @@ n-1-n-2
 n-2
 teacher-f-x-3
 text-after-a-nested-alternator-s-end-on-its-last-option-s-line
-text-after-an-option-s-block
 text-after-an-option-s-name-keeps-its
 text-after-the-end-on-the-last-option-s-line
 text-in-a-block-that-opens-on-an-option-s-line-keeps-its

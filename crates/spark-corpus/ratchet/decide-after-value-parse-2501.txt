@@ -1,8 +1,8 @@
-a-head-match-x-and-whose-operator-waits-for-its-operand-stays-m-2325b7b9
-a-head-match-x-whose-operator-waits-for-its-operand-stays-multi-a78bd2d3
-a-head-match-x-whose-operator-waits-for-its-operand-stays-multi-c81f3ffc
-a-head-match-x-whose-operator-waits-for-its-operand-stays-multi-d74e9921
-a-head-plural-whose-operator-waits-for-its-operand-stays-multi-86ff143a
+a-head-match-x-and-whose-operator-waits-for-its-operand-ends-at-5046b9ba
+a-head-match-x-whose-operator-waits-for-its-operand-ends-at-its-213e54b5
+a-head-match-x-whose-operator-waits-for-its-operand-ends-at-its-914a0b64
+a-head-match-x-whose-operator-waits-for-its-operand-ends-at-its-c63a23b2
+a-head-plural-whose-operator-waits-for-its-operand-ends-at-its-bc2c113d
 a-multi-line-header-with-a-bar-in-a-block-comment-6944586878-st-57388acc
 a-multi-line-header-with-a-bar-in-a-line-comment-6944586878-sta-ba34b0f7
 a-multi-line-header-with-a-bar-in-a-long-string-6944586878-stay-c29c2a25
@@ -15,4 +15,4 @@ a-multi-line-header-with-a-concatenation-stays-multi-line-and-p-63a0f635
 a-multi-line-header-with-a-number-stays-multi-line-and-plays-its-arms
 a-multi-line-header-with-a-quote-and-a-bar-in-an-interpolation-ad85ec9a
 a-path-with-a-block-comment-before-its-accessor-is-one-value-in-0631b3b8
-in-an-arm-a-keyword-and-a-value-with-no-bar-after-them-is-a-nes-3d240554
+in-an-arm-a-keyword-and-a-value-with-no-arms-below-them-is-a-ne-18efba9f

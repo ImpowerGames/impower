@@ -136,15 +136,6 @@ describe("text after an alternator's `end` or a loop is shown (I-1641)", () => {
   });
 });
 
-test("text after a block that follows other code on an option's line is read as code (I-4537)", (context) => {
-  const { errorMessages } = makeRuntimeStoryFromSource(inScene("cycle", "| m = 1; do n = 2 end He left.", "| Other.", "end"), context);
-  expect(errorMessages.map((message) => message.replace(/^.*?(?=Expected|Incomplete)/, ""))).toEqual([
-    "Incomplete statement: expected assignment or a function call",
-    "Expected identifier, got <eof>",
-    "Incomplete statement: expected assignment or a function call",
-  ]);
-});
-
 const STORY_TEXT = [
   "He waited; then he left.",
   "Mia; hello there.",
