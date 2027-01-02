@@ -1387,12 +1387,19 @@ export class MorphPlayback {
   advance(seconds: number) {
     if (!Number.isFinite(seconds) || seconds < 0 || this.paused) return;
     this.time += seconds;
+    this.advancedIn = this.pageFrame;
     const unpainted = this.holdUnpainted();
     if (!unpainted && seconds === 0) return;
     this.render();
     if (unpainted) this.startUnpainted();
     else if (!this.told.early) this.told.set(undefined);
     this.wakeWaiters();
+  }
+
+  protected advancedIn?: unknown;
+
+  protected get pageFrame(): unknown {
+    return this.overlay.ownerDocument.timeline?.currentTime;
   }
 
   protected gated = false;
@@ -1414,14 +1421,14 @@ export class MorphPlayback {
     this.holdWaiters();
   }
 
-  open(advanced: boolean, lateness?: () => number) {
+  open(framed: boolean, lateness?: () => number) {
     this.gated = false;
-    this.told.set(lateness ?? (advanced ? () => FRAME_SECONDS : undefined));
-    if (advanced && !this.paused && this.holdUnpainted()) {
+    this.told.set(lateness ?? (framed ? () => FRAME_SECONDS : undefined));
+    if (framed && !this.paused && this.advancedIn === this.pageFrame && this.holdUnpainted()) {
       this.render();
       this.startUnpainted();
     }
-    if (!lateness && !(advanced && this.paused)) this.told.set(undefined);
+    if (!lateness && !(framed && this.paused)) this.told.set(undefined);
   }
 
   protected startUnpainted() {

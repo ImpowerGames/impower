@@ -24,6 +24,11 @@ const over = (animation: Animation): boolean =>
 const fading = (element: Element): boolean =>
   (element.getAnimations?.() ?? []).some(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().activeDuration) > 0);
 
+interface Begun {
+  at: number;
+  since: number;
+}
+
 export default class AnimationHold {
   protected _held = false;
   get held(): boolean {
@@ -54,7 +59,7 @@ export default class AnimationHold {
 
   protected _stilled = new WeakMap<Animation, number>();
 
-  protected _begun = new Map<Animation, number>();
+  protected _begun = new Map<Animation, Begun>();
 
   protected _posing = false;
 
@@ -147,12 +152,16 @@ export default class AnimationHold {
   retime(animation: Animation, startTime: number): void {
     this._restarts.delete(animation);
     this._waits.delete(animation);
+    this._begun.delete(animation);
     const reached = this._animations.get(animation);
     const now = this.paintedTime(animation);
     if (this._gated && !this._held && reached && now !== undefined) {
       this._gated.add(animation);
       this._timed.add(animation);
       this.hold(animation, reached, (now - startTime) * this.rateOf(animation));
+      if (this._posing) {
+        this.begin(animation);
+      }
       return;
     }
     animation.startTime = startTime;
@@ -179,18 +188,11 @@ export default class AnimationHold {
     this._gated = undefined;
     this._posing = false;
     for (const animation of gated ?? []) {
-      const begun = this._begun.has(animation);
-      const from = begun ? this.beginFrom(animation, start, shift) : this.startFrom(animation, start);
+      const from = this._begun.has(animation) ? this.beginFrom(animation, start, shift) : this.startFrom(animation, start);
       if (this._held) {
-        if (begun) {
-          this.keepWait(animation, from, this.paintedTime(animation));
-        }
-        continue;
-      }
-      if (begun) {
-        this.restartOnceShown(animation, from, 0);
+        this.keepWait(animation, from, this.paintedTime(animation));
       } else {
-        this.restart(animation, from);
+        this.restartOnceShown(animation, from, 0);
       }
     }
     this._begun.clear();
@@ -220,7 +222,7 @@ export default class AnimationHold {
     this._held = false;
     if (this._pausedAt !== undefined && at !== undefined) {
       for (const animation of this._begun.keys()) {
-        this._begun.set(animation, this.begunAt(animation, at));
+        this._begun.set(animation, { at: this.begunAt(animation, at), since: at });
       }
     }
     this._pausedAt = undefined;
@@ -314,7 +316,7 @@ export default class AnimationHold {
     const due = time + (timed ? (now - painted + DUE_SLACK_MS) * rate : 0);
     if (!(due >= 0)) {
       if (timed) {
-        this._begun.set(animation, painted);
+        this._begun.set(animation, { at: painted, since: painted });
       }
       return;
     }
@@ -332,13 +334,13 @@ export default class AnimationHold {
     if (time > step) {
       return;
     }
-    this._begun.set(animation, painted - time / rate + FRAME_MS);
+    this._begun.set(animation, { at: painted - time / rate + FRAME_MS, since: painted });
     this.hold(animation, reached, step);
   }
 
   protected begunAt(animation: Animation, now: number): number {
-    const at = this._begun.get(animation)!;
-    return this._pausedAt === undefined ? at : at + Math.max(0, now - Math.max(this._pausedAt, at - FRAME_MS));
+    const { at, since } = this._begun.get(animation)!;
+    return this._pausedAt === undefined ? at : at + Math.max(0, now - Math.max(this._pausedAt, since));
   }
 
   protected beginFrom(animation: Animation, start: number | undefined, shift: number): number | undefined {
@@ -359,6 +361,9 @@ export default class AnimationHold {
     const now = this.paintedTime(animation);
     if (start === undefined || !this.stands(animation) || time == null || now === undefined || (start >= now && this.endsBy(animation, Number(time)))) {
       return now;
+    }
+    if (start > now) {
+      return start;
     }
     animation.currentTime = Number(time) + (now - start) * this.rateOf(animation);
     return now;

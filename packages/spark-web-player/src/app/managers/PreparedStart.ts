@@ -40,7 +40,6 @@ interface Armed<Batch> extends Awaited {
 
 interface Opening extends Awaited {
   drawn?: number;
-  waited?: boolean;
 }
 
 export class PreparedStart<Batch> {
@@ -102,7 +101,7 @@ export class PreparedStart<Batch> {
     if (armed) {
       this._host.marks.fired(armed.batch);
       tickAround(this._host.swaps.starting());
-      this._opening = { ...this._opening, drawn: this._host.framed() ? this.storyNow() : undefined, waited: armed.timer !== undefined };
+      this._opening = { ...this._opening, drawn: this._host.framed() ? this.storyNow() : undefined };
     }
     if (!this._opening) {
       return;
@@ -194,7 +193,7 @@ export class PreparedStart<Batch> {
   protected open(): void {
     const host = this._host;
     const prepared = this._applied ?? this.storyNow();
-    const { drawn = prepared, waited = false } = this._opening ?? {};
+    const { drawn = prepared } = this._opening ?? {};
     const applied = Math.min(prepared, drawn);
     this.stopWaiting(this._opening);
     this._opening = undefined;
@@ -204,7 +203,7 @@ export class PreparedStart<Batch> {
     tickAround(host.swaps.starting());
     host.hold.open(start + lag, start - applied);
     host.morphs()?.open(host.framed(), () => (this.storyNow() - start + PREPARED_FRAME_MS) / 1000);
-    host.opened(start + lag, start - (waited ? drawn : applied));
+    host.opened(start + lag, start - applied);
   }
 
   protected lastFrame(): number {

@@ -23,6 +23,7 @@ const page = () => {
     bendsFrom: () => undefined,
     layersIn: (root) => left.filter(([span]) => root.contains(span)).map(([span, ms]) => ({ span, changeLeft: () => ms, holdsChange: () => false }) as never),
     reveal: (element) => revealed.push(Object.keys(elements).find((id) => elements[id] === element)!),
+    held: () => undefined,
     keepsSize: () => true,
     answer: () => {},
   });

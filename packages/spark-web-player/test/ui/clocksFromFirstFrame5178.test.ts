@@ -15,6 +15,8 @@ const MOTION_MS = 300;
 
 const SLOW_MS = 60;
 
+const HEARD_MS = 40;
+
 const FULL = 100;
 
 const NARROW = 40;
@@ -33,6 +35,8 @@ const PICTURES: PictureFile[] = [
 ];
 
 const TALL = `(@speaker(toby)) { (>> frame) { height = "300px" } }`;
+
+const STILL = `(>> content) { position = "absolute"; left = 0; top = "40px"; width = "280px"; height = "40px" }`;
 
 const BENDS = `(@speaker(toby)) { image = "ui_box:shape.tall" }`;
 
@@ -153,6 +157,7 @@ interface Clock {
   name: string;
   time: number;
   start: number | null;
+  origin?: number;
 }
 
 interface Painted {
@@ -164,6 +169,7 @@ interface Painted {
 interface Starts {
   line: number;
   resize?: number;
+  own?: Record<string, number>;
 }
 
 interface Probe {
@@ -202,7 +208,7 @@ afterAll(async () => {
   rmSync(outDir, { recursive: true, force: true });
 }, 60_000);
 
-const started = async (source: string, when: string): Promise<{ frames: Painted[]; starts: Starts[] }> => {
+const started = async (source: string, when: string, delay = 0): Promise<{ frames: Painted[]; starts: Starts[] }> => {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
   try {
     const page = await context.newPage();
@@ -212,7 +218,7 @@ const started = async (source: string, when: string): Promise<{ frames: Painted[
     await page.waitForFunction(() => "styleBendProbe" in window);
     await page.evaluate(([source, css, pictures]) => (window as unknown as { styleBendProbe: Probe }).styleBendProbe.boot(source, css, pictures), [source, css, PICTURES] as const);
     const seen = await page.evaluate(
-      async ({ when, slow, bent }) => {
+      async ({ when, slow, bent, delay }) => {
         const probe = (window as unknown as { styleBendProbe: Probe }).styleBendProbe;
         const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(`#game-ui ${selector}`));
         const targetOf = (animation: Animation) => (animation.effect as KeyframeEffect).target as HTMLElement;
@@ -220,7 +226,7 @@ const started = async (source: string, when: string): Promise<{ frames: Painted[
           const { transitionProperty, animationName } = animation as Animation & { transitionProperty?: string; animationName?: string };
           return targetOf(animation).classList.contains("textletter") ? "letter" : transitionProperty ? "transition" : animationName ? "keyframes" : "player";
         };
-        probe.delaySound(0);
+        probe.delaySound(delay);
         await probe.rest();
         const before = new Set(document.getAnimations());
         const read = new Set(all(".textletter"));
@@ -233,7 +239,7 @@ const started = async (source: string, when: string): Promise<{ frames: Painted[
               .filter((animation) => !before.has(animation) && !read.has(targetOf(animation)) && (nameOf(animation) === "letter" || Number(animation.effect!.getComputedTiming().activeDuration) > 0))
               .map((animation) => {
                 const delay = Number(animation.effect!.getComputedTiming().delay);
-                return { name: nameOf(animation), time: Number(animation.currentTime) - delay, start: animation.startTime === null ? null : Number(animation.startTime) + delay };
+                return { name: nameOf(animation), time: Number(animation.currentTime) - delay, start: animation.startTime === null ? null : Number(animation.startTime) + delay, origin: Number(animation.startTime) };
               }),
             { name: "bend", time: (100 - probe.samples(".box", ".frame")[0]!.wide) * bent, start: null },
           ],
@@ -256,7 +262,7 @@ const started = async (source: string, when: string): Promise<{ frames: Painted[
         watching = false;
         return { frames, starts: probe.wordStarts() };
       },
-      { when, slow: SLOW_MS, bent: MOTION_MS / (FULL - NARROW) },
+      { when, slow: SLOW_MS, bent: MOTION_MS / (FULL - NARROW), delay },
     );
     expect(errors).toEqual([]);
     return seen;
@@ -297,6 +303,7 @@ describe("in Chromium, what a line starts moves one step on from its first frame
       const first = firstMoved(frames, kind);
       expect(first, `${kind}: ${seen}`).toBeDefined();
       expect(clockIn(first!, kind)!.time, `${kind}: ${seen}`).toBeLessThan(TWO_STEPS);
+      expect(first!.at, `${kind}: ${seen}`).toBe(firstMoved(frames, kinds[0]!)!.at);
     }
   }, 60_000);
 
@@ -318,5 +325,16 @@ describe("in Chromium, what a line starts moves one step on from its first frame
     expect(clockIn(first, "transition")!.time, seen).toBeLessThan(TWO_STEPS);
     expect(letter.time, seen).toBeLessThan(STEP_MS);
     expect(Math.abs(letter.start! - starts[0]!.resize!), seen).toBeLessThan(1);
+  }, 60_000);
+
+  test.each(["as it starts", "as it is first drawn"])("where the words were told before the line is drawn and it is slow %s, they are as late as the pictures", async (when) => {
+    const { frames, starts } = await started(STORY(STILL, TYPED, ""), when, HEARD_MS);
+    const seen = summed(frames, starts);
+    const clocks = frames.flatMap((frame) => frame.clocks).filter(({ start }) => start !== null);
+    const [pictures, letters] = ["transition", "letter"].map((kind) => clocks.find(({ name }) => name === kind)!.origin!);
+    const late = pictures! + STEP_MS - frames.find(({ line }) => line === "TOBY")!.at;
+    expect(starts[0]!.own, seen).toBeUndefined();
+    expect(clockIn(firstMoved(frames, "transition")!, "transition")!.time, seen).toBeLessThan(TWO_STEPS);
+    expect(Math.abs(letters! - starts[0]!.resize! - HEARD_MS - late), seen).toBeLessThan(1);
   }, 60_000);
 });

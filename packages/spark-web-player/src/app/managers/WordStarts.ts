@@ -31,6 +31,7 @@ export interface WordStartsHost {
   restartsAt(animation: globalThis.Animation): number | undefined;
   bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
+  held(element: HTMLElement): unknown;
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
   answer(request: RequestMessage, starts: Starts): void;
@@ -44,6 +45,7 @@ interface Asked {
   params: StartWordsParams;
   lag: number;
   answer: (starts: Starts) => void;
+  reveals?: Map<string, unknown>;
 }
 
 interface Foreseen {
@@ -104,6 +106,12 @@ export class WordStarts {
     }
   }
 
+  follow(): void {
+    for (const asked of this._asked) {
+      asked.reveals ??= new Map(asked.params.texts.flatMap(({ elements }) => elements.map((id) => [id, this.heldOf(id)])));
+    }
+  }
+
   get asked(): boolean {
     return this._asked.length > 0;
   }
@@ -119,9 +127,9 @@ export class WordStarts {
       return;
     }
     const now = this._host.now();
-    for (const { params, lag, answer } of this._asked.splice(0)) {
+    for (const { params, lag, answer, reveals } of this._asked.splice(0)) {
       const { texts, line } = params;
-      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag + late }) }, now, fires, bends));
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag + late }) }, now, fires, bends, reveals));
     }
   }
 
@@ -137,7 +145,7 @@ export class WordStarts {
     });
   }
 
-  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number, bends: number): Starts {
+  protected startAll({ texts, line }: StartWordsParams, now: number, fires: number, bends: number, reveals?: Map<string, unknown>): Starts {
     const shown = (line === undefined ? undefined : this._host.displayTime(line)) ?? fires;
     const starts: Starts = { line: line ?? this._host.clockTime(fires) };
     const soonest = this.soonest();
@@ -145,7 +153,7 @@ export class WordStarts {
     for (const text of texts) {
       const start = Math.max(fires, soonest, this.endOf(text, now, fires, bends));
       if (!text.told) {
-        this.reveal(text, Math.max(start, shown + (text.hold ?? 0)));
+        this.reveal(text, Math.max(start, shown + (text.hold ?? 0)), reveals);
       }
       const told = this._host.clockTime(start);
       starts[text.waits] = Math.max(starts[text.waits] ?? -Infinity, told);
@@ -160,10 +168,15 @@ export class WordStarts {
     return this._host.preciseNow(this._host.now()) + this._host.outputLatency() + REPORT_MS;
   }
 
-  protected reveal({ elements, hold = 0 }: WaitingText, start: number): void {
+  protected heldOf(id: string): unknown {
+    const element = this._host.element(id);
+    return element && this._host.held(element);
+  }
+
+  protected reveal({ elements, hold = 0 }: WaitingText, start: number, reveals?: Map<string, unknown>): void {
     for (const id of elements) {
       const element = this._host.element(id);
-      if (element) {
+      if (element && (!reveals || reveals.get(id) === this._host.held(element))) {
         this._host.reveal(element, start - hold);
       }
     }

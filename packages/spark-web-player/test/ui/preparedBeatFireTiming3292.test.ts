@@ -416,6 +416,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     void hold.add(during);
     during.timeline = { currentTime: now } as never;
     hold.open(told);
+    hold.release();
     expect(during.playState).toBe("running");
     expect(during.startTime).toBe(starts);
   });
@@ -457,10 +458,10 @@ describe("everything a line starts counts from the frame that first shows it (I-
     let paused = held;
     let lag = 0;
     const start = new ToldStart();
-    const told = { fade: NaN, words: NaN, late: NaN };
+    const told = { fade: NaN, shift: NaN, words: NaN, late: NaN };
     const overlay = { ownerDocument: { visibilityState: hidden ? "hidden" : "visible", defaultView: { requestAnimationFrame: frames.request, cancelAnimationFrame: frames.cancel } } };
     const prepared = new PreparedStart<string>({
-      hold: { waiting: true, gate: () => {}, pose: () => {}, open: (at: number) => (told.fade = at) } as never,
+      hold: { waiting: true, gate: () => {}, pose: () => {}, open: (at: number, shift: number) => Object.assign(told, { fade: at, shift }) } as never,
       morphs: () => ({ gate: () => {}, pose: () => {}, bending: () => [], open: (_: boolean, lateness?: () => number) => start.set(lateness) }) as never,
       swaps: { changing: () => [], starting: () => [] },
       root: () => overlay as never,
@@ -548,6 +549,15 @@ describe("everything a line starts counts from the frame that first shows it (I-
     vi.advanceTimersByTime(1);
     expect(line.told.fade).toBeCloseTo(1000 + FRAME);
     expect(line.told.words).toBeCloseTo(1000 + FRAME);
+  });
+
+  test.each([1, 4])("a line that moves a box and is first drawn %i frames after it came moves its words as far as its motions", (frames) => {
+    const line = started({ framed: true, moves: true });
+    line.draw(1000 + frames * FRAME);
+    expect(line.told.fade).toBeNaN();
+    line.draw(1000 + (frames + 1) * FRAME);
+    expect(line.told.shift).toBeCloseTo(frames * FRAME);
+    expect(line.told.late).toBeCloseTo(frames * FRAME);
   });
 
   test("a pause before the frame after its first leaves the line where it stands until the game goes on", () => {

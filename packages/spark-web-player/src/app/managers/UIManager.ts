@@ -798,6 +798,7 @@ export default class UIManager extends Manager {
     restartsAt: (animation) => this._hold.restartsAt(animation),
     bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
+    held: (element) => (element as any).__sdHeldReveal,
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
@@ -3735,7 +3736,8 @@ export default class UIManager extends Manager {
     now = false,
     atOnce = false,
   ) {
-    this._unfired.fire(atOnce);
+    this._unfired.fire(atOnce || veil);
+    this._wordStarts.follow();
     const overlay = this.app.overlay;
     const staged = this.stagedSwap?.params === params;
     const before =
@@ -3783,7 +3785,7 @@ export default class UIManager extends Manager {
     inFrame: (run) => this.inFrame(run),
     posed: () => [this._layoutMotion, this._leaving].forEach((moved) => moved.posed()),
     asked: () => this._wordStarts.asked,
-    opened: (start, late) => this._wordStarts.opened(start, start, late),
+    opened: (start, late) => this._wordStarts.opened(start, start - PREPARED_FRAME_MS, late),
     marks: this._batchMarks,
     drain: () => this.drainWaiting(),
   });
