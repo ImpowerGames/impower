@@ -89,8 +89,11 @@ export function formatRewritten(
       const spacing = changesOfEdits(document, edits);
       if (mayMoveLines) {
         mayMoveLines = false;
-        if (linesToMove(document, tree, here.scope).length > 0) {
-          return { stage: "move", onto: applied, changes: spacing };
+        const moves = linesToMove(document, tree, here.scope);
+        if (moves.length > 0) {
+          return spacing.length > 0
+            ? { stage: "move", onto: applied, changes: spacing }
+            : { stage: "checkMoved", onto: applied, changes: moves };
         }
       }
       return { edits: applied.empty ? edits : editsOfChanges(held.document, applying(applied, spacing)) };

@@ -1,4 +1,6 @@
-import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
+import { Text } from "@codemirror/state";
+import { SparkdownCombinedAnnotator, SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
+import { sharedSparkdownParser } from "@impower/sparkdown/src/compiler/syntax";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
 import { type TextEdit } from "vscode-languageserver";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -142,6 +144,28 @@ describe("a format with a rewrite", () => {
       expect(script.document.getText(edit.range)).not.toBe(edit.newText);
       end = to;
     }
+  });
+
+  test("reads the text again once for its rewrites and once for its moved lines when its spacing is right", () => {
+    const script = readSource(withCode("store mood = 'calm'", "", "function f(a)", "  if a then", "    g() end", "end"));
+    const parse = vi.spyOn(TextmateGrammarParser.prototype, "createParse");
+    expect(applyTextEdits(script.document, editsOf(script))).toBe(
+      withCode('store mood = "calm"', "", "function f(a)", "  if a then", "    g()", "  end", "end"),
+    );
+    expect(parse).toHaveBeenCalledTimes(2);
+  });
+
+  test("spaces what follows its rewrites in a document that keeps Windows line ends", () => {
+    const withLines = (...lines: string[]) =>
+      [...TIDY_LINES, "", ...lines, "", "scene outro", "  Goodbye.", "  done", "end", ""].join("\r\n");
+    const source = withLines("store mood = 'calm'", "store word = 'x'", "store  gold=1");
+    const tree = sharedSparkdownParser().parse(source);
+    const document = new SparkdownDocument("test://format.sd", "sparkdown", 1, source);
+    const annotator = new SparkdownCombinedAnnotator();
+    annotator.create(tree, Text.of(source.split("\n")));
+    expect(applyTextEdits(document, editsOf({ document, tree, annotator }))).toBe(
+      withLines('store mood = "calm"', 'store word = "x"', "store gold = 1"),
+    );
   });
 
   test("indents a selection inside an else as the script stands when the selection is too small to fold it", () => {

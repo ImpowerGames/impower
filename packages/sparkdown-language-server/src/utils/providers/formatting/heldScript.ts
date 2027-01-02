@@ -51,7 +51,7 @@ export class HeldScript {
       fork.update(
         changedTree,
         text,
-        [{ from: span.fromA, to: span.toA, insert: source.slice(span.fromB, span.toB) }],
+        [{ from: span.fromA, to: span.toA, insert: text.slice(span.fromB, span.toB) }],
         Math.max(changedTree.length, document.length, source.length),
         new Set(["formatting"]),
         document.uri,
