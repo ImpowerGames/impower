@@ -186,6 +186,7 @@ describe("a suppression's opening bracket is an edge of the text it holds, so a 
     ["Go [.. cycle |a|b ..]", "Go a", "Go\nBody.\n"],
     ["Go [.. cycle |*a* {x}|b .. now] on", "Go <b=1>a</b> plain now", "Go on\nBody.\n"],
     ["[.. plural(2) |one|many .. left]", "many left", "Body.\n"],
+    ["Go [.. cycle |a|b .. see [.. cycle |c|d .. now]", "Go a see [.. cycle |c|d .. now", "Go\nBody.\n"],
   ])("%s shows an arm in the label", ([text, label, chosen], context) => {
     expect(choiceOutcome(text, context)).toEqual({ errors: [], labels: [label], chosen });
   });

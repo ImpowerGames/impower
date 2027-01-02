@@ -9,6 +9,7 @@ go-a-b-c-d-opens-no-suppression-ac2d826a
 go-a-b-c-d-opens-no-suppression-ba074e84
 go-cycle-a-b-now-holds-no-alternator
 go-cycle-a-b-now-shows-an-arm-in-the-label
+go-cycle-a-b-see-cycle-c-d-now-shows-an-arm-in-the-label
 go-cycle-a-b-shows-an-arm-in-the-label
 go-cycle-a-x-b-now-on-shows-an-arm-in-the-label
 go-now-a-b-holds-no-alternator
