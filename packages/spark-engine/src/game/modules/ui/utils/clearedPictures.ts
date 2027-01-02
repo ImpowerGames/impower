@@ -10,6 +10,8 @@ export const targetsNamed = (image: Readonly<Record<string, unknown>> | undefine
   Object.keys(image ?? {}).filter((target) => names.includes(targetName(target)));
 
 export class ClearedPictures {
+  restored = false;
+
   constructor(
     readonly pictures: Record<string, ImageState[]>,
     readonly styleShows: Record<string, Record<string, ImageState[]>>,
@@ -20,13 +22,13 @@ export class ClearedPictures {
     delete this.styleShows[target];
   }
 
-  names(beat: PictureBeat, playing: boolean): string[] {
-    return this.keptTargets(beat, playing).flatMap((target) =>
+  names(beat: PictureBeat, playing: boolean, kept: readonly string[] = []): string[] {
+    return this.keptTargets(beat, playing, kept).flatMap((target) =>
       (ownEntry(this.pictures, target) ?? []).flatMap((event) => (event.control !== "hide" && event.assets) || []),
     );
   }
 
-  keptTargets(beat: PictureBeat, playing: boolean): string[] {
+  keptTargets(beat: PictureBeat, playing: boolean, kept: readonly string[] = []): string[] {
     const image = beat.image ?? {};
     const written = new Set(Object.keys(image).map(targetName));
     const replaces = (target: string) =>
@@ -34,7 +36,7 @@ export class ClearedPictures {
     const targets = new Set([...Object.keys(this.pictures), ...Object.keys(this.styleShows)]);
     return [...targets].filter(
       (target) =>
-        (beat.extended || written.has(targetName(target))) &&
+        (beat.extended || written.has(targetName(target)) || kept.includes(targetName(target))) &&
         (playing || !(replaces(target) || replaces(targetName(target)))),
     );
   }

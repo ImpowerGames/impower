@@ -1,0 +1,17 @@
+10-cycle-1-2-end-plays-11
+c-cycle-1-2-end-plays-the-alternator-alone
+cycle-1-2-end-1-plays-true
+cycle-1-2-end-10-plays-11
+cycle-1-2-end-and-s-plays-5
+cycle-1-2-end-c-plays-the-alternator-alone
+cycle-1-2-end-cycle-3-4-end-plays-4
+cycle-1-2-end-plays-the-alternator-alone-1914bea8
+cycle-1-2-end-plays-the-alternator-alone-c382728c
+cycle-1-2-end-x-plays-1x
+cycle-1-2-plays-the-alternator-alone
+match-s-5-1-other-2-end-10-plays-11
+plural-s-one-1-2-end-10-plays-12
+queue-7-end-2-plays-3
+s-cycle-1-2-end-10-plays-16
+the-operand-is-applied-in-a-choice-s-text
+the-operand-is-applied-to-each-option-in-turn
