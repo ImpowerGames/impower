@@ -6,7 +6,8 @@ scene start
       RAFFLES: Someone will come.
     * BUNNY: Pick the lock
     * BUNNY (O.S.) [send]: Hello[ there]! # quiet
-    * (lock) BUNNY: Labelled
+    * label lock
+      BUNNY: Labelled
     * Pick the lock
     * [Say nothing]
     * [Wait] Let's wait.

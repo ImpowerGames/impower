@@ -528,10 +528,12 @@ end
   [[show backdrop room]]
   Pick a fruit:
   choose
-    + (a) Apple
+    + label a
+      Apple
       You chose apple.
       -> DONE
-    + (b) Banana
+    + label b
+      Banana
       You chose banana.
       -> DONE
   end
@@ -545,9 +547,11 @@ end
   [[show backdrop room]]
   Pick a fruit:
   choose
-    + (a) Apple
+    + label a
+      Apple
       -> B
-    + (b) Banana
+    + label b
+      Banana
       -> B
   end
 end
@@ -563,9 +567,11 @@ end
   [[show backdrop room]]
   Pick a fruit:
   choose
-    + (a) Apple
+    + label a
+      Apple
       You chose apple.
-    + (b) Banana
+    + label b
+      Banana
       You chose banana.
   end
   [[show portrait bunny]]
@@ -592,7 +598,7 @@ end
       ),
     ).toEqual(["click", "click"]);
     h.reset();
-    const previewing = h.preview(11);
+    const previewing = h.preview(13);
     await flushMicrotasks(20);
     expect(byMethod(h.messages, "assets/load")).toHaveLength(1);
     const ops = screenOps(h.messages);
@@ -617,11 +623,11 @@ end
     h.releaseAssets();
     await h.preview(2);
     expect(byMethod(h.messages, "game/awaitingInteraction")).toHaveLength(1);
-    const checkpoint = checkpointFor(CROSS_CHOICES, 12);
+    const checkpoint = checkpointFor(CROSS_CHOICES, 14);
     expect(checkpoint).not.toBeNull();
     h.game.load(checkpoint!);
     h.reset();
-    const previewing = h.preview(12);
+    const previewing = h.preview(14);
     await flushMicrotasks(20);
     expect(byMethod(h.messages, "assets/load").map(itemKeys)).toEqual([
       [src("bunny")],
@@ -652,7 +658,7 @@ end
       choiceWrites.every((m) => m.params.instructions.length === 0),
     ).toBe(true);
     h.reset();
-    const previewing = h.preview(11);
+    const previewing = h.preview(13);
     await flushMicrotasks(20);
     expect(byMethod(h.messages, "assets/load")).toHaveLength(1);
     expect(screenMessages(h.messages)).toEqual([]);
@@ -666,9 +672,9 @@ end
     await h.ready;
     h.releaseAssets();
     await h.preview(2);
-    h.game.setBreakpoints([{ file: MAIN_URI, line: 12 }]);
+    h.game.setBreakpoints([{ file: MAIN_URI, line: 14 }]);
     h.reset();
-    expect(await h.preview(11)).toBe(pathAt(h.game, 11));
+    expect(await h.preview(13)).toBe(pathAt(h.game, 13));
     expect(byMethod(h.messages, "game/hitBreakpoint")).toHaveLength(1);
     expect(byMethod(h.messages, "assets/load")).toHaveLength(0);
     const ops = screenOps(h.messages);
@@ -676,9 +682,9 @@ end
     expect(ops.every(aboutChoice)).toBe(true);
     h.game.setBreakpoints([]);
     h.reset();
-    await h.preview(12);
+    await h.preview(14);
     h.reset();
-    const previewing = h.preview(11);
+    const previewing = h.preview(13);
     await flushMicrotasks(20);
     expect(screenMessages(h.messages)).toEqual([]);
     h.releaseAssets();
@@ -691,12 +697,12 @@ end
     h.releaseAssets();
     await h.preview(2);
     expect(byMethod(h.messages, "game/awaitingInteraction")).toHaveLength(1);
-    h.game.setStartFrom({ file: MAIN_URI, line: 5 });
+    h.game.setStartFrom({ file: MAIN_URI, line: 6 });
     h.game.simulate();
     expect(h.game.simulation).toBe("success");
     await flushMicrotasks(20);
     h.reset();
-    expect(await h.preview(5)).toBe(pathAt(h.game, 5));
+    expect(await h.preview(6)).toBe(pathAt(h.game, 6));
     expect(
       byMethod(screenOps(h.messages), "ui/unobserve").map(
         (m) => m.params.event,

@@ -28,11 +28,13 @@ function loopsAndChooseScreenplay(): string {
         case 3:
           return [
             `${pad}choose`,
-            `${pad}  * (pick_${id}) [Pick ${i}]`,
+            `${pad}  * label pick_${id}`,
+            `${pad}    [Pick ${i}]`,
             `${pad}    Picked ${i} in ${tag}.`,
             `${pad}  + [Pass ${i}]`,
             `${pad}    Passed ${i}.`,
-            `${pad}then (after_${id})`,
+            `${pad}then`,
+            `${pad}  label after_${id}`,
             `${pad}  After ${i}, picked {pick_${id}}.`,
             `${pad}end`,
           ].join("\n");

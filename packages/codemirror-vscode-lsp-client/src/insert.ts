@@ -78,6 +78,7 @@ interface Statement {
 interface Body {
   kind: BodyKind;
   headerLine: number;
+  headerEnd?: number;
   closingLine: number | null;
   statements: Statement[];
 }
@@ -286,6 +287,7 @@ function treeBodiesAt(lines: SourceLine[], tree: Tree, index: number): Body[] {
         bodies.push({
           kind: "option",
           headerLine: lineIndexAt(lines, choice.from),
+          headerEnd: statementOf(lines, choice)?.endLine,
           closingLine: null,
           statements: childStatements(
             lines,
@@ -530,9 +532,10 @@ function planStoryBlock(
   if (!body) return null;
   const header = lines[body.headerLine]!;
   const indent = header.indent + STEP.repeat(1 + levelsUnderBar(structure.tree, header));
+  const headerEnd = body.headerEnd ?? body.headerLine;
   let placement: Placement;
-  if (index === body.headerLine) {
-    placement = { mode: "after", line: index, indent };
+  if (index >= body.headerLine && index <= headerEnd) {
+    placement = { mode: "after", line: headerEnd, indent };
   } else if (index === body.closingLine) {
     placement = { mode: "before", line: index, indent };
   } else {

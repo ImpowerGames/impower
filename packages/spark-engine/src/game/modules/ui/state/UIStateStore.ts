@@ -36,6 +36,17 @@ export interface LineText extends LineLabels {
   emptied?: string[];
 }
 
+export interface SavedBranch {
+  chosen?: number;
+  globals?: string[];
+  tables?: true;
+}
+
+export interface SavedBranches {
+  source: string;
+  showings: Record<string, (SavedBranch | null)[]>;
+}
+
 export interface OpenLayout {
   path: string[];
   auto?: true;
@@ -80,6 +91,7 @@ export interface UIState {
   style?: Record<string, Record<string, string | null>>;
   attributes?: Record<string, Record<string, string | null>>;
   layout?: OpenLayout[];
+  replayedBranches?: SavedBranches;
   displayMode?: StartingDisplayMode;
   page?: PageState;
   streams?: Record<string, StreamState>;
@@ -101,7 +113,7 @@ export type ContentStateKey =
   | "loopItems"
   | "image";
 
-export type ScreenState = Omit<UIState, ContentStateKey | "page"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
+export type ScreenState = Omit<UIState, ContentStateKey | "page" | "replayedBranches"> & { page: Omit<PageState, "shown" | "beat" | "key"> };
 
 export type ContentRecords = Pick<UIState, ContentStateKey>;
 
@@ -168,6 +180,7 @@ const screenStateOf = (state: UIState): ScreenState => {
     loopItems,
     image,
     page,
+    replayedBranches,
     ...screen
   } = state;
   const { shown, beat, key, ...entries } = page ?? { entries: [], current: 0 };

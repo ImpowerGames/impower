@@ -33,7 +33,7 @@ export interface Fault {
   stall?: number;
   overdue?: number;
   loads?: { after: number; busy: number };
-  gap?: { before: number; after: number; timersFirst?: boolean };
+  gap?: { before: number; after: number; timersFirst?: boolean; inFrame?: boolean };
   keep?: boolean;
 }
 
@@ -176,6 +176,8 @@ let lateStarts = 0;
 
 let framesBehind = 0;
 
+let framesGapped = 0;
+
 let latency = 0;
 
 let beat: number | undefined;
@@ -200,6 +202,10 @@ const holdFrames = (time: number) => {
   }
   if (fault.gap && player().ui?.batchWaiting && !told.some(({ method }) => method === "answer")) {
     spend(fault.gap.before);
+  }
+  if (fault.gap?.inFrame && framesGapped === 0 && player().ui?._unfired.pending && told.some(({ method }) => method === "answer")) {
+    framesGapped += 1;
+    spend(fault.gap.after);
   }
   if (fault.late && player().ui?._unfired.pending) {
     lateStarts += 1;
@@ -235,6 +241,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
   loaded = 0;
   lateStarts = 0;
   framesBehind = 0;
+  framesGapped = 0;
   still = false;
   pauses.splice(0).forEach(clearTimeout);
   assetFiles.length = 0;
@@ -281,7 +288,7 @@ async function boot(source: string, css: string, delay = 0, drawings: Record<str
     booting.connection.receive = (message: any) => {
       if (message?.method === "ui/start-words") {
         told.push({ method: "answer", params: structuredClone(message.result), at: performance.now() });
-        if (fault.gap) {
+        if (fault.gap && !fault.gap.inFrame) {
           const { after, timersFirst } = fault.gap;
           queueMicrotask(() => {
             spend(after);
@@ -357,6 +364,15 @@ const afterFrame = (run: () => void): void => {
   };
   port2.postMessage(undefined);
 };
+
+const frameEnds = (): Promise<void> =>
+  new Promise((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(document.documentElement);
+  });
 
 export interface Followed {
   seen: { at: number; ran: number; places: Place[]; bends: number; bent: number }[];
@@ -471,6 +487,7 @@ async function follow(selector: string, ms: number, pause?: Pause): Promise<Foll
       holdGame(false);
     }
     const drawn = paused === "yes" ? await new Promise(requestAnimationFrame) : await step(16);
+    await frameEnds();
     const frame = { at: drawn - start, ran: performance.now() - start, places: places(selector), bends: bendLeft(), bent: bendLeft() };
     seen.push(frame);
     afterFrame(() => (frame.bent = bendLeft()));
@@ -678,14 +695,38 @@ export interface Painted {
   text: string;
   painted: string;
   whole: boolean;
+  asked: boolean;
   finished: boolean;
 }
 
+const begun = ({ asked, text }: Painted, line: string) => asked || text.includes(line);
+
+const painted = ({ whole, text }: Painted, line: string) => whole && text.includes(line);
+
+const REACHED = {
+  begun,
+  asked: ({ asked }: Painted) => asked,
+  painted,
+  over: (frame: Painted, line: string) => frame.finished && painted(frame, line),
+};
+
+export interface Click {
+  line: string;
+  when: keyof typeof REACHED;
+  later?: number;
+  times?: number;
+}
+
+const MOST_FRAMES = 600;
+
 export interface Tried {
   seen: Painted[];
+  clicked: number;
   asked: number;
   texts: string[];
 }
+
+const paintAsks = (): number => told.filter(({ method }) => method === "ui/words-painted").length;
 
 const paintedNow = (selector: string, at: number): Painted => {
   let text = "";
@@ -700,29 +741,37 @@ const paintedNow = (selector: string, at: number): Painted => {
       whole &&= !node.textContent?.trim() || shown;
     }
   }
-  return { at, text: text.trim(), painted, whole: whole && text.trim() !== "", finished: game._coordinator._finishedExecution };
+  return { at, text: text.trim(), painted, whole: whole && text.trim() !== "", asked: paintAsks() > 0, finished: game._coordinator._finishedExecution };
 };
 
-async function tryClicks(selector: string, clicks: readonly number[], frames: number, busy = 0): Promise<Tried> {
+async function tryClick(selector: string, frames: number, busy = 0, next?: Click): Promise<Tried> {
   await settle();
   told = [];
   const seen: Painted[] = [];
   const start = performance.now();
+  let reached = -1;
+  let clicked = -1;
   click();
-  for (let i = 0, last = start; i < frames; i += 1) {
+  for (let i = 0, last = start; next && clicked < 0 ? i < MOST_FRAMES : i <= clicked + frames; i += 1) {
     const now = await new Promise(requestAnimationFrame);
     seen.push(paintedNow(selector, now - start));
     spend(busy);
     await new Promise<void>(afterFrame);
-    clicks.filter((at) => at === i).forEach(() => {
-      click();
-      game._coordinator.onUpdate({ deltaMS: 0 });
-    });
+    if (next && reached < 0 && REACHED[next.when](seen[i]!, next.line)) {
+      reached = i;
+    }
+    if (next && reached >= 0 && i === reached + (next.later ?? 0)) {
+      clicked = i;
+      for (let n = 0; n < (next.times ?? 1); n += 1) {
+        click();
+        game._coordinator.onUpdate({ deltaMS: 0 });
+      }
+    }
     game._coordinator.onUpdate({ deltaMS: Math.max(0, now - last) });
     last = now;
     await flush(30);
   }
-  return { seen, asked: told.filter(({ method }) => method === "ui/words-painted").length, texts: seen.map(({ text }) => text).filter((text, i, all) => text !== all[i - 1]) };
+  return { seen, clicked, asked: paintAsks(), texts: seen.map(({ text }) => text).filter((text, i, all) => text !== all[i - 1]) };
 }
 
 const leave = (): void => game.clickedToContinue();
@@ -746,7 +795,7 @@ const text = (): string => letters(".box .content").text;
   leave,
   heldMotion,
   watch,
-  tryClicks,
+  tryClick,
   withoutPaint,
   text,
   textIn,

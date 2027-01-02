@@ -13,7 +13,8 @@ scene start
       then
         He sits down.
       end
-  then (label)
+  then
+    label label
     "Either way, I'm not leaving."
   end
 end

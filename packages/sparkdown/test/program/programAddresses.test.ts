@@ -292,7 +292,7 @@ describe("a part of a block statement below one of its bodies", () => {
     "      a.",
     "    + B",
     "      b.",
-    "  then (after)",
+    "  then", "    label after",
     "    c.",
     "  end",
     "end",
@@ -302,7 +302,7 @@ describe("a part of a block statement below one of its bodies", () => {
   const cases: { part: string; edit: [string, string] }[] = [
     { part: "elseif x == 2 then", edit: ["    One.", "    One.\n    One more."] },
     { part: "+ B", edit: ["      a.", "      a.\n      a again."] },
-    { part: "then (after)", edit: ["      b.", "      b.\n      b again."] },
+    { part: "  then", edit: ["      b.", "      b.\n      b again."] },
   ];
 
   for (const { part, edit } of cases) {
@@ -332,7 +332,7 @@ describe("a part of a block statement below one of its bodies", () => {
     const row = root.sequence(definition.sequence)!;
     const chunk = row.arrays.chunks[definition.entry]!;
     expect(root.locationOf(chunkId(chunk) * 2 ** 21 + definition.offset)).toMatchObject({
-      startLine: lineOf(text, "then (after)"),
+      startLine: lineOf(text, "label after"),
     });
   });
 });

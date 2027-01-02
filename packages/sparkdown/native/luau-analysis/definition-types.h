@@ -56,6 +56,7 @@ struct ShapeLevel {
     std::set<std::string> written;
     std::set<std::string> absent;
     std::set<std::string> declared;
+    std::set<std::string> fromFile;
     std::vector<std::pair<std::string, std::string>> held;
     std::vector<std::pair<std::string, std::string>> lists;
     std::vector<std::pair<std::string, std::string>> tables;

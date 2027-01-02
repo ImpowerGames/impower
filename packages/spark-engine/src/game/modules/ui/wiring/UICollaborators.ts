@@ -47,6 +47,7 @@ import type { LayoutNavigator } from "../navigation/LayoutNavigator";
 import type { LineClaims } from "../navigation/LineClaims";
 import type { MountedLayouts } from "../navigation/MountedLayouts";
 import type { OpenShowings } from "../navigation/OpenShowings";
+import type { ReplayedBranches } from "../navigation/ReplayedBranches";
 import type { ScreenLayouts } from "../navigation/ScreenLayouts";
 import type { ControlFlow } from "../reactive/ControlFlow";
 import type { PropResolver } from "../reactive/PropResolver";
@@ -100,6 +101,7 @@ export interface UICollaborators {
   streamSettings: LiveStreamSettings;
   stateStore: UIStateStore;
   openShowings: OpenShowings;
+  replayedBranches: ReplayedBranches;
   lineClaims: LineClaims;
   slotCallers: SlotCallers;
   styleImages: StyleImageController<BeatWait>;
