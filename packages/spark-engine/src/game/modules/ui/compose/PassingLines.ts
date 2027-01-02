@@ -2,6 +2,7 @@ import type { IMessage } from "@impower/jsonrpc/src/common/types/IMessage";
 import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMessage";
 import { BatchElementsMessage, type BatchElementsParams } from "../classes/messages/BatchElementsMessage";
 import { CreateElementMessage } from "../classes/messages/CreateElementMessage";
+import { DestroyElementMessage } from "../classes/messages/DestroyElementMessage";
 import { StartWordsMessage } from "../classes/messages/StartWordsMessage";
 import { WriteTextMessage } from "../classes/messages/WriteTextMessage";
 import type { BeatWait } from "./Composition";
@@ -52,6 +53,11 @@ const liftsMade = (first: BatchElementsParams, next: BatchElementsParams): boole
   return opsOf(next).some((op) =>
     (op.params as { effects?: { element: string; lifts?: boolean }[] } | undefined)?.effects?.some(({ element, lifts }) => lifts && made.has(element)),
   );
+};
+
+const removesOthers = (kept: BatchElementsParams, removal: BatchElementsParams): boolean => {
+  const named = JSON.stringify(kept);
+  return opsOf(removal).every((op) => DestroyElementMessage.type.isRequest(op) && !named.includes(op.params.element));
 };
 
 const noEarlier = (messages: readonly IMessage[], time: number): IMessage[] =>
@@ -146,6 +152,11 @@ export class PassingLines {
   }
 
   sendRemovals(message: IMessage): void {
+    const params = batchParams(message);
+    if (params && this._passing?.waits && joins(params) && removesOthers(this._passing.params, params)) {
+      this._send(this.numbered(message, params));
+      return;
+    }
     this.sendInOrder(message);
   }
 

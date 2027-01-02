@@ -478,13 +478,14 @@ describe("the files of the next line (#5177)", () => {
     expect(line.sent("fadein")).toBe(true);
   });
 
-  test("what has left the screen during the wait is removed with the directives", async () => {
+  test("what has left the screen during the wait is removed at once, and the directives still wait for the line", async () => {
     const line = await LinePage.open(`[[close menu using fade over 2s]]\nOn.\n${PHONE}\n[[show backdrop dusk]] Words.`, { before: "[[open menu]]", holdAssets: true });
     await line.click();
     await line.page.run(1000);
     expect(line.page.moving("fadeout")).toHaveLength(1);
     await line.click();
     await line.page.run(1500);
+    expect(wire(line.messages).filter(({ method }) => method === "ui/destroy").map(({ params }) => params.element)).toEqual([expect.stringContaining("menu")]);
     expect(line.sent("fadein")).toBe(false);
     line.page.h.releaseAssets();
     await line.page.run(100);
