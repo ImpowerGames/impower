@@ -175,17 +175,12 @@ describe("an `if` in an option of an alternator that stands after other text on 
     ["n = 1; cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
     ["if n then cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end end\n  return n", "6", "1"],
     ["local v = {}\n  v.x = cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+    ["local v\n  v = cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+    ["local v, w =\n    1, cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end\n  return n", "6", "1"],
+    ["local v = { cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end }\n  return n", "6", "1"],
+    ["local v = tostring(cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end)\n  return n", "6", "1"],
+    ["local v = (cycle | if n == 2 then add() else n,\n    add = 6, add end | 3 end)\n  return n", "6", "1"],
   ])("with its own `end`, assigns to the list of targets: %s", ([statement, first, second], context) => {
-    expect(run([...before, `  ${statement}`, ...after], context)).toEqual(shows(`Value ${first} ${second}.\n`));
-  });
-
-  test.for<[statement: string, first: string, second: string]>([
-    ["return #({ n and cycle | if n == 2 then type(n) else n,\n    3 })", "2", "2"],
-    ["return #({ 1; cycle | local a = 1; if n == 2 then type(n) else a,\n    3 })", "3", "3"],
-    ["return ({ x = cycle | if n == 2 then type(n) else n,\n    y = 3 }).y", "3", "3"],
-    ["local t = {\n    x = cycle | if n == 2 then type(n) else n,\n    y = 3,\n  }\n  return t.y", "3", "3"],
-    ["return select('#',\n    1, cycle | if n == 2 then type(n) else n,\n    3)", "3", "3"],
-  ])("with no `end`, is a value in the bracket around the alternator: %s", ([statement, first, second], context) => {
     expect(run([...before, `  ${statement}`, ...after], context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
 });
@@ -310,7 +305,9 @@ describe("a closer that closes the bracket around an alternator ends it, with or
     ["return #({ cycle | ({})[{ [[}]] }] | 3 })", "0", "1"],
     ["return #({ cycle | ({})[{ 'a', --[[}]] 1 }] | 3 })", "0", "1"],
     ["local n = 1 return #({ cycle | if n == 2 then type(n) else n, x = 3 })", "1", "1"],
-    ["local n = 1 return #({ cycle | if n == 2 then type(n) else n,\n    3 })", "2", "2"],
+    ["local n = 1 return #({ cycle | if n == 2 then type(n) else n, 3 })", "2", "2"],
+    ["local n = 1 return #({ cycle | if n == 2 then type(n) else n end,\n    3 })", "2", "2"],
+    ["local n = 1 return select('#', cycle | if n == 2 then type(n) else n end,\n    3)", "2", "2"],
   ])("%s", ([statement, first, second], context) => {
     expect(run(inFunction(statement), context)).toEqual(shows(`Value ${first} ${second}.\n`));
   });
