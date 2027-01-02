@@ -870,17 +870,23 @@ describe("a motion held by a pause goes on from where it stood (I-4525)", () => 
   });
 
   test.each([
-    ["before the batch was due", 990],
-    ["after the batch was due", 1008],
-  ])("a motion given its start while its batch waits to start leaves out only the pause, where the pause comes %s (I-5035)", (_, paused) => {
+    ["before the batch was due", 990, false],
+    ["after the batch was due", 1008, false],
+    ["before the batch was due, with the line at its first step", 990, true],
+    ["after the batch was due, with the line at its first step", 1008, true],
+  ])("a motion given its start while its batch waits to start leaves out only the pause, where the pause comes %s (I-5035)", (_, paused, posed) => {
     const { hold, motion, paint } = moving();
     hold.gate();
     void hold.add(motion, true);
     hold.retime(motion, 1300);
+    if (posed) {
+      hold.pose();
+    }
     hold.pause(paused);
     paint(paused + 400);
     hold.resume(paused + 400);
-    hold.open(1000 + 400, true);
+    hold.open(1000 + 400, 0);
+    hold.release();
     expect(motion.startTime).toBe(1300 + 400);
   });
 });

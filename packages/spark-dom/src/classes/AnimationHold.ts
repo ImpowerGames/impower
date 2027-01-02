@@ -212,6 +212,11 @@ export default class AnimationHold {
     }
     this._held = true;
     this._pausedAt = at;
+    if (at !== undefined) {
+      for (const [animation, own] of this._begun) {
+        this._begun.set(animation, own && { ...own, since: at });
+      }
+    }
     this.prune();
     for (const [animation, reached] of this._animations) {
       const now = at ?? this.now(animation);
