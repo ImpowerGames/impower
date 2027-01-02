@@ -220,6 +220,20 @@ function strayTextNodes(link: DivertLink, takesTunnel: boolean): SyntaxNode[] {
   return stray;
 }
 
+export function hasTextAfterDivert(divertNode: SyntaxNode): boolean {
+  const link = linkOf(divertNode);
+  const extra = link.target ? readDivertTarget(link.target).extra : [];
+  return extra.length + strayTextNodes(link, true).length > 0;
+}
+
+export function writtenDivert(divertNode: SyntaxNode): { from: number; to: number; target: SyntaxNode } | null {
+  const { target: written } = linkOf(divertNode);
+  const { nameNode, pathNode } = written ? readDivertTarget(written) : {};
+  const target = nameNode ?? pathNode;
+  if (!target) return null;
+  return { from: getDescendent("DivertMark", divertNode)?.from ?? divertNode.from, to: target.to, target };
+}
+
 function lowerLink(
   link: DivertLink,
   ctx: LowerContext,

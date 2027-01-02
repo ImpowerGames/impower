@@ -279,6 +279,7 @@ function soleDivertTarget(child: SyntaxNode): SyntaxNode | null {
 function lowerArmDivert(child: SyntaxNode, body: ParsedObject[], ctx: LowerContext): boolean {
   const divertLiteral = soleDivertTarget(child);
   if (divertLiteral) {
+    if (ctx.refusedTargets?.has(divertLiteral.from)) return true;
     const divert = buildDivertFromTargetLiteral(divertLiteral, ctx);
     if (divert) {
       body.push(divert);
@@ -834,7 +835,7 @@ function armLineAsDisplayCall({ line, divert }: ArmLine, ctx: LowerContext): Par
   return out;
 }
 
-function interpolationsIn(node: SyntaxNode): SyntaxNode[] {
+export function interpolationsIn(node: SyntaxNode): SyntaxNode[] {
   if (isInterpolation(node)) return [node];
   const found: SyntaxNode[] = [];
   for (let child = node.firstChild; child; child = child.nextSibling) found.push(...interpolationsIn(child));

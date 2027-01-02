@@ -920,6 +920,7 @@ function lowerDivertTargetLiteral(
   node: SyntaxNode,
   ctx: LowerContext,
 ): Expression {
+  if (ctx.refusedTargets?.has(node.from)) return new NullExpression();
   const pathNode = getDescendent(["DivertPath", "SparkdownExplicitDivertPath"], node);
   const parts: Identifier[] = pathNode ? lowerDivertPath(pathNode, ctx) : [];
   return new DivertTarget(new Divert(parts));

@@ -27,7 +27,7 @@ end
 
 Square brackets split an option's text between the menu and the echo. Text before the brackets is in both, text inside them is only in the menu, and text after them is only in the echo. So `* Hello[ there]!` shows `Hello there` in the menu and echoes `Hello!`. An option whose text is all inside the brackets, such as `* [Say nothing]`, echoes nothing.
 
-A value in the text before the brackets, such as `{gold}`, a function call or an alternator, is worked out once, when the menu shows the option, and the echo shows that same value. So `+ Go {cycle | 'left' | 'right' end}` echoes `Go left` when the menu showed `Go left`, and shows `Go right` the next time the menu comes up.
+A value in the text before the brackets, such as `{gold}`, a function call or an alternator, is worked out once, when the menu shows the option, and the echo shows that same value. So `+ Go {cycle | 'left' | 'right' end}` echoes `Go left` when the menu showed `Go left`, and shows `Go right` the next time the menu comes up. The text of an option cannot hold a divert of its own: `+ Go {cycle | -> left | 'right' end}` is an error, and the divert goes on a line under the option.
 
 ## Options that are not always offered
 
