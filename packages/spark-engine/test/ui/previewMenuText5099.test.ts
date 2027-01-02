@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { drawnElements } from "./harness/drawnElements";
-import { coordinator, finishThenPress } from "./harness/reactiveDrivers";
+import { coordinator, finishThenPress, tick } from "./harness/reactiveDrivers";
 import { settle, storyWays, type Harness } from "./harness/storyWays";
 import { createHarness, flushMicrotasks, MAIN_URI } from "./harness/uiTestHarness";
 
@@ -153,6 +153,31 @@ MIA: hello`);
     await h.preview(row);
     await flushMicrotasks(30);
     expect(screen(h)).toEqual(play);
+  }, 60_000);
+
+  test.each(["connects again", "redraws the beat"])("Replay beat at the menu, where the screen %s, ends on what play shows", async (way) => {
+    const source = story("MIA: [[show portrait happy]] hello");
+    const row = rowOf(source, "choose");
+    const play = await playedToMenu(source);
+    const h = await routed(source, "choose");
+    const checkpoint = h.game.checkpointJson(h.game.newestCheckpoint())!;
+    await h.preview(row);
+    await flushMicrotasks(30);
+    expect(h.game.load(checkpoint)).toBe(true);
+    h.game.markPreviewing(h.game.previewAddress);
+    if (way === "redraws the beat") {
+      h.game.connect = (send) => h.game.redisplay(send);
+    }
+    await h.reconnect();
+    await h.game.preview(MAIN_URI, row, undefined, undefined, { playId: 1 });
+    await settle(h);
+    for (let i = 0; i < 40 && h.game.playingBeat; i += 1) {
+      await tick(h, 100);
+    }
+    await settle(h);
+    expect(h.game.playingBeat).toBe(false);
+    expect(screen(h)).toEqual(screen(play));
+    expect(records(h)).toEqual(records(play));
   }, 60_000);
 
   describe("with no route to the menu, nothing of an earlier preview comes back", () => {
