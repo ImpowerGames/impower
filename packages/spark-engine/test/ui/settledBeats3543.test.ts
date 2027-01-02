@@ -152,7 +152,8 @@ describe("the settled mark on what a display without motion sends (I-3543)", () 
     await flushMicrotasks(100);
     const restored = numbered(h).filter((m) => m.params.sweep === true);
     expect(restored.length).toBeGreaterThan(0);
-    expect(restored.every((m) => m.params.settled === true)).toBe(true);
+    const closing = restored.map((m) => m.params.messages.find((op: any) => op.method === "ui/reconcile-sweep")?.params);
+    expect(closing).toEqual(restored.map(() => ({ beforeBeat: true, settled: true })));
   });
 
   test("a step back while a layout is still leaving marks the batch that retires it", async () => {

@@ -268,6 +268,18 @@ describe("how often an open .sdm file is compiled for another script's edits (I-
     expect(shown()).toEqual([clash(3), UNUSED]);
   }, LIMIT);
 
+  it("is once for a new story line above a global that a message says a parameter shadows", async () => {
+    const tools = "function greet(score)\n  return score\nend\n";
+    const { shown, type, compilesDuring } = await project({ [OTHER]: "A line of story.\nstore score = 2\n", [TOOLS]: tools });
+    const shadows = (line: number) => ({
+      range: { start: { line: 0, character: 15 }, end: { line: 0, character: 20 } },
+      message: `Variable 'score' shadows a global variable used at line ${line} in 'other.sd'`,
+    });
+    expect(shown()).toEqual([UNUSED, shadows(2)]);
+    expect(await compilesDuring(() => type(OTHER, [0, 16], "\nAnother line."))).toBe(1);
+    expect(shown()).toEqual([UNUSED, shadows(3)]);
+  }, LIMIT);
+
   it("is once when a story line becomes code, and once when it becomes text again", async () => {
     const { shown, type, compilesDuring } = await project({ [OTHER]: "scene start\n  greet()\nend\n" });
     expect(shown()).toEqual([UNUSED]);

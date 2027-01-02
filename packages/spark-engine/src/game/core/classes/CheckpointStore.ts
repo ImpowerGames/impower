@@ -10,6 +10,13 @@ import {
   type CheckpointBody,
   type HeldState,
 } from "../saves/checkpointBody";
+import {
+  KEPT_LIMIT,
+  KeptRuns,
+  type KeepableEntry,
+  type KeptCheckpoints,
+  type LeavingCheckpoints,
+} from "./KeptCheckpoints";
 import type { RecencyEntry } from "./RecencySet";
 
 export interface RuntimeCollections {
@@ -44,7 +51,7 @@ export interface RestorePoint {
   readonly cde: readonly Readonly<RuntimeCollections["cde"][number]>[];
 }
 
-interface CheckpointEntry {
+interface CheckpointEntry<Mark = unknown> extends KeepableEntry<Mark> {
   keyframe: boolean;
   snapshot: SnapshotId;
   body: CheckpointBody;
@@ -53,8 +60,13 @@ interface CheckpointEntry {
   chainStart: boolean;
   bytes: number;
   folded: boolean;
-  pins: number[];
+  pins: readonly CheckpointEntry<Mark>[];
   pinnedBy: number;
+}
+
+interface FollowingEntry<Mark> {
+  readonly entries: readonly CheckpointEntry<Mark>[];
+  readonly next: number;
 }
 
 interface RuntimeChain {
@@ -67,25 +79,9 @@ const ENTRY_BYTES = 96;
 const SLOT_BYTES = 8;
 const RECORD_BYTES = 32;
 
-const KEPT_LIMIT = 2048;
-
 const NO_RUNTIME: RuntimeCollections = { pe: [], ce: [], cde: [] };
 
-interface KeptTail<Mark, Route> {
-  from: number;
-  entries: CheckpointEntry[];
-  marks: Mark[];
-  route: Route;
-  holders: Map<SnapshotId, number>;
-}
-
-export interface KeptCheckpoints<Route> {
-  readonly from: number;
-  readonly length: number;
-  readonly route: Route;
-}
-
-const FOLDED: CheckpointEntry = {
+const FOLDED = {
   keyframe: false,
   snapshot: -1,
   body: { json: "", parts: [] },
@@ -96,16 +92,18 @@ const FOLDED: CheckpointEntry = {
   folded: true,
   pins: [],
   pinnedBy: 0,
-};
+} satisfies Partial<CheckpointEntry>;
 
 export class CheckpointStore<Mark = unknown, Route = unknown> {
-  protected _entries: CheckpointEntry[] = [];
+  protected _entries: CheckpointEntry<Mark>[] = [];
 
   protected _host: CheckpointHost;
   protected _baseInterval: number;
-  protected _keptLimit: number;
 
-  protected _kept: KeptTail<Mark, Route> | null = null;
+  protected readonly _kept: KeptRuns<CheckpointEntry<Mark>, Mark, Route>;
+  get kept(): readonly KeptCheckpoints<Mark, Route>[] {
+    return this._kept.runs;
+  }
 
   protected _chainEnd: RuntimeChain | null = null;
 
@@ -118,7 +116,9 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     return this._bytes + (this._host.snapshotsSize([...this._holders.keys()]) ?? 0);
   }
 
-  protected _holders = new Map<SnapshotId, number>();
+  protected _holders = new Map<SnapshotId, CheckpointEntry<Mark>>();
+
+  protected _uses = new Map<SnapshotId, number>();
 
   protected _handedOut = new Map<SnapshotId, number>();
 
@@ -165,156 +165,64 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
   ) {
     this._host = host;
     this._baseInterval = Math.max(1, options?.baseInterval ?? 50);
-    this._keptLimit = Math.max(0, options?.keptLimit ?? KEPT_LIMIT);
+    this._kept = new KeptRuns(options?.keptLimit ?? KEPT_LIMIT, (entry) =>
+      this.free(entry),
+    );
   }
 
-  get kept(): KeptCheckpoints<Route> | null {
-    const kept = this._kept;
-    return kept
-      ? { from: kept.from, length: kept.entries.length, route: kept.route }
-      : null;
+  keep(count: number, leaving: LeavingCheckpoints<Mark, Route>): void {
+    this.setAside(count, leaving);
+    this._kept.trim();
   }
 
-  keep(
-    count: number,
-    routeOf: () => Route,
-    markAt: (index: number) => Mark,
-  ): void {
-    const n = this._entries.length;
-    const from = Math.max(0, Math.min(count, n));
-    const kept = this._kept;
-    if (kept && from >= kept.from) {
-      this.truncate(from);
-      return;
-    }
-    const until = kept ? kept.from : n;
-    this.truncate(until);
-    if (from === until) {
-      return;
-    }
-    if (kept) {
-      this.chargeAdded(kept.entries.find(isLive), this.liveBefore(until));
-    }
-    if (!this._entries[from]!.folded) {
-      this.startChainAt(from);
-    }
-    const entries = this._entries.splice(from);
-    const marks: Mark[] = [];
-    const holders = new Map<SnapshotId, number>();
-    for (let i = 0; i < entries.length; i++) {
-      const index = from + i;
-      marks.push(markAt(index));
-      this._bytes -= entries[i]!.bytes;
-      const snapshot = entries[i]!.snapshot;
-      if (this._holders.get(snapshot) === index) {
-        this._holders.delete(snapshot);
-        holders.set(snapshot, index);
-      }
-    }
-    this._chainEnd = null;
-    this._foldExhaustedAt = -1;
-    if (this._chainMemo && this._chainMemo.index >= from) {
-      this._chainMemo = null;
-    }
-    if (kept) {
-      entries.push(...kept.entries);
-      marks.push(...kept.marks);
-      for (const [snapshot, index] of kept.holders) {
-        holders.set(snapshot, index);
-      }
-    }
-    this._kept = {
-      from,
-      entries,
-      marks,
-      route: kept ? kept.route : routeOf(),
-      holders,
-    };
-    this.trimKept(this._keptLimit);
-  }
-
-  keptSnapshotOf(index: number): SnapshotId | undefined {
-    const kept = this._kept;
-    const entry = kept?.entries[index - kept.from];
-    return entry && !entry.folded ? entry.snapshot : undefined;
-  }
-
-  keptMarkOf(index: number): Mark | undefined {
-    const kept = this._kept;
-    return kept?.marks[index - kept.from];
-  }
-
-  restoreKept(through: number): Mark[] | null {
-    const kept = this._kept;
-    if (!kept || through < kept.from || through >= kept.from + kept.entries.length) {
+  restoreKept(
+    kept: KeptCheckpoints<Mark, Route>,
+    through: number,
+    leaving: LeavingCheckpoints<Mark, Route>,
+  ): { from: number; marks: (Mark | undefined)[] } | null {
+    const run = this._kept.runs.find((other) => other === kept);
+    if (!run || through < 0 || through >= run.length) {
       return null;
     }
-    this.truncate(kept.from);
-    const count = through - kept.from + 1;
-    const entries = kept.entries.splice(0, count);
-    const marks = kept.marks.splice(0, count);
-    for (const [snapshot, index] of kept.holders) {
-      if (index <= through) {
-        kept.holders.delete(snapshot);
-        this._holders.set(snapshot, index);
-        this._dropped.delete(snapshot);
+    const from = Math.min(run.sharedWith(this._entries), through + 1);
+    const entries = run.entries.slice(from, through + 1);
+    for (const entry of entries) {
+      this._kept.enterRun(entry);
+    }
+    this.setAside(from, leaving);
+    for (const entry of entries) {
+      this._entries.push(entry);
+      this._bytes += entry.bytes;
+      if (!entry.folded && !this._holders.has(entry.snapshot)) {
+        this._holders.set(entry.snapshot, entry);
       }
     }
-    this.chargeAdded(entries.find(isLive), this.liveBefore(this._entries.length));
-    for (const entry of entries) {
-      this._bytes += entry.bytes;
-    }
-    this._entries.push(...entries);
     this._chainEnd = null;
     this._foldExhaustedAt = -1;
-    kept.from = through + 1;
-    const next = kept.entries[0];
-    if (!next) {
-      this._kept = null;
-    } else if (!next.folded && !next.chainStart) {
-      const chain = copyChain(this.chainAt(through));
-      applyChanges(chain, next.rt);
-      const was = runtimeBytes(next.rt);
-      next.rt = { pe: Array.from(chain.pe), ce: chain.ce, cde: chain.cde };
-      next.chainStart = true;
-      next.bytes += runtimeBytes(next.rt) - was;
-    }
-    return marks;
+    this._kept.use(run);
+    this._kept.trim();
+    return { from, marks: entries.map((entry) => entry.mark) };
   }
 
   dropKept(): void {
-    this.trimKept(0);
+    this._kept.dropAll();
   }
 
-  protected trimKept(limit: number): void {
-    const kept = this._kept;
-    if (!kept) {
+  protected setAside(
+    count: number,
+    leaving: LeavingCheckpoints<Mark, Route>,
+  ): void {
+    const from = Math.max(0, count);
+    if (from >= this._entries.length) {
       return;
     }
-    while (kept.entries.length > limit) {
-      this.releaseKept(kept.from + kept.entries.length - 1);
-      kept.entries.pop();
-      kept.marks.pop();
-    }
-    if (kept.entries.length === 0) {
-      this._kept = null;
-    }
-  }
-
-  protected releaseKept(index: number): void {
-    const kept = this._kept!;
-    const entry = kept.entries[index - kept.from]!;
-    for (const at of entry.pins) {
-      const pinned =
-        at < kept.from ? this._entries[at] : kept.entries[at - kept.from];
-      if (pinned) {
-        pinned.pinnedBy -= 1;
+    for (const [index, entry] of this._entries.entries()) {
+      if (entry.keptBy === 0) {
+        entry.mark = leaving.markAt(index);
       }
     }
-    if (kept.holders.get(entry.snapshot) === index) {
-      kept.holders.delete(entry.snapshot);
-      this.releaseSnapshot(entry.snapshot);
-    }
+    this._kept.setAside(this._entries, leaving);
+    this.cut(from);
   }
 
   protected releaseSnapshot(snapshot: SnapshotId): void {
@@ -356,10 +264,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     }
     this._chainEnd = chain;
     const holder = this._holders.get(snapshot);
-    if (holder === undefined && this._kept?.holders.delete(snapshot)) {
-      this.dropKept();
-    }
-    const pins = new Set<number>();
+    const pins = new Set<CheckpointEntry<Mark>>();
     const addedBytes = this.addedBytes(this.liveBefore(index), body);
     const bytes =
       ENTRY_BYTES + bodyBytes(body) + addedBytes + runtimeBytes(rt);
@@ -367,19 +272,19 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       pins.add(holder);
     } else {
       for (const need of this._host.snapshotNeeds(snapshot) ?? []) {
-        const at = this._holders.get(need);
-        if (at !== undefined) {
-          pins.add(at);
+        const needed = this._holders.get(need);
+        if (needed !== undefined) {
+          pins.add(needed);
         }
       }
-      this._holders.set(snapshot, index);
       this._dropped.delete(snapshot);
     }
-    for (const at of pins) {
-      this._entries[at]!.pinnedBy += 1;
+    for (const pinned of pins) {
+      pinned.pinnedBy += 1;
     }
+    this._uses.set(snapshot, (this._uses.get(snapshot) ?? 0) + 1);
     this._bytes += bytes;
-    this._entries.push({
+    const entry: CheckpointEntry<Mark> = {
       keyframe,
       snapshot,
       body,
@@ -390,7 +295,14 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       folded: false,
       pins: [...pins],
       pinnedBy: 0,
-    });
+      mark: undefined,
+      inRun: true,
+      keptBy: 0,
+    };
+    this._entries.push(entry);
+    if (holder === undefined) {
+      this._holders.set(snapshot, entry);
+    }
   }
 
   replaceModuleState(index: number, module: string, held: HeldState): void {
@@ -407,10 +319,7 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     entry.bytes += bytes;
     this._bytes += bytes;
     this._bytes += this.chargeAdded(entry, this.liveBefore(index));
-    this._bytes += this.chargeAdded(
-      this._entries.slice(index + 1).find(isLive),
-      entry,
-    );
+    this.chargeFollowing(this.followingIn(index), entry);
   }
 
   charge(index: number, bytes: number): void {
@@ -444,17 +353,18 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
       if (entry.folded || entry.pinnedBy > 0) {
         return false;
       }
-      let next = i + 1;
-      while (this._entries[next]!.folded) {
-        next++;
+      const following = this.followingIn(i);
+      for (const { entries, next } of following) {
+        this.startChainAt(next, entries);
       }
-      this.startChainAt(next);
       if (this._chainMemo?.index === i) {
         this._chainMemo = null;
       }
-      this.release(i);
-      this._entries[i] = { ...FOLDED };
-      this._bytes += this.chargeAdded(this._entries[next], this.liveBefore(i));
+      this._bytes -= entry.bytes;
+      this.stopHolding(entry);
+      this.free(entry);
+      Object.assign(entry, FOLDED);
+      this.chargeFollowing(following, this.liveBefore(i));
       folded.push(i);
       return true;
     };
@@ -490,6 +400,33 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     return folded;
   }
 
+  protected chargeFollowing(
+    following: readonly FollowingEntry<Mark>[],
+    before: CheckpointEntry | undefined,
+  ): void {
+    for (const { entries, next } of following) {
+      const entry = entries[next]!;
+      const change = this.chargeAdded(entry, before);
+      if (entry.inRun) {
+        this._bytes += change;
+      }
+    }
+  }
+
+  protected followingIn(index: number): FollowingEntry<Mark>[] {
+    const entry = this._entries[index];
+    return [this._entries, ...this._kept.runs.map(({ entries }) => entries)]
+      .filter((entries) => entries[index] === entry)
+      .map((entries) => {
+        let next = index + 1;
+        while (entries[next]?.folded) {
+          next++;
+        }
+        return { entries, next };
+      })
+      .filter(({ entries, next }) => next < entries.length);
+  }
+
   protected liveBefore(index: number): CheckpointEntry | undefined {
     let at = index - 1;
     while (this._entries[at]?.folded) {
@@ -499,12 +436,9 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
   }
 
   protected chargeAdded(
-    entry: CheckpointEntry | undefined,
+    entry: CheckpointEntry,
     before: CheckpointEntry | undefined,
   ): number {
-    if (!entry) {
-      return 0;
-    }
     const addedBytes = this.addedBytes(before, entry.body);
     const change = addedBytes - entry.addedBytes;
     entry.addedBytes = addedBytes;
@@ -532,33 +466,39 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     return bytes;
   }
 
-  protected release(index: number): void {
-    const entry = this._entries[index]!;
-    this._bytes -= entry.bytes;
-    for (const at of entry.pins) {
-      const pinned = this._entries[at];
-      if (pinned) {
-        pinned.pinnedBy -= 1;
-      }
+  protected free(entry: CheckpointEntry<Mark>): void {
+    if (entry.folded) {
+      return;
     }
-    if (this._holders.get(entry.snapshot) === index) {
-      this._holders.delete(entry.snapshot);
+    for (const pinned of entry.pins) {
+      pinned.pinnedBy -= 1;
+    }
+    const uses = this._uses.get(entry.snapshot)! - 1;
+    if (uses > 0) {
+      this._uses.set(entry.snapshot, uses);
+    } else {
+      this._uses.delete(entry.snapshot);
       this.releaseSnapshot(entry.snapshot);
     }
   }
 
-  protected startChainAt(index: number): void {
-    const entry = this._entries[index]!;
+  protected startChainAt(
+    index: number,
+    entries: readonly CheckpointEntry<Mark>[],
+  ): void {
+    const entry = entries[index]!;
     if (entry.chainStart) {
       return;
     }
-    const rt = this.runtimeAt(index);
+    const chain = this.chainAt(index, entries);
     const was = runtimeBytes(entry.rt);
-    entry.rt = { pe: rt.pe, ce: rt.ce.slice(), cde: rt.cde.slice() };
+    entry.rt = { pe: Array.from(chain.pe), ce: chain.ce.slice(), cde: chain.cde.slice() };
     entry.chainStart = true;
-    const now = runtimeBytes(entry.rt);
-    entry.bytes += now - was;
-    this._bytes += now - was;
+    const change = runtimeBytes(entry.rt) - was;
+    entry.bytes += change;
+    if (entry.inRun) {
+      this._bytes += change;
+    }
   }
 
   getJson(index: number): string | null {
@@ -670,20 +610,24 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
     return { pe: Array.from(chain.pe), ce: chain.ce.slice(), cde: chain.cde.slice() };
   }
 
-  protected chainAt(index: number): Readonly<RuntimeChain> {
-    if (this._chainEnd && index === this._entries.length - 1) {
+  protected chainAt(
+    index: number,
+    entries: readonly CheckpointEntry<Mark>[] = this._entries,
+  ): Readonly<RuntimeChain> {
+    const live = entries === this._entries;
+    if (live && this._chainEnd && index === entries.length - 1) {
       return this._chainEnd;
     }
-    const memo = this._chainMemo;
+    const memo = live ? this._chainMemo : null;
     if (memo?.index === index) {
       return memo.chain;
     }
     let base = index;
-    while (base > 0 && base !== memo?.index && !this._entries[base]!.chainStart) {
+    while (base > 0 && base !== memo?.index && !entries[base]!.chainStart) {
       base--;
     }
     const fromMemo = memo?.index === base;
-    const first = this._entries[base]!;
+    const first = entries[base]!;
     const chain = fromMemo
       ? copyChain(memo.chain)
       : {
@@ -692,30 +636,46 @@ export class CheckpointStore<Mark = unknown, Route = unknown> {
           cde: first.rt.cde.slice(),
         };
     for (let i = base + 1; i <= index; i++) {
-      applyChanges(chain, this._entries[i]!.rt);
+      applyChanges(chain, entries[i]!.rt);
     }
-    if (!fromMemo) {
+    if (live && !fromMemo) {
       this._chainMemo = { index, chain };
     }
     return chain;
   }
 
   truncate(keepCount: number): void {
-    if (this._kept && keepCount < this._kept.from) {
-      this.dropKept();
+    const from = Math.max(0, keepCount);
+    const first = this._entries[from];
+    if (!first) {
+      return;
     }
-    const kept = Math.max(0, Math.min(keepCount, this._entries.length));
-    if (kept < this._entries.length) {
-      this._chainEnd = null;
-      this._foldExhaustedAt = -1;
+    for (const run of this._kept.runs) {
+      if (run.entries[from] === first) {
+        this._kept.drop(run);
+      }
     }
-    if (this._chainMemo && this._chainMemo.index >= kept) {
+    this.cut(from);
+  }
+
+  protected cut(from: number): void {
+    this._chainEnd = null;
+    this._foldExhaustedAt = -1;
+    if (this._chainMemo && this._chainMemo.index >= from) {
       this._chainMemo = null;
     }
-    for (let i = this._entries.length - 1; i >= kept; i--) {
-      this.release(i);
+    while (this._entries.length > from) {
+      const entry = this._entries.pop()!;
+      this._bytes -= entry.bytes;
+      this.stopHolding(entry);
+      this._kept.leaveRun(entry);
     }
-    this._entries.length = kept;
+  }
+
+  protected stopHolding(entry: CheckpointEntry<Mark>): void {
+    if (this._holders.get(entry.snapshot) === entry) {
+      this._holders.delete(entry.snapshot);
+    }
   }
 
   protected reconstruct(index: number): string | null {
@@ -736,8 +696,6 @@ const bodyBytes = ({ json, parts }: CheckpointBody): number =>
     (bytes, part) => bytes + SLOT_BYTES * itemCount(part),
     json.length * 2,
   );
-
-const isLive = ({ folded }: CheckpointEntry): boolean => !folded;
 
 const runtimeBytes = (rt: RuntimeCollections): number => {
   let bytes = SLOT_BYTES * rt.pe.length + SLOT_BYTES * 2 * rt.cde.length;

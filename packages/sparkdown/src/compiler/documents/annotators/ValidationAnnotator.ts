@@ -6,7 +6,7 @@ import { isTopLevelNode } from "../../syntax/cstTraversal";
 import { configDefineBodyKindAround } from "../../syntax/defineSyntax";
 import { NO_NAMES, type NameSet } from "../../syntax/ruleNames";
 import { cutIslands } from "../../syntax/storyBlocks";
-import { DiagnosticSeverity, VALIDATION_CODE, type MarkupContent, type PlainText, type RuleDiagnostic, type UnconvertedText, type ValidationMark } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE, type RuleDiagnostic, type ValidationMark } from "../../types/diagnosticTypes";
 import type { SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { type LexedAhead, lexedAheadAt, LuauDocumentCache } from "../../typecheck/bridge/luauDocumentCache";
 import { mapScope, type LocalSyntaxRule, type Outcome, type OutcomeSpan, type ScriptFacts, type ScriptPlace } from "../../validators/contracts";
@@ -63,37 +63,21 @@ const ruleIndexOf = (rules: readonly LocalSyntaxRule[]): ReadonlyMap<string, rea
   return index;
 };
 
-const MARK_SEVERITY: Readonly<Record<number, Diagnostic["severity"]>> = {
-  [DiagnosticSeverity.Error]: "error",
-  [DiagnosticSeverity.Warning]: "warning",
-  [DiagnosticSeverity.Information]: "info",
-  [DiagnosticSeverity.Hint]: "info",
-};
-
 const spanFrom = ({ from, to }: OutcomeSpan, start: number): OutcomeSpan => ({ from: from - start, to: to - start });
 
-const textOf = (message: string | MarkupContent) => (typeof message === "string" ? message : message.value) as PlainText;
-
-const copyOf = (message: string | MarkupContent) => (typeof message === "string" ? message : { ...message }) as UnconvertedText;
-
-const luauMark = (text: string): Diagnostic => ({ report: reportUpstream(VALIDATION_CODE, "error", text) });
+const luauMark = (text: string): Diagnostic => ({ report: reportUpstream(SYNTAX_ERROR_CODE, "error", text) });
 
 export function ruleMark(name: string, outcome: Extract<Outcome, { kind: "diagnostic" }>): Diagnostic {
-  const relations = {
+  const { report } = outcome;
+  const rule = {
+    report,
     ...(outcome.data !== undefined ? { data: outcome.data } : {}),
     ...(outcome.tags ? { tags: [...outcome.tags] } : {}),
     ...(outcome.supersedes ? { supersedes: outcome.supersedes } : {}),
     ...(outcome.suppressedBy ? { rule: name, suppressedBy: outcome.suppressedBy } : {}),
     ...(outcome.suppressedAt ? { suppressedAt: mapScope(outcome.suppressedAt, (span) => spanFrom(span, outcome.from)) } : {}),
   };
-  if (outcome.report) return { report: outcome.report, rule: { report: outcome.report, ...relations } };
-  const { code, severity, message } = outcome;
-  return {
-    code,
-    message: textOf(message),
-    severity: MARK_SEVERITY[severity] ?? "warning",
-    rule: { severity, message: copyOf(message), ...relations },
-  };
+  return { report, rule };
 }
 
 interface ValidationAnnotatorSnapshot extends SparkdownAnnotatorSnapshot {
@@ -250,9 +234,7 @@ export class ValidationAnnotator extends SparkdownAnnotator<
     const line = this.text!.lineAt(statementFrom + outcome.from).number;
     const first = this.text!.lineAt(statementFrom).number;
     const relative: RuleDiagnostic = { ...withWordedLines(written, (n) => n - first + 1), messageLinesAbove: line - first };
-    return relative.report
-      ? { report: relative.report, rule: relative }
-      : { code: mark.code, severity: mark.severity, message: textOf(relative.message), rule: relative };
+    return { report: relative.report, rule: relative };
   }
 
   protected applyRules(annotations: Range<SparkdownAnnotation<Diagnostic>>[], nodeRef: SparkdownSyntaxNodeRef): void {
