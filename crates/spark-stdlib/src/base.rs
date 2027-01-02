@@ -218,7 +218,7 @@ pub(crate) fn unpack(context: &mut NativeContext<'_>) -> Result<usize, NativeFau
     Ok(given.saturating_add(1))
 }
 
-/// `rawequal(a, b)` returns whether the two are the same value, and asks no `__eq`. Two story texts that show the same are.
+/// `rawequal(a, b)` returns whether the two are the same value, and asks no `__eq`. Two story texts are where `==` holds them equal.
 fn rawequal(context: &mut NativeContext<'_>) -> Result<usize, NativeFault> {
     let left = arguments::any(context, 0)?;
     let right = arguments::any(context, 1)?;

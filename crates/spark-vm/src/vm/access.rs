@@ -929,21 +929,21 @@ fn set_in(table: Result<TableMut<'_>, WriteError>, key: Value, value: Value) -> 
 /// Why a table takes no value under `key`, which is no key. Luau refuses a frozen table before it looks at the key, and so does the caller.
 fn key_refusal(key: Value) -> Option<Raised> {
     match key {
-        Value::Nil | Value::Void => Some(Raised::Table(crate::heap::SetError::NilKey)),
+        Value::Nil | Value::Void | Value::Text(_) | Value::Tag(_) => {
+            Some(Raised::Table(crate::heap::SetError::NilKey))
+        }
         Value::Number(number) if number.is_nan() => {
             Some(Raised::Table(crate::heap::SetError::NanKey))
         }
         Value::Number(_)
         | Value::Bool(_)
         | Value::String(_)
-        | Value::Text(_)
         | Value::Table(_)
         | Value::Closure(_)
         | Value::Tuple(_)
         | Value::Symbol(_)
         | Value::Builtin(_)
         | Value::Iterator(_)
-        | Value::Tag(_)
         | Value::Userdata(_)
         | Value::VarPtr(_) => None,
     }

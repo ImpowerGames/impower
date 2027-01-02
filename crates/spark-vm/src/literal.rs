@@ -708,6 +708,28 @@ mod tests {
     }
 
     #[test]
+    fn an_entry_under_story_text_is_written_under_the_string_it_shows() {
+        let mut heap = Heap::new();
+        let part = whole(vec![
+            keyed(string(b"kind"), string(b"text")),
+            keyed(string(b"text"), string(b"Ace")),
+        ]);
+        let text = whole(vec![keyed(string(b"$parts"), whole(vec![item(part)]))]);
+        let literal = whole(vec![
+            keyed(text, Literal::Number(1.0)),
+            keyed(string(b"Ace"), Literal::Number(2.0)),
+        ]);
+
+        let Value::Table(table) = heap.value_of_literal(&literal) else {
+            panic!("a literal table writes a table")
+        };
+
+        let ace = Value::String(heap.intern(b"Ace"));
+        let entries: Vec<_> = heap.table(table).unwrap().entries().collect();
+        assert_eq!(entries, [(ace, Value::Number(2.0))]);
+    }
+
+    #[test]
     fn story_text_reads_out_as_a_table_of_its_parts_and_writes_back_as_story_text() {
         let mut heap = Heap::new();
         let tag = CompiledTag::Closing {
