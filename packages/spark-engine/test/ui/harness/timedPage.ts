@@ -158,29 +158,41 @@ export class TimedPage {
     for (; this.read < this.h.messages.length; this.read += 1) {
       const sent = this.h.messages[this.read];
       const start = sent?.params?.time ?? this.now;
-      const messages = wire([sent]);
-      const ended = new Set(messages.flatMap(endedBy));
-      const stopped = this.motions.filter(({ end, elements }) => end > this.now && elements.some((id) => ended.has(id)));
-      stopped.forEach((motion) => elementsEnded(motion, ended));
-      if (stopped.length > 0) {
-        stopped.forEach((motion) => (motion.cut ??= this.now));
-        await this.answer((motion) => stopped.includes(motion));
-      }
-      for (const message of messages.filter((each: any) => each?.method === "ui/animate" && "id" in each && !each.params.settle)) {
-        const { effects } = message.params;
-        const parts: any[] = effects.flatMap((effect: any) => effect.animations);
-        const lengths = parts.map(({ timing = {} }) =>
-          timing.iterations === "infinite" ? Infinity : (seconds(timing.delay) + seconds(timing.duration)) * 1000,
-        );
-        const motion = {
-          names: parts.map((part) => part.$name),
-          elements: effects.map((effect: any) => effect.element),
-          start,
-          end: start + Math.max(0, ...lengths),
-        };
-        this.motions.push(motion);
-        this.due.push({ id: message.id, motion });
+      for (const message of wire([sent])) {
+        await this.end(new Set(endedBy(message)));
+        this.begin(message, start);
       }
     }
+  }
+
+  protected async end(ended: Set<string>): Promise<void> {
+    const stopped = this.motions.filter(({ end, elements }) => end > this.now && elements.some((id) => ended.has(id)));
+    if (stopped.length === 0) {
+      return;
+    }
+    stopped.forEach((motion) => {
+      elementsEnded(motion, ended);
+      motion.cut ??= this.now;
+    });
+    await this.answer((motion) => stopped.includes(motion));
+  }
+
+  protected begin(message: any, start: number): void {
+    if (message?.method !== "ui/animate" || !("id" in message) || message.params.settle) {
+      return;
+    }
+    const { effects } = message.params;
+    const parts: any[] = effects.flatMap((effect: any) => effect.animations);
+    const lengths = parts.map(({ timing = {} }) =>
+      timing.iterations === "infinite" ? Infinity : (seconds(timing.delay) + seconds(timing.duration)) * 1000,
+    );
+    const motion = {
+      names: parts.map((part) => part.$name),
+      elements: effects.map((effect: any) => effect.element),
+      start,
+      end: start + Math.max(0, ...lengths),
+    };
+    this.motions.push(motion);
+    this.due.push({ id: message.id, motion });
   }
 }
