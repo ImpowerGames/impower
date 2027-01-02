@@ -66,16 +66,38 @@ const respelled = (
   return result;
 };
 
+const plainPropertyNames = (struct: Record<string, any>): Set<string> =>
+  new Set(
+    Object.entries(struct)
+      .filter(([k, v]) => !k.startsWith("$") && !isNestedBlock(v))
+      .map(([k]) => getSparklePropertyName(k)),
+  );
+
+const isOverridden = (property: string, overridden: ReadonlySet<string>): boolean => {
+  const name = getSparklePropertyName(property);
+  return [...overridden].some((o) => name === o || name.startsWith(`${o}-`));
+};
+
+export function withoutOverriddenVariants(base: Record<string, any>, override: Record<string, any>): Record<string, any> {
+  const overridden = plainPropertyNames(override);
+  const kept: Record<string, any> = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (!key.startsWith("@theme(") || !isStructMap(value)) {
+      setStructField(kept, key, value);
+      continue;
+    }
+    const variant = Object.fromEntries(Object.entries(value).filter(([property]) => !isOverridden(property, overridden)));
+    if (Object.keys(variant).length > 0) setStructField(kept, key, variant);
+  }
+  return kept;
+}
+
 const yieldSchemeVariants = (
   base: Record<string, any>,
   override: Record<string, any>,
   result: Record<string, any>,
 ): void => {
-  const overridden = new Set(
-    Object.entries(override)
-      .filter(([k, v]) => !k.startsWith("$") && !isNestedBlock(v))
-      .map(([k]) => getSparklePropertyName(k)),
-  );
+  const overridden = plainPropertyNames(override);
   for (const [k, bv] of Object.entries(base)) {
     const variant = result[k];
     if (
@@ -90,9 +112,8 @@ const yieldSchemeVariants = (
     }
     const own = override[k];
     for (const p of Object.keys(bv)) {
-      const name = getSparklePropertyName(p);
       if (
-        [...overridden].some((o) => name === o || name.startsWith(`${o}-`)) &&
+        isOverridden(p, overridden) &&
         !(own != null && typeof own === "object" && Object.hasOwn(own, p))
       ) {
         delete variant[p];
