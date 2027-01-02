@@ -4,7 +4,6 @@ import { MAIN_FILE } from "../corpus/caseFormat";
 import { CORPUS_HOST } from "../corpus/CasePlayer";
 import { CaseProgram } from "../corpus/CaseProgram";
 
-/** Scripts that change what a story holds of its definitions, each with how many beats it plays before it is saved. */
 export const SAVED_DEFINITIONS: readonly { readonly what: string; readonly beats: number; readonly script: readonly string[] }[] = [
   {
     what: "a field of a userdata's metatable",
@@ -681,7 +680,6 @@ const shownBy = (vm: Vm): string => {
 
 const shown = (vm: Vm, beats: number): string[] => Array.from({ length: beats }, () => shownBy(vm));
 
-/** Saves the story of `script` in the VM that `writes` makes, with its history and as the one beat it stands at, and holds what a story that loads a save shows to what the saved one went on to show: a new story, one that is a beat behind and one that has played to its end. */
 export const expectShownAsBefore = (
   { beats, script }: (typeof SAVED_DEFINITIONS)[number],
   writes: CreateVm,
