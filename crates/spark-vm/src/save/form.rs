@@ -1,15 +1,16 @@
 //! The saved form of a place as JSON.
 //!
-//! A chunk's id and an instruction's offset change whenever the compiler lays a program out differently, so a save names a place by its [`Form`]. A [`FormWriter`] writes the forms of one program's places, and at the end of the save what they refer to. The functions beside it read both back, and [`Finder`](super::placing::Finder) finds the place a form means.
+//! A chunk's id and an instruction's offset change whenever the compiler lays a program out differently, so a save names a place by its [`Form`]. A [`FormWriter`] writes the forms of one program's places, and at the end of the save what they refer to. The functions beside it read both back, and a [`Placer`](crate::vm::Placer) finds the place a form means.
 
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write as _;
 
-use spark_program::{Address, Place, Program, SymbolId};
+use spark_program::{Address, Program, SymbolId};
 
 use super::json::{Json, Writer};
+use super::positions::instruction_text;
 use crate::heap::NoMemory;
 use crate::vm::{
     Anchor, Binding, BodyOf, Bound, Form, Forms, Head, Level, Listing, Offset, Owners, PartKind,
@@ -36,7 +37,7 @@ const fn name_of(kind: PartKind) -> &'static str {
 }
 
 /// The 16 hexadecimal digits of a print.
-fn digits_of(print: Print) -> String {
+pub(super) fn digits_of(print: Print) -> String {
     let mut digits = String::new();
     for word in print {
         if write!(digits, "{:08x}", word.cast_unsigned()).is_err() {
@@ -146,87 +147,55 @@ impl<'program> FormWriter<'program> {
         json.close_map()
     }
 
-    /// Writes the instruction at `address` in the compact form, which is found only while its statement reads as it did and stands where it stood: the place of each body's block and of the statement in it, the statement's print and the offset. An address that names no instruction is passed over.
+    /// Writes the instruction at `address` in its compact form. An address that names no instruction is passed over.
     pub(super) fn address(&self, json: &mut Writer, address: Address) -> Result<(), NoMemory> {
-        let program = self.program;
-        let mut path = Vec::new();
-        let mut held = program.holder(address.chunk());
-        let mut top = None;
-        while let Some((body, entry)) = held {
-            held = if let Place::Block { owner, block, .. } = body.place() {
-                path.push((i64::from(block), entry));
-                program.holder(owner)
-            } else {
-                path.push((-1, entry));
-                top = Some(body);
-                None
-            };
+        match instruction_text(self.program, address)? {
+            Some(form) => json.string(form.text()),
+            None => Ok(()),
         }
-        let chunk = program.chunk(address.chunk());
-        let (Some(top), Some(chunk)) = (top, chunk) else {
-            return Ok(());
-        };
-        let mut form = Writer::default();
-        form.open_map()?;
-        form.name(b"l")?;
-        form.open_list()?;
-        for (block, entry) in path.iter().rev() {
-            form.open_list()?;
-            form.whole(*block)?;
-            form.whole(i64::try_from(*entry).unwrap_or(i64::MAX))?;
-            form.close_list()?;
-        }
-        form.close_list()?;
-        text(&mut form, b"p", digits_of(chunk.fingerprint()).as_bytes())?;
-        form.name(b"o")?;
-        form.whole(address.offset().into())?;
-        if let Place::Flow { symbol, .. } = top.place() {
-            let name = program.symbol_name(symbol).unwrap_or_default();
-            text(&mut form, b"f", name)?;
-        } else {
-            text(&mut form, b"d", top.script())?;
-        }
-        form.close_map()?;
-        json.string(form.text())
     }
 
     /// Writes the members `listings` and `parts`, what every form that was written refers to.
     pub(super) fn finish(&self, json: &mut Writer) -> Result<(), NoMemory> {
-        let source = self.forms.source();
-        json.name(b"listings")?;
+        write_source(json, &self.forms.source())
+    }
+}
+
+/// Writes the members `listings` and `parts` that `source` is.
+pub(super) fn write_source(json: &mut Writer, source: &Source) -> Result<(), NoMemory> {
+    json.name(b"listings")?;
+    json.open_list()?;
+    for listing in &source.listings {
+        json.open_map()?;
+        count(json, b"n", listing.length)?;
+        json.name(b"windows")?;
         json.open_list()?;
-        for listing in &source.listings {
-            json.open_map()?;
-            count(json, b"n", listing.length)?;
-            json.name(b"windows")?;
+        for window in &listing.windows {
             json.open_list()?;
-            for window in &listing.windows {
-                json.open_list()?;
-                json.whole(i64::try_from(window.from).unwrap_or(i64::MAX))?;
-                for print in &window.prints {
-                    json.string(digits_of(*print).as_bytes())?;
-                }
-                json.close_list()?;
-            }
-            json.close_list()?;
-            json.close_map()?;
-        }
-        json.close_list()?;
-        json.name(b"parts")?;
-        json.open_list()?;
-        for list in &source.parts {
-            json.open_map()?;
-            text(json, b"k", name_of(list.kind).as_bytes())?;
-            json.name(b"l")?;
-            json.open_list()?;
-            for print in &list.prints {
+            json.whole(i64::try_from(window.from).unwrap_or(i64::MAX))?;
+            for print in &window.prints {
                 json.string(digits_of(*print).as_bytes())?;
             }
             json.close_list()?;
-            json.close_map()?;
         }
-        json.close_list()
+        json.close_list()?;
+        json.close_map()?;
     }
+    json.close_list()?;
+    json.name(b"parts")?;
+    json.open_list()?;
+    for list in &source.parts {
+        json.open_map()?;
+        text(json, b"k", name_of(list.kind).as_bytes())?;
+        json.name(b"l")?;
+        json.open_list()?;
+        for print in &list.prints {
+            json.string(digits_of(*print).as_bytes())?;
+        }
+        json.close_list()?;
+        json.close_map()?;
+    }
+    json.close_list()
 }
 
 fn write_form(json: &mut Writer, form: &Form) -> Result<(), NoMemory> {
@@ -270,7 +239,7 @@ fn finish_form(json: &mut Writer, anchor: &[u8]) -> Result<(), NoMemory> {
 }
 
 /// Writes the member `st`, the bodies `levels` with what the flows around the place bound.
-fn write_levels(
+pub(super) fn write_levels(
     json: &mut Writer,
     levels: &[Level],
     bound: Option<&Bound>,
@@ -292,7 +261,11 @@ fn write_levels(
                 json.name(b"flow")?;
                 json.strings(&[WRITES_PREFIX, &script])?;
             }
-            BodyOf::Block { head, looped } => {
+            BodyOf::Block {
+                head,
+                looped,
+                scopes,
+            } => {
                 match head {
                     Head::Part(part) => {
                         count(json, b"p", part.list)?;
@@ -303,6 +276,9 @@ fn write_levels(
                 }
                 if let Some(layout) = looped {
                     text(json, b"loop", digits_of(*layout).as_bytes())?;
+                }
+                if let Some(scopes) = scopes {
+                    count(json, b"scopes", *scopes)?;
                 }
             }
         }
@@ -334,7 +310,7 @@ fn read_part(list: Json<'_>, kind: Json<'_>, index: Json<'_>) -> Option<PartRef>
 }
 
 /// The bodies that the member `st` of `form` lists.
-fn read_levels(form: Json<'_>) -> Option<Vec<Level>> {
+pub(super) fn read_levels(form: Json<'_>) -> Option<Vec<Level>> {
     let levels = form.member("st")?.member("levels")?;
     let levels: Vec<Level> = levels.items().map(read_level).collect::<Option<_>>()?;
     (!levels.is_empty()).then_some(levels)
@@ -358,7 +334,12 @@ fn read_level(level: Json<'_>) -> Option<Level> {
             Some(layout) => Some(print_in(layout.text()?)?),
             None => None,
         };
-        BodyOf::Block { head, looped }
+        let scopes = level.member("scopes").and_then(Json::index);
+        BodyOf::Block {
+            head,
+            looped,
+            scopes,
+        }
     };
     Some(Level {
         listing: level.member("s")?.index()?,
@@ -479,10 +460,10 @@ mod tests {
 
     use spark_program::{Address, Program};
 
+    use super::super::MATCHES;
     use super::super::json::{Document, Writer};
-    use super::super::placing::Finder;
     use super::{FormWriter, read_form, read_source, read_symbol};
-    use crate::vm::Position;
+    use crate::vm::{Placer, Position};
 
     /// Every place of `program`: each instruction of each statement, the end of its code and the end of each body.
     fn places(program: &Program) -> Vec<Position> {
@@ -545,15 +526,15 @@ mod tests {
             let document = Document::read(json.text()).unwrap();
             let save = document.root();
             let source = read_source(save).unwrap();
-            let mut finder = Finder::new(&program, &source);
+            let mut placer = Placer::new(&program, &source, MATCHES);
             for (place, form) in places.iter().zip(save.member("places").unwrap().items()) {
                 let form = read_form(form).unwrap();
-                let found = finder.position(&form).unwrap();
+                let found = placer.position(&form, None).unwrap().position;
                 assert_eq!(found, *place, "{form:?}");
             }
             for (symbol, form) in symbols.iter().zip(save.member("symbols").unwrap().items()) {
                 let form = read_symbol(form).unwrap();
-                assert_eq!(finder.symbol(&form), Some(*symbol), "{form:?}");
+                assert_eq!(placer.symbol(&form), Some(*symbol), "{form:?}");
             }
         }
     }
@@ -584,9 +565,9 @@ mod tests {
 
         let document = Document::read(json.text()).unwrap();
         let source = read_source(document.root()).unwrap();
-        let mut finder = Finder::new(&program, &source);
+        let mut placer = Placer::new(&program, &source, MATCHES);
         let forms = document.root().member("choices").unwrap().items();
-        let found = forms.map(|form| finder.choice(&read_form(form).unwrap()).unwrap().1);
+        let found = forms.map(|form| placer.choice(&read_form(form).unwrap()).unwrap());
         assert_eq!(found.collect::<Vec<_>>(), raised);
         assert!(raised.len() > 1);
     }

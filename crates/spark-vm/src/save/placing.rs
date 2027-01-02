@@ -1,266 +1,474 @@
-//! Finding the place that a saved form means in the program a save was written for.
+//! Finding where a story that a save holds goes on in the program that loads it.
 //!
-//! In that program every body lists the statements that the form's listing does, so the statement stands at the place the form gives, and a [`Finder`] only has to hold the one to the other. A form is found where each body on its way reads as it did, each loop and each statement that it stands inside of is laid out as it was, and the flows around it bind the same parameters. Any other form has no place here: what an edit does to a place is the concern of I-3048.
+//! [`place_beat`] finds a place for every frame of every thread that one beat of a save holds, by the first five steps of section 8 of `docs/engine/binary-program.md`, and says what a player or an author is told of it. It reads the places alone and makes nothing of what the beat holds. The steps themselves are those by which a story goes back to a snapshot of another version of its program: [`Placer`] finds the positions, and [`steps`] what becomes of a frame, which a [`Saved`] call stack answers for.
+//!
+//! What a save does not say, as the code of a statement that is another now, is left open, and the answer says that it is.
 
-use alloc::collections::BTreeMap;
+use alloc::string::String;
 use alloc::vec::Vec;
 
-use spark_program::{Address, Chunk, ChunkId, Place, Program, Sequence, SequenceId, SymbolId};
+use spark_program::{Address, Program, SymbolId};
 
-use super::form::print_in;
-use super::json::Json;
+use super::form::{binding_text, read_form, read_symbol};
+use super::json::{Json, Writer};
+use super::{add, gathered, items_of};
+use crate::heap::NoMemory;
+use crate::snapshot::Placement;
 use crate::vm::{
-    Anchor, BodyOf, Bound, ChoiceCode, Form, Head, Level, Listing, PartRef, Position, Role, Source,
-    SymbolForm, Window, choices_of, prints_of,
+    Anchor, Begun, Block, BodyOf, Came, FlowWas, Form, Head, LOOP_VARIABLE, LoopVariables,
+    PartKind, PartRef, Passed, Placed, Placer, Position, Stack, Stand, Step, Surroundings,
+    Translation, Walk, Why, flow_symbol, opened_at, raising, steps,
 };
 
-/// Finds the places that the forms of one save mean in one program.
-pub(super) struct Finder<'save> {
-    program: &'save Program,
-    source: &'save Source,
-    flows: BTreeMap<&'save [u8], SequenceId>,
-    scripts: BTreeMap<&'save [u8], SequenceId>,
-    /// Every symbol of the program, by its name.
-    symbols: BTreeMap<&'save [u8], SymbolId>,
-    /// Whether each body that was held to a listing reads as it says.
-    held: BTreeMap<(usize, SequenceId, bool), bool>,
-    /// Whether the parts of each statement that was held to a list are those it lists.
-    listed: BTreeMap<(usize, ChunkId), bool>,
-    /// The instructions that raise the choices of each statement that was asked for one.
-    choices: BTreeMap<ChunkId, Vec<ChoiceCode>>,
+/// Where a beat of a save stands in the program.
+pub(super) struct BeatPlace {
+    /// Where each of its frames goes on.
+    pub(super) translation: Translation,
+    /// What there is to tell of that, in the order it came up.
+    pub(super) warnings: Vec<String>,
 }
 
-impl<'save> Finder<'save> {
-    pub(super) fn new(program: &'save Program, source: &'save Source) -> Self {
-        let flows = program.flows().iter().filter_map(|flow| {
-            let Place::Flow { symbol, .. } = program.sequence(*flow)?.place() else {
-                return None;
+/// Where the beat `beat` stands, or `None` where the program has no place for one of its positions. A choice that it has no place for is not offered, and the beat has its place without it.
+///
+/// # Errors
+///
+/// [`NoMemory`] where there is none for the beat's frames.
+pub(super) fn place_beat(
+    placer: &mut Placer<'_>,
+    beat: Json<'_>,
+) -> Result<Option<BeatPlace>, NoMemory> {
+    let program = placer.program();
+    let mut warnings = Vec::new();
+    let Some(running) = walk(placer, (beat, "position"), &mut warnings)? else {
+        return Ok(None);
+    };
+    warnings.extend(restarted(program, &running, Held::ByAThread));
+    let mut waiting = Vec::new();
+    for thread in items_of(beat, "threads") {
+        let walk = walk(placer, (thread, "position"), &mut warnings)?;
+        let Some(walk) = walk.filter(|walk| walk.position().is_some()) else {
+            return Ok(None);
+        };
+        warnings.extend(restarted(program, &walk, Held::ByAThread));
+        add(&mut waiting, walk)?;
+    }
+    let mut choices = Vec::new();
+    let mut lost = Vec::new();
+    for choice in items_of(beat, "choices") {
+        let walk = walk(placer, (choice, "target"), &mut warnings)?;
+        warnings.extend(
+            walk.as_ref()
+                .and_then(|walk| restarted(program, walk, Held::ByAChoice)),
+        );
+        let walk = walk.filter(Walk::goes_on_there);
+        let offered = walk.and_then(|walk| Some((raising(program, walk.position()?)?, walk)));
+        if offered.is_none() {
+            add(&mut lost, choice_lost(choice)?)?;
+        }
+        add(&mut choices, offered)?;
+    }
+    warnings.append(&mut lost);
+    Ok(Some(BeatPlace {
+        translation: Translation {
+            running,
+            waiting,
+            choices,
+        },
+        warnings,
+    }))
+}
+
+/// Where the frames of the call stack that `holder` holds go on, whose newest stands at the form that the member `top` gives. `None` for a call stack without frames, and where the program has no place for one of them.
+fn walk(
+    placer: &mut Placer<'_>,
+    (holder, top): (Json<'_>, &str),
+    warnings: &mut Vec<String>,
+) -> Result<Option<Walk>, NoMemory> {
+    let frames = gathered(items_of(holder, "frames"))?;
+    if frames.is_empty() {
+        return Ok(None);
+    }
+    let returns = frames.iter().skip(1).map(|frame| frame.member("returnTo"));
+    let positions = returns.chain([holder.member(top)]);
+    let positions = gathered(positions.map(|form| match form {
+        Some(form) if !form.is_null() => read_form(form).map(Some),
+        Some(_) | None => Some(None),
+    }))?;
+    for form in positions.iter().flatten().flatten() {
+        placer.statements(&form.levels);
+    }
+    let program = placer.program();
+    let mut stack = Saved {
+        placer,
+        program,
+        frames,
+        positions,
+        warnings,
+    };
+    let walk = steps(program, &mut stack, Placement::Translated);
+    stack.tell_of_passed();
+    Ok(walk)
+}
+
+/// A call stack of a save.
+struct Saved<'walk, 'save, 'program> {
+    placer: &'walk mut Placer<'program>,
+    program: &'program Program,
+    frames: Vec<Json<'save>>,
+    /// Where each frame goes on, or nothing for one that goes on nowhere. `None` for a form that is none.
+    positions: Vec<Option<Option<Form>>>,
+    warnings: &'walk mut Vec<String>,
+}
+
+impl Saved<'_, '_, '_> {
+    /// Tells of the statements that a position stands after now.
+    fn tell_of_passed(&mut self) {
+        let passed = self.placer.take_passed().into_iter();
+        let passed = passed.map(|passed| passed_by(self.program, passed));
+        self.warnings.extend(passed);
+    }
+
+    /// The scene and the branch that gave a frame at `form` a scope each, with the names that their entries bound, as far as the form gives them.
+    fn flows(placer: &mut Placer<'_>, form: &Form) -> Vec<FlowWas> {
+        let Some(BodyOf::Flow(own)) = form.levels.first().map(|level| &level.of) else {
+            return Vec::new();
+        };
+        let bound = form.bound.as_ref();
+        let dot = own.iter().rposition(|byte| *byte == b'.');
+        let scene = dot.and_then(|dot| own.get(..dot));
+        let scene = match bound {
+            Some(bound) => bound.scene.as_ref().map(|names| (scene, Some(names))),
+            None if placer.has_no_scope(own) => return Vec::new(),
+            None => scene.map(|scene| (Some(scene), None)),
+        };
+        let own = (Some(&**own), bound.map(|bound| &bound.own));
+        let flows = scene.into_iter().chain([own]);
+        let flows = flows.map(|(name, names)| FlowWas {
+            now: name.and_then(|name| placer.symbol_named(name)),
+            bound: names.cloned().unwrap_or_default(),
+        });
+        flows.collect()
+    }
+
+    /// The blocks that gave a frame at `form` scopes, each with how many it opened as far as that is known, and whether they begin at the body of a function that is written in a statement.
+    fn blocks(placer: &mut Placer<'_>, form: &Form) -> (bool, Vec<(Block, Opened)>) {
+        let found = placer.statements(&form.levels);
+        let source = placer.source();
+        let owners = form.levels.iter().zip(found);
+        let mut in_function = false;
+        let mut blocks = Vec::new();
+        for (level, (owner, found)) in form.levels.iter().skip(1).zip(owners) {
+            let BodyOf::Block {
+                head,
+                looped,
+                scopes,
+            } = level.of
+            else {
+                continue;
             };
-            Some((program.symbol_name(symbol)?, *flow))
-        });
-        let scripts = program.declarations();
-        let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
-        let symbols = (0..symbols).filter_map(|number| {
-            let symbol = program.symbol(number)?;
-            Some((program.symbol_name(symbol)?, symbol))
-        });
-        Self {
-            program,
-            source,
-            flows: flows.collect(),
-            scripts: scripts.map(|body| (body.script(), body.id())).collect(),
-            symbols: symbols.collect(),
-            held: BTreeMap::new(),
-            listed: BTreeMap::new(),
-            choices: BTreeMap::new(),
+            let listing = source.listings.get(owner.listing);
+            let print = listing.and_then(|listing| listing.print(owner.entry));
+            let now = found.and_then(|found| placer.block_at(found, head));
+            let same = now.filter(|(_, now)| Some(*now) == print);
+            let is_it = same.is_some_and(|(row, _)| row.form.is_function());
+            if is_it || is_of_function(&level.of) {
+                in_function = true;
+                blocks.clear();
+            }
+            let block = Block {
+                is_loop: looped.is_some(),
+                source: print.unwrap_or_default(),
+                layout: looped,
+                scopes: None,
+                variables: LoopVariables::new(),
+            };
+            let opened = Opened {
+                was: scopes.or_else(|| same.map(|(row, _)| row.scopes as usize)),
+                now: now.map(|(row, _)| row.scopes as usize),
+            };
+            blocks.push((block, opened));
         }
+        (in_function, blocks)
     }
+}
 
-    /// The place that `form` means.
-    pub(super) fn position(&mut self, form: &Form) -> Option<Position> {
-        let (body, entry) = self.statement(&form.levels)?;
-        if form.bound.is_some() && Bound::around(self.program, body) != form.bound {
-            return None;
-        }
-        let Some(chunk) = body.chunks().get(entry) else {
-            let is_end = form.anchor == Anchor::End;
-            return is_end.then(|| Position::new(body.id(), entry, 0));
-        };
-        let instruction = match form.anchor {
-            Anchor::Start => 0,
-            Anchor::End => return None,
-            Anchor::Done => u32::try_from(chunk.code().len()).ok()?,
-            Anchor::After(part) => {
-                let block = self.block_of(chunk, part)?;
-                chunk.blocks().get(block as usize)?.resume
-            }
-            Anchor::Break(part) => {
-                let block = self.block_of(chunk, part)?;
-                chunk.blocks().get(block as usize)?.break_to?
-            }
-            Anchor::Choice(part) => self.choice_code(chunk, part)?.to,
-            Anchor::Inside(offset, layout) => {
-                let instruction = offset.instruction(chunk)?;
-                (chunk.layout_hash() == layout).then_some(instruction)?
-            }
-        };
-        let is_in_code = instruction as usize <= chunk.code().len();
-        is_in_code.then(|| Position::new(body.id(), entry, instruction))
-    }
-
-    /// Where the choice that `form` means goes on, and the instruction that raises it.
-    pub(super) fn choice(&mut self, form: &Form) -> Option<(Position, Address)> {
-        let Anchor::Choice(part) = form.anchor else {
-            return None;
-        };
-        let target = self.position(form)?;
-        let body = self.program.sequence(target.sequence())?;
-        let chunk = body.chunks().get(target.entry())?;
-        let raises = self.choice_code(chunk, part)?.at;
-        Some((target, chunk.address(raises)))
-    }
-
-    /// The symbol named `name`, whether or not the program defines it.
-    pub(super) fn named(&self, name: &[u8]) -> Option<SymbolId> {
-        self.symbols.get(name).copied()
-    }
-
-    /// The symbol that `form` means, which the program defines.
-    pub(super) fn symbol(&mut self, form: &SymbolForm) -> Option<SymbolId> {
-        match form {
-            SymbolForm::Named(name) => self.named(name).filter(|symbol| {
-                let definition = self.program.definition(*symbol);
-                definition.is_some_and(|definition| definition.kind.is_some())
+/// Whether `of` is the body of a function that is written in a statement.
+const fn is_of_function(of: &BodyOf) -> bool {
+    matches!(
+        of,
+        BodyOf::Block {
+            head: Head::Part(PartRef {
+                kind: PartKind::Function,
+                ..
             }),
-            SymbolForm::Part { levels, part } => {
-                let (body, entry) = self.statement(levels)?;
-                let chunk = body.chunks().get(entry)?;
-                let parts = self.program.chunk_parts(chunk.id())?;
-                let held = part.kind.of(parts).get(part.index)?;
-                self.is_listed(chunk, *part).then(|| held.symbol())?
-            }
+            ..
         }
+    )
+}
+
+/// The names of the variables that each scope of `frame` holds, as a program declares them.
+fn scopes_of<'save>(frame: Option<&Json<'save>>) -> Vec<Vec<&'save [u8]>> {
+    let scopes = frame
+        .into_iter()
+        .flat_map(|frame| items_of(*frame, "temps"));
+    let names = scopes.map(|scope| scope.members().map(|(name, _)| name).collect());
+    names.collect()
+}
+
+/// How many scopes a block of a save's frame opened.
+#[derive(Clone, Copy, Debug)]
+struct Opened {
+    /// How many it opened, where the save says it, or its statement reads the same now.
+    was: Option<usize>,
+    /// How many the block opens that stands at its place now.
+    now: Option<usize>,
+}
+
+/// How many scopes each of `blocks` opened, where `room` is how many they opened together, as far as the statement that the frame stands in says how many of the frame's are its own.
+///
+/// Where the save says it of each block, that is how many. Otherwise each opened as many as it does now, where that comes to as many as there is room for. Where it does not, a block that is alone in having nothing else known of it opened what the others leave. `None` where that says it of none.
+fn scopes_opened(blocks: &[Opened], room: Option<usize>) -> Option<Vec<usize>> {
+    let was: Option<Vec<usize>> = blocks.iter().map(|block| block.was).collect();
+    if was.is_some() {
+        return was;
+    }
+    let sum = |counts: &[usize]| counts.iter().copied().fold(0, usize::saturating_add);
+    let now: Option<Vec<usize>> = blocks.iter().map(|block| block.was.or(block.now)).collect();
+    if let Some(now) = now.filter(|now| room.is_none_or(|room| room == sum(now))) {
+        return Some(now);
+    }
+    let mut counts: Vec<usize> = blocks.iter().map(|block| block.was.unwrap_or(0)).collect();
+    let theirs = sum(&counts);
+    let mut open = blocks.iter().zip(&mut counts);
+    let (_, alone) = open.find(|(block, _)| block.was.is_none())?;
+    if open.any(|(block, _)| block.was.is_none()) {
+        return None;
+    }
+    *alone = room?.checked_sub(theirs)?;
+    Some(counts)
+}
+
+/// The names among `scopes` of variables that a loop runs by.
+fn loop_variables(scopes: &[Vec<&[u8]>]) -> LoopVariables {
+    let names = scopes.iter().flatten();
+    let names = names.filter(|name| name.starts_with(LOOP_VARIABLE));
+    names.map(|name| (*name).into()).collect()
+}
+
+impl Stack for Saved<'_, '_, '_> {
+    fn depth(&self) -> usize {
+        self.frames.len()
     }
 
-    /// The body of the flow named `name`.
-    pub(super) fn flow(&self, name: &[u8]) -> Option<SequenceId> {
-        self.flows.get(name).copied()
-    }
-
-    /// The instruction that `form`, a compact form of an address, means.
-    pub(super) fn address(&self, form: Json<'_>) -> Option<Address> {
-        let mut body = match form.member("f") {
-            Some(flow) => self.flows.get(flow.text()?),
-            None => self.scripts.get(form.member("d")?.text()?),
-        }
-        .copied();
-        let mut chunk: Option<&Chunk> = None;
-        for level in form.member("l")?.items() {
-            let mut level = level.items();
-            let (block, entry) = (level.next()?.whole()?, level.next()?.index()?);
-            if chunk.is_none() && block != -1 {
-                return None;
-            }
-            if let Some(owner) = chunk {
-                let block = owner.blocks().get(usize::try_from(block).ok()?)?;
-                body = Some(block.body);
-            }
-            let chunks = self.program.sequence(body?)?.chunks();
-            chunk = Some(chunks.get(entry)?);
-        }
-        let print = print_in(form.member("p")?.text()?)?;
-        let chunk = chunk.filter(|chunk| chunk.fingerprint() == print)?;
-        let offset = u32::try_from(form.member("o")?.whole()?).ok()?;
-        let is_instruction = offset % 2 == 0 && ((offset / 2) as usize) < chunk.code().len();
-        is_instruction.then(|| Address::new(chunk.id(), offset))
-    }
-
-    /// The body that the last of `levels` is, and the place in it that the level gives, which can be the body's end.
-    fn statement(&mut self, levels: &[Level]) -> Option<(&'save Sequence, usize)> {
-        let mut found: Option<(&'save Sequence, usize)> = None;
-        for level in levels {
-            let (body, role) = match &level.of {
-                BodyOf::Flow(name) => (self.flows.get(&**name).copied()?, None),
-                BodyOf::Script(script, role) => {
-                    (self.scripts.get(&**script).copied()?, Some(*role))
+    fn is_dropped(&mut self, frame: usize) -> bool {
+        let Some(frame_was) = self.frames.get(frame).copied() else {
+            return false;
+        };
+        let Some(form) = frame_was.member("fn") else {
+            return false;
+        };
+        let why = match self.symbol(frame) {
+            None => "the program no longer has it",
+            Some(symbol) => {
+                let bound = frame_was.member("bound").and_then(Json::text);
+                let now = binding_text(self.program, symbol);
+                if bound.is_none_or(|bound| now.is_some_and(|now| now.as_bytes() == bound)) {
+                    return false;
                 }
-                BodyOf::Block { head, looped } => {
-                    let (outer, entry) = found?;
-                    let owner = outer.chunks().get(entry)?;
-                    if looped.is_some_and(|layout| layout != owner.layout_hash()) {
-                        return None;
-                    }
-                    let block = match head {
-                        Head::Part(part) => self.block_of(owner, *part)?,
-                        Head::Index(block) => *block,
-                    };
-                    (owner.blocks().get(block as usize)?.body, None)
-                }
-            };
-            let body = self.program.sequence(body)?;
-            if !self.reads_as(level.listing, body, role) {
-                return None;
+                "it binds its parameters in other code"
             }
-            if !self.is_covered(level) {
-                return None;
+        };
+        let name = form.member("n").and_then(Json::text);
+        let name = name.map_or_else(
+            || "an anonymous function".into(),
+            |name| alloc::format!("'{}'", String::from_utf8_lossy(name)),
+        );
+        self.warnings.push(alloc::format!(
+            "The frame of {name} is dropped, since {why}; its caller resumes after the statement that called it."
+        ));
+        true
+    }
+
+    fn place(&mut self, frame: usize) -> Stand {
+        let entered = self.symbol(frame);
+        match self.positions.get(frame) {
+            Some(Some(Some(form))) => {
+                let placed = self.placer.position(form, entered);
+                placed.map_or(Stand::Lost, Stand::At)
             }
-            let entry = match role {
-                Some(role) => {
-                    let of_role = body.chunks().iter().enumerate();
-                    let mut of_role = of_role.filter(|(_, chunk)| Role::of(chunk) == role);
-                    of_role.nth(level.entry)?.0
-                }
-                None => Some(level.entry).filter(|entry| *entry <= body.chunks().len())?,
-            };
-            found = Some((body, entry));
+            Some(Some(None)) => Stand::Nowhere,
+            Some(None) | None => Stand::Lost,
         }
-        found
     }
 
-    /// Whether the statements of `body`, or those of them that have the role `role`, are the ones that the listing `listing` lists.
-    fn reads_as(&mut self, listing: usize, body: &Sequence, role: Option<Role>) -> bool {
-        let key = (listing, body.id(), role == Some(Role::Writes));
-        if let Some(held) = self.held.get(&key) {
-            return *held;
+    fn leaves_loop(&mut self, statement: Position) {
+        self.tell_of_passed();
+        let why = Why::LoopDiffers;
+        let passed = Passed { statement, why };
+        self.warnings.push(passed_by(self.program, passed));
+    }
+
+    fn surroundings(&mut self, frame: usize, placed: Placed) -> Surroundings {
+        let scopes = scopes_of(self.frames.get(frame));
+        let Some(Some(Some(form))) = self.positions.get(frame) else {
+            return Surroundings::default();
+        };
+        let kind = self
+            .frames
+            .get(frame)
+            .and_then(|frame| frame.member("type"));
+        let is_function = kind.and_then(Json::whole) == Some(1);
+        let (in_function, around) = Self::blocks(self.placer, form);
+        let flows = if in_function || (form.bound.is_none() && is_function) {
+            Vec::new()
+        } else {
+            Self::flows(self.placer, form)
+        };
+        let (mut blocks, counts): (Vec<Block>, Vec<Opened>) = around.into_iter().unzip();
+        let mut left = scopes
+            .get(flows.len().saturating_add(1)..)
+            .unwrap_or_default();
+        let opened = placed.there().map(|at| opened_at(self.program, at));
+        let room = opened.and_then(|opened| left.len().checked_sub(opened));
+        let counts = scopes_opened(&counts, room);
+        for (number, block) in blocks.iter_mut().enumerate() {
+            let count = counts.as_ref().and_then(|counts| counts.get(number));
+            block.scopes = count.copied();
+            let split = count.and_then(|count| left.split_at_checked(*count));
+            let (own, inner) = split.unwrap_or((left, left));
+            left = inner;
+            block.variables = loop_variables(own);
         }
-        let listed = self.source.listings.get(listing);
-        let holds = listed.is_some_and(|listed| is_listing_of(listed, body, role));
-        self.held.insert(key, holds);
-        holds
-    }
-
-    /// Whether the listing of `level` lists the statement that the level stands at, or the level stands at the end of its body.
-    fn is_covered(&self, level: &Level) -> bool {
-        let listing = self.source.listings.get(level.listing);
-        listing.is_some_and(|listing| {
-            let covers = |window: &Window| {
-                let end = window.from.saturating_add(window.prints.len());
-                (window.from..end).contains(&level.entry)
-            };
-            level.entry == listing.length || listing.windows.iter().any(covers)
-        })
-    }
-
-    /// Whether the parts of the statement `chunk` are those of the list that `part` stands in.
-    fn is_listed(&mut self, chunk: &Chunk, part: PartRef) -> bool {
-        let key = (part.list, chunk.id());
-        let held = self.listed.get(&key).copied();
-        let list = self.source.parts.get(part.list);
-        let is_listed = held.unwrap_or_else(|| {
-            let now = list.map(|list| prints_of(self.program, chunk.id(), list.kind));
-            now.is_some_and(|now| list.is_some_and(|list| list.prints == now))
-        });
-        self.listed.insert(key, is_listed);
-        is_listed && list.is_some_and(|list| list.kind == part.kind)
-    }
-
-    /// The instructions of the statement `chunk` that raise the choice of `part`.
-    fn choice_code(&mut self, chunk: &Chunk, part: PartRef) -> Option<ChoiceCode> {
-        if !self.is_listed(chunk, part) {
-            return None;
+        Surroundings {
+            flows,
+            blocks,
+            opened: None,
+            variables: loop_variables(left),
         }
-        let program = self.program;
-        let choices = self.choices.entry(chunk.id());
-        let choices = choices.or_insert_with(|| choices_of(program, chunk).unwrap_or_default());
-        choices.get(part.index).copied()
     }
 
-    /// The block of the statement `chunk` whose body belongs to `part`.
-    fn block_of(&mut self, chunk: &Chunk, part: PartRef) -> Option<u32> {
-        let parts = self.program.chunk_parts(chunk.id())?;
-        let held = part.kind.of(parts).get(part.index)?;
-        self.is_listed(chunk, part).then(|| held.block())?
+    fn holds(&self, frame: usize, scope: usize, written: &[u8]) -> bool {
+        let scopes = scopes_of(self.frames.get(frame));
+        let scope = scopes.get(scope);
+        scope.is_some_and(|names| names.contains(&written))
+    }
+
+    fn symbol(&mut self, frame: usize) -> Option<SymbolId> {
+        let form = self.frames.get(frame)?.member("fn").and_then(read_symbol)?;
+        self.placer.symbol(&form)
+    }
+
+    fn called_at(&self, frame: usize, return_to: Option<Position>) -> Option<Address> {
+        let return_to = return_to?;
+        let chunks = self.program.sequence(return_to.sequence())?.chunks();
+        let chunk = chunks.get(return_to.entry())?;
+        let call = return_to.instruction().checked_sub(1)?;
+        let beneath = self.positions.get(frame.checked_sub(1)?)?.as_ref()?;
+        let beneath = beneath.as_ref()?;
+        let level = beneath.levels.last()?;
+        let listing = self.placer.source().listings.get(level.listing)?;
+        let is_as_it_was = matches!(beneath.anchor, Anchor::Inside(..))
+            || listing.print(level.entry) == Some(chunk.fingerprint());
+        is_as_it_was.then(|| chunk.address(call))
+    }
+
+    fn begun(&self, _frame: usize, step: Option<&Step>) -> Option<Begun> {
+        let step = step.filter(|step| matches!(step.came, Came::There))?;
+        Some(Begun::at(self.program, step.position?))
     }
 }
 
-fn is_listing_of(listing: &Listing, body: &Sequence, role: Option<Role>) -> bool {
-    let statements = body.chunks().iter();
-    let statements = statements.filter(|chunk| role.is_none_or(|role| role == Role::of(chunk)));
-    let prints: Vec<_> = statements.map(|chunk| chunk.fingerprint()).collect();
-    let mut windows = listing.windows.iter();
-    listing.length == prints.len()
-        && windows.all(|window| {
-            let end = window.from.saturating_add(window.prints.len());
-            prints.get(window.from..end) == Some(&*window.prints)
-        })
+/// What holds a call stack.
+#[derive(Clone, Copy)]
+enum Held {
+    ByAThread,
+    ByAChoice,
+}
+
+/// What there is to tell of a flow that the newest frame of `walk` begins again.
+fn restarted(program: &Program, walk: &Walk, held: Held) -> Option<String> {
+    let Came::Restarted { flow, .. } = &walk.steps.last()?.came else {
+        return None;
+    };
+    let flow = String::from_utf8_lossy(program.symbol_name(*flow)?);
+    Some(match held {
+        Held::ByAThread => alloc::format!(
+            "The save inside '{flow}' resumes at its start, since its parameters changed; each parameter takes the saved argument of the same name, or nil."
+        ),
+        Held::ByAChoice => alloc::format!(
+            "A choice raised in '{flow}' is dropped, since the flow's parameters changed."
+        ),
+    })
+}
+
+/// What there is to tell of `choice`, which is no longer offered.
+fn choice_lost(choice: Json<'_>) -> Result<String, NoMemory> {
+    let text = choice.member("text").and_then(Json::text);
+    let mut quoted = Writer::default();
+    quoted.string(text.unwrap_or_default())?;
+    let quoted = String::from_utf8_lossy(quoted.text());
+    Ok(alloc::format!(
+        "A choice waiting at the saved beat ({quoted}) cannot be placed, and was dropped."
+    ))
+}
+
+/// What there is to tell of a position that stands after the statement `passed`, which it was inside of.
+pub(super) fn passed_by(program: &Program, passed: Passed) -> String {
+    let Passed { statement, why } = passed;
+    let sequence = statement.sequence();
+    let flow = flow_symbol(program, sequence).and_then(|flow| program.symbol_name(flow));
+    let place = match flow {
+        Some(flow) => alloc::format!("'{}'", String::from_utf8_lossy(flow)),
+        None => {
+            let script = program.sequence(sequence).map(|body| body.script());
+            String::from_utf8_lossy(script.unwrap_or_default()).into_owned()
+        }
+    };
+    let why = match why {
+        Why::CodeDiffers => "a frame inside it resumes after it, since its code differs",
+        Why::BodyGone => "a body it resumed after is gone, so the frame resumes after it",
+        Why::LoopDiffers => {
+            "a frame inside the loop resumes after it, since the loop's code differs"
+        }
+    };
+    alloc::format!("In {place}, at statement {}: {why}.", statement.entry())
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use super::{Opened, scopes_opened};
+
+    #[test]
+    fn a_block_of_which_a_save_says_nothing_opened_what_the_others_leave() {
+        let said = |count| Opened {
+            was: Some(count),
+            now: None,
+        };
+        let edited = |count| Opened {
+            was: None,
+            now: Some(count),
+        };
+        let gone = Opened {
+            was: None,
+            now: None,
+        };
+        for (blocks, room, counts) in [
+            (&[][..], Some(0), Some(&[][..])),
+            (&[said(1), edited(2)], Some(3), Some(&[1, 2])),
+            (&[said(1), edited(2)], None, Some(&[1, 2])),
+            (&[said(1), edited(2)], Some(2), Some(&[1, 1])),
+            (&[gone, said(2)], Some(3), Some(&[1, 2])),
+            (&[gone, gone, said(2)], Some(4), None),
+            (&[gone, said(2), gone], Some(4), None),
+            (&[gone, edited(2)], Some(3), None),
+            (&[gone, said(2)], Some(1), None),
+            (&[gone, said(2)], None, None),
+            (&[said(1), said(2)], Some(4), Some(&[1, 2])),
+        ] {
+            let found = scopes_opened(blocks, room);
+            assert_eq!(found, counts.map(Vec::from), "{blocks:?} {room:?}");
+        }
+    }
 }

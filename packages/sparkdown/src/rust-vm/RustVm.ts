@@ -25,6 +25,7 @@ import type {
   Variable,
   VmDebug,
   VmReactive,
+  VmSavedPositions,
   VmSaveValues,
   VmSaves,
   VmSearch,
@@ -129,6 +130,11 @@ interface VmHandle {
   parseSave(save: string): Uint8Array;
   checkSave(save: string): Uint8Array;
   loadSave(save: string): Uint8Array;
+  savedInstruction(address: number): string | undefined;
+  placeSavedInstruction(saved: string): number | undefined;
+  placedInstructions(addresses: Float64Array): Float64Array;
+  savedStatement(address: number): string | undefined;
+  placeSavedStatement(saved: string): number | undefined;
   saveValues(): Uint8Array;
   applySaveValues(changes: Uint8Array): Uint8Array;
   loadSaveValues(save: string): Uint8Array;
@@ -148,7 +154,14 @@ export interface RustVmModule {
   createVm(program: Uint8Array, options: Uint8Array, host: WireHost): MadeHandle;
 }
 
-export interface RustVm extends VmSnapshots, VmReactive, VmSearch, VmWriteTracking, VmSaveValues, Omit<VmSaves, "loadSave"> {
+export interface RustVm
+  extends VmSnapshots,
+    VmReactive,
+    VmSearch,
+    VmWriteTracking,
+    VmSavedPositions,
+    VmSaveValues,
+    Omit<VmSaves, "loadSave"> {
   loadSave(save: string): SaveLoaded | Failed<SaveFailure>;
   setProgram(update: ProgramUpdate): ProgramSet | Failed<UpdateFailure>;
   sibling(host: Host, options?: RustVmOptions): RustVmCreated;
@@ -283,6 +296,11 @@ const vmOver = (handle: VmHandle): RustVm => ({
   parseSave: (save) => decodeParsedSave(handle.parseSave(save)),
   checkSave: (save) => decodeCheckedSave(handle.checkSave(save)),
   loadSave: (save) => decodeLoadedSave(handle.loadSave(save)),
+  savedInstruction: (address) => handle.savedInstruction(address) ?? null,
+  placeSavedInstruction: (saved) => handle.placeSavedInstruction(saved) ?? null,
+  placedInstructions: (addresses) => [...handle.placedInstructions(Float64Array.from(addresses))],
+  savedStatement: (address) => handle.savedStatement(address) ?? null,
+  placeSavedStatement: (saved) => handle.placeSavedStatement(saved) ?? null,
   saveValues: () => decodeSaveValues(handle.saveValues()),
   applySaveValues: (changes) => ({ skipped: decodeSkipped(handle.applySaveValues(encodeSaveValues(changes))) }),
   loadSaveValues: (save) => decodeLoadedValues(handle.loadSaveValues(save)),

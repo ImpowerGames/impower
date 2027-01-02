@@ -11,7 +11,6 @@
 use alloc::string::String;
 use alloc::sync::Arc;
 use alloc::vec::Vec;
-use core::mem;
 
 use spark_program::{Address, Program, SequenceId};
 
@@ -26,7 +25,7 @@ use super::output::Line;
 use super::random::Random;
 use super::step::Stop;
 use super::thread::Threads;
-use super::translate::{Crossing, GoesOn, Moved, Translation, Whereabouts};
+use super::translate::{Crossing, Translation, Whereabouts};
 use super::{Story, Vm};
 use crate::heap::{Digest, Digester, Heap, Kept, Marker, Trace};
 use crate::host::Host;
@@ -462,7 +461,7 @@ impl Story {
         }
         let crossing = Crossing::new(&captured.program, &self.program);
         let stood = captured.place.stood();
-        let translation = Translation::of(crossing, stood, &self.heap, placement);
+        let translation = crossing.translation(stood, &self.heap, placement);
         let unplaced = || RestoreError::Unplaced {
             flow: captured.flow(),
         };
@@ -514,8 +513,8 @@ impl Story {
                 ..place
             };
             self.globals.link(self.linked.globals(), &mut self.heap);
+            let place = crossing.taken(place, translation, &mut self.heap);
             self.stand(place);
-            self.translate(crossing, translation);
             self.stand_at(snapshot);
             if !crossing.keeps_tables() {
                 self.base = None;
@@ -559,45 +558,6 @@ impl Story {
         self.definitions.wait_again(waiting);
         self.untouched = false;
         self.note_gone_back();
-    }
-
-    /// Takes the story, which stands where a snapshot of the first program of `crossing` did, to where `translation` says that is in the second, which it plays. An address of an instruction that the program no longer holds stays what it is, since it names nothing else for as long as the program's tables only grow.
-    fn translate(&mut self, crossing: Crossing<'_>, translation: Translation) {
-        let held = (
-            mem::take(&mut self.frames),
-            mem::take(&mut self.threads),
-            mem::take(&mut self.choices),
-        );
-        let Moved {
-            frames,
-            position,
-            mut threads,
-            choices,
-            goes_on,
-            left,
-        } = translation.apply(crossing, self.position, held, &mut self.heap);
-        for (cell, held) in threads.find_links(&frames) {
-            self.heap.move_cell(cell, held);
-        }
-        self.frames = frames;
-        self.threads = threads;
-        self.choices = choices;
-        self.position = position;
-        if goes_on == GoesOn::Elsewhere {
-            self.stack.truncate(self.frames.bottom());
-        }
-        let awaited = position.map_or(0, |position| crossing.awaited_at(position));
-        self.fill_beneath(awaited);
-        for (from, count) in self.line.drop_begun(&left) {
-            self.frames.drop_output(from, count);
-            self.threads.drop_output(from, count);
-            self.choices.drop_output(from, count);
-        }
-        self.last_sequence = self.last_sequence.and_then(|body| crossing.body(body));
-        if !crossing.keeps_tables() {
-            self.previous = None;
-            self.line.forget_all_addresses();
-        }
     }
 
     /// Where the story stands, to be gone back to.

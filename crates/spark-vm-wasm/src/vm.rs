@@ -12,7 +12,7 @@ use alloc::sync::Arc;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-use spark_program::Program;
+use spark_program::{Address, Program};
 use spark_vm::refs::SetEntryError;
 use spark_vm::{
     ChooseError, Declared, DefineError, LoadSnapshotError, OnError, Placement, RestoreError, Save,
@@ -28,6 +28,17 @@ use crate::host::{CatchingHost, JsHost};
 /// What a call throws when a host function made it from inside another call of the same VM.
 const NOT_REENTRANT: &str =
     "A host function called the story VM that is calling it, and a VM is not re-entrant.";
+
+/// The address that `number` is, or `None` for a number that is none.
+fn address_of(number: f64) -> Option<Address> {
+    let whole = number as i64;
+    Address::from_number(whole).filter(|address| number_of(*address) == number)
+}
+
+/// The number that `address` is for a JavaScript caller, which a double holds exactly.
+const fn number_of(address: Address) -> f64 {
+    address.to_number() as f64
+}
 
 /// A story VM over one program.
 #[wasm_bindgen]
@@ -522,7 +533,7 @@ impl WasmVm {
         })
     }
 
-    /// Replaces the story with the newest beat of the text `save` that the program has a place for, and gives in wire form what was loaded, or why nothing was.
+    /// Replaces the story with the newest beat of the text `save` that stands in the program as it did, or with the newest that the program has a place for where none does, and gives in wire form what was loaded, or why nothing was.
     ///
     /// # Errors
     ///
@@ -534,6 +545,61 @@ impl WasmVm {
             let loaded = save.and_then(|save| Ok(vm.load_save(&save)?));
             result::loaded_save(&loaded)
         })
+    }
+
+    /// The saved form of the instruction at `address`, or `undefined` where the program has none there.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = savedInstruction)]
+    pub fn saved_instruction(&self, address: f64) -> Result<Option<String>, JsValue> {
+        self.call(|vm| vm.saved_instruction(address_of(address)?))
+    }
+
+    /// The address of the instruction that `saved` names in the program, or `undefined` where the program has it no longer.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = placeSavedInstruction)]
+    pub fn place_saved_instruction(&self, saved: &str) -> Result<Option<f64>, JsValue> {
+        self.call(|vm| vm.place_saved_instruction(saved).map(number_of))
+    }
+
+    /// Those of `addresses` that name an instruction of the program, in their order.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = placedInstructions)]
+    pub fn placed_instructions(&self, addresses: &[f64]) -> Result<Vec<f64>, JsValue> {
+        let addresses = addresses.iter().filter_map(|address| address_of(*address));
+        let addresses: Vec<Address> = addresses.collect();
+        self.call(|vm| {
+            let placed = vm.placed_instructions(&addresses).into_iter();
+            placed.map(number_of).collect()
+        })
+    }
+
+    /// The saved form of the statement that the instruction at `address` is in, or `undefined` where the program has no such statement.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = savedStatement)]
+    pub fn saved_statement(&self, address: f64) -> Result<Option<String>, JsValue> {
+        self.call(|vm| vm.saved_statement(address_of(address)?))
+    }
+
+    /// The address of the statement that `saved` names in the program, or `undefined` where the program has no place for it.
+    ///
+    /// # Errors
+    ///
+    /// Throws when a host function calls it from inside another call of this VM.
+    #[wasm_bindgen(js_name = placeSavedStatement)]
+    pub fn place_saved_statement(&self, saved: &str) -> Result<Option<f64>, JsValue> {
+        self.call(|vm| vm.place_saved_statement(saved).map(number_of))
     }
 
     /// What the global `name` holds, in wire form.

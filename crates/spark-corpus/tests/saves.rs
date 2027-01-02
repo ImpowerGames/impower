@@ -9,11 +9,13 @@ use core::time::Duration;
 use std::time::Instant;
 
 use serde_json::{Value, json};
-use spark_corpus::{Body, BodyKind, Code, CorpusHost, Function, Packed, Statement, program};
-use spark_program::{IntrinsicOp, Program};
+use spark_corpus::{
+    Body, BodyKind, ChoiceMark, Code, CorpusHost, Function, Packed, Scene, Statement, program,
+};
+use spark_program::{CaptureForm, IntrinsicOp, Program};
 use spark_vm::{
     HostField, Literal, LoadError, OnError, Placement, RunOptions, Save, SaveHistory, SaveValue,
-    SnapshotKind, Status, Stop, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
+    SnapshotKind, Status, Stop, StoryPart, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
 };
 
 fn vm_of(packed: &[u8]) -> Vm<CorpusHost> {
@@ -500,7 +502,10 @@ fn rewritten(text: &str, change: impl FnOnce(&mut Value)) -> Save {
 
 /// Has the program have no place for the beat numbered `beat` of `save`.
 fn displace(save: &mut Value, beat: usize) {
-    save["beats"][beat]["position"]["st"]["levels"][0]["flow"] = json!("nowhere");
+    let levels = save["beats"][beat]["position"]["st"]["levels"].as_array_mut();
+    for level in levels.unwrap() {
+        level["s"] = json!(9999);
+    }
 }
 
 fn number_from(vm: &mut Vm<CorpusHost>, function: &str) -> SurfaceValue {
@@ -843,4 +848,359 @@ fn a_check_and_a_load_read_the_same_of_what_a_constant_s_table_holds() {
         let checked = other.check_save(&save).is_ok();
         assert_eq!(other.load_save(&save).is_ok(), checked, "{number}");
     }
+}
+
+#[test]
+fn a_save_that_lists_one_line_or_one_option_many_times_over_is_read_soon() {
+    const MANY: usize = 40_000;
+    const LINES: usize = 2_000;
+    let form = vec![ChoiceMark::Start];
+    let option = Statement::new(&[
+        Code::text("one"),
+        Code::Choice { to: 2, form },
+        Code::text("one"),
+        Code::Newline,
+    ]);
+    let mut packed = Packed::new();
+    packed.scene(&vec![option; LINES]);
+    let mut vm = vm_of(&packed.pack());
+    let text = vm.to_save("").unwrap();
+    let listed = serde_json::from_str::<Value>(&text).unwrap()["listings"][0]["windows"][0].clone();
+    let print = &listed[1];
+    let count = |listing: usize, at: usize| {
+        let flow = json!({ "s": listing, "at": at, "flow": "start" });
+        json!([{ "st": { "levels": [flow] }, "k": "choices", "i": 0, "pl": 0 }, 1, 0])
+    };
+    let equal = [vec![json!(0)], vec![print.clone(); MANY]].concat();
+    let ways = [
+        ("one line", json!({ "n": MANY, "windows": [equal] }), MANY),
+        (
+            "no lines",
+            json!({ "n": MANY, "windows": vec![json!([0]); MANY] }),
+            MANY,
+        ),
+        (
+            "the scene",
+            json!({ "n": LINES, "windows": [listed] }),
+            LINES,
+        ),
+    ];
+    for (name, listing, lines) in ways {
+        let save = rewritten(&text, |save| {
+            let counts = (0..MANY).map(|number| count(1, number % lines));
+            save["beats"][0]["counts"] = counts.collect();
+            save["listings"].as_array_mut().unwrap().push(listing);
+            save["parts"] = json!([{ "k": "choices", "l": vec!["0000000000000000"; MANY] }]);
+        });
+
+        let began = Instant::now();
+        assert_eq!(vm.check_save(&save), Ok(()), "{name}");
+        assert!(began.elapsed() < Duration::from_secs(600));
+    }
+}
+
+#[test]
+fn a_save_that_lists_no_statement_at_its_place_is_not_loaded_into_another_scene() {
+    let scene = |words: [&str; 3]| {
+        let mut packed = Packed::new();
+        packed.scene(&words.map(line));
+        vm_of(&packed.pack())
+    };
+    let text = scene(["One.", "Two.", "Three."]).to_save("").unwrap();
+    let vm = scene(["Alpha.", "Beta.", "Gamma."]);
+    for windows in [json!([]), json!([[0]])] {
+        let save = rewritten(&text, |save| save["listings"][0]["windows"] = windows);
+
+        let flow = "start".into();
+        assert_eq!(vm.check_save(&save), Err(LoadError::Unplaced { flow }));
+    }
+}
+
+#[test]
+fn a_place_after_a_body_is_exact_only_while_the_body_is_there_and_otherwise_after_the_statement() {
+    let (area, case) = (
+        "save-placement",
+        "after-an-edit-unwrapped-the-lines-around-it-from-a-loop",
+    );
+    let mut vm = vm_of(&spark_corpus::program(area, case).unwrap());
+    for _ in 0..2 {
+        vm.run(&RunOptions::default());
+    }
+    let here = vm.capture(SnapshotKind::Keyframe);
+    let text = vm.to_save_at(here, "", SaveHistory::Beat).unwrap();
+    for (part, is_there) in [(0, true), (5, false)] {
+        for body in ["after", "brk"] {
+            let save = rewritten(&text, |save| {
+                let newest = save["beats"].as_array_mut().unwrap().last_mut().unwrap();
+                let position = &mut newest["position"];
+                let inner = position["st"]["levels"].as_array_mut().unwrap().pop();
+                let list = inner.unwrap()["p"].clone();
+                position["a"] = json!({ body: [list, "heads", part] });
+            });
+
+            let loaded = vm.load_save(&save).unwrap();
+
+            let told = "In 'start', at statement 1: a body it resumed after is gone, so the frame resumes after it.";
+            let expected = if is_there { vec![] } else { vec![told] };
+            assert_eq!(loaded.report.warnings, expected, "{body} {part}");
+            assert_eq!(loaded.report.exact, is_there);
+            let at = vm.standing().at.unwrap();
+            let statement = vm.program().holder(at.chunk()).unwrap().1;
+            assert!(statement == 2 || is_there && statement == 1);
+        }
+    }
+}
+
+/// The statement of a block with a scope of its own, which runs `begin` and then `inside`.
+fn block(kind: BodyKind, begin: &[Code], inside: &[Statement]) -> Statement {
+    let resume = u32::try_from(begin.len()).unwrap() + 2;
+    let mut body = Body::new(kind, &[], resume).of(inside);
+    body.scopes = 1;
+    let code = [
+        &[Code::BeginScope],
+        begin,
+        &[Code::EnterBlock(0), Code::EndScope],
+    ]
+    .concat();
+    Statement::new(&code).block(body)
+}
+
+/// The statement that offers the choice `words` and then runs `taken`. With `is_around` it opens a scope of its own around that.
+fn option(words: &str, is_around: bool, taken: &[Code]) -> Statement {
+    let begin = [Code::BeginString, Code::text(words)];
+    let form = vec![ChoiceMark::Start];
+    let to = if is_around { 6 } else { 5 };
+    let raise = [
+        Code::EndString(CaptureForm::StoryText),
+        Code::Choice { to, form },
+        Code::DoneForChoices,
+    ];
+    let code = [&begin[..], &raise, taken].concat();
+    if is_around {
+        Statement::new(&[&[Code::BeginScope], &*code, &[Code::EndScope]].concat())
+    } else {
+        Statement::new(&code)
+    }
+}
+
+/// What the story of `vm` writes next.
+fn written(vm: &mut Vm<CorpusHost>) -> String {
+    let stop = vm.run(&RunOptions::default()).stop;
+    let Stop::Beat { beat } = stop else {
+        panic!("{stop:?}");
+    };
+    let text = beat.parts.into_iter().map(|part| {
+        let StoryPart::Text { text } = part else {
+            panic!("{part:?}");
+        };
+        String::from_utf8(text.to_vec()).unwrap()
+    });
+    text.collect()
+}
+
+fn show(name: &str) -> Statement {
+    Statement::new(&[Code::get(name), Code::Out, Code::Newline])
+}
+
+/// The save `text` as the TypeScript VM writes it, which says of no block how many scopes it has.
+fn without_scopes(text: &str) -> Save {
+    let text = text.replace(r#","scopes":0"#, "");
+    let text = text.replace(r#","scopes":1"#, "");
+    assert!(!text.contains("scopes"));
+    Save::parse(&text).unwrap()
+}
+
+#[test]
+fn a_function_keeps_the_variables_of_its_blocks_whatever_heads_its_body_and_however_it_was_entered()
+{
+    let inner = block(
+        BodyKind::Loop,
+        &[Code::Int(2), Code::local("__forIdx$")],
+        &[line("One."), show("x"), show("__forIdx$")],
+    );
+    let outer = block(BodyKind::Plain, &[Code::Int(1), Code::local("x")], &[inner]);
+    for name in ["f", "helper.f"] {
+        for entering in [
+            vec![Code::call(name, 0), Code::Pop],
+            vec![Code::tunnel(name)],
+            vec![Code::jump_sym(name)],
+        ] {
+            let mut packed = Packed::new();
+            packed.scene(&[Statement::new(&entering), line("After.")]);
+            packed.function(Function::named(name).statements(core::slice::from_ref(&outer)));
+            let mut vm = vm_of(&packed.pack());
+            assert_eq!(written(&mut vm), "One.\n");
+            let text = vm.to_save("").unwrap();
+
+            for save in [Save::parse(&text).unwrap(), without_scopes(&text)] {
+                let loaded = vm.load_save(&save).unwrap();
+
+                assert!(loaded.report.exact);
+                let next = [written(&mut vm), written(&mut vm)];
+                assert_eq!(next, ["1\n", "2\n"], "{entering:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_save_that_counts_no_scopes_keeps_the_variables_of_an_edited_block_inside_one_that_is_gone() {
+    let local = |name: &str, value: i32| [Code::Int(value), Code::local(name)];
+    let inner = block(
+        BodyKind::Plain,
+        &local("b", 20),
+        &[line("One."), show("mid"), show("b")],
+    );
+    let middle = |more: &[Code]| {
+        let begin = [&local("mid", 77), more].concat();
+        block(BodyKind::Plain, &begin, core::slice::from_ref(&inner))
+    };
+    let before = Statement::new(&local("a", 10));
+    let outer = block(
+        BodyKind::Loop,
+        &local("__forIdx$", 1),
+        &[before.clone(), middle(&[])],
+    );
+    let mut packed = Packed::new();
+    packed.scene(&[outer, line("After.")]);
+    let mut vm = vm_of(&packed.pack());
+    assert_eq!(written(&mut vm), "One.\n");
+    let text = vm.to_save("").unwrap();
+    let edited = middle(&[Code::Int(999), Code::Pop]);
+    let mut packed = Packed::new();
+    packed.scene(&[before, edited, line("After.")]);
+    let mut other = vm_of(&packed.pack());
+
+    for save in [Save::parse(&text).unwrap(), without_scopes(&text)] {
+        assert!(other.load_save(&save).unwrap().report.exact);
+        let next = [written(&mut other), written(&mut other)];
+        assert_eq!(next, ["77\n", "20\n"]);
+    }
+}
+
+#[test]
+fn a_statement_s_own_scope_ends_with_it_where_a_save_leaves_open_what_the_blocks_around_it_opened()
+{
+    let local = |name: &str, value: i32| [Code::Int(value), Code::local(name)];
+    let around = |name: &str, inside: &[Statement]| block(BodyKind::Plain, &local(name, 1), inside);
+    let own = [
+        &[Code::BeginScope],
+        &local("x", 99)[..],
+        &[Code::text("One."), Code::Newline, Code::EndScope],
+    ];
+    let inside = [Statement::new(&own.concat()), show("x"), line("After.")];
+    let first = Statement::new(&local("x", 1));
+    let pad = |name: &str| Statement::new(&local(name, 0));
+    let was = around("a", &[around("b", &[around("c", &inside)])]);
+    let now = around(
+        "n",
+        &[around(
+            "m",
+            &[pad("p"), around("o", &[around("q", &inside)])],
+        )],
+    );
+    let kept = around("b", &[pad("p"), around("o", &[around("q", &inside)])]);
+    let wrapped = around("n", &[around("m", &[kept])]);
+    let story = |body: &[Statement]| {
+        let mut packed = Packed::new();
+        packed.scene(body);
+        vm_of(&packed.pack())
+    };
+    let mut vm = story(&[first.clone(), was]);
+    assert_eq!(written(&mut vm), "One.\n");
+    let text = vm.to_save("").unwrap();
+
+    for edited in [now, wrapped] {
+        let mut other = story(&[first.clone(), pad("r"), edited]);
+        for save in [Save::parse(&text).unwrap(), without_scopes(&text)] {
+            other.load_save(&save).unwrap();
+            assert_eq!(written(&mut other), "1\n");
+        }
+    }
+}
+
+#[test]
+fn a_choice_keeps_the_variables_of_its_loop_where_its_menu_opens_another_scope_now() {
+    let story = |is_edited: bool| {
+        let menu = option("Ask", is_edited, &[Code::text("Asked."), Code::Newline]);
+        let begin = [
+            Code::Int(1),
+            Code::local("__forIdx$"),
+            Code::Int(7),
+            Code::local("i"),
+        ];
+        let inside = block(BodyKind::Loop, &begin, &[menu, show("i"), line("After.")]);
+        let merchant = if is_edited {
+            inside
+        } else {
+            block(
+                BodyKind::Plain,
+                &[Code::Int(10), Code::local("outer")],
+                &[inside],
+            )
+        };
+        let forks = [
+            Code::Thread { to: 2 },
+            Code::jump_sym("merchant"),
+            Code::Int(0),
+            Code::Pop,
+        ];
+        let stay = option("Stay", false, &[Code::text("Stayed."), Code::Newline]);
+        let mut packed = Packed::new();
+        packed.scene(&[Statement::new(&forks), line("Main."), stay]);
+        packed.add_scene(Scene::named("merchant", &[merchant]));
+        vm_of(&packed.pack())
+    };
+    let mut vm = story(false);
+    assert_eq!(written(&mut vm), "Main.\n");
+    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+
+    let mut other = story(true);
+    assert!(other.load_save(&save).unwrap().report.exact);
+    let menu = other.run(&RunOptions::default()).stop;
+    assert!(matches!(menu, Stop::Choices { .. }), "{menu:?}");
+    other.choose(0).unwrap();
+
+    assert_eq!(
+        [written(&mut other), written(&mut other)],
+        ["Asked.\n", "7\n"]
+    );
+}
+
+#[test]
+fn a_load_tells_nothing_of_a_choice_that_was_taken_at_a_beat_without_a_place() {
+    let story = |is_edited: bool| {
+        let pad = |value: i32| Statement::new(&[Code::Int(value), Code::Pop]);
+        let menu = option("Pick", false, &[Code::jump_sym("later")]);
+        let gone = [line("First."), pad(3)];
+        let begin = [
+            Code::Int(1),
+            Code::local("__forIdx$"),
+            Code::Int(2),
+            Code::Pop,
+        ];
+        let (begin, gone) = if is_edited {
+            (&begin[..], &[][..])
+        } else {
+            (&begin[..2], &gone[..])
+        };
+        let inside = [gone, &[pad(1), menu, pad(2)]].concat();
+        let mut packed = Packed::new();
+        packed.scene(&[block(BodyKind::Loop, begin, &inside)]);
+        packed.add_scene(Scene::named("later", &[line("Later."), line("Last.")]));
+        vm_of(&packed.pack())
+    };
+    let mut vm = story(false);
+    assert_eq!(written(&mut vm), "First.\n");
+    vm.run(&RunOptions::default());
+    vm.choose(0).unwrap();
+    assert_eq!(written(&mut vm), "Later.\n");
+    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+
+    let mut other = story(true);
+    let report = other.load_save(&save).unwrap().report;
+
+    assert!(report.exact);
+    assert_eq!(report.warnings, Vec::<String>::new());
+    assert!(other.history().len() < report.beats);
 }

@@ -513,9 +513,10 @@ A program can lack a definition that a save names, where an edit removed it. The
 - The Rust VM writes a whole number as one and any other number in Luau's digits, where the TypeScript VM can write an `f` after a number that it holds as no whole one. Each VM reads both. Minus zero keeps its sign in the Rust VM's text and is 0 in the other.
 - A string key that could be read as a number or a boolean has a `"` before it in a Rust VM's save. The TypeScript VM reads that as part of the key, so a story that keys one table by a number and by the string of its digits keeps the two apart in the Rust VM alone.
 - A stored field that a definition does not hold any longer has no member in the oldest beat. The Rust VM takes it out of the definition as it loads a save of its own. The TypeScript VM leaves the value that the declarations gave it, and so does the Rust VM with a save of the TypeScript VM's, which can write a field under another name than the definition stores it by.
-- `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut` and `heldAddresses` are the Rust VM's.
+- A level of a position's chain that is a block has the member `scopes`, how many scopes the block's statement has open around its body, by which a loaded frame keeps the variables of each block that is still around it. Without it, the count is that of the block the level is placed at, where the counts of all of them come to as many scopes as the frame holds for its blocks. Otherwise the blocks that are gone opened what the others leave. Where that says it of none, the frame keeps every variable, and those of the outer blocks go to the scope of the scene or the branch.
+- `vm`, `is`, `hash`, `unnamed`, `closure`, `globalsTable`, `__iter_step`, `__iter_state`, `paused`, `lineCut`, `heldAddresses` and `scopes` are the Rust VM's.
 
-The Rust VM reads version 3 alone, and refuses an earlier version as it refuses any text it does not read. It places a beat where every statement around it reads as it did when the save was written, and has a place for no other until I-3048.
+The Rust VM reads version 3 alone, and refuses an earlier version as it refuses any text it does not read. It places a beat by the seven steps of [The saved form](#the-saved-form), in an edited program as in the one that wrote the save, and [Placing a save](rust-vm.md#placing-a-save) says where it goes further than the TypeScript VM.
 
 ### Rewind and roll forward
 

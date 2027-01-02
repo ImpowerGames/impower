@@ -10,3 +10,4 @@ of-a-beat-the-story-has-played-past-with-history-beat
 of-a-beat-the-story-has-played-past-with-history-history
 of-a-beat-the-story-has-played-past-with-history-reached
 of-a-released-snapshot-is-declined-as-stale
+of-a-snapshot-whose-scene-an-edit-removed-is-unrestorable

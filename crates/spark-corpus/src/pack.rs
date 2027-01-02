@@ -785,6 +785,8 @@ enum Owner {
 struct Row {
     owner: Owner,
     chunks: Vec<u32>,
+    /// Whether the first statement binds the flow's parameters, which a compiler writes on no line of the body.
+    binds: bool,
 }
 
 /// The tables and sections of a program as they fill.
@@ -859,7 +861,10 @@ impl Writer {
     fn scene(&mut self, scene: &Scene) {
         let symbol = self.symbol(&scene.name);
         let kind = if scene.name.contains('.') { 2 } else { 1 };
-        self.sequence(Owner::Flow { symbol, kind }, &scene.body());
+        let sequence = self.sequence(Owner::Flow { symbol, kind }, &scene.body());
+        if let Some(row) = self.sequences.get_mut(sequence) {
+            row.binds = scene.variadic || !scene.parameters.is_empty();
+        }
     }
 
     /// Writes a sequence of `statements` and the bodies of their blocks, and gives its id.
@@ -868,6 +873,7 @@ impl Writer {
         self.sequences.push(Row {
             owner,
             chunks: Vec::new(),
+            binds: false,
         });
         for statement in statements {
             let chunk = self.chunks.len();
@@ -1279,7 +1285,7 @@ const fn operator_name(operator: IntrinsicOp) -> &'static str {
     }
 }
 
-/// The row of a sequence: whose body it is, the script it is written in and its chunks, each on a line of its own.
+/// The row of a sequence: whose body it is, the script it is written in and its chunks, each on a line of its own but one that binds parameters, which stands before the first.
 fn sequence_row(row: &Row, sequences: &[Row]) -> Vec<u8> {
     let whole = |number: u32| i32::try_from(number).unwrap_or(i32::MAX);
     let flow_of = |owner: Owner| {
@@ -1311,7 +1317,8 @@ fn sequence_row(row: &Row, sequences: &[Row]) -> Vec<u8> {
             .unwrap_or(u32::MAX)
             .to_le_bytes(),
     );
-    for (chunk, line) in row.chunks.iter().zip(0_u32..) {
+    let first = -i32::from(row.binds);
+    for (chunk, line) in row.chunks.iter().zip(first..) {
         bytes.extend(chunk.to_le_bytes());
         bytes.extend(line.to_le_bytes());
     }

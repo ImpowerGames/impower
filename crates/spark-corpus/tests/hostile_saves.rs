@@ -1,4 +1,4 @@
-//! Loading over texts that no VM wrote: the stored saves of the corpus and saves written of its stories, cut short, with a bit changed or with a part changed for another, and texts that `proptest` makes up in the shape of a save. Each is refused with an error, which leaves the story as it stood, or it is loaded and the story plays on within limits, and none makes the VM panic.
+//! Loading over texts that no VM wrote: the stored saves of the corpus and saves written of its stories, cut short, with a bit changed or with a part changed for another, and texts that `proptest` makes up in the shape of a save, of its values and of its places. Saves are loaded into programs of other stories as well. Each is refused with an error, which leaves the story as it stood, or it is loaded and the story plays on within limits, and none makes the VM panic.
 
 #![cfg(test)]
 
@@ -255,6 +255,31 @@ fn a_damaged_save_is_refused_or_loaded_and_never_makes_the_vm_panic() {
 }
 
 #[test]
+fn a_save_of_one_story_loaded_into_another_is_refused_or_loaded_and_never_makes_the_vm_panic() {
+    let saves = saves();
+    let (mut loaded, mut refused) = (0, 0);
+    for (place, saved) in saves.iter().enumerate() {
+        for away in [1, 7, 30] {
+            let other = &saves[(place + away) % saves.len()];
+            let Some(mut vm) = vm(&other.program) else {
+                continue;
+            };
+            let case = format!("{} into {}", saved.case, other.case);
+            let damaged = changed(saved).into_iter().step_by(11);
+            for text in damaged.chain([saved.text.clone()]) {
+                if load_of(&mut vm, &case, &text) {
+                    loaded += 1;
+                } else {
+                    refused += 1;
+                }
+            }
+        }
+    }
+    let counted = format!("{loaded} loaded, {refused} refused");
+    assert!(loaded > 200 && refused > 200, "{counted}");
+}
+
+#[test]
 fn a_save_cut_short_anywhere_is_refused_as_unreadable() {
     let saves = saves();
     let whole = saves.iter().map(|saved| &saved.text);
@@ -422,6 +447,153 @@ fn changed_variable() -> impl Strategy<Value = Vec<Value>> {
     ]
 }
 
+/// The programs that saves of made-up places are loaded into: one with a loop, a menu with loops and a tunnel, one whose scene forks threads and one whose functions are written in loops.
+const PLACED: [(&str, &str); 4] = [
+    (
+        "save-placement",
+        "after-an-edit-unwrapped-the-lines-around-it-from-a-loop",
+    ),
+    (
+        "save-placement",
+        "of-the-parameters-of-a-scene-that-a-tunnel-entered-leaves-the-t-980c7931",
+    ),
+    (
+        "save-placement",
+        "begins-the-scene-again-in-the-thread-that-runs-it-which-then-re-da5c7ce8",
+    ),
+    (
+        "save-placement",
+        "of-a-loop-that-a-function-was-made-in-leaves-a-call-of-the-func-b1c2eeb3",
+    ),
+];
+
+/// A name of a flow or a function of those programs, or of none.
+fn name() -> impl Strategy<Value = &'static str> {
+    let names = [
+        "start",
+        "s",
+        "helper",
+        "merchant",
+        "show",
+        "gone",
+        "gone.s",
+        "",
+        "$include:main%2Esd",
+    ];
+    (0..names.len()).prop_map(move |place| names[place])
+}
+
+/// The kind of a list of parts, or nearly.
+fn kind() -> impl Strategy<Value = &'static str> {
+    prop_oneof![
+        Just("functions"),
+        Just("alternators"),
+        Just("choices"),
+        Just("heads"),
+        Just("parts")
+    ]
+}
+
+/// The bodies on the way to a place.
+fn levels() -> impl Strategy<Value = Value> {
+    let names = vec(
+        prop_oneof![Just("a"), Just("b"), Just("first"), Just("x")],
+        0..3,
+    );
+    let outer = (
+        0..4_u32,
+        0..8_u32,
+        name(),
+        names.clone(),
+        proptest::option::of(names),
+    );
+    let outer = outer.prop_map(|(listing, at, flow, bound, scene)| {
+        let mut level = json!({ "s": listing, "at": at, "flow": flow, "params": bound });
+        if let Some(scene) = scene {
+            level["scene"] = json!(scene);
+        }
+        level
+    });
+    let scopes = proptest::option::of(prop_oneof![0..4_u64, Just(u64::from(u32::MAX))]);
+    let inner = (
+        0..4_u32,
+        0..8_u32,
+        0..3_u32,
+        kind(),
+        0..3_u32,
+        any::<bool>(),
+        scopes,
+    );
+    let inner = inner.prop_map(|(listing, at, part, kind, index, is_loop, scopes)| {
+        let mut level = json!({ "s": listing, "at": at, "p": part, "k": kind, "i": index });
+        if is_loop {
+            level["loop"] = json!("0123456789abcdef");
+        }
+        if let Some(scopes) = scopes {
+            level["scopes"] = json!(scopes);
+        }
+        level
+    });
+    (outer, vec(inner, 0..4)).prop_map(|(outer, inner)| {
+        json!({ "levels": core::iter::once(outer).chain(inner).collect::<Vec<_>>() })
+    })
+}
+
+/// A place as a save writes one.
+fn place() -> impl Strategy<Value = Value> {
+    let part = (0..3_u32, kind(), 0..3_u32);
+    let part = part.prop_map(|(list, kind, index)| json!([list, kind, index]));
+    let of_part = (prop_oneof![Just("after"), Just("brk"), Just("ch")], part);
+    let anchor = prop_oneof![
+        Just(json!("start")),
+        Just(json!("end")),
+        Just(json!("done")),
+        (0..40_u32, 0..3_u32).prop_map(|(at, more)| json!([at, "0123456789abcdef", more])),
+        of_part.prop_map(|(name, part)| json!({ name: part })),
+    ];
+    let place =
+        (levels(), anchor).prop_map(|(levels, anchor)| json!({ "st": levels, "a": anchor }));
+    prop_oneof![8 => place, 1 => Just(json!(null))]
+}
+
+/// What names a symbol in a save.
+fn symbol() -> impl Strategy<Value = Value> {
+    let part = (levels(), 0..3_u32, kind(), 0..3_u32);
+    prop_oneof![
+        name().prop_map(|name| json!({ "n": name })),
+        name().prop_map(|name| json!({ "gone": name })),
+        part.prop_map(|(levels, list, kind, index)| {
+            json!({ "st": levels, "pl": list, "k": kind, "i": index })
+        }),
+    ]
+}
+
+/// A call frame as a save writes one.
+fn frame() -> impl Strategy<Value = Value> {
+    let names = ["a", "b", "first", "__forIdx$", "__varargs$"];
+    let scopes = vec(vec(0..names.len(), 0..3), 0..5);
+    let scopes = scopes.prop_map(move |scopes| {
+        let scope = |held: &Vec<usize>| {
+            let held = held
+                .iter()
+                .map(|place| (names[*place].to_owned(), json!(1)));
+            Value::Object(held.collect())
+        };
+        scopes.iter().map(scope).collect::<Value>()
+    });
+    let entered = proptest::option::of((symbol(), proptest::option::of(Just("none"))));
+    (0..2_u32, scopes, entered, place()).prop_map(|(kind, scopes, entered, place)| {
+        let mut frame = json!({ "type": kind, "height": 0, "temps": scopes, "returnTo": place });
+        if let Some((symbol, bound)) = entered {
+            frame["fn"] = symbol;
+            if let Some(bound) = bound {
+                frame["bound"] = json!(bound);
+            }
+        }
+        frame
+    })
+}
+
 proptest! {
     #![proptest_config(ProptestConfig { cases: 3000, failure_persistence: None, ..ProptestConfig::default() })]
 
@@ -457,5 +629,49 @@ proptest! {
         newest["tables"] = json!([globals[1]]);
         newest["cells"] = json!(changes);
         load_of(&mut vm, "a made-up save", &save.to_string());
+    }
+
+    #[test]
+    fn a_save_of_made_up_places_is_refused_or_loaded_and_never_makes_the_vm_panic(
+        position in place(),
+        frames in vec(frame(), 1..4),
+        threads in vec((vec(frame(), 1..3), place()), 0..3),
+        choices in vec((vec(frame(), 1..3), place()), 0..3),
+        decisions in vec(place(), 0..2),
+        counts in vec(symbol(), 0..4),
+        chosen in place(),
+        flow in name(),
+        is_shifted in any::<bool>(),
+        played in 0..PLACED.len(),
+    ) {
+        let (area, name) = PLACED[played];
+        let packed = program(area, name).unwrap();
+        let mut vm = vm(&packed).unwrap();
+        for _ in 0..3 {
+            play(&mut vm);
+        }
+        let snapshot = vm.capture_beat(SnapshotKind::Delta);
+        let text = vm.to_save_at(snapshot, "", SaveHistory::History).unwrap();
+        let mut save: Value = serde_json::from_str(&text).unwrap();
+        if is_shifted {
+            for listing in save["listings"].as_array_mut().unwrap() {
+                let prints = listing["windows"][0].as_array_mut().unwrap();
+                prints.insert(1, json!("0123456789abcdef"));
+                listing["n"] = json!(listing["n"].as_u64().unwrap() + 1);
+            }
+        }
+        let held = |(frames, position): &(Vec<Value>, Value), at: &str| {
+            json!({ "frames": frames, at: position, "text": "a", "tags": [] })
+        };
+        let newest = save["beats"].as_array_mut().unwrap().last_mut().unwrap();
+        newest["position"] = position;
+        newest["frames"] = json!(frames);
+        newest["threads"] = threads.iter().map(|thread| held(thread, "position")).collect();
+        newest["choices"] = choices.iter().map(|choice| held(choice, "target")).collect();
+        newest["decisions"] = json!(decisions);
+        newest["counts"] = counts.iter().map(|count| json!([count, 2, 0])).collect();
+        newest["previousFlow"] = json!(flow);
+        save["chosen"] = chosen;
+        load_of(&mut vm, "a save of made-up places", &save.to_string());
     }
 }

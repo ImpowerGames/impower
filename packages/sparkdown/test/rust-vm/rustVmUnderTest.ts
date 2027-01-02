@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { rustVmOver, type CreateRustVm, type RustRunOptions, type RustVm, type RustVmModule, type RustVmOptions } from "../../src/rust-vm/RustVm";
-import type { CreateVm, Vm, VmReactive, VmSaves, VmSaveValues, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
+import type { CreateVm, Vm, VmReactive, VmSavedPositions, VmSaves, VmSaveValues, VmSearch, VmSnapshots, VmWriteTracking } from "../../src/vm";
 import type { CaseRef } from "../corpus/caseFiles";
 import { CORPUS_ROOT } from "../corpus/corpusRoot";
 
@@ -60,7 +60,7 @@ const RUN_OPTIONS: readonly (keyof RustRunOptions)[] = [
 
 const surfaceVm = (rust: RustVm): Vm => {
   const { toSave, toSaveAt, canSaveAt, parseSave, checkSave } = rust;
-  const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking & VmSaveValues = rust;
+  const groups: VmSnapshots & VmReactive & VmSearch & VmWriteTracking & VmSavedPositions & VmSaveValues = rust;
   const vm: Pick<Vm, "setProgram" | "sibling" | "standing" | "stack" | "run" | "start" | "choose" | "end" | "reset" | "reseed" | "call" | "global" | "setGlobal" | "setEntry" | "variables" | "defineOf"> & VmSaves = {
     ...groups,
     toSave,

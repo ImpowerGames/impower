@@ -81,6 +81,21 @@ fn flow_around(program: &Program, sequence: SequenceId) -> Option<&Sequence> {
     Some(body)
 }
 
+/// Whether `position` is in the statement of `program` that the function `symbol` is written in, where a frame of the function stands while it binds its arguments and once its body has run out. The blocks and the flow around the statement are not that frame's.
+pub(super) fn is_written_at(
+    program: &Program,
+    symbol: Option<SymbolId>,
+    position: Position,
+) -> bool {
+    let definition = symbol.and_then(|symbol| program.definition(symbol));
+    let function = definition
+        .filter(|held| held.kind == Some(SymbolKind::Function) && held.sequence.is_none());
+    let entry = function.and_then(|function| function.entry);
+    let holder = entry.and_then(|entry| program.holder(entry.chunk()));
+    holder
+        .is_some_and(|(body, entry)| (body.id(), entry) == (position.sequence(), position.entry()))
+}
+
 /// Whether the body `sequence` is a function's own, or that of a block of one.
 pub(super) fn in_function(program: &Program, sequence: SequenceId) -> bool {
     let mut body = program.sequence(sequence);
@@ -136,11 +151,18 @@ pub(super) fn scopes_of_flows(program: &Program, sequence: SequenceId) -> [Optio
 }
 
 /// How many scopes the statement `chunk` has open before its instruction `instruction`, of those its own code opens.
-fn opened_before(chunk: &Chunk, instruction: u32) -> usize {
+pub(super) fn opened_before(chunk: &Chunk, instruction: u32) -> usize {
     let code = chunk.code().get(..instruction as usize);
     let code = code.unwrap_or(chunk.code());
     let count = |of: Instruction| code.iter().filter(|held| **held == of).count();
     count(Instruction::BeginScope).saturating_sub(count(Instruction::EndScope))
+}
+
+/// How many scopes the statement at `position` has open there, of those its own code opens.
+pub(crate) fn opened_at(program: &Program, position: Position) -> usize {
+    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
+    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
+    chunk.map_or(0, |chunk| opened_before(chunk, position.instruction()))
 }
 
 /// How many scopes a frame has open that stands at `position` inside `blocks`, the blocks around that place, whose flow gives it `of_flows`: its own, those, those that the statement of each block opens around the block's body, and those that the statement it stands in opened before the position.
@@ -150,12 +172,9 @@ pub(super) fn depth_at(
     blocks: &[BlockEntry],
     of_flows: usize,
 ) -> usize {
-    let chunks = program.sequence(position.sequence()).map(Sequence::chunks);
-    let chunk = chunks.and_then(|chunks| chunks.get(position.entry()));
-    let opened = chunk.map_or(0, |chunk| opened_before(chunk, position.instruction()));
     let around = blocks.iter().map(|entered| scopes_in(program, *entered));
     let around = around.fold(of_flows.saturating_add(1), usize::saturating_add);
-    around.saturating_add(opened)
+    around.saturating_add(opened_at(program, position))
 }
 
 /// How many scopes the statement that entered a block has open around the block's body.
