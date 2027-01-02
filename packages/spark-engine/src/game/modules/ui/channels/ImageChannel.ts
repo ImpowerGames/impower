@@ -346,9 +346,23 @@ export class ImageChannel {
     if (!cleared || this.simulating()) {
       return;
     }
-    const targets = cleared.keptTargets(beat, playing, kept);
-    const holders = cleared.styleShows;
     this._cleared = undefined;
+    if (!cleared.restored) {
+      await this.drawCleared(cleared, cleared.keptTargets(beat, playing, kept));
+    }
+  }
+
+  async restoreClearedBeforeBeat(beat: Pick<Instructions, "image" | "extended">, kept: readonly string[]) {
+    const cleared = this._cleared;
+    if (!cleared || cleared.restored || this.simulating()) {
+      return;
+    }
+    cleared.restored = true;
+    await this.drawCleared(cleared, cleared.keptTargets(beat, true, kept));
+  }
+
+  protected async drawCleared(cleared: ClearedPictures, targets: string[]): Promise<void> {
+    const holders = cleared.styleShows;
     await Promise.all(
       targets.map(async (target) => {
         const state = ownEntry(cleared.pictures, target);

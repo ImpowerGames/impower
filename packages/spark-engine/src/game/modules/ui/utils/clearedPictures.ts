@@ -10,6 +10,8 @@ export const targetsNamed = (image: Readonly<Record<string, unknown>> | undefine
   Object.keys(image ?? {}).filter((target) => names.includes(targetName(target)));
 
 export class ClearedPictures {
+  restored = false;
+
   constructor(
     readonly pictures: Record<string, ImageState[]>,
     readonly styleShows: Record<string, Record<string, ImageState[]>>,

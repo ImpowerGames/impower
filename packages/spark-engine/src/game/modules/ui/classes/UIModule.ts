@@ -367,7 +367,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
   holdForPlay(beat: Instructions) {
     const kept = this.keptThrough(beat);
     this.restoreClearedText(kept);
-    void this.image.restoreCleared(beat, true, kept);
+    void this.image.restoreClearedBeforeBeat(beat, kept);
     this.parts.sweep.holdForPlay();
   }
 
