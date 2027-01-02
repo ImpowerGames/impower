@@ -16,6 +16,7 @@ import type { LayoutInstruction } from "../../../core/types/Instruction";
 import type { Instructions } from "../../../core/types/Instructions";
 import { ownEntry, setOwnEntry } from "../../../core/utils/ownEntry";
 import { pageKey } from "../../../core/utils/pageKey";
+import { keepSame } from "../../../core/utils/sameItems";
 import type { UIContext } from "../media/PictureResolver";
 import { showingName } from "../navigation/layoutPaths";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
@@ -120,6 +121,15 @@ const keep = <T extends object, K extends keyof T>(record: T, key: K, value: T[K
   }
 };
 
+const reservedIn = (stream: StreamState): readonly StreamEntry[] =>
+  stream.entries.slice(stream.entries.length - (stream.reserved ?? 0));
+
+const copyStream = (stream: StreamState): StreamState => ({
+  ...stream,
+  ...(stream.styles && { styles: { ...stream.styles } }),
+  ...(stream.attributes && { attributes: { ...stream.attributes } }),
+});
+
 const startedIn = (stream: StreamState): StreamEntry[] =>
   stream.entries.slice(0, stream.entries.length - (stream.reserved ?? 0));
 
@@ -213,7 +223,7 @@ export class StreamRecorder {
         stream.after && stream.beat !== number && !instructions.hold ? [[id, stream.after]] : [],
       ),
     );
-    const before = new Map([...ending.keys()].map((id) => [id, structuredClone(states[id]!)]));
+    const before = new Map([...ending.keys()].map((id) => [id, copyStream(states[id]!)]));
     this._line = aheadLine(instructions);
     const beat: StreamBeat = {
       instructions,
@@ -305,7 +315,7 @@ export class StreamRecorder {
     this.keepRun(beat, around, id, lane, turn.run);
     const reserves = lane !== undefined && !(turn.turns && !turn.clears);
     const ahead = repeat
-      ? stream.entries.slice(stream.entries.length - (stream.reserved ?? 0))
+      ? reservedIn(stream)
       : reserves
         ? this.entriesAhead(node, at, lane)
         : [];
@@ -337,7 +347,8 @@ export class StreamRecorder {
     lane: StreamLane | undefined,
     counted: StreamRunState,
   ): void {
-    const kept = repeated ? ownEntry(this._state.streamAhead, id) : lane?.ahead.map(aheadLine);
+    const held = ownEntry(this._state.streamAhead, id);
+    const kept = repeated ? held : lane && keepSame(lane.ahead.map(aheadLine), held ?? []);
     if (kept && kept.length > 0) {
       aheads.set(id, kept);
     }
@@ -433,7 +444,10 @@ export class StreamRecorder {
       ? ahead
       : [
           ...(after && entry && options.holdsOwn ? [entry] : []),
-          ...ahead.map((upcoming, index): StreamEntry => ({ ...upcoming, id: next + index })),
+          ...keepSame(
+            ahead.map((upcoming, index): StreamEntry => ({ ...upcoming, id: next + index })),
+            reservedIn(stream),
+          ),
         ];
     if (restart && !repeat) {
       stream.cleared = (stream.cleared ?? 0) + 1;

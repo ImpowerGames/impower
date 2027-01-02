@@ -8,7 +8,6 @@ import type { StyleStanding } from "../classes/messages/StyleImageMessage";
 import type { WriteImageInstruction } from "../classes/messages/WriteImageMessage";
 import type { ImageState } from "../types/ImageState";
 import type { OwnedMotion } from "../types/OwnedMotion";
-import type { HolderPaths } from "../utils/styleSubjects";
 import type { UIContext } from "./PictureResolver";
 import type { PictureShown } from "./pictureChanges";
 
@@ -79,7 +78,6 @@ export interface StyleImagePort<B extends LineBeat> extends StyleBendPort<B> {
   keepsLook(element: Element): boolean;
   waitsWith(element: Element): object | undefined;
   pictureEmptied(element: Element, emptied?: readonly string[]): boolean;
-  readonly holderPaths: HolderPaths;
   showingClaims(settled: boolean): ReadonlyMap<string, number>;
   noteBending(elements: readonly Element[]): void;
   markHolder(element: Element, marks: boolean): void;
