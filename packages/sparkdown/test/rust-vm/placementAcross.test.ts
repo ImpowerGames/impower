@@ -1,4 +1,3 @@
-import { appendFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { beforeAll, describe, expect, test } from "vitest";
 import { hash32 } from "../../src/program/hash64";
@@ -15,8 +14,6 @@ import { editsOf } from "./scriptEdits";
 const SAMPLE_PARTS = Number(process.env["PLACEMENT_ACROSS_EVERY"] ?? 600);
 
 const SAMPLE_PART = Number(process.env["PLACEMENT_ACROSS_PART"] ?? 0);
-
-const REPORT = process.env["PLACEMENT_ACROSS_REPORT"];
 
 const LINES = 6;
 
@@ -103,7 +100,7 @@ describe.skipIf(!WASM_DIR)(
       const exempted = readExemptions(CORPUS_ROOT);
       const cases = [...LISTED].flatMap(([area, names]) => names.map((name): CaseRef => ({ area, name })));
       const sampled = cases.filter((ref) => !exempted.has(caseIdOf(ref)) && (hash32(`placed ${caseIdOf(ref)}`) >>> 0) % SAMPLE_PARTS === SAMPLE_PART);
-      const counts = { placed: 0, warned: 0, refused: 0 };
+      let held = 0;
       const failures: string[] = [];
       for (const ref of sampled) {
         const project = readCase(CORPUS_ROOT, ref).project;
@@ -125,36 +122,23 @@ describe.skipIf(!WASM_DIR)(
               return;
             }
             const expected = goneOn(createVmUnderTest, now, save, kind);
-            if (!expected.loaded.ok) {
-              counts.refused += 1;
-            } else if (expected.loaded.report.warnings.length > 0) {
-              counts.warned += 1;
-            } else {
-              counts.placed += 1;
-            }
-            for (const [name, create, text] of [
+            held += 1;
+            for (const [name, create, saved] of [
               ["by TS in Rust", createRustVm, save],
               ["by Rust in TS", createVmUnderTest, other],
               ["by Rust in Rust", createRustVm, other],
             ] as const) {
-              const found = goneOn(create, now, text, kind);
+              const found = goneOn(create, now, saved, kind);
               if (!isDeepStrictEqual(found, expected)) {
-                const failure = { id: caseIdOf(ref), kind, line, name, script: changed, was: project.get(MAIN_FILE), expected, found };
                 failures.push(`${caseIdOf(ref)} ${kind} ${line} ${name}`);
-                if (REPORT) {
-                  appendFileSync(REPORT, `${JSON.stringify(failure)}\n`);
-                }
               }
             }
           });
         }
       }
-      if (REPORT) {
-        appendFileSync(REPORT, `${JSON.stringify({ counts, failures: failures.length, cases: sampled.length })}\n`);
-      }
 
       expect(failures).toEqual([]);
-      expect(Object.values(counts).every((count) => count > 0)).toBe(true);
+      expect(held).toBeGreaterThan(300);
     }, 3_600_000);
   },
 );

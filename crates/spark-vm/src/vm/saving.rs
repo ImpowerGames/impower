@@ -5,6 +5,8 @@
 //! A moment is read from a snapshot without going back to it, so writing a save leaves the story as it stands, whatever it is doing. A snapshot of an earlier version of the program is the exception: the story goes back to it, to be captured where that is in the program of now, and then to where it stood. `crate::save` knows what the text looks like, and this module nothing of it.
 //!
 //! Loading reads the save twice. The first time it is read into a heap of its own, which says whether every part of it can be read and leaves the story alone, and that is all that checking a save does. The second time each beat becomes the story, one after another, and is captured, so the loaded story has the beats of the save to go back to.
+//!
+//! The program can be another version of the one the save was written in. The reader says where each frame goes on, as a [`Translation`], and the story is taken there by it as it is when it goes back to a snapshot of an earlier version.
 
 use alloc::collections::BTreeMap;
 use alloc::string::String;
