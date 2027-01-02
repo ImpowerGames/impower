@@ -10,10 +10,8 @@
 //! A [`Translation`] is the answer for every call stack of a story. [`Translation::apply`] changes the story by it once its heap holds what it held then, and cannot fail.
 
 use alloc::boxed::Box;
-use alloc::vec;
 use alloc::vec::Vec;
 use core::iter::repeat_n;
-use core::mem;
 
 use spark_program::{Address, Instruction, Mark, Program, Sequence, SymbolId, SymbolKind};
 
@@ -481,13 +479,17 @@ impl Translation {
     fn left(&self, line: &BegunAt, starts: Vec<Vec<Option<usize>>>) -> Left {
         let mut writers: Vec<Writer> = Vec::new();
         let mut around: &[Option<Begun>] = &[];
-        for (walk, starts) in self.waiting.iter().chain([&self.running]).zip(starts) {
+        let walks = self.waiting.iter().chain([&self.running]);
+        for (thread, (walk, starts)) in walks.zip(starts).enumerate() {
+            let newest = starts.iter().copied().flatten().max();
             for (frame, begun) in walk.begun.iter().enumerate() {
                 let step = walk.steps.get(frame);
                 let around = around.get(frame).copied().flatten();
                 writers.push(Writer {
+                    thread,
                     is_left: step.is_none_or(|step| !matches!(step.came, Came::There)),
                     start: starts.get(frame).copied().flatten(),
+                    newest,
                     begun: begun.map(|begun| begun.since(around)),
                 });
             }
@@ -503,49 +505,50 @@ impl Translation {
 /// A frame as one of those that wrote to the line, one after another.
 #[derive(Clone, Copy, Debug)]
 struct Writer {
+    /// The thread that the frame is of, the oldest being 0.
+    thread: usize,
     /// Whether the story left the statement that the frame stood in.
     is_left: bool,
     /// Where in the line the frame began to write, or `None` where that is not known.
     start: Option<usize>,
+    /// The newest of the places where a frame of its thread began to write.
+    newest: Option<usize>,
     /// What it had begun, or `None` where that is not known, as a save does not say it of a statement that is another now.
     begun: Option<Open>,
 }
 
+impl Writer {
+    /// Whether nothing of the frame's stands past the place where `later`, a frame after it, began to write. The frames of another thread that began before the fork are there again in this one.
+    fn is_bound_by(&self, later: &Self) -> bool {
+        later.start.is_some() && (later.thread == self.thread || later.start > self.newest)
+    }
+}
+
 /// For each of the parts that are begun on the line at `places`, whether one of `writers` began it that the story left. `count` gives how many such parts a writer had begun.
 ///
-/// Where a count is not known, a part that stands past the place where a frame began to write is that frame's or a later one's, and one before it an earlier one's. Among the frames that this leaves together, the first whose count is not known has all that the others had not.
+/// Where a count is not known, the place where a function began to write says it: what is begun before it is of the frames beneath, and what is begun from there on is the function's or of a later frame. Among the frames between two such places, the first whose count is not known has all that the others had not. A thread that was forked holds the frames around the fork again, and they began to write before it.
 fn left_of(writers: &[Writer], places: &[usize], count: impl Fn(Open) -> usize) -> Vec<bool> {
-    if writers.iter().all(|writer| writer.begun.is_some()) {
-        let known = writers.iter().filter_map(|writer| {
-            let open = count(writer.begun?);
-            Some(repeat_n(writer.is_left, open))
-        });
-        return known.flatten().collect();
-    }
     let before = |start: usize| places.partition_point(|place| *place < start);
-    let mut from = writers.first().and_then(|writer| writer.start).unwrap_or(0);
-    let mut left = vec![false; before(from)];
-    let mut writers = writers;
-    while !writers.is_empty() {
-        let is_later = |writer: &Writer| writer.start.is_some_and(|start| start > from);
-        let later = writers.iter().position(is_later);
-        let (together, others) = writers.split_at(later.unwrap_or(writers.len()));
-        let next = others.first().and_then(|writer| writer.start);
-        let end = next.map_or(places.len(), before);
-        let known = together
-            .iter()
-            .filter_map(|writer| writer.begun)
-            .map(&count);
-        let known = known.fold(left.len(), usize::saturating_add);
-        let mut rest = end.saturating_sub(known);
-        for writer in together {
-            let open = writer.begun.map(&count);
-            let open = open.unwrap_or_else(|| mem::take(&mut rest));
-            left.extend(repeat_n(writer.is_left, open));
-        }
-        left.resize(end, false);
-        from = next.unwrap_or(from);
-        writers = others;
+    let mut left = Vec::new();
+    let mut shared_out = 0;
+    for (number, writer) in writers.iter().enumerate() {
+        let from = writer.start.map_or(0, before);
+        left.resize(from.max(left.len()), false);
+        let open = if let Some(begun) = writer.begun {
+            count(begun)
+        } else if number < shared_out {
+            0
+        } else {
+            let later = writers.get(number.saturating_add(1)..).unwrap_or_default();
+            let next = later.iter().position(|held| writer.is_bound_by(held));
+            let beside = later.get(..next.unwrap_or(later.len())).unwrap_or_default();
+            shared_out = number.saturating_add(beside.len());
+            let next = next.and_then(|next| later.get(next)?.start);
+            let theirs = beside.iter().filter_map(|held| held.begun).map(&count);
+            let theirs = theirs.fold(left.len(), usize::saturating_add);
+            next.map_or(places.len(), before).saturating_sub(theirs)
+        };
+        left.extend(repeat_n(writer.is_left, open));
     }
     left
 }
@@ -676,11 +679,20 @@ mod tests {
 
     use super::{Open, Writer, left_of};
 
-    /// Of the parts that begin at `places`, which ones were begun by frames that the story left, for frames that each began to write at a place and had begun so many, as far as either is known.
-    fn left(frames: &[(bool, Option<usize>, Option<usize>)], places: &[usize]) -> Vec<bool> {
-        let writers = frames.iter().map(|(is_left, start, captures)| Writer {
+    /// A frame, by whether the story left it, where it began to write and how many parts it had begun, as far as either is known.
+    type Held = (bool, Option<usize>, Option<usize>);
+
+    /// Of the parts that begin at `places`, which ones were begun by frames that the story left, for the frames of each of `threads`.
+    fn left(threads: &[&[Held]], places: &[usize]) -> Vec<bool> {
+        let frames = threads.iter().enumerate();
+        let frames =
+            frames.flat_map(|(thread, frames)| frames.iter().map(move |held| (thread, held)));
+        let newest = |thread: usize| threads[thread].iter().filter_map(|held| held.1).max();
+        let writers = frames.map(|(thread, (is_left, start, captures))| Writer {
+            thread,
             is_left: *is_left,
             start: *start,
+            newest: newest(thread),
             begun: captures.map(|captures| Open { captures, marks: 0 }),
         });
         left_of(&writers.collect::<Vec<_>>(), places, |open| open.captures)
@@ -689,26 +701,40 @@ mod tests {
     #[test]
     fn a_part_is_of_the_frame_that_was_writing_where_it_begins() {
         let flow = (true, None, None);
-        assert_eq!(left(&[flow], &[0, 2]), [true, true]);
-        assert_eq!(
-            left(&[(false, None, Some(1)), (true, None, Some(1))], &[0, 2]),
-            [false, true]
-        );
+        assert_eq!(left(&[&[flow]], &[0, 2]), [true, true]);
+        let known = [(false, None, Some(1)), (true, None, Some(1))];
+        assert_eq!(left(&[&known], &[0, 2]), [false, true]);
 
-        let kept = (false, Some(0), Some(1));
-        let gone = (true, Some(2), None);
-        assert_eq!(left(&[flow, kept, gone], &[0, 2]), [false, true]);
-        let [kept, gone] = [(false, Some(1), Some(1)), (true, Some(3), None)];
-        assert_eq!(left(&[flow, kept, gone], &[1, 3, 5]), [false, true, true]);
-        assert_eq!(left(&[flow, kept, gone], &[0, 1, 3]), [true, false, true]);
-        assert_eq!(left(&[gone], &[1, 3]), [false, true]);
+        let (kept, gone) = ((false, Some(0), Some(1)), (true, Some(2), None));
+        assert_eq!(left(&[&[flow, kept, gone]], &[0, 2]), [false, true]);
+        assert_eq!(left(&[&[flow, kept, flow]], &[0, 2]), [false, true]);
+        let (kept, gone) = ((false, Some(1), Some(1)), (true, Some(3), None));
+        assert_eq!(
+            left(&[&[flow, kept, gone]], &[1, 3, 5]),
+            [false, true, true]
+        );
+        assert_eq!(
+            left(&[&[flow, kept, gone]], &[0, 1, 3]),
+            [true, false, true]
+        );
+        assert_eq!(left(&[&[gone]], &[1, 3]), [false, true]);
     }
 
     #[test]
     fn a_fork_s_copy_of_a_frame_began_nothing_that_the_frame_did() {
-        let [flow, function] = [(false, None, Some(0)), (true, Some(1), None)];
+        let flow = (false, None, Some(0));
+        let function = (true, Some(1), None);
         let of_fork = (false, Some(4), Some(1));
-        let frames = [flow, function, flow, (false, Some(1), Some(0)), of_fork];
-        assert_eq!(left(&frames, &[1, 4]), [true, false]);
+        let waiting = [flow, function];
+        let fork = [flow, (false, Some(1), Some(0)), of_fork];
+        assert_eq!(left(&[&waiting, &fork], &[1, 4]), [true, false]);
+        let edited = [flow, function, of_fork];
+        assert_eq!(left(&[&waiting, &edited], &[1, 4]), [true, false]);
+
+        let live = (false, Some(7), Some(1));
+        let copy = (false, Some(7), Some(0));
+        let waiting = [flow, (true, Some(3), None), live];
+        let fork = [flow, (true, Some(3), None), copy, (true, None, None)];
+        assert_eq!(left(&[&waiting, &fork], &[3, 7, 9]), [true, false, true]);
     }
 }

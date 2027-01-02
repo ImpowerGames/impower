@@ -439,17 +439,27 @@ mod tests {
         Save::parse(&text).unwrap()
     }
 
-    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place, also without the scopes of each block, and the answer is what a load of it tells.
+    /// What the next runs of the story of `vm` stop at, up to a menu or its end.
+    fn stops(vm: &mut Vm<Silent>) -> Vec<Stop> {
+        let mut stops = Vec::new();
+        while vm.standing().status == Status::Ready || stops.is_empty() {
+            stops.push(run(vm));
+        }
+        stops
+    }
+
+    /// Gives the story of `vm` the program that `now` makes of its own and has it go back to `snapshot`. A save of the snapshot has to take the story to the same place, and without the scopes of each block to where it goes on alike, and the answer is what a load of it tells.
     fn take_up(vm: &mut Vm<Silent>, snapshot: SnapshotId, now: &[u8]) -> Vec<String> {
         let save = vm.to_save_at(snapshot, "", SaveHistory::Beat).unwrap();
         vm.set_program(now).unwrap();
+        vm.load_save(&without_scopes(&save)).unwrap();
+        let without = (vm.story.position, stops(vm));
         let told = vm.load_save(&Save::parse(&save).unwrap()).unwrap();
         let loaded = place(vm);
+        assert_eq!((vm.story.position, stops(vm)), without);
         vm.restore(snapshot, Placement::Translated).unwrap();
         assert_eq!(loaded, place(vm));
         assert_eq!(told.report.exact, told.report.warnings.is_empty());
-        vm.load_save(&without_scopes(&save)).unwrap();
-        assert_eq!(loaded, place(vm));
         told.report.warnings
     }
 
@@ -878,45 +888,89 @@ mod tests {
     }
 
     #[test]
-    fn what_a_function_captured_stays_where_the_statements_of_its_caller_and_of_one_it_called_went()
-    {
-        let story = |before: usize, value: i32, words: &str| {
+    fn what_a_function_captured_stays_where_the_statements_of_its_caller_and_of_what_it_entered_went()
+     {
+        let story = |before: usize, value: i32, words: &str, is_tunnel: bool| {
             let call = [Code::call("f", 0), Code::Pop, Code::Int(value), Code::Pop];
             let mut story = after_others(before, &[Statement::new(&call), line("After.")]);
-            let saying = |words: &str, then: &[Code]| {
+            let saying = |words: &str, then: &[Code], last: &[Code]| {
                 let end = [
                     Code::EndString(CaptureForm::String),
                     Code::Out,
                     Code::Newline,
                     Code::Void,
-                    Code::Return,
                 ];
                 let begin = [Code::BeginString, Code::text(words)];
-                Statement::new(&[&begin, then, &end].concat())
+                Statement::new(&[&begin, then, &end, last].concat())
             };
-            let of_f = saying("f:", &[Code::call("g", 0), Code::Pop]);
-            let of_g = saying(words, &[Code::text("end")]);
+            let enter = if is_tunnel {
+                vec![Code::tunnel("g")]
+            } else {
+                vec![Code::call("g", 0), Code::Pop]
+            };
+            let of_f = saying("f:", &enter, &[Code::Return]);
             story.function(Function::named("f").statements(&[of_f]));
-            story.function(Function::named("g").statements(&[of_g]));
+            let then = [Code::text("end")];
+            if is_tunnel {
+                let back = Statement::new(&[Code::Void, Code::TunnelReturn]);
+                story.add_scene(Scene::named(
+                    "g",
+                    &[saying(words, &then, &[Code::Pop]), back],
+                ));
+            } else {
+                let of_g = saying(words, &then, &[Code::Return]);
+                story.function(Function::named("g").statements(&[of_g]));
+            }
             story
         };
-        let was = story(40, 1, "g:");
-        let mut vm = vm(&was);
-        let options = RunOptions {
-            steps: Some(1),
-            ..RunOptions::default()
-        };
-        while vm.story.line.begun().captures.len() < 2 {
+        for is_tunnel in [false, true] {
+            let was = story(40, 1, "g:", is_tunnel);
+            let mut vm = vm(&was);
+            let options = RunOptions {
+                steps: Some(1),
+                ..RunOptions::default()
+            };
+            while vm.story.line.begun().captures.len() < 2 {
+                vm.run(&options);
+            }
             vm.run(&options);
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+            let now = story(0, 2, "G:", is_tunnel).pack_anew(&was);
+            let told = take_up(&mut vm, snapshot, &now);
+
+            assert_eq!(told.len(), 2, "{told:?}");
+            assert_eq!(shown(&mut vm), text("f:"));
+            assert_eq!(shown(&mut vm), text("After."));
         }
-        vm.run(&options);
-        let snapshot = vm.capture(SnapshotKind::Keyframe);
+    }
 
-        let told = take_up(&mut vm, snapshot, &story(0, 2, "G:").pack_anew(&was));
+    #[test]
+    fn a_frame_was_pushed_by_no_instruction_of_a_statement_that_is_not_the_one_that_made_the_call()
+    {
+        let enter = Statement::new(&[Code::Int(1), Code::Pop, Code::tunnel("under")]);
+        let story = |before: usize, statement: Statement| {
+            let mut story = after_others(before, &[statement, line("After.")]);
+            let back = Statement::new(&[Code::Void, Code::TunnelReturn]);
+            let under = [line("One."), line("Two."), back];
+            story.add_scene(Scene::named("under", &under));
+            story
+        };
+        let edited = Statement::new(&[Code::Int(2), Code::Pop, Code::tunnel("under")]);
+        let around = scoped("a", core::slice::from_ref(&enter));
+        for (now, is_there) in [(enter.clone(), true), (edited, false), (around, false)] {
+            let was = story(40, enter.clone());
+            let mut vm = vm(&was);
+            assert_eq!(shown(&mut vm), text("One."));
+            let snapshot = vm.capture(SnapshotKind::Keyframe);
 
-        assert_eq!(told.len(), 2, "{told:?}");
-        assert_eq!(shown(&mut vm), text("f:"));
-        assert_eq!(shown(&mut vm), text("After."));
+            let told = take_up(&mut vm, snapshot, &story(0, now).pack_anew(&was));
+
+            let pushed = vm.story.frames.list().last().unwrap().called_at;
+            assert_eq!((told, pushed.is_some()), (Vec::new(), is_there));
+            assert_eq!(shown(&mut vm), text("Two."));
+            assert_eq!(shown(&mut vm), text("After."));
+        }
     }
 
     /// The two programs of a story that waits inside a capture of `outer` while a thread forked there is inside a capture of `inner`, and what it shows once it went back in a later version.

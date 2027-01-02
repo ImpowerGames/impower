@@ -16,7 +16,7 @@ use alloc::collections::BTreeMap;
 use alloc::vec::Vec;
 
 use spark_program::{
-    Address, Block, Chunk, ChunkId, Place, Program, Sequence, SequenceId, SymbolId,
+    Address, Block, Chunk, ChunkId, Place, Program, Sequence, SequenceId, SymbolId, SymbolKind,
 };
 
 use super::align::{Match, Places, Print, matching, pairs, spend};
@@ -310,6 +310,14 @@ impl<'program> Placer<'program> {
         let now = self.renames.name(name);
         let name = now.as_deref().unwrap_or(name);
         self.names.flows.get(name).copied()
+    }
+
+    /// Whether the flow that was called `name` is one that gives a frame no scope, as a function does not.
+    pub(crate) fn has_no_scope(&mut self, name: &[u8]) -> bool {
+        let symbol = self.symbol_named(name);
+        let definition = symbol.and_then(|symbol| self.program.definition(symbol));
+        let kind = definition.and_then(|definition| definition.kind);
+        kind.is_some_and(|kind| !matches!(kind, SymbolKind::Scene | SymbolKind::Branch))
     }
 
     /// The declarations of the script `script`.

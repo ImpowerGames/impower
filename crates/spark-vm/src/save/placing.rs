@@ -15,9 +15,9 @@ use super::{add, gathered, items_of};
 use crate::heap::NoMemory;
 use crate::snapshot::Placement;
 use crate::vm::{
-    Begun, Block, BodyOf, Came, FlowWas, Form, Head, LOOP_VARIABLE, LoopVariables, PartKind,
-    PartRef, Passed, Placed, Placer, Position, Stack, Stand, Step, Surroundings, Translation, Walk,
-    Why, flow_symbol, opened_at, raising, steps,
+    Anchor, Begun, Block, BodyOf, Came, FlowWas, Form, Head, LOOP_VARIABLE, LoopVariables,
+    PartKind, PartRef, Passed, Placed, Placer, Position, Stack, Stand, Step, Surroundings,
+    Translation, Walk, Why, flow_symbol, opened_at, raising, steps,
 };
 
 /// Where a beat of a save stands in the program.
@@ -138,6 +138,7 @@ impl Saved<'_, '_, '_> {
         let scene = dot.and_then(|dot| own.get(..dot));
         let scene = match bound {
             Some(bound) => bound.scene.as_ref().map(|names| (scene, Some(names))),
+            None if placer.has_no_scope(own) => return Vec::new(),
             None => scene.map(|scene| (Some(scene), None)),
         };
         let own = (Some(&**own), bound.map(|bound| &bound.own));
@@ -149,12 +150,8 @@ impl Saved<'_, '_, '_> {
         flows.collect()
     }
 
-    /// The blocks that gave a frame at `form` scopes, each with how many it opened as far as that is known, and whether they begin at the body of a function that is written in a statement. `is_function` says whether the frame is a function's.
-    fn blocks(
-        placer: &mut Placer<'_>,
-        form: &Form,
-        is_function: bool,
-    ) -> (bool, Vec<(Block, Opened)>) {
+    /// The blocks that gave a frame at `form` scopes, each with how many it opened as far as that is known, and whether they begin at the body of a function that is written in a statement.
+    fn blocks(placer: &mut Placer<'_>, form: &Form) -> (bool, Vec<(Block, Opened)>) {
         let found = placer.statements(&form.levels);
         let source = placer.source();
         let owners = form.levels.iter().zip(found);
@@ -172,7 +169,7 @@ impl Saved<'_, '_, '_> {
             let listing = source.listings.get(owner.listing);
             let print = listing.and_then(|listing| listing.print(owner.entry));
             let now = found.and_then(|found| placer.block_at(found, head));
-            let is_it = is_function && now.is_some_and(|(row, _)| row.form.is_function());
+            let is_it = now.is_some_and(|(row, _)| row.form.is_function());
             if is_it || is_of_function(&level.of) {
                 in_function = true;
                 blocks.clear();
@@ -229,7 +226,7 @@ struct Opened {
 
 /// How many scopes each of `blocks` opened, where `room` is how many they opened together, as far as the statement that the frame stands in says how many of the frame's are its own.
 ///
-/// Where the save says it of each block, that is how many. Otherwise each opened as many as it does now, where that comes to as many as there is room for. Where it does not, those of which nothing else is known opened what the others leave, if they stand next to one another and the program has none of them any longer, or if there is one of them alone. `None` where that says it of none.
+/// Where the save says it of each block, that is how many. Otherwise each opened as many as it does now, where that comes to as many as there is room for. Where it does not, a block that is alone in having nothing else known of it opened what the others leave. `None` where that says it of none.
 fn scopes_opened(blocks: &[Opened], room: Option<usize>) -> Option<Vec<usize>> {
     let was: Option<Vec<usize>> = blocks.iter().map(|block| block.was).collect();
     if was.is_some() {
@@ -241,16 +238,13 @@ fn scopes_opened(blocks: &[Opened], room: Option<usize>) -> Option<Vec<usize>> {
         return Some(now);
     }
     let mut counts: Vec<usize> = blocks.iter().map(|block| block.was.unwrap_or(0)).collect();
-    let is_open = |block: &Opened| block.was.is_none();
-    let first = blocks.iter().position(is_open)?;
-    let last = blocks.iter().rposition(is_open)?;
-    let open = blocks.get(first..=last)?;
-    let is_gone = |block: &Opened| is_open(block) && block.now.is_none();
-    if first != last && !open.iter().all(is_gone) {
+    let theirs = sum(&counts);
+    let mut open = blocks.iter().zip(&mut counts);
+    let (_, alone) = open.find(|(block, _)| block.was.is_none())?;
+    if open.any(|(block, _)| block.was.is_none()) {
         return None;
     }
-    let left = room?.checked_sub(sum(&counts))?;
-    *counts.get_mut(first)? = left;
+    *alone = room?.checked_sub(theirs)?;
     Some(counts)
 }
 
@@ -320,8 +314,8 @@ impl Stack for Saved<'_, '_, '_> {
             .get(frame)
             .and_then(|frame| frame.member("type"));
         let is_function = kind.and_then(Json::whole) == Some(1);
-        let (in_function, around) = Self::blocks(self.placer, form, is_function);
-        let flows = if in_function || (is_function && form.bound.is_none()) {
+        let (in_function, around) = Self::blocks(self.placer, form);
+        let flows = if in_function || (form.bound.is_none() && is_function) {
             Vec::new()
         } else {
             Self::flows(self.placer, form)
@@ -360,11 +354,18 @@ impl Stack for Saved<'_, '_, '_> {
         self.placer.symbol(&form)
     }
 
-    fn called_at(&self, _frame: usize, return_to: Option<Position>) -> Option<Address> {
+    fn called_at(&self, frame: usize, return_to: Option<Position>) -> Option<Address> {
         let return_to = return_to?;
         let chunks = self.program.sequence(return_to.sequence())?.chunks();
         let chunk = chunks.get(return_to.entry())?;
-        Some(chunk.address(return_to.instruction().checked_sub(1)?))
+        let call = return_to.instruction().checked_sub(1)?;
+        let beneath = self.positions.get(frame.checked_sub(1)?)?.as_ref()?;
+        let beneath = beneath.as_ref()?;
+        let level = beneath.levels.last()?;
+        let listing = self.placer.source().listings.get(level.listing)?;
+        let is_as_it_was = matches!(beneath.anchor, Anchor::Inside(..))
+            || listing.print(level.entry) == Some(chunk.fingerprint());
+        is_as_it_was.then(|| chunk.address(call))
     }
 
     fn begun(&self, _frame: usize, step: Option<&Step>) -> Option<Begun> {
@@ -455,7 +456,7 @@ mod tests {
             (&[said(1), edited(2)], None, Some(&[1, 2])),
             (&[said(1), edited(2)], Some(2), Some(&[1, 1])),
             (&[gone, said(2)], Some(3), Some(&[1, 2])),
-            (&[gone, gone, said(2)], Some(4), Some(&[2, 0, 2])),
+            (&[gone, gone, said(2)], Some(4), None),
             (&[gone, said(2), gone], Some(4), None),
             (&[gone, edited(2)], Some(3), None),
             (&[gone, said(2)], Some(1), None),

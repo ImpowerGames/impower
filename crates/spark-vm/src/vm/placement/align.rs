@@ -2,7 +2,7 @@
 //!
 //! Statements and the parts of a statement are told apart by their [`Print`]s, the hashes of their sources. [`matching`] lines up two versions of a body, in the runs of statements that read the same in both and stand in the same order, and [`pairs`] lines up two versions of the parts of one statement, as the compiler does when it writes a statement again, so what belonged to a part goes on belonging to it. Two that read the same are told apart by their place alone. Either takes as long as the two lists multiplied at the worst, so whoever asks says how many times one source may be held to another.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
@@ -154,7 +154,7 @@ pub(in crate::vm) fn pairs(
         return Some(Vec::new());
     }
     let mut pairs = vec![None; now.len()];
-    let mut taken = vec![false; was.len()];
+    let mut taken = BTreeSet::new();
     let mut from = 0;
     for (pair, print) in pairs.iter_mut().zip(now) {
         let after = was.get(from..).unwrap_or_default();
@@ -169,8 +169,8 @@ pub(in crate::vm) fn pairs(
     }
     let unpaired = pairs.iter_mut().zip(now).filter(|(pair, _)| pair.is_none());
     for (pair, print) in unpaired {
-        let mut left = was.iter().zip(&taken);
-        let same = left.position(|(held, taken)| held == print && !taken);
+        let mut left = was.iter().enumerate();
+        let same = left.position(|(place, held)| held == print && !taken.contains(&place));
         let held_to = same.map_or(was.len(), |same| same.saturating_add(1));
         spend(spare, held_to)?;
         if let Some(place) = same {
@@ -181,7 +181,7 @@ pub(in crate::vm) fn pairs(
     for pair in &mut pairs {
         if let Some(place) = pair {
             next = next.max(place.saturating_add(1));
-        } else if taken.get(next) == Some(&false) {
+        } else if next < was.len() && !taken.contains(&next) {
             take(pair, &mut taken, next);
             next = next.saturating_add(1);
         }
@@ -190,11 +190,9 @@ pub(in crate::vm) fn pairs(
 }
 
 /// Pairs a part with the one that stood at `place`, which no other is paired with from then on.
-fn take(pair: &mut Option<usize>, taken: &mut [bool], place: usize) {
+fn take(pair: &mut Option<usize>, taken: &mut BTreeSet<usize>, place: usize) {
     *pair = Some(place);
-    if let Some(taken) = taken.get_mut(place) {
-        *taken = true;
-    }
+    taken.insert(place);
 }
 
 #[cfg(test)]

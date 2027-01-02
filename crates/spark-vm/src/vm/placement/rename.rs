@@ -61,7 +61,7 @@ impl Renames {
         settled.find_map(|(length, settled)| {
             let (was, rest) = name.split_at_checked(*length)?;
             let is_inside = rest.is_empty() || rest.starts_with(DOT);
-            let now = settled.get(was).filter(|_| is_inside)?;
+            let now = is_inside.then(|| settled.get(was))??;
             Some([&**now, rest].concat())
         })
     }

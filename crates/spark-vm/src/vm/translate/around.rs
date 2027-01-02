@@ -6,6 +6,7 @@ use alloc::boxed::Box;
 use alloc::collections::BTreeSet;
 use alloc::vec;
 use alloc::vec::Vec;
+use core::iter::repeat_n;
 use core::mem;
 
 use spark_program::{Chunk, Instruction, Program, Sequence, SequenceId, SymbolId};
@@ -120,7 +121,7 @@ impl Surroundings {
 
     /// Makes `scopes`, those of a frame that stood here, the ones of a place inside `blocks` and in the scene and the branch `flows`, which has `depth` of them. The scope of a flow stays with that flow, or with the one that has the place now where its own is not around it. The scopes that a block opened stay with the block that is the same one now, whose statement reads the same or is the edited one in its place: one that an edit wrote around the place opens scopes of its own, and those of one that is no longer around it are closed. The scopes that the statement the frame stood in had opened come after them.
     ///
-    /// Where it is not known whose the scopes past those of the flows are, the innermost keep their place counted from the innermost, and what the others hold goes to the scope around them, so that the frame keeps every variable.
+    /// Where it is not known whose the scopes past those of the flows are, the frame keeps every variable. As many of the innermost as the statement at the place has open there are that statement's. The innermost of the others are the blocks', and what there is no block for goes to the scope around them.
     pub(super) fn rearrange(
         &self,
         program: &Program,
@@ -146,12 +147,18 @@ impl Surroundings {
         }
         scopes.extend(own.into_iter().map(Option::unwrap_or_default));
         let Some(counts) = self.counts(held.len()) else {
-            let room = depth.saturating_sub(scopes.len());
-            let beyond = held.len().saturating_sub(room);
+            let around = blocks.iter().map(|entered| scopes_in(program, *entered));
+            let room = around.fold(0, usize::saturating_add);
+            let of_statement = depth.saturating_sub(scopes.len()).saturating_sub(room);
+            let of_blocks = held.len().saturating_sub(of_statement);
+            let beyond = of_blocks.saturating_sub(room);
+            let missing = room.saturating_sub(of_blocks);
             let beyond: Vec<LocalSlot> = held.by_ref().take(beyond).flatten().collect();
             if let Some(around) = scopes.last_mut() {
                 around.extend(beyond);
             }
+            scopes.extend(held.by_ref().take(of_blocks.min(room)));
+            scopes.extend(repeat_n(Vec::new(), missing));
             scopes.extend(held);
             return;
         };

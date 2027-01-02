@@ -1002,34 +1002,119 @@ fn show(name: &str) -> Statement {
     Statement::new(&[Code::get(name), Code::Out, Code::Newline])
 }
 
+/// The save `text` as the TypeScript VM writes it, which says of no block how many scopes it has.
+fn without_scopes(text: &str) -> Save {
+    let text = text.replace(r#","scopes":0"#, "");
+    let text = text.replace(r#","scopes":1"#, "");
+    assert!(!text.contains("scopes"));
+    Save::parse(&text).unwrap()
+}
+
 #[test]
-fn a_function_keeps_the_variables_of_its_blocks_whatever_heads_its_body() {
+fn a_function_keeps_the_variables_of_its_blocks_whatever_heads_its_body_and_however_it_was_entered()
+{
+    let inner = block(
+        BodyKind::Loop,
+        &[Code::Int(2), Code::local("__forIdx$")],
+        &[line("One."), show("x"), show("__forIdx$")],
+    );
+    let outer = block(BodyKind::Plain, &[Code::Int(1), Code::local("x")], &[inner]);
     for name in ["f", "helper.f"] {
-        let inner = block(
-            BodyKind::Loop,
-            &[Code::Int(2), Code::local("__forIdx$")],
-            &[line("One."), show("x"), show("__forIdx$")],
-        );
-        let outer = block(BodyKind::Plain, &[Code::Int(1), Code::local("x")], &[inner]);
+        for entering in [
+            vec![Code::call(name, 0), Code::Pop],
+            vec![Code::tunnel(name)],
+            vec![Code::jump_sym(name)],
+        ] {
+            let mut packed = Packed::new();
+            packed.scene(&[Statement::new(&entering), line("After.")]);
+            packed.function(Function::named(name).statements(core::slice::from_ref(&outer)));
+            let mut vm = vm_of(&packed.pack());
+            assert_eq!(written(&mut vm), "One.\n");
+            let text = vm.to_save("").unwrap();
+
+            for save in [Save::parse(&text).unwrap(), without_scopes(&text)] {
+                let loaded = vm.load_save(&save).unwrap();
+
+                assert!(loaded.report.exact);
+                let next = [written(&mut vm), written(&mut vm)];
+                assert_eq!(next, ["1\n", "2\n"], "{entering:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_save_that_counts_no_scopes_keeps_the_variables_of_an_edited_block_inside_one_that_is_gone() {
+    let local = |name: &str, value: i32| [Code::Int(value), Code::local(name)];
+    let inner = block(
+        BodyKind::Plain,
+        &local("b", 20),
+        &[line("One."), show("mid"), show("b")],
+    );
+    let middle = |more: &[Code]| {
+        let begin = [&local("mid", 77), more].concat();
+        block(BodyKind::Plain, &begin, core::slice::from_ref(&inner))
+    };
+    let before = Statement::new(&local("a", 10));
+    let outer = block(
+        BodyKind::Loop,
+        &local("__forIdx$", 1),
+        &[before.clone(), middle(&[])],
+    );
+    let mut packed = Packed::new();
+    packed.scene(&[outer, line("After.")]);
+    let mut vm = vm_of(&packed.pack());
+    assert_eq!(written(&mut vm), "One.\n");
+    let text = vm.to_save("").unwrap();
+    let edited = middle(&[Code::Int(999), Code::Pop]);
+    let mut packed = Packed::new();
+    packed.scene(&[before, edited, line("After.")]);
+    let mut other = vm_of(&packed.pack());
+
+    for save in [Save::parse(&text).unwrap(), without_scopes(&text)] {
+        assert!(other.load_save(&save).unwrap().report.exact);
+        let next = [written(&mut other), written(&mut other)];
+        assert_eq!(next, ["77\n", "20\n"]);
+    }
+}
+
+#[test]
+fn a_statement_s_own_scope_ends_with_it_where_a_save_leaves_open_what_the_blocks_around_it_opened()
+{
+    let local = |name: &str, value: i32| [Code::Int(value), Code::local(name)];
+    let around = |name: &str, inside: &[Statement]| block(BodyKind::Plain, &local(name, 1), inside);
+    let own = [
+        &[Code::BeginScope],
+        &local("x", 99)[..],
+        &[Code::text("One."), Code::Newline, Code::EndScope],
+    ];
+    let inside = [Statement::new(&own.concat()), show("x"), line("After.")];
+    let first = Statement::new(&local("x", 1));
+    let pad = |name: &str| Statement::new(&local(name, 0));
+    let was = around("a", &[around("b", &[around("c", &inside)])]);
+    let now = around(
+        "n",
+        &[around(
+            "m",
+            &[pad("p"), around("o", &[around("q", &inside)])],
+        )],
+    );
+    let kept = around("b", &[pad("p"), around("o", &[around("q", &inside)])]);
+    let wrapped = around("n", &[around("m", &[kept])]);
+    let story = |body: &[Statement]| {
         let mut packed = Packed::new();
-        packed.scene(&[
-            Statement::new(&[Code::call(name, 0), Code::Pop]),
-            line("After."),
-        ]);
-        packed.function(Function::named(name).statements(&[outer]));
-        let mut vm = vm_of(&packed.pack());
-        assert_eq!(written(&mut vm), "One.\n");
-        let text = vm.to_save("").unwrap();
+        packed.scene(body);
+        vm_of(&packed.pack())
+    };
+    let mut vm = story(&[first.clone(), was]);
+    assert_eq!(written(&mut vm), "One.\n");
+    let text = vm.to_save("").unwrap();
 
-        for save in [text.clone(), text.replace(r#","scopes":1"#, "")] {
-            let loaded = vm.load_save(&Save::parse(&save).unwrap()).unwrap();
-
-            assert!(loaded.report.exact);
-            assert_eq!(
-                [written(&mut vm), written(&mut vm)],
-                ["1\n", "2\n"],
-                "{name}"
-            );
+    for edited in [now, wrapped] {
+        let mut other = story(&[first.clone(), pad("r"), edited]);
+        for save in [Save::parse(&text).unwrap(), without_scopes(&text)] {
+            other.load_save(&save).unwrap();
+            assert_eq!(written(&mut other), "1\n");
         }
     }
 }
