@@ -22,7 +22,7 @@ import type { VariableFields } from "../syntax/contextEntries";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields, withoutGivenLists } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
-import { inPlacesOf } from "./styleFields";
+import { inPlacesOf, inSlots } from "./styleFields";
 import { originsInPlacesOf, parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { WrittenPlaces, type WrittenKeys } from "./writtenPlaces";
 import { publishedReport } from "../diagnostics/wordedDiagnostics";
@@ -748,8 +748,11 @@ export class IncrementalContextBuilder {
       for (const [name, struct] of Object.entries(structs)) {
         const found = isStructMap(struct) ? places.of(type, name, parents) : undefined;
         if (!found) continue;
-        structs[name] = run.value(`place:${type}/${name}`, `${type}/${name}`, [struct, JSON.stringify(found)], () => inPlacesOf(found, struct));
-        if (type === "style") setStructField(ofStyles, name, found);
+        const { places: written, isInStory } = found;
+        structs[name] = run.value(`place:${type}/${name}`, `${type}/${name}`, [struct, JSON.stringify(written), isInStory], () =>
+          isInStory ? inPlacesOf(written, struct) : inPlacesOf(written, struct, inSlots),
+        );
+        if (type === "style") setStructField(ofStyles, name, written);
       }
     }
     return Object.keys(ofStyles).length > 0 ? ofStyles : undefined;

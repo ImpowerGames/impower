@@ -19,6 +19,13 @@ const inTurn: Arrange = (keys, placed) => {
   return keys.map((key) => (known.has(key) ? turns.next().value! : key));
 };
 
+export const inSlots: Arrange = (keys, placed, isFieldRule) => {
+  const isPlain = (key: string) => !isFieldRule(key);
+  const plain = inTurn(keys.filter(isPlain), placed.filter(isPlain), isFieldRule).values();
+  const rules = inTurn(keys.filter(isFieldRule), placed.filter(isFieldRule), isFieldRule).values();
+  return keys.map((key) => (isFieldRule(key) ? rules : plain).next().value!);
+};
+
 export const rulesLast: Arrange = (keys, placed, isFieldRule) => {
   const isPlain = (key: string) => !isFieldRule(key);
   return [...inTurn(keys.filter(isPlain), placed.filter(isPlain), isFieldRule), ...placed.filter(isFieldRule), ...keys];

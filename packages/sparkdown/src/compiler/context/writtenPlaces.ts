@@ -69,13 +69,15 @@ export class WrittenPlaces {
     if (!isRead) this._unread.add(key);
   }
 
-  of(type: string, name: string, parents: ReadonlyMap<string, string>): Struct | undefined {
+  of(type: string, name: string, parents: ReadonlyMap<string, string>): { places: Struct; isInStory: boolean } | undefined {
     const line = [name];
     for (let parent = parents.get(keyOf(type, name)); parent !== undefined && !line.includes(parent); parent = parents.get(keyOf(type, parent))) line.unshift(parent);
     const isStyle = type === "style";
-    if (![KIND_DEFAULTS, ...line].some((each) => this._unread.has(keyOf(type, each)))) return undefined;
+    const isUnread = (each: string): boolean => this._unread.has(keyOf(type, each));
+    if (![KIND_DEFAULTS, ...line].some(isUnread)) return undefined;
     const ownOf = (each: string): Struct => this._own.get(keyOf(type, each)) ?? {};
     const given = line.map(ownOf).reduce((above, below) => joinInPlace(above, below, isStyle));
-    return name === KIND_DEFAULTS ? given : joinInPlace(ownOf(KIND_DEFAULTS), given, isStyle);
+    const places = name === KIND_DEFAULTS ? given : joinInPlace(ownOf(KIND_DEFAULTS), given, isStyle);
+    return { places, isInStory: !isStyle || line.some(isUnread) };
   }
 }
