@@ -46,6 +46,7 @@ export interface LowerContext {
     continueLabel: string;
     breakLabel: string;
     scopeDepth?: number;
+    refusesExits?: boolean;
   }[];
   scopeDepth?: number;
   blockDepth?: number;

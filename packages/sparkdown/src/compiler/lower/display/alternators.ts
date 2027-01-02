@@ -512,6 +512,15 @@ function inInlineOption(inline: boolean, ctx: LowerContext, lowerBody: () => Par
   return body;
 }
 
+function refusingExits(refused: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
+  const around = ctx.loopStack?.[ctx.loopStack.length - 1];
+  if (!refused || !around) return lowerBody();
+  ctx.loopStack?.push({ ...around, refusesExits: true });
+  const body = lowerBody();
+  ctx.loopStack?.pop();
+  return body;
+}
+
 function inArmScope(scoped: boolean, ctx: LowerContext, lowerBody: () => ParsedObject[]): ParsedObject[] {
   if (!scoped) return lowerBody();
   ctx.scopeDepth = (ctx.scopeDepth ?? 0) + 1;
@@ -550,7 +559,7 @@ function valueArmBody(
     body.push(value ?? new NullExpression());
     return body;
   };
-  return inInlineOption(!mode.discarded, ctx, () => inArmScope(parts.some(isStatements), ctx, lowerBody));
+  return refusingExits(!mode.exits, ctx, () => inInlineOption(!mode.discarded, ctx, () => inArmScope(parts.some(isStatements), ctx, lowerBody)));
 }
 
 const isStatements = (part: AlternatorPart): part is AlternatorStatements => part.kind === "statements";
@@ -586,7 +595,7 @@ function displayArmBody(arm: ReadArm, ctx: LowerContext): ParsedObject[] {
     }
     return out;
   };
-  const body = inInlineOption(true, ctx, () => inArmScope(arm.body.body.some(declaresLocal), ctx, lowerBody));
+  const body = refusingExits(true, ctx, () => inInlineOption(true, ctx, () => inArmScope(arm.body.body.some(declaresLocal), ctx, lowerBody)));
   reportReadArm(arm, ctx, lowered);
   return body;
 }

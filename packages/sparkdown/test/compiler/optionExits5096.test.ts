@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { compileScript, placedErrorsOf, placeOf } from "../program/programHarness";
 import { collectDiagnostics } from "../runtime/runtimeTestHarness";
+import { programListing } from "../programListing";
 import { coded } from "../reportText";
 
 const text = (...lines: string[]) => lines.join("\n") + "\n";
@@ -38,6 +39,15 @@ describe("a break or continue in an option in braces on a story line (I-5084)", 
     expect(errors(source)).toEqual(errorAt(source, "break", coded("exit-from-valued-arm", { keyword: "break" })));
   });
 
+  test.each([
+    ["in braces on a story line", (arm: string) => `Row {cycle | ${arm} | 1 end} more.`],
+    ["in a value", (arm: string) => `Row {tostring(cycle | ${arm} | 1 end)} more.`],
+  ])("the program built beside the error finishes the line as with an option that does nothing: %s", (_name, line) => {
+    const listing = (arm: string) => programListing(compileScript(loop(line(arm))).program.chunks);
+    expect(listing("break")).toEqual(listing("do end"));
+    expect(listing("continue")).toEqual(listing("do end"));
+  });
+
   test("with no loop around it, the error is that there is none", () => {
     const source = scene("Row {cycle | break | 1 end} more.");
     expect(errors(source)).toEqual(errorAt(source, "break", "break statement must be inside a loop"));
@@ -65,8 +75,8 @@ describe("a return in an option used as a value is one error (I-5085)", () => {
     ["a function", text("function f()", `  local v = "p" .. ${VALUE}`, "end") + scene(), fromValue],
     ["a closure in a scene", scene(`& local f = function() local v = "p" .. ${VALUE} end`), fromValue],
     ["a method of a define", text("define a {", `  f = function() local x = "p" .. ${VALUE} return 1 end`, "}") + scene(), fromValue],
-    ["a layout's text", text("layout main {", '  box "{cycle | return 5 | 1 end}"', "}") + scene(), fromValue],
-    ["a layout's if", text("layout main {", `  if ${VALUE} then`, '    box "a"', "  end", "}") + scene(), fromValue],
+    ["a layout's text", text("layout hud {", '  box "{cycle | return 5 | 1 end}"', "}") + scene(), fromValue],
+    ["a layout's if", text("layout hud {", `  if ${VALUE} then`, '    box "a"', "  end", "}") + scene(), fromValue],
   ])("in %s", (_name, source, message) => {
     expect(errors(source)).toEqual(errorAt(source, message === fromValue ? "return" : "return 5", message));
   });
