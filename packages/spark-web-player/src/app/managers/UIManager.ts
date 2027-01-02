@@ -508,7 +508,7 @@ interface LeftOut {
   redraws: Map<MorphLayer, { group: MorphGroup; staged?: MorphLayer }>;
 }
 
-const STAGE_STYLE = `position:fixed;left:0;top:0;width:64px;height:64px;overflow:hidden;visibility:hidden;opacity:${FAINTEST_PAINTED_OPACITY};pointer-events:none;contain:strict`;
+const STAGE_STYLE = `position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;visibility:hidden;opacity:${FAINTEST_PAINTED_OPACITY};pointer-events:none;contain:strict`;
 
 const STAGED_SPAN_STYLE: readonly [string, string][] = [
   ["position", "absolute"],

@@ -1007,7 +1007,7 @@ describe("painting a listed picture's bitmaps ahead (I-5176)", () => {
     const t = await setup({ host: true });
     const morph = (src: string) => ({
       ...portrait().morph,
-      plays: portrait().morph.plays.map((play) => ({ ...play, picture: [{ layer: 0, span: 1, name: "hall", files: [{ src, name: src }] }] })),
+      plays: portrait().morph.plays.map((play) => ({ ...play, picture: { span: 1, files: [{ src, name: src }] } })),
     });
     const visibility = (src: string) => {
       const content = { ...picture("hall"), morph: morph(src) };
