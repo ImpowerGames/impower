@@ -4,6 +4,7 @@ import { namesValue, ALL_INLINE_ALTERNATOR_NAMES, isInOneLineValueSet, isInsideO
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { braceBodySpacing, endsParenValue, isInDefineParenKey, isSpacedBraceEdge, keepsSpaceBeforeClass, precedesKeywordBraceBody, oneLineTableBraces, tableOuterGaps } from "../../syntax/braceFormatting";
+import { startsNextArmPart } from "../../typecheck/bridge/alternatorParts";
 import { Range } from "@codemirror/state";
 import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
 import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
@@ -320,6 +321,12 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     );
   }
 
+  private partsArmValues(gap: SparkdownSyntaxNodeRef, next: SyntaxNode | null): boolean {
+    if (gap.from === gap.to || !next || outermostComment(next) || VALUE_OPENERS.has(this.read(gap.from - 1, gap.from))) return false;
+    const before = this.nodeAt(gap.from - 1);
+    return before !== null && !outermostComment(before) && startsNextArmPart(next);
+  }
+
   private markSpaceAt(annotations: Range<SparkdownAnnotation<FormatType>>[], at: number): void {
     const written = [at - 1, at].some((offset) => {
       const beside = this.nodeAt(offset);
@@ -485,7 +492,8 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       keepsSpaceBeforeClass(nodeRef.node) ||
       endsParenValue(nodeRef.node) ||
       isSpacedBraceEdge(nodeRef.node, this.readText) ||
-      precedesKeywordBraceBody(nodeRef.node)
+      precedesKeywordBraceBody(nodeRef.node) ||
+      this.partsArmValues(nodeRef, this.nodeAt(nodeRef.to))
     ) {
       this.mark(annotations, "keyword_separator", nodeRef.from, nodeRef.to);
       return;
@@ -504,7 +512,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     if (this.keepsAsWritten(nodeRef)) return;
     const next = this.nodeAt(nodeRef.to);
     const spacesNext =
-      next !== null && (spacesArm(nodeRef.node, next, this.readText) || opensTag(next, nodeRef.to));
+      next !== null && (spacesArm(nodeRef.node, next, this.readText) || opensTag(next, nodeRef.to) || this.partsArmValues(nodeRef, next));
     const kind: FormatType =
       spacesNext || isSpacedBraceEdge(nodeRef.node, this.readText) || precedesKeywordBraceBody(nodeRef.node)
         ? "keyword_separator"
