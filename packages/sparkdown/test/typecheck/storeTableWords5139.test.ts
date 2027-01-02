@@ -165,6 +165,44 @@ describe("the words of a table that a definition takes from a store of its own f
     expect(await fullMessages(text)).not.toMatch(/but got\s+'\{+ mood: "angry"/);
   });
 
+  describe.each([
+    ["with a written type", "leader: hero = hero.ann"],
+    ["without one", "leader = hero.ann"],
+  ])("a property that holds a definition, %s", (_case, leader) => {
+    const text = (properties: readonly string[], table: string) =>
+      `store mine = ${table}\n${lines("define hero {", ...properties.map((line) => `  ${line}`), "}", "define hero.ann { }", "define item {", `  ${leader}`, "}", "define item.axe {", "  leader = mine", "}")}${SCENE}`;
+    const words = ['mood: "calm" | "angry" = "calm"', "health = 1"];
+
+    test("keeps the words where the kind, a block of it or a kind it holds takes some", async () => {
+      for (const [properties, table] of [
+        [words, '{ mood = "WORD", health = 2 }'],
+        [["health = 1", 'gear { mood: "calm" | "angry" = "calm" }'], '{ health = 2, gear = { mood = "WORD" } }'],
+        [["health = 1", "foe: rival? = nil", "}", "define rival {", '  mood: "calm" | "angry" = "calm"'], '{ health = 2, foe = { mood = "WORD" } }'],
+      ] as const) {
+        expect(await inBothModes(text(properties, table.replace("WORD", "angry")))).toEqual([]);
+        expect(await places(text(properties, table.replace("WORD", "loud")))).toEqual(["mine"]);
+      }
+      expect(await places(text(words, '{ mood = "angry", health = "x" }'))).toEqual(["mine"]);
+    });
+
+    test("goes by the store's name where the kind takes any text, also where kinds hold each other", async () => {
+      const held = ["health = 1", "friend: hero? = nil", "foe: rival? = nil", "}", "define rival {", "  target: hero? = nil"];
+      expect(await fullMessages(text(held, '{ health = "x" }'))).toContain("health: string");
+    });
+  });
+
+  test("a block of the kind with names and items takes words in both (I-5101)", async () => {
+    const block = lines("define item {", "  b {", '    mood: "calm" | "angry" = "calm"', '    { look: "up" | "down" = "up" }', "  }", "}");
+    const given = (value: string) => block + lines("define item.axe {", value, "}") + SCENE;
+    const store = (mood: string, look: string) => `store mine = { mood = "${mood}", { look = "${look}" } }\n`;
+    expect(await fullMessages(store("angry", "down") + given("  b = mine"))).not.toMatch(/but got `/);
+    expect(await fullMessages(store("loud", "down") + given("  b = mine"))).toContain('but got `"loud"`');
+    expect(await fullMessages(store("angry", "left") + given("  b = mine"))).toContain('but got `"left"`');
+    const item = (look: string) => `store part = { look = "${look}" }\n`;
+    expect(await inBothModes(item("down") + given('  b { mood = "angry", part }'))).toEqual([]);
+    expect(await places(item("left") + given('  b { mood = "angry", part }'))).toEqual(["part"]);
+  });
+
   test.each([
     ["its own table", "mine", (word: string, grown: string) => `store mine = { mood = ${word}, grow = function()\n  ${grown}\nend }`],
     ["the table that hands it on", "other.part", (word: string, grown: string) => `store mine = { mood = ${word} }\nstore other = { part = mine, grow = function()\n  ${grown}\nend }`],
