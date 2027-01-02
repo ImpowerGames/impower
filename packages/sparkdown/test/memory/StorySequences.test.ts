@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CorpusStory } from "../corpus/CorpusStory";
-import { choicesOf, lines, memoryStory, playOn, run, shownText } from "./memoryRecordingHarness";
+import { choicesOf, lines, mainFile, memoryStory, playOn, run, shownText } from "./memoryRecordingHarness";
 
 const reset = (story: CorpusStory, seed: number) => story.perform({ op: "reset", seed });
 
@@ -211,6 +211,35 @@ describe("a shuffle under a seed", () => {
       expect(alike, `seed ${seed}: ${played}`).toBeGreaterThan(4);
       expect(alike, `seed ${seed}: ${played}`).toBeLessThan(20);
     }
+  });
+
+  test("an edit that writes a shuffle above its equal hands the new one its order, and one that removes it gives the order back", (context) => {
+    const script = (above: boolean): string =>
+      lines(
+        'store ones = ""',
+        'store twos = ""',
+        "scene start",
+        `  for i = 1, ${SHORT_ROUNDS * 2} do`,
+        ...(above ? ['    & ones = ones .. (shuffle | "a" | "b" end)'] : []),
+        '    & twos = twos .. (shuffle | "a" | "b" end)',
+        "  end",
+        "  {ones}-{twos}",
+        "end",
+      );
+    const story = memoryStory(script(false), context);
+    const played = (): string[] => {
+      reset(story, 5);
+      return picks(story).split("-");
+    };
+    const [, alone = ""] = played();
+    expect(alone).toHaveLength(SHORT_ROUNDS * 2);
+    expect(story.edit(mainFile(script(true)))).toMatchObject({ ok: true });
+    const [ones, twos] = played();
+    expect(ones).toBe(alone);
+    expect(twos).toHaveLength(SHORT_ROUNDS * 2);
+    expect(twos).not.toBe(alone);
+    expect(story.edit(mainFile(script(false)))).toMatchObject({ ok: true });
+    expect(played()).toEqual(["", alone]);
   });
 
   test("a round whose generator would begin at 0 is dealt in an order of its own", (context) => {
