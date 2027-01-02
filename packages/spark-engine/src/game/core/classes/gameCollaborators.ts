@@ -29,6 +29,7 @@ import type { GameConfiguration } from "../types/GameConfiguration";
 import type { HeldStop } from "../types/HeldStop";
 import type { Instructions } from "../types/Instructions";
 import type { ScriptLocation } from "../types/ScriptLocation";
+import { joinLines } from "../utils/passingLines";
 import type { CheckpointHost } from "./CheckpointStore";
 import { Coordinator } from "./Coordinator";
 import type { Game } from "./Game";
@@ -190,7 +191,10 @@ const beatHost = (
     },
     hold: (instructions) => parts.preview.hold(instructions),
     holdStop: (reason) => holdStop(internals, parts, reason),
-    announceStop: () => parts.inspector.announceStop(),
+    announceStop: () => {
+      joinLines(game, false);
+      parts.inspector.announceStop();
+    },
     endingLocation: () =>
       parts.runner.lastExecutedDocumentLocation() ??
       parts.view.documentLocationOf(parts.runner.positions.previous()) ??
@@ -458,6 +462,7 @@ const saveHost = (
       parts.runner.runtimeState = runtime;
     },
     modules: () => internals.modules(),
+    sendPassingLines: () => joinLines(game, false),
     lastExecutedAddress: () => parts.runner.lastExecutedAddress(),
     lastExecutedLocation: () => parts.runner.lastExecutedDocumentLocation(),
     targetsKeptThroughMenu: (shown) =>

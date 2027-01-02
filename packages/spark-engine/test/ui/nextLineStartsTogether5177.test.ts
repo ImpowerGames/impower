@@ -21,6 +21,7 @@ interface StoryOptions {
   before?: string;
   swap?: string;
   holdAssets?: boolean;
+  holdPresence?: boolean;
 }
 
 const source = (lines: string, { before = "", swap = "" }: StoryOptions) => `override config.ui {
@@ -90,7 +91,7 @@ end
 
 const PHONE = "[[open phone using fade over 1s]]";
 
-const withBuiltInTextbox = (lines: string) => `define font.fancy {
+const withBuiltInTextbox = (lines: string, styles = "") => `define font.fancy {
   src = "https://example.com/fancy.woff2"
 }
 
@@ -109,6 +110,7 @@ layout letter {
 define style.letter {
   font_family = "fancy"
 }
+${styles}
 
 scene start
   First.
@@ -139,6 +141,7 @@ class LinePage {
     const page = await TimedPage.open(story, {
       assets: [INTRO, { uri: "inmemory:///ui_box.svg", type: "image", name: "ui_box", ext: "svg", data: BOX }] as never,
       holdAssets: options.holdAssets,
+      holdPresence: options.holdPresence,
     });
     await page.runTo("First.");
     await page.run(1000);
@@ -357,6 +360,61 @@ describe("with the built-in text box, whose mark shows that a line waits for a c
     expect(marksShown(line)).toEqual([]);
     expect(line.batchWith("fadein")).toBe(line.batchWith("Words."));
     expect(line.batchWith("fadein").params.time).toBeGreaterThan(line.page.now);
+  });
+
+  test.each([
+    ["an ending screen", "fin"],
+    ["no ending screen", ""],
+  ])("directives at the end of the story go to the page before the story ends, with %s", async (_, last) => {
+    const line = await LinePage.play(withBuiltInTextbox(`${PHONE}\n${last}`));
+    await line.click();
+    await line.page.run(1500);
+    const batch = line.batchWith("e-layouts-0-phone-0");
+    expect(JSON.stringify(batch)).toContain("fadein");
+    expect(JSON.stringify(batch)).not.toContain("ending");
+    const ended = line.messages.findIndex(({ method }) => method === "game/finished");
+    expect(ended).toBeGreaterThan(line.messages.indexOf(batch));
+  });
+
+  test("directives go to the page before a breakpoint stops the story ahead of the next line", async () => {
+    const story = withBuiltInTextbox(`${PHONE}\n~ x = 1\nWords.`, "store x = 0");
+    const line = await LinePage.play(story);
+    const { game } = line.page.h;
+    const file = Object.keys(game.program.scripts)[0]!;
+    game.setBreakpoints([{ file, line: story.split("\n").findIndex((each) => each.includes("~ x = 1")) }]);
+    await line.click();
+    await line.page.run(200);
+    const stopped = line.messages.findIndex(({ method }) => method === "game/hitBreakpoint");
+    expect(stopped).toBeGreaterThan(line.messages.indexOf(line.batchWith("fadein")));
+  });
+
+  test("a mark that has finished leaving does not send the directives while they wait for the files of the next line", async () => {
+    const fades = `
+override style.textbox {
+  (> continuemark) {
+    (@initial) { opacity = 0 }
+    (@show) { transition = "opacity 0.2s linear" }
+    (@hide) {
+      opacity = 0
+      transition = "opacity 2s linear"
+    }
+  }
+}`;
+    const line = await LinePage.play(withBuiltInTextbox(`On. >>\n${PHONE}\n[[show backdrop dusk]] Words.`, fades), { holdAssets: true, holdPresence: true });
+    line.page.h.releasePresence();
+    await flushMicrotasks(30);
+    await line.click();
+    await line.page.run(1000);
+    expect(line.page.h.game.module.ui.passing).toBe(true);
+    const from = line.messages.length;
+    line.page.h.releasePresence();
+    await flushMicrotasks(30);
+    const gone = wire(line.messages.slice(from)).filter(({ method, params }) => method === "ui/update" && params.element.includes("continuemark"));
+    expect(gone.at(-1)?.params.attributes).toEqual({ "data-presence": "initial" });
+    expect(line.sent("fadein")).toBe(false);
+    line.page.h.releaseAssets();
+    await line.page.run(100);
+    expect(line.batchWith("fadein")).toBe(line.batchWith("Words."));
   });
 
   test("directives whose layout takes longer to open than the lead time still wait for the files of the next line", async () => {
@@ -747,6 +805,24 @@ describe("the files of the next line (#5177)", () => {
     expect(line.page.line).toBe("Next.");
     expect(line.page.moving("fadein")).toEqual([]);
     expect(line.layouts).toEqual(["phone"]);
+  });
+});
+
+describe("the files of directives whose next line still waits (#5177)", () => {
+  test.each([
+    ["a step back", async (line: LinePage) => void (await line.page.h.game.rollBack("beat"))],
+    ["a load", async (line: LinePage, saved: any) => void expect(line.page.h.game.load(saved)).toBe(true)],
+  ])("are let go by %s", async (_, leave) => {
+    const line = await LinePage.open("[[open phone]] [[show backdrop dawn]]\n[[show portrait dusk]] Words.", { holdAssets: true });
+    const saved = line.page.h.game.save();
+    await line.click();
+    line.page.h.releaseAssets();
+    await line.page.run(200);
+    const { pin } = line.messages.find(({ method, params }) => method === "assets/load" && JSON.stringify(params).includes("dawn")).params;
+    expect(line.page.h.game.module.ui.passing).toBe(true);
+    await leave(line, saved);
+    await line.page.run(100);
+    expect(line.messages.flatMap(({ method, params }) => (method === "assets/release" ? params.pins : []))).toContain(pin);
   });
 });
 

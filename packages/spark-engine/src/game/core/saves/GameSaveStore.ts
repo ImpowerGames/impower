@@ -61,7 +61,6 @@ export interface SaveHost {
   readonly ui: Pick<
     UIModule,
     | "carryReportedStyleImages"
-    | "joinPassing"
     | "keepThroughConnect"
     | "trackStyleReports"
     | "untrackStyleReports"
@@ -81,6 +80,7 @@ export interface SaveHost {
   lastExecutedLocation(): DocumentLocation | null;
   targetsKeptThroughMenu(shown: Instructions): string[];
   cancelPreview(): void;
+  sendPassingLines(): void;
   discardOpenStoryLine(): void;
   awaitLastExecuted(): void;
   noteChoiceTaken(menu: readonly Choice[], index: number): void;
@@ -534,7 +534,7 @@ export class GameSaveStore {
     if (!this._vm.restore(entry.snapshot).ok) {
       return false;
     }
-    this._host.ui.joinPassing(false);
+    this._host.sendPassingLines();
     const saveData = readCheckpointBody(entry.body);
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);
@@ -560,7 +560,7 @@ export class GameSaveStore {
   }
 
   protected finishLoad(saveData: SaveData, runtime: RuntimeState): void {
-    this._host.ui.joinPassing(false);
+    this._host.sendPassingLines();
     this._host.cancelPreview();
     for (const [name, module] of this._host.modules()) {
       module.load(saveData.modules[name]);

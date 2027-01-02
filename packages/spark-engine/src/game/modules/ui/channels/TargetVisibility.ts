@@ -20,7 +20,7 @@ export interface TargetVisibilityParts {
   readonly elements: Pick<ScreenElements, "updateElement" | "updateElementUncounted">;
   readonly showing: Pick<ShowingClaims, "noteDisplay" | "noteHidden">;
   readonly timeline: Pick<PresenceTimeline, "canMove" | "isRoot" | "moving" | "playPresence">;
-  readonly composer: Pick<BeatComposer, "afterSent" | "withLine">;
+  readonly composer: Pick<BeatComposer, "afterSent" | "sendAlone" | "withLine">;
   readonly text: Pick<TextChannel, "change">;
   readonly image: Pick<ImageChannel, "clearAll">;
   readonly streams: Pick<StreamChannel, "saveEntryAttributes" | "saveEntryStyle" | "waits">;
@@ -51,6 +51,7 @@ export class TargetVisibility {
     attached: (el) => this._parts.tree.attached(el),
     withLine: (work) => this._parts.composer.withLine(work),
     afterLine: (work) => this._parts.composer.afterSent(work),
+    retire: (work) => this._parts.composer.sendAlone(work),
     play: (elements, presence) => this._parts.timeline.playPresence(elements, presence),
   });
 

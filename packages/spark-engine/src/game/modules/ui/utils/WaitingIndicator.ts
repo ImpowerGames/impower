@@ -27,6 +27,7 @@ export interface WaitingIndicatorHost {
   attached(el: Element): boolean;
   withLine(work: () => void): void;
   afterLine(work: () => void): void;
+  retire(work: () => void): void;
   play(elements: Element[], presence: PresenceMotion): Promise<unknown>;
 }
 
@@ -107,7 +108,7 @@ export class WaitingIndicator {
       this.gone(turns);
       return;
     }
-    void this._host.play(hidden.map(({ el }) => el), "hide").then(() => this.gone(turns));
+    void this._host.play(hidden.map(({ el }) => el), "hide").then(() => this._host.retire(() => this.gone(turns)));
   }
 
   protected gone(turns: Turn[]): void {
