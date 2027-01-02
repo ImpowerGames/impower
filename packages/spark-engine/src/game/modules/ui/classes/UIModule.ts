@@ -471,6 +471,12 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     return this.parts.screenLayouts.restore();
   }
 
+  noteSearchedConditions(): void {
+    if (this.context?.system?.simulating) {
+      this.styleImages.noteStyleConditions();
+    }
+  }
+
   line(instructions: Instructions): void {
     if (!this._game.replaying) {
       this.parts.replayedBranches.forget();

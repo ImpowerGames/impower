@@ -260,6 +260,10 @@ export class Coordinator<G extends Game> {
     this._displayed = restored;
     this._restored = restored;
     this.display({ instant: true, presented: !restored });
+    if (restored) {
+      const { ui, assets } = this._game.module;
+      ui.afterCompose(() => assets.onBeatRestored());
+    }
     this._startedExecution = true;
     this._onTick = () => {};
   }
@@ -732,6 +736,7 @@ export class Coordinator<G extends Game> {
             game.module.ui.untrackStyleReports();
           }
         }
+        game.module.ui.noteSearchedConditions();
       },
       finish: () => {
         game.module.ui.streams.typed();
