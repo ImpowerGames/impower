@@ -131,7 +131,7 @@ export default class AnimationPlayer {
             for (const [k, v] of Object.entries(keyframe)) {
               for (const [prop, value] of getCssEquivalent(
                 k,
-                getCssTokenValue(v),
+                getCssTokenValue(v, k),
                 this._theme,
               )) {
                 const keyframeProp = prop.startsWith("--")
