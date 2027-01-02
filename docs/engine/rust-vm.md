@@ -352,7 +352,7 @@ A table nested deeper has no plain form where it stands: it is nil as an element
 
 Story text is a value of its own kind, `Text`: parts that no script can change, with no entries, no metatable and no frozen mark. Its parts are the `StoryPart`s of `crates/spark-vm/src/story_part.rs`: text, raw text, a tag and a directive, the last two typed after the fields that `docs/engine/vm-surface.md` gives them. A directive can hold story text of its own, and directives nest at most 64 deep inside each other, so that reading a part never uses up a call stack: one that nests deeper is left out of the text around it. Only a line that writes parentheses more than 64 deep inside each other reaches that. Two story-text values are the same key of a table when they are one object. The operators take it as `docs/engine/vm-surface.md` gives it: `==` and `~=` hold two story texts equal when their parts show the same, each text part read without the backslashes that escape, and hold story text equal to nothing else; `..` joins it with story text, a string or a number into story text, in which a string or a number is one text part whose backslashes are doubled so that it shows as written; and `#` counts the bytes of the text it shows, as the length of a string is its bytes. The text it shows is its text parts with their escapes read, its raw parts, and in parentheses the text of a directive that is part of the line. It copies out as the list of its parts, crosses as `ValueRef::Text`, and its literal is a table whose one entry is the key `$parts`.
 
-A userdata and a reference to a variable have no form outside the VM, and several values held at once cross as the first of them. An entry that holds a definition copies as a map of its `$type` and `$name`, with the fields that the entry changes, as [Definitions](#definitions) says. A definition's literal comes in I-3049.
+A userdata and a reference to a variable have no form outside the VM, and several values held at once cross as the first of them. An entry that holds a definition copies as a map of its `$type` and `$name`, with the fields that the entry changes, as [Definitions](#definitions) says, and so does a table that `new` made from a definition where a style holds it. A definition's literal comes in I-3049.
 
 ### Number text
 
@@ -605,7 +605,7 @@ A definition is a table with a metatable whose `__index` leads to the definition
 
 While the declarations run, a definition that is only named is a table that the definition takes for its own once its `define` runs, and a table that was made from a definition is made again when a later declaration writes that. What a table nested more than 64 deep in a definition holds is taken as it is, so that the depth of what a script nests is never the depth of a call stack.
 
-`Vm::defines` and `Vm::define_of` give the definitions as `docs/engine/vm-surface.md` specifies. The wasm layer and the C ABI carry them in I-3053 and I-3054.
+`Vm::defines` and `Vm::define_of` give the definitions as `docs/engine/vm-surface.md` specifies, except that `Vm::define_of` takes only a path: a table's id waits for the operations that hold one. The wasm layer and the C ABI carry them in I-3053 and I-3054.
 
 A key of a table constructor whose code failed in a declaration makes no entry, as a value whose code failed gives nil, so the error is told once and the other fields of the definition stand.
 

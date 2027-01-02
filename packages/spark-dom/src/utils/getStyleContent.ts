@@ -17,6 +17,7 @@ import {
   type ConditionedItem,
 } from "../../../sparkle-style-transformer/src/utils/sparkleSelector";
 import { pseudoElementAt, underCondition } from "../../../sparkle-style-transformer/src/utils/leavingCondition";
+import { namePresenceSubjects } from "../../../sparkle-style-transformer/src/utils/presenceSubject";
 import { escapeCssIdentifier } from "../../../sparkle-style-transformer/src/utils/themeVariableName";
 import { getCssTokenValue } from "./getCssTokenValue";
 
@@ -81,7 +82,7 @@ export const getStyleContent = (
     };
     const within = (preludes: string[], write: () => void) => {
       for (const prelude of preludes) {
-        line(`${prelude} {`);
+        line(`${prelude.startsWith("@") ? prelude : namePresenceSubjects(prelude)} {`);
         level++;
       }
       write();
@@ -91,7 +92,7 @@ export const getStyleContent = (
       }
     };
     const declarations = (k: string, v: unknown): string[] => {
-      const value = getCssTokenValue(v);
+      const value = getCssTokenValue(v, k);
       return (value != null && String(value) !== "") || getCssPropertyName(k) === "content"
         ? getCssEquivalent(k, value, options.theme).map(([name, css]) => `${escapeCssIdentifier(name)}: ${css};`)
         : [];

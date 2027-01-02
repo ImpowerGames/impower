@@ -178,11 +178,11 @@ export class ImageChannel {
     this._clearedStyleShows = undefined;
   }
 
-  clearedNames(beat: Pick<Instructions, "image" | "extended">): string[] {
+  clearedNames(beat: Pick<Instructions, "image" | "extended">, playing = false): string[] {
     const names: string[] = [];
     const cleared = this._clearedPictures;
     if (cleared) {
-      for (const target of this.keptTargets(beat)) {
+      for (const target of this.keptTargets(beat, playing)) {
         for (const event of ownEntry(cleared, target) ?? []) {
           if (event.control !== "hide" && event.assets?.length) {
             names.push(...event.assets);
@@ -193,7 +193,7 @@ export class ImageChannel {
     return names;
   }
 
-  protected keptTargets(beat: Pick<Instructions, "image" | "extended">): string[] {
+  protected keptTargets(beat: Pick<Instructions, "image" | "extended">, playing: boolean): string[] {
     const cleared = this._clearedPictures;
     if (!cleared) {
       return [];
@@ -203,9 +203,10 @@ export class ImageChannel {
     return [...targets].filter(
       (target) =>
         (beat.extended || ownEntry(image, target)) &&
-        !ownEntry(image, target)?.some(
-          (event) => event.control === "show" && event.assets?.length,
-        ),
+        (playing ||
+          !ownEntry(image, target)?.some(
+            (event) => event.control === "show" && event.assets?.length,
+          )),
     );
   }
 
@@ -368,12 +369,12 @@ export class ImageChannel {
     );
   }
 
-  async restoreCleared(beat: Pick<Instructions, "image" | "extended">) {
+  async restoreCleared(beat: Pick<Instructions, "image" | "extended">, playing = false) {
     const cleared = this._clearedPictures;
     if (!cleared || this.simulating()) {
       return;
     }
-    const targets = this.keptTargets(beat);
+    const targets = this.keptTargets(beat, playing);
     const holders = this._clearedStyleShows ?? {};
     this._clearedPictures = undefined;
     this._clearedStyleShows = undefined;
@@ -859,7 +860,7 @@ export class ImageChannel {
     if (sequence.length === 0 && events.length > 0) {
       return;
     }
-    const showsPicture = () => pictureShown(ownEntry(this._state.image, target)) || this._port.holdsOwnPicture(target);
+    const showsPicture = () => this._port.showsPicture(target);
     const onScreen =
       showsPicture() ||
       this._parts.timeline.exiting(target) ||
