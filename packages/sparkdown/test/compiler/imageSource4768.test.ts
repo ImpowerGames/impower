@@ -68,6 +68,11 @@ describe("an `image` element's `#src` takes a picture reference (I-4768)", () =>
     expect(reportsOf(inLayout(...rows))).toEqual([{ written, message: BACKGROUND_WARNING }]);
   });
 
+  test("options get the background's warning in a component too, and another element's `#src` does not", () => {
+    const text = lines("component shelf {", "  image #src=image.mia:face.sad", "  embed #src=image.mia:face.sad", "}", "scene start", "  Hello.", "end");
+    expect(reportsOf(text)).toEqual([{ written: "mia:face.sad", message: BACKGROUND_WARNING }]);
+  });
+
   test("a `:` with no option after it is reported as an inline background's is", () => {
     const found = reportsOf(inLayout("image #src=image.mia:"));
     expect(found.map(({ written }) => written)).toEqual([":"]);
