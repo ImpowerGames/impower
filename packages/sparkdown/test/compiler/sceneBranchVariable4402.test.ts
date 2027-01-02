@@ -172,6 +172,21 @@ describe.each(WORDS)("an assignment to `%s` that is not finished or not valid is
   });
 });
 
+describe("a call in a function that begins its line with a variable named `scene` or `branch` opens no scene or branch", () => {
+  const CALLS = ["W(x)", "W (x)", "W:m()", "W :m()", "W.m()", "W .m()", "W 'a'", 'W "a"', "W [[a]]", "W {1}", "W --[[c]] (x)", "W (x):m()"];
+
+  test.each(WORDS.flatMap((word) => CALLS.map((form) => ({ line: written(form, word), word, form }))))("$line", ({ line, word, form }) => {
+    for (const [, place] of Object.entries(PLACES).filter(([name]) => name.includes("function"))) {
+      const text = `${place(line, word)}scene start\n  After.\nend\n`;
+      const plain = `${place(written(form, PLAIN[word]), PLAIN[word])}scene start\n  After.\nend\n`;
+      expect(header(text)).toEqual(["scene start"]);
+      expect(stripAnsi(dumpTree(text))).not.toContain("ERROR");
+      expect(messages(text)).toEqual(messages(plain));
+      expect(messages(text)).toEqual([]);
+    }
+  });
+});
+
 const STORY = `function f(scene: any, branch: any, x: any)\n${FORMS.map(([form]) => written(form, "scene")).join("\n")}\n  if x then\n${FORMS.map(([form]) => written(form, "branch")).join("\n")}\n  end\nend\nscene start\n  local scene: any = 1\nscene = 2\n  scene .x = 2\n  & branch --[[c]] = 2\n  branch inner\n    branch += 1\n    branch [1] = 2\n  end\nend\nscene next # tag\n  After.\nend\n`;
 
 test("both engines read these forms alike", async () => {

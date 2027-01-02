@@ -705,19 +705,19 @@ variables:
   # patterns. Only what follows the word tells the two lines apart.
   FLOW_HEADER_KEYWORD_END: (?!{{LUAU_REASSIGNMENT_AFTER_NAME}}){{EOK}}
 
-  LUAU_ASSIGNED_TARGET_GOES_ON:
+  LUAU_NAME_GOES_ON_IN_CODE:
     - '{{LUAU_ASSIGNMENT_OPERATORS}}'
-    - '[.,\[]'
-
-  LUAU_CALL_ON_ASSIGNED_NAME: '[:(][^\r\n]*\){{LUAU_LINE_TRIVIA_AHEAD}}'
+    - '[.,:\[({"'']'
 
   # lookaround: as FLOW_HEADER_KEYWORD_END, for a rule left open by a missing
-  # closer, which ends at this pattern. Hundreds of rules hold it, and an
+  # closer, which ends at this pattern, and for a call too (`scene:play()`),
+  # which LuauFunctionCall reads. Hundreds of rules hold it, and an
   # assignment's whole target written into each would make the grammar half as
-  # large again, so it asks only for what the target goes on with. No finished
-  # header has that right after its keyword. It asks for no operator after the
-  # target, since LuauReassignmentTargets reads the target's text without one.
-  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_CALL_ON_ASSIGNED_NAME}}?{{LUAU_ASSIGNED_TARGET_GOES_ON}}){{EOK}}
+  # large again, so it asks only for what a variable's name goes on with. No
+  # finished header has that right after its keyword. It asks for no operator
+  # after the target, since LuauReassignmentTargets reads the target's text
+  # without one.
+  BEAT: ^{{WS}}*{{FLOW_BEAT_KEYWORDS}}(?!{{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_NAME_GOES_ON_IN_CODE}}){{EOK}}
 
   LUAU_CLOSING_WORD:
     # eslint-disable-next-line sparkdown-grammar/no-handwritten-alternation
