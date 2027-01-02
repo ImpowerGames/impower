@@ -5,7 +5,7 @@ const isPlainObject = (v: unknown): v is Record<string, any> =>
 
 const IDENTITY_KEYS = new Set(["$type", "$name"]);
 
-export const inheritDefaults = <T>(value: T, defaults: unknown): T => {
+export const inheritDefaults = <T>(value: T, defaults: unknown, styled = false): T => {
   if (!isPlainObject(defaults)) {
     return value;
   }
@@ -24,14 +24,14 @@ export const inheritDefaults = <T>(value: T, defaults: unknown): T => {
           ? structuredClone(defaultValue)
           : defaultValue;
     } else if (isPlainObject(authored) && isPlainObject(defaultValue)) {
-      result[key] = mergedBlock(defaultValue, authored, () => inheritDefaults(authored, defaultValue));
+      result[key] = mergedBlock(defaultValue, authored, () => inheritDefaults(authored, defaultValue, styled), styled);
     }
   }
   return result as T;
 };
 
 export const applyBuiltinDefaults = (context: Record<string, any>): void => {
-  for (const [, structs] of Object.entries(context)) {
+  for (const [type, structs] of Object.entries(context)) {
     if (!isPlainObject(structs)) {
       continue;
     }
@@ -43,7 +43,7 @@ export const applyBuiltinDefaults = (context: Record<string, any>): void => {
       if (name === "$default" || !isPlainObject(struct)) {
         continue;
       }
-      structs[name] = inheritDefaults(struct, defaults);
+      structs[name] = inheritDefaults(struct, defaults, type === "style");
     }
   }
 };

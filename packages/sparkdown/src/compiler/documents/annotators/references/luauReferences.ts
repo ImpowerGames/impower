@@ -275,7 +275,7 @@ export function collectLuauHeaderReference(
 function collectVariableNameReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadText): RefRange[] {
   const name = read(nodeRef.from, nodeRef.to);
   if (isPropertyAssignmentName(nodeRef.node)) return [];
-  if (pictureReferenceAround(nodeRef.node)) {
+  if (pictureReferenceParts(pictureReferenceAround(nodeRef.node))?.options.length) {
     return [SparkdownAnnotation.mark<Reference>({ symbolIds: ["." + name], kind: "read", linkable: true }).range(nodeRef.from, nodeRef.to)];
   }
   const definition = declaredVariableDefinition(nodeRef.node);
@@ -326,13 +326,14 @@ function collectPictureReferences(nodeRef: SparkdownSyntaxNodeRef, read: ReadTex
   const to = picture.optionsEnd;
   const look = read(from, to);
   const name = read(from, picture.name.to);
+  const lookReference = SparkdownAnnotation.mark<Reference>({
+    selectors: [{ types: PICTURE_TYPES, name: look, displayType: "image" }],
+    symbolIds: PICTURE_TYPES.map((type) => `${type}.${look}`),
+    kind: "read",
+    linkable: true,
+  });
   return [
-    SparkdownAnnotation.mark<Reference>({
-      selectors: [{ types: PICTURE_TYPES, name: look, displayType: "image" }],
-      symbolIds: PICTURE_TYPES.map((type) => `${type}.${look}`),
-      kind: "read",
-      linkable: true,
-    }).range(from, to),
+    ...(picture.options.length > 0 ? [lookReference.range(from, to)] : []),
     SparkdownAnnotation.mark<Reference>({
       symbolIds: [`image.${name}`],
       kind: "read",

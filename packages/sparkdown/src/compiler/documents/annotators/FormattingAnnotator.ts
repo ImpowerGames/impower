@@ -4,9 +4,9 @@ import { namesValue, ALL_INLINE_ALTERNATOR_NAMES, isInOneLineValueSet, isInsideO
 import type { SparkdownNodeName, SparkdownSyntaxNodeRef } from "../../types/documentTypes";
 import { nodeNameSet } from "../../syntax/ruleNames";
 import { braceBodySpacing, endsParenValue, isInDefineParenKey, isSpacedBraceEdge, keepsSpaceBeforeClass, precedesKeywordBraceBody, oneLineTableBraces, tableOuterGaps } from "../../syntax/braceFormatting";
+import { startsNextArmPart } from "../../typecheck/bridge/alternatorParts";
 import { Range } from "@codemirror/state";
-import { getDescendent } from "@impower/textmate-grammar-tree/src/tree/utils/getDescendent";
-import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
+import type { SyntaxNode } from "@lezer/common";
 import { SparkdownAnnotation } from "../SparkdownAnnotation";
 import { SparkdownAnnotator } from "../SparkdownAnnotator";
 
@@ -222,14 +222,9 @@ export type FormatType =
   | "trailing"
   | "newline"
   | "indent"
-  | "frontmatter_begin"
-  | "frontmatter_end"
   | "scene_begin"
   | "choice_mark"
   | "sol_comment"
-  | "eol_divert"
-  | "blankline"
-  | "frontmatter"
   | "top_level_begin";
 
 const INDENT_REGEX: RegExp = /^[ \t]*/;
@@ -311,6 +306,12 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       this.read(gap.from - 1, gap.from) === "@" &&
       (ancestorNamed(gap.node, "InlineWrite") !== null || ancestorNamed(gap.node, "BlockWrite") !== null)
     );
+  }
+
+  private partsArmValues(gap: SparkdownSyntaxNodeRef, next: SyntaxNode | null): boolean {
+    if (gap.from === gap.to || !next || outermostComment(next) || VALUE_OPENERS.has(this.read(gap.from - 1, gap.from))) return false;
+    const before = this.nodeAt(gap.from - 1);
+    return before !== null && !outermostComment(before) && startsNextArmPart(next);
   }
 
   private markSpaceAt(annotations: Range<SparkdownAnnotation<FormatType>>[], at: number): void {
@@ -478,7 +479,8 @@ export class FormattingAnnotator extends SparkdownAnnotator<
       keepsSpaceBeforeClass(nodeRef.node) ||
       endsParenValue(nodeRef.node) ||
       isSpacedBraceEdge(nodeRef.node, this.readText) ||
-      precedesKeywordBraceBody(nodeRef.node)
+      precedesKeywordBraceBody(nodeRef.node) ||
+      this.partsArmValues(nodeRef, this.nodeAt(nodeRef.to))
     ) {
       this.mark(annotations, "keyword_separator", nodeRef.from, nodeRef.to);
       return;
@@ -497,7 +499,7 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     if (this.keepsAsWritten(nodeRef)) return;
     const next = this.nodeAt(nodeRef.to);
     const spacesNext =
-      next !== null && (spacesArm(nodeRef.node, next, this.readText) || opensTag(next, nodeRef.to));
+      next !== null && (spacesArm(nodeRef.node, next, this.readText) || opensTag(next, nodeRef.to) || this.partsArmValues(nodeRef, next));
     const kind: FormatType =
       spacesNext || isSpacedBraceEdge(nodeRef.node, this.readText) || precedesKeywordBraceBody(nodeRef.node)
         ? "keyword_separator"
@@ -509,10 +511,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     annotations: Range<SparkdownAnnotation<FormatType>>[],
     nodeRef: SparkdownSyntaxNodeRef,
   ): boolean {
-    if (nodeRef.name === "FrontMatter_begin") {
-      this.mark(annotations, "frontmatter_begin", nodeRef.from, nodeRef.to);
-      return true;
-    }
     if (nodeRef.name === "SceneKeyword") {
       this.mark(annotations, "scene_begin", nodeRef.from, nodeRef.to);
       return true;
@@ -540,10 +538,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     }
     if (isExplicitRuleName(nodeRef.name, "Tag") && nodeRef.from === this.getLineAt(nodeRef.from).from) {
       this.mark(annotations, "sol_comment", nodeRef.from, nodeRef.to);
-      return;
-    }
-    if (nodeRef.name === "Divert") {
-      if (!getDescendent("TunnelMark", nodeRef.node)) this.mark(annotations, "eol_divert", nodeRef.from, nodeRef.to);
       return;
     }
     if (nodeRef.name === "RequiredWhitespace" || nodeRef.name === "OptionalWhitespace") {
@@ -578,22 +572,6 @@ export class FormattingAnnotator extends SparkdownAnnotator<
     this.markArmSpacing(annotations, nodeRef);
     this.markTableAndBraceSpacing(annotations, nodeRef);
     this.markStoryAndWhitespace(annotations, nodeRef);
-    return annotations;
-  }
-
-  override leave(
-    annotations: Range<SparkdownAnnotation<FormatType>>[],
-    nodeRef: SyntaxNodeRef,
-  ): Range<SparkdownAnnotation<FormatType>>[] {
-    if (nodeRef.name === "FrontMatter") {
-      annotations.push(
-        SparkdownAnnotation.mark<FormatType>("frontmatter_end").range(
-          nodeRef.to,
-          nodeRef.to,
-        ),
-      );
-      return annotations;
-    }
     return annotations;
   }
 }
