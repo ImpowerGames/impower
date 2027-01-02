@@ -10,9 +10,9 @@ use spark_program::{Program, SymbolKind};
 use spark_vm::heap::Tracking;
 use spark_vm::refs::EntryKey;
 use spark_vm::{
-    Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions,
-    SnapshotId, SnapshotKind, StartError, StartTarget, SurfaceValue, TunnelAtBase, VariableScope,
-    Verdict, Vm, VmOptions,
+    Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, Save,
+    SaveHistory, SnapshotId, SnapshotKind, StartError, StartTarget, SurfaceValue, TunnelAtBase,
+    VariableScope, Verdict, Vm, VmOptions,
 };
 
 use crate::case::{Case, CaseUpdate, Positions};
@@ -90,7 +90,10 @@ impl core::error::Error for Failure {}
 /// The [`Failure`] of the first step that the VM does not pass.
 pub fn play(case: &Case) -> Result<(), Failure> {
     let mut vm = None;
-    let mut names = Names::default();
+    let mut names = Names {
+        saves: case.saves.clone(),
+        ..Names::default()
+    };
     let mut positions = &case.positions;
     for (step, line) in (1..).zip(&case.steps) {
         let update = case.updates.iter().find(|update| update.step == step);
@@ -250,13 +253,15 @@ fn perform(
             Some(record) => Ok(record),
             None => unsupported("the variables of a scope this runner does not read"),
         },
-        (op, _, Some(vm)) => match perform_search(positions, vm, names, op, step)
-            .or_else(|| perform_on_snapshots(positions, vm, names, op, step))
-            .or_else(|| track::perform(positions, vm, names, op, step))
-        {
-            Some(record) => Ok(record?),
-            None => unsupported(&format!("the operation {op}, or an argument of it")),
-        },
+        (op, _, Some(vm)) => {
+            let record = perform_search(positions, vm, names, op, step);
+            let record = record.or_else(|| perform_on_snapshots(positions, vm, names, op, step));
+            let record = record.or_else(|| track::perform(positions, vm, names, op, step));
+            match record.or_else(|| perform_on_saves(positions, vm, names, op, step)) {
+                Some(record) => Ok(record?),
+                None => unsupported(&format!("the operation {op}, or an argument of it")),
+            }
+        }
     }
 }
 
@@ -435,6 +440,60 @@ fn perform_on_snapshots(
             match beats.collect::<Result<Vec<_>, _>>() {
                 Ok(beats) => json!({ "op": op, "beats": beats }),
                 Err(unplaced) => return Some(Err(unplaced)),
+            }
+        }
+        _ => return None,
+    }))
+}
+
+/// Performs a step that names the operation `op` on saves and writes its record, or gives `None` for any other step and for one with an argument this runner does not read.
+fn perform_on_saves(
+    positions: &Positions,
+    vm: &mut Vm<CorpusHost>,
+    names: &mut Names,
+    op: &str,
+    step: &Value,
+) -> Option<Result<Value, Unplaced>> {
+    let text = |field: &str| step.get(field).and_then(Value::as_str);
+    Some(Ok(match op {
+        "toSave" => {
+            let name = text("as")?;
+            let saved = vm.to_save(text("gameVersion")?);
+            record::saved(saved.map(|save| {
+                names.saves.insert(name.to_owned(), save);
+            }))
+        }
+        "toSaveAt" => {
+            let name = text("as")?;
+            let history = match text("history")? {
+                "beat" => SaveHistory::Beat,
+                "history" => SaveHistory::History,
+                "reached" => SaveHistory::Reached,
+                _ => return None,
+            };
+            let snapshot = names.snapshots.find(text("snapshot")?)?;
+            let saved = vm.to_save_at(snapshot, text("gameVersion")?, history);
+            record::saved_at(saved.map(|save| {
+                names.saves.insert(name.to_owned(), save);
+            }))
+        }
+        "canSaveAt" => {
+            let snapshot = names.snapshots.find(text("snapshot")?)?;
+            json!({ "op": op, "savable": vm.can_save_at(snapshot) })
+        }
+        "loadSave" => {
+            let name = text("save")?;
+            let save = names.saves.get(name)?;
+            match Save::parse(save) {
+                Ok(save) => {
+                    let loaded = vm.load_save(&save);
+                    let taken = loaded.iter().filter_map(|loaded| loaded.chose.as_ref());
+                    for taken in taken {
+                        names.decisions.note_menu(&taken.menu, positions);
+                    }
+                    return Some(record::loaded_save(&loaded, positions));
+                }
+                Err(error) => record::refused_save(&error),
             }
         }
         _ => return None,
@@ -631,6 +690,8 @@ pub(crate) fn surface_value(json: &Value) -> Option<SurfaceValue> {
 
 #[cfg(test)]
 mod tests {
+    use alloc::collections::BTreeMap;
+
     use serde_json::json;
 
     use super::{Case, CaseUpdate, Given, Names, Positions, perform};
@@ -650,6 +711,7 @@ mod tests {
             area: "area".to_owned(),
             name: "name".to_owned(),
             program: was.pack(),
+            saves: BTreeMap::new(),
             steps: Vec::new(),
             tolerance: Tolerance::Exact,
             positions: Positions::default(),

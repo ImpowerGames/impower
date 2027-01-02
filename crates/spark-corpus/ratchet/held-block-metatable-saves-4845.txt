@@ -1,0 +1,14 @@
+a-save-of-a-definition-that-setmetatable-gave-another-metatable-2ad25f0b
+a-save-of-a-definition-that-setmetatable-gave-no-metatable-load-96f70379
+loads-to-the-same-fields-when-it-had-a-scene-remove-a-field-of-32528844
+loads-to-the-same-fields-when-it-had-a-scene-remove-a-field-of-736f2327
+loads-to-the-same-fields-when-it-had-a-scene-remove-its-own-fie-098e6e01
+loads-to-the-same-fields-when-it-had-a-scene-remove-its-own-fie-62a324a4
+loads-to-the-same-fields-when-it-had-a-scene-write-to-the-block-513cc899
+loads-to-the-same-fields-when-it-had-a-scene-write-to-the-block-b397ba7c
+loads-to-the-same-fields-when-it-had-one-that-a-scene-took-away-3745a0d3
+loads-to-the-same-fields-when-it-had-one-that-a-scene-took-away-554f0d1e
+loads-to-the-same-fields-when-it-has-another-metatable-7d0da763
+loads-to-the-same-fields-when-it-has-another-metatable-e0c6086c
+loads-to-the-same-fields-when-it-was-given-nil-0b73210c
+loads-to-the-same-fields-when-it-was-given-nil-5bb00d6b

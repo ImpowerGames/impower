@@ -7,3 +7,5 @@ names-a-frame-inside-a-block-by-its-function-s-symbol
 names-each-frame-by-its-function-s-symbol
 returns-several-values-spreads-them-into-a-variadic-function-an-07df9b66
 runs-a-script-that-calls-a-function-a-closure-a-builtin-and-a-d-e2ac2fa4
+that-a-save-of-another-program-holds-calls-the-function-of-its-77c1a619
+that-a-save-of-another-program-holds-calls-the-function-of-its-77c1a619-2

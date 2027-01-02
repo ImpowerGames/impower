@@ -22,7 +22,7 @@ use super::frame::{BlockEntry, MOST_SCOPES};
 use super::output::Beat;
 use super::{Story, Vm};
 use crate::error::{Diagnostic, Fault, Raised, Severity};
-use crate::heap::{NoMemory, Table, readable};
+use crate::heap::{HoldsTables, NoMemory, Table, readable};
 use crate::host::{Host, PROGRESS_STEPS};
 use crate::native::{Payload, ScriptError, VmAbort};
 use crate::num::number_text;

@@ -6,7 +6,6 @@ import entries from "./besideSource.diagnostics.ts";
 import type { AttributeDiagnostic } from "./types";
 import { ATTRIBUTE_ROOT, buildAttributeVocabulary } from "./vocabulary";
 import { report } from "../compiler/diagnostics/defineDiagnostics.ts";
-import { wordedCode } from "../compiler/diagnostics/wordedDiagnostics";
 import vocabularyEntries from "./vocabulary.diagnostics.ts";
 
 const hiddenNameOf = (uri: string) => `$raster:${uri}`;
@@ -74,7 +73,7 @@ export const createBesideImageDefinitions = (
         groups: layer.parsed.conditions.map((condition) => condition.group),
       }));
       vocabulary.diagnostics = vocabulary.diagnostics.flatMap((diagnostic) =>
-        wordedCode(diagnostic) === vocabularyEntries["conflicting-folder-defaults"].code && diagnostic.path === ATTRIBUTE_ROOT
+        diagnostic.report.code === vocabularyEntries["conflicting-folder-defaults"].code && diagnostic.path === ATTRIBUTE_ROOT
           ? conflictingDefaults(picture, keys, diagnostic, layers)
           : [diagnostic],
       );

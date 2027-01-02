@@ -5,7 +5,6 @@ import {
   DiagnosticSeverity,
   FAST_TIER_ORIGIN,
   mapScope,
-  VALIDATION_CODE,
   type AnnotatedRangeValue,
   type LuauSyntaxDiagnostic,
   type Range,
@@ -29,10 +28,9 @@ import {
   rangesOverlap,
   rangesStartTogether,
 } from "./compilerDiagnostics";
-import { diagnosticMarkup } from "./defineDiagnostics.ts";
 import { DUPLICATE_NAME_CODES } from "./loweringCodes";
 import { isLineInFlow, KEYWORD_LINE_CODES, oneReportPerKeywordLine } from "./keywordLineDiagnostics";
-import { publishedDataField, publishedPlaces, publishedReport, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
+import { isUpstreamWorded, publishedDataField, publishedKey, publishedPlaces, publishedReport, withWordedLines, wordingOfReport } from "./wordedDiagnostics";
 
 const START_SCENE_CODES: ReadonlySet<string> = new Set([startSceneDiagnostics, startSceneParameterDiagnostics].flatMap((table) => Object.keys(table)));
 
@@ -66,16 +64,14 @@ const placedRule = (rule: RuleDiagnostic, line: number): RuleDiagnostic => {
   return messageLinesAbove === undefined ? rule : withWordedLines(rule, (n) => n + line - messageLinesAbove);
 };
 
-export function ruleDiagnostic(uri: string, range: Range, code: string, rule: RuleDiagnostic): SparkDiagnostic {
-  const placed = placedRule(rule, range.start.line);
-  const { message, ...worded } = placed.report ? wordingOfReport(placed.report) : { code, severity: placed.severity, message: placed.message };
+export function ruleDiagnostic(uri: string, range: Range, rule: RuleDiagnostic): SparkDiagnostic {
+  const { report } = placedRule(rule, range.start.line);
   return {
     range,
-    ...worded,
-    message: typeof message === "string" ? message : { ...message },
-    ...publishedDataField(rule.data, placed.report),
+    ...wordingOfReport(report),
+    ...publishedDataField(rule.data, report),
     ...(rule.tags ? { tags: [...rule.tags] } : {}),
-    relatedInformation: publishedPlaces(undefined, { uri, range }, placed.report),
+    relatedInformation: publishedPlaces(undefined, { uri, range }, report),
     source: LANGUAGE_NAME,
     origin: FAST_TIER_ORIGIN,
   };
@@ -96,28 +92,33 @@ export const loweringRelationOf = ({ data }: Pick<SparkDiagnostic, "data">): Fas
 
 const messageOf = ({ message }: Pick<SparkDiagnostic, "message">) => (typeof message === "string" ? message : message.value);
 
-export interface Suppressible {
+export interface Suppressible extends Pick<SparkDiagnostic, "code" | "message" | "data"> {
   range: Range;
   severity?: DiagnosticSeverity;
-  message: SparkDiagnostic["message"];
   rule?: string;
   suppressedAt?: SuppressionScope<Range>;
 }
 
-export const suppressibleOf = ({ range, severity, message }: SparkDiagnostic, relation: FastTierRelation | undefined): Suppressible => ({
+export const suppressibleOf = ({ range, severity, code, message, data }: SparkDiagnostic, relation: FastTierRelation | undefined): Suppressible => ({
   range,
   severity,
+  code,
   message,
+  data,
   rule: relation?.rule,
   suppressedAt: relation?.suppressedAt,
 });
 
-const reportsTheSame = (a: Suppressible, b: Suppressible): boolean => rangesStartTogether(a.range, b.range) && messageOf(a) === messageOf(b);
+const reportsTheSame = (a: Suppressible, b: Suppressible): boolean => rangesStartTogether(a.range, b.range) && publishedKey(a) === publishedKey(b);
 
-const namesTheSame = (other: Suppressible, yielding: Suppressible): boolean => {
+const repeatsLuauWords = (other: Suppressible, yielding: Suppressible): boolean => {
+  if (!isUpstreamWorded(other) || !isUpstreamWorded(yielding)) return false;
   const words = messageOf(other);
-  return messageOf(yielding) === words || (!/, got /.test(words) && messageOf(yielding).startsWith(`${words}, got `));
+  return !/, got /.test(words) && messageOf(yielding).startsWith(`${words}, got `);
 };
+
+const namesTheSame = (other: Suppressible, yielding: Suppressible): boolean =>
+  publishedKey(other) === publishedKey(yielding) || repeatsLuauWords(other, yielding);
 
 const ofOneReading = (a: Suppressible, b: Suppressible): boolean =>
   a.rule === b.rule && !!a.suppressedAt && !!b.suppressedAt && rangesStartTogether(a.suppressedAt.within, b.suppressedAt.within);
@@ -207,39 +208,16 @@ export function validationDiagnostics(
   const cur = validations.iter();
   while (cur.value) {
     const mark = cur.value.type;
-    if (KEYWORD_LINE_CODES.has(mark.report?.code) && tree && !isLineInFlow(cur.from, document, tree)) {
+    if (KEYWORD_LINE_CODES.has(mark.report.code) && tree && !isLineInFlow(cur.from, document, tree)) {
       cur.next();
       continue;
     }
-    const rule = mark.rule ?? (mark.report && { report: mark.report });
-    if (rule) {
-      const diagnostic = ruleDiagnostic(uri, document.range(cur.from, cur.to), mark.code ?? VALIDATION_CODE, rule);
-      diagnostics.push(diagnostic);
-      const { from } = cur;
-      const relation = relationOf(rule, (a, b) => document.range(from + a, from + b));
-      if (relation) relations?.set(diagnostic, relation);
-    } else if (mark.message) {
-      const range = document.range(cur.from, cur.to);
-      if (range) {
-        const severity =
-          mark.severity === "error"
-            ? DiagnosticSeverity.Error
-            : mark.severity === "warning"
-              ? DiagnosticSeverity.Warning
-              : mark.severity === "info"
-                ? DiagnosticSeverity.Information
-                : DiagnosticSeverity.Warning;
-        diagnostics.push({
-          range,
-          severity,
-          code: mark.code ?? VALIDATION_CODE,
-          message: diagnosticMarkup(mark.message),
-          relatedInformation: [{ location: { uri, range }, message: "" }],
-          source: LANGUAGE_NAME,
-          origin: FAST_TIER_ORIGIN,
-        });
-      }
-    }
+    const rule = mark.rule ?? { report: mark.report };
+    const diagnostic = ruleDiagnostic(uri, document.range(cur.from, cur.to), rule);
+    diagnostics.push(diagnostic);
+    const { from } = cur;
+    const relation = relationOf(rule, (a, b) => document.range(from + a, from + b));
+    if (relation) relations?.set(diagnostic, relation);
     cur.next();
   }
   return diagnostics;
@@ -254,15 +232,15 @@ function meetsIn(document: DiagnosticDocument, e: Range, d: Range): boolean {
 
 const isUnsupportedInteger = ({ code }: SparkDiagnostic) => code === literalDiagnostics["unsupported-integer"].code;
 
-const reportKey = ({ start, end }: Range, message: string) => `${start.line}:${start.character}-${end.line}:${end.character} ${message}`;
+const placedKey = ({ start, end }: Range, key: string) => `${start.line}:${start.character}-${end.line}:${end.character} ${key}`;
 
 function oncePerPlace(diagnostics: readonly SparkDiagnostic[]): Iterable<SparkDiagnostic> {
   const reported = new Map<string, SparkDiagnostic>();
   for (const d of diagnostics) {
-    const key = reportKey(d.range, messageOf(d));
+    const key = placedKey(d.range, publishedKey(d));
     if (reported.has(key)) continue;
     reported.set(key, d);
-    if (isUnsupportedInteger(d)) reported.set(reportKey(d.range, MALFORMED_NUMBER), d);
+    if (isUnsupportedInteger(d)) reported.set(placedKey(d.range, MALFORMED_NUMBER), d);
   }
   return reported.values();
 }
@@ -320,7 +298,6 @@ function settleLuauSyntax(
   const replaced = new Set<SparkDiagnostic>();
   const luauSyntax: LuauSyntaxEntry[] = [];
   for (const read of syntaxReads) {
-    const text = read.report.message.value;
     const range = { start: read.start, end: read.end };
     const diagnostic: SparkDiagnostic = {
       range,
@@ -328,9 +305,10 @@ function settleLuauSyntax(
       source: LANGUAGE_NAME,
       origin: FAST_TIER_ORIGIN,
     };
+    const key = publishedKey(diagnostic);
     let replacing = false;
     for (const e of errors) {
-      if (messageOf(e) === text && meetsIn(document, e.range, diagnostic.range)) {
+      if (publishedKey(e) === key && meetsIn(document, e.range, diagnostic.range)) {
         replaced.add(e);
         replacing = true;
       }
@@ -350,10 +328,10 @@ function copiesOfMarks(fast: FastTierDiagnostics, covering: readonly SparkDiagno
   const marked = new Set<string>();
   for (const mark of fast.diagnostics) {
     if (!coversAsError(mark) || fast.relations.has(mark)) continue;
-    marked.add(reportKey(mark.range, messageOf(mark)));
-    if (isUnsupportedInteger(mark)) marked.add(reportKey(mark.range, MALFORMED_NUMBER));
+    marked.add(placedKey(mark.range, publishedKey(mark)));
+    if (isUnsupportedInteger(mark)) marked.add(placedKey(mark.range, MALFORMED_NUMBER));
   }
-  return marked.size === 0 ? [] : covering.filter((e) => marked.has(reportKey(e.range, messageOf(e))));
+  return marked.size === 0 ? [] : covering.filter((e) => marked.has(placedKey(e.range, publishedKey(e))));
 }
 
 export function reconcileLuauSyntax(
@@ -368,9 +346,9 @@ export function reconcileLuauSyntax(
   if (covering.length === 0) return { withheld, superseded, restored };
   const replacing = new Set<LuauSyntaxEntry>();
   for (const entry of fast.luauSyntax) {
-    const message = messageOf(entry.diagnostic);
+    const key = publishedKey(entry.diagnostic);
     for (const e of covering) {
-      if (messageOf(e) === message && meetsIn(document, e.range, entry.diagnostic.range)) {
+      if (publishedKey(e) === key && meetsIn(document, e.range, entry.diagnostic.range)) {
         superseded.add(e);
         replacing.add(entry);
       }

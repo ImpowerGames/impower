@@ -19,6 +19,7 @@ interface Sample {
 
 let game: any;
 let ui: any;
+let router: any;
 
 const coordinator = () => game?._coordinator;
 
@@ -67,7 +68,7 @@ async function record(frames: number): Promise<Sample[]> {
 }
 
 async function boot(source: string, css: string, play: boolean) {
-  ({ game, ui } = await bootPlayer(
+  ({ game, ui, router } = await bootPlayer(
     source,
     css,
     "position: relative; width: 640px; height: 480px;",
@@ -100,6 +101,15 @@ async function replay(line: number, ms = 800): Promise<Sample[]> {
   return samples;
 }
 
+async function replayShown(before: number, line: number, ms = 800): Promise<Sample[]> {
+  await preview(before);
+  const checkpoint = game.save();
+  await preview(line);
+  game.load(checkpoint);
+  await game.connect((message: unknown) => router.receive(structuredClone(message)));
+  return replay(line, ms);
+}
+
 async function advance(frames = 60): Promise<Sample[]> {
   for (let i = 0; i < 500 && !coordinator()?._finishedExecution; i += 1) {
     coordinator()?.onUpdate({ deltaMS: 20 });
@@ -115,6 +125,7 @@ async function advance(frames = 60): Promise<Sample[]> {
   boot,
   preview,
   replay,
+  replayShown,
   advance,
   sample,
 };

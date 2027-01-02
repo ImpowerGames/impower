@@ -579,14 +579,9 @@ function readBlockAssignedProperty<N extends SyntaxNodeLike>(
   const key = keyNode ? readConfigKeyText(reader.ctx, keyNode) : null;
   if (!keyNode || !block) return null;
   if (key === null) {
-    const number = readItemNumber(reader, keyNode, path);
+    const number = readItemNumber(reader, keyNode);
     if (number) {
-      fields.push({
-        kind: "item",
-        ...number,
-        line: { from: keyNode.from, to: block.to },
-        value: readConfigBlock(reader, block, [...path, LIST_ITEM]),
-      });
+      fields.push(numberedField(number, propNode, path, block.to, readConfigBlock(reader, block, [...path, LIST_ITEM])));
       return propNode.to;
     }
     if (keyNode.name === "LuauTableIndexDeclaration") {
@@ -708,12 +703,12 @@ function readConfigProperty<N extends SyntaxNodeLike>(
   const end = reading ? rangeOf(reading.expr.location, ctx).to : propNode.to;
   const expr = reading?.expr ?? null;
   if (key === null) {
-    const number = readItemNumber(reader, keyNode, path);
+    const number = readItemNumber(reader, keyNode);
     if (number) {
       const value = reading
         ? readConfigExpression(reader, propNode, reading.expr, reading.source.errors.length > 0)
         : missingValue(number.numberKey.expr, end);
-      fields.push({ kind: "item", ...number, line: { from: keySpan.from, to: end }, value });
+      fields.push(numberedField(number, propNode, path, end, value));
     }
     return end;
   }
@@ -754,12 +749,25 @@ function readConfigKeyText(ctx: LowerContext, keyNode: SyntaxNodeLike): string |
 
 type ItemNumber = Required<Pick<ConfigField & { kind: "item" }, "number" | "numberKey">>;
 
+function numberedField(
+  { number, numberKey }: ItemNumber,
+  propNode: SyntaxNodeLike,
+  path: readonly string[],
+  to: number,
+  value: ConfigValue,
+): ConfigField {
+  const { from, to: keyTo } = writtenKeyNode(propNode) ?? propNode;
+  const words = wordsBeforeKey(propNode);
+  const line = { from, to };
+  if (path.length === 0) return { kind: "field", key: String(number), keySpan: { from, to: keyTo }, numberKey, ...words, line, value };
+  return { kind: "item", number, numberKey, ...(words.typeTo === undefined ? {} : { typeTo: words.typeTo }), line, value };
+}
+
 function readItemNumber<N extends SyntaxNodeLike>(
   { ctx, storesValues }: ConfigBodyReaderState<N>,
   keyNode: SyntaxNodeLike,
-  path: readonly string[],
 ): ItemNumber | null {
-  if (!storesValues || path.length === 0 || keyNode.name !== "LuauTableIndexDeclaration") return null;
+  if (!storesValues || keyNode.name !== "LuauTableIndexDeclaration") return null;
   const key = readExpressionAst(containerValueNodes(keyNode), ctx);
   return key ? itemNumberOf(key.expr, ctx) : null;
 }
