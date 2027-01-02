@@ -14,7 +14,7 @@ import { armParts, armsOf, conditionNodesOf, type ArmNodes, type ArmPartNodes } 
 import type { LuauParserState } from "./LuauParserState";
 import type { LuauTokenizer } from "./LuauTokenizer";
 import { sparkdownExpression } from "./luauLexUtils";
-import { AlternatorArmBlock, type AlternatorArm, type AlternatorPart, type AlternatorValue, type AstExprAlternator, type Token } from "./luauReadTypes";
+import { ArmBlock, type AlternatorArm, type AlternatorPart, type AlternatorValue, type AstExprAlternator, type Token } from "./luauReadTypes";
 import { parseLoneExpressionOrError } from "./readLuauExpressions";
 import { parseOpenChunk } from "./readLuauStatements";
 import { readSparkdownStatements } from "./SparkdownReading";
@@ -55,36 +55,43 @@ function readArm(p: LuauParserState, tokenizer: () => LuauTokenizer, { bar, from
   const localsBegin = p.saveLocals();
   const parts = armParts(nodes, true)
     .filter((part) => part.nodes.length > 0)
-    .map((part) => (part.statement ? readStatements(p, tokenizer(), part) : readValue(p, tokenizer(), part.nodes)));
+    .map((part) => (part.statement ? readStatements(p, tokenizer(), part) : readValue(p, tokenizer(), part.nodes, !!part.semicolon)));
   p.restoreLocals(localsBegin, to);
   const body: AstStat[] = [];
   let value: AstExpr | undefined;
   parts.forEach((part, i) => {
     if (part.kind === "statements") body.push(...part.statements.map(({ statement }) => statement));
     else if (i === parts.length - 1) value = part.expr;
-    else if (part.expr instanceof AstExprCall) body.push(new AstStatExpr(part.expr.location, part.expr));
+    else if (part.expr instanceof AstExprCall) body.push(valueStatement(part));
   });
   const location = p.locationOf(from, to);
   const written = parts.flatMap((part): AstStat[] =>
-    part.kind === "value" ? [new AstStatExpr(part.expr.location, part.expr)] : part.statements.map(({ statement }) => statement),
+    part.kind === "value" ? [valueStatement(part)] : part.statements.map(({ statement }) => statement),
   );
-  const block = new AlternatorArmBlock(location, written, p.locationOf(bar, bar).begin);
+  const block = new ArmBlock(location, written, p.locationOf(bar, bar).begin);
   return { nodes, body: new AstStatBlock(location, body), value, parts, block };
 }
 
-function readValue(p: LuauParserState, tokenizer: LuauTokenizer, nodes: readonly SyntaxNodeLike[]): AlternatorValue {
+function valueStatement({ expr, hasSemicolon }: AlternatorValue): AstStat {
+  const statement = new AstStatExpr(expr.location, expr);
+  statement.hasSemicolon = hasSemicolon;
+  return statement;
+}
+
+function readValue(p: LuauParserState, tokenizer: LuauTokenizer, nodes: readonly SyntaxNodeLike[], hasSemicolon = false): AlternatorValue {
   for (const node of nodes) tokenizer.read(node);
   if (tokenizer.tokens.length === 0) tokenizer.synthetic("eof", "", nodes[nodes.length - 1]!.to);
   const inner = p.within(tokenizer.tokens);
-  return { kind: "value", nodes, expr: parseLoneExpressionOrError(inner), errors: inner.errors };
+  return { kind: "value", nodes, expr: parseLoneExpressionOrError(inner), hasSemicolon, errors: inner.errors };
 }
 
-function readStatements(p: LuauParserState, tokenizer: LuauTokenizer, { nodes, ownOfLast }: ArmPartNodes): AlternatorPart {
+function readStatements(p: LuauParserState, tokenizer: LuauTokenizer, { nodes, ownOfLast, semicolon }: ArmPartNodes): AlternatorPart {
   nodes.forEach((node, i) => {
     tokenizer.source = i;
     if (ownOfLast && i === nodes.length - 1) tokenizer.readOwn(node, ownOfLast);
     else tokenizer.read(node);
   });
+  if (semicolon) tokenizer.read(semicolon);
   tokenizer.source = -1;
   const inner = p.within(tokenizer.tokens, tokenizer.inputEnd(p.ctx.index));
   inner.recordDepth = 1;

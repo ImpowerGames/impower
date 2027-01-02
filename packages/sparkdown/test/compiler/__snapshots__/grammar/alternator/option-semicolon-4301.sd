@@ -1,0 +1,13 @@
+function f(n)
+  local a = cycle | local b = 1; b | f(1); 2; | 3 end; local c = a
+  queue
+    | a = 1; c = 2;
+      a = 3;
+    | a = 4
+  end
+  return ({ cycle | f(1); 2 end; 3 })
+end
+scene start
+  & local d = cycle | local b = 1; b | 2 end
+  Value {cycle | local b = 1; b | 2 end}.
+end

@@ -17,7 +17,7 @@ variables:
   LUAU_SHARED_THEN_ARM_END:
     - else{{LUAU_NAME_END}}
     - elseif{{LUAU_NAME_END}}
-    - '[)}\],;]'
+    - '[)}\],;|]'
 
   LUAU_SHARED_THEN_ARM_CLOSER:
     - '{{BEAT}}'
@@ -1541,7 +1541,7 @@ repository:
       - (?!\G)$
       - (?!\G){{LUAU_SPACE_AFTER_VALUE}}
       - (?!\G){{LUAU_LINE_COMMENT_START}}
-      - '[)}\],;]'
+      - '[)}\],;|]'
       - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       - '{{LUAU_COLON_BEFORE_HEADER_END}}'
       - '{{LUAU_COLON_BEFORE_LONG_COMMENT}}'
@@ -1589,7 +1589,7 @@ repository:
     stopBefore:
       - '{{BEAT}}'
       - (?!{{WS}}*,){{LUAU_SPACE_AFTER_VALUE}}
-      - ;
+      - '[;|]'
       - '[}$@!?]'
       - '[^\x00-\x7F]'
       - '{{LUAU_RETURN_END_KEYWORDS}}'
@@ -2051,6 +2051,7 @@ variants:
       LuauKeylessAlternatorHead:
         node: LuauSparkdownExplicitAlternatorHead
         stopBefore: '{{$original}}'
+      LuauArmValueTernaryExpression: LuauSparkdownExplicitArmValueTernaryExpression
       LuauArmBlockBody: LuauSparkdownExplicitArmBlockBody
       LuauIfBlockCondition: LuauSparkdownExplicitIfCondition
       LuauElseifBlockCondition: LuauSparkdownExplicitIfCondition
@@ -2077,8 +2078,9 @@ variants:
       LuauBlockBody:
         patterns: [
           LuauTypeTrailingBlockCommentClose, LuauUntilCondition, LuauSparkdownExplicitBlockStatement, LuauDoBlock,
-          LuauIfBlock, LuauSparkdownExplicitLoop, LuauRepeatLoop, LuauReassignment, LuauExpression, LuauCommaSeparator,
-          LuauSemicolonSeparator, ExtraWhitespace, LuauInvalidStatementToken
+          LuauIfBlock, LuauSparkdownExplicitLoop, LuauRepeatLoop, LuauBreakStatement, LuauContinueStatement,
+          LuauReassignment, LuauExpression, LuauCommaSeparator, LuauSemicolonSeparator, ExtraWhitespace,
+          LuauInvalidStatementToken
         ]
       LuauTernaryElseifClause:
         stopBefore: '{{$original}}'
@@ -2181,7 +2183,7 @@ variants:
           - $
           - (?!\G){{LUAU_SPACE_AFTER_VALUE}}
           - (?!\G){{LUAU_LINE_COMMENT_START}}
-          - '[)}\],;&]'
+          - '[)}\],;&|]'
           - '{{AFTER_LUAU_GLUEABLE_OPERAND}}{{LUAU_SHARED_CONDITION_CLOSER_KEYWORDS}}{{LUAU_NAME_END}}'
       LuauTypeCastOperator:
         patterns: [ExtraWhitespace]
