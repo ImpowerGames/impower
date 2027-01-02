@@ -7,12 +7,13 @@ import type { SparkdownAnalysis } from "../../src/compiler/typecheck/bridge/Spar
 import { analyzedState, DEADLINE, disposeAnalyses, newAnalysis, newCompiler } from "../analysis-backend/analysisSession";
 import { checkWithOfficialLuau, closeOfficialSession } from "../luau-conformance/officialCheck";
 import type { PortedCase, PortedCheck } from "../luau-conformance/typecheck/portedCases";
+import { withShallowerSnippets } from "../luau-conformance/typecheck/shallowerSnippets";
 
 const ports = vi.hoisted(() => new Map<string, PortedCase[]>());
 vi.mock("../luau-conformance/typecheck/portedCases", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../luau-conformance/typecheck/portedCases")>()),
   portUpstreamFile: (file: string, cases: PortedCase[]) => {
-    ports.set(file, cases);
+    ports.set(file, withShallowerSnippets(file, cases));
   },
 }));
 const { checksOf } = await import("../luau-conformance/typecheck/portedCases");

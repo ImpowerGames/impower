@@ -39,6 +39,8 @@ flowchart TD
 
 Supporting helpers and utilities under `packages/spark-engine/src/game/modules/interpreter/parse/storyLineTokens.ts`, `packages/spark-engine/src/game/modules/interpreter/classes/helpers/Matcher.ts`, `packages/spark-engine/src/game/modules/interpreter/utils/getSyllableLength.ts`, `packages/spark-engine/src/game/modules/interpreter/utils/getStressMatch.ts`, and `packages/spark-engine/src/game/modules/interpreter/utils/stressPhrases.ts` remain pure leaf utilities.
 
+`packages/spark-engine/src/game/modules/interpreter/queue/QueueCopies.ts` copies the queue for `InterpreterModule`. It owns `_copies`: a waiting beat is copied once, and that copy is used again until one of the beat's fields changes. The last beat, and a beat with layout events, are copied each time, because they may still be edited. Checkpoints share these copies as a held part (`heldQueue`), and so does the copy of the queue that `GameSaveStore` writes while the story stands at a menu or a pause.
+
 ## Asset noticing boundary
 
 During line scanning, `StoryLineParser` never reaches into `Game` or `AssetModule`. Instead:
