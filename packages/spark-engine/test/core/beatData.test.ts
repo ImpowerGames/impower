@@ -53,13 +53,16 @@ scene start
   HERO (softly): Who goes there?
   %: CUT TO:
   choose
-    + (a) A friend
+    + label a
+      A friend
       Welcome.
       -> DONE
-    + (b) A stranger
+    + label b
+      A stranger
       Leave.
       -> DONE
-    + (c) Nobody
+    + label c
+      Nobody
       Pass.
       -> DONE
   end
@@ -213,9 +216,11 @@ replace layout main {
 scene start
   [[show backdrop BG]]
   choose
-    + (a) Stay
+    + label a
+      Stay
       -> DONE
-    + (b) Go
+    + label b
+      Go
       -> DONE
   end
 end

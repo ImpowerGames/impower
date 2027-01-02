@@ -17,12 +17,14 @@ import type { LayoutPath } from "./layoutPaths";
 import { ALWAYS_OPEN_LAYOUTS, MANAGED_LAYOUTS } from "./layoutTree";
 import type { MountedLayouts } from "./MountedLayouts";
 import type { OpenShowings } from "./OpenShowings";
+import type { ReplayedBranches } from "./ReplayedBranches";
 
 export interface ScreenLayoutParts {
   readonly store: Pick<UIStateStore, "state">;
   readonly catalog: Pick<LayoutCatalog, "tree">;
   readonly layouts: Pick<MountedLayouts, "clear" | "has">;
   readonly showings: Pick<OpenShowings, "open">;
+  readonly replayed: Pick<ReplayedBranches, "follow">;
   readonly mounts: Pick<LayoutMounts, "mount" | "refresh">;
   readonly navigator: Pick<LayoutNavigator, "applyLayoutInstructions" | "mountRestored" | "releaseClosed">;
   readonly build: Pick<ScreenBuild, "watched">;
@@ -85,6 +87,10 @@ export class ScreenLayouts {
   }
 
   refresh(): void {
+    if (this._port.replaying()) {
+      this._parts.replayed.follow();
+      return;
+    }
     if (!this._port.reactive() || this._port.context()?.system?.simulating) {
       return;
     }

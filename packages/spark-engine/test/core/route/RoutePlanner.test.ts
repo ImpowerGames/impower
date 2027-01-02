@@ -70,6 +70,7 @@ const plannerOf = (runs: readonly number[], linesGathered = 0) => {
     resetModules: () => {},
     replayStarted: () => {},
     replayEnded: () => {},
+    simulationFailed: () => {},
     restoreCheckpoint: (index) => index < stored.length,
     checkpoint: () => {
       stored.push(stored.length + 1);

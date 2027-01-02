@@ -1262,7 +1262,7 @@ export class Story extends FlowBase {
     // Luau's keywords are reserved for Luau's names: a local, a parameter, a
     // global, a struct and a function. A scene, a branch, a choice or a
     // gather label is the story's own name, diverted to, which its
-    // construct's shape recognizes, so it may be any word (`+ (then)`).
+    // construct's shape recognizes, so it may be any word (`label then`).
     const luauName =
       symbolType === SymbolType.Temp ||
       symbolType === SymbolType.Arg ||

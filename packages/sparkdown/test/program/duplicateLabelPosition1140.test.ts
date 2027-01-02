@@ -92,7 +92,7 @@ const NAMED_CHOICE = [
   "      Picked.",
   "      label extra",
   "      Picked again.",
-  "    + (extra) [Pass]",
+  "    + label extra", "      [Pass]",
   "      Passed.",
   "  end",
   "end",
@@ -106,7 +106,7 @@ const NAMED_THEN = [
   "  choose",
   "    * [Pick]",
   "      Picked.",
-  "  then (extra)",
+  "  then", "    label extra",
   "    After.",
   "  end",
   "end",
@@ -130,7 +130,7 @@ const CHOICE_FIRST = [
   "scene start",
   "  Opening line.",
   "  choose",
-  "    * (extra) [Pick]",
+  "    * label extra", "      [Pick]",
   "      Picked.",
   "    * [Pass]",
   "      label extra",
@@ -146,9 +146,9 @@ const THEN_FIRST = [
   "  choose",
   "    * [Pick]",
   "      Picked.",
-  "  then (extra)",
+  "  then", "    label extra",
   "    choose",
-  "      * (extra) [Again]",
+  "      * label extra", "        [Again]",
   "        Again.",
   "    end",
   "  end",
@@ -210,7 +210,7 @@ const SHAPES: [string, string[]][] = [
 describe("a label named as another inside a block's body (impower-internal#1140)", () => {
   it.each(SHAPES)("is one error on the later definition: %s", (_, lines) => {
     const [first, second] = linesWith(lines);
-    const kind = lines[first!]!.includes("* (extra)") ? "choice" : "label";
+    const kind = lines[first!]!.includes("* label extra") ? "choice" : "label";
     const errors = cold(lines);
     expect(errors).toEqual([
       [
