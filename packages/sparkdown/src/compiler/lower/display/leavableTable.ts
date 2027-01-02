@@ -85,7 +85,7 @@ function placeInLine(divert: ParsedObject, lastOfRun: ParsedObject): PlaceInLine
   for (let parent = divert.parent; parent; parent = parent.parent) {
     const isText = parent.parent instanceof LeavableTable;
     if (isText || holdsObjectsInOrder(parent)) {
-      const before = parent.content.slice(0, parent.content.indexOf(first));
+      const before = parent.content.slice(0, parent.content.findIndex((obj) => obj === first));
       const open: PartObject[] = [];
       for (const obj of before) {
         if (!(obj instanceof PartObject)) continue;
@@ -93,7 +93,7 @@ function placeInLine(divert: ParsedObject, lastOfRun: ParsedObject): PlaceInLine
         else if (closesMark(obj)) open.pop();
       }
       openMarks.unshift(...open);
-      isLast &&= parent.content.slice(parent.content.indexOf(last) + 1).every(showsNothing);
+      isLast &&= parent.content.slice(parent.content.findIndex((obj) => obj === last) + 1).every(showsNothing);
     }
     if (isText) {
       const table = parent.parent as LeavableTable;
