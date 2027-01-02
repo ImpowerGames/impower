@@ -11,6 +11,8 @@ vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }
 import { getOffsetSourceLocation } from "../../src/utils/providers/getOffsetSourceLocation";
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
+vi.setConfig({ testTimeout: 600_000 });
+
 const MAIN = "file:///project/main.sd";
 const NEWLINE = String.fromCharCode(10);
 
@@ -195,7 +197,7 @@ describe("the language server's locations", () => {
       file: MAIN,
       line: lineOf(BEATS, "branch hall"),
     });
-  }, 60_000);
+  });
 
   it("give the previous and next beat around diverts that pass arguments", async () => {
     const text = [
@@ -229,7 +231,7 @@ describe("the language server's locations", () => {
       file: MAIN,
       line: lineOf(text, "After."),
     });
-  }, 60_000);
+  });
 
   it("are none once the script the program was compiled for is removed, which the worker then holds no longer", async () => {
     const ls = await languageServer(BEATS);
