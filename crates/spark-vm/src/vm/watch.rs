@@ -141,12 +141,12 @@ impl Watches {
         followed.any(|followed| followed.local.is_some())
     }
 
-    /// Has each watch let go of its local where `frames`, the call stack once an instruction has run, no longer reaches it. Another local can have its place from then on. No instruction closes a scope and declares a local after that, so a place that is taken again was seen empty before.
-    fn leave_closed(&mut self, frames: &Frames) {
+    /// Has each watch let go of its local where `frames`, the call stack of the thread `running` once an instruction has run, no longer reaches it. A local of another thread stays, since that thread still holds it. Another local can have its place from then on. No instruction closes a scope and declares a local after that, so a place that is taken again was seen empty before.
+    fn leave_closed(&mut self, running: u32, frames: &Frames) {
         for followed in &mut self.followed {
             followed.local = followed
                 .local
-                .filter(|local| frames.at(local.place).is_some());
+                .filter(|local| local.thread != running || frames.at(local.place).is_some());
         }
     }
 
@@ -283,7 +283,8 @@ impl Story {
     /// Notes for a run that checks no watch that an instruction of the story's own code has run, which may have closed the scope of a watched local.
     pub(super) fn leave_closed_scopes(&mut self) {
         if !self.watches.checks {
-            self.watches.leave_closed(&self.frames);
+            self.watches
+                .leave_closed(self.threads.running(), &self.frames);
         }
     }
 
@@ -462,7 +463,7 @@ mod tests {
     use alloc::vec;
     use alloc::vec::Vec;
 
-    use spark_corpus::{Code, Function, Packed, Statement};
+    use spark_corpus::{Code, Function, Packed, Scene, Statement};
 
     use super::{Watches, mixed};
     use crate::debug::{Break, VariableScope, Watch, WatchCheck};
@@ -658,6 +659,32 @@ mod tests {
         let inner = held(&mut vm);
         assert_eq!(written(&vm.run(&checking())), [0]);
         assert_ne!(held(&mut vm), inner);
+    }
+
+    #[test]
+    fn a_watch_keeps_the_local_of_a_waiting_thread_while_a_fork_leaves_its_scope_in_an_unchecked_run()
+     {
+        let mut packed = Packed::new();
+        packed.scene(&[
+            Statement::new(&[Code::Int(1), Code::local("x")]),
+            Statement::new(&[Code::BeginScope, Code::Int(2), Code::local("x")]),
+            Statement::new(&[Code::Thread { to: 2 }, Code::jump_sym("away")]),
+            Statement::new(&[Code::text("Line."), Code::Newline]),
+            Statement::new(&[Code::Int(3), Code::set("x"), Code::EndScope]),
+            Statement::new(&[Code::Int(4), Code::set("x"), Code::Done]),
+        ]);
+        packed.add_scene(Scene::named("away", &[Statement::new(&[Code::Done])]));
+        let mut vm = vm(&packed);
+        let declared = RunOptions {
+            steps: Some(2),
+            ..RunOptions::default()
+        };
+        vm.run(&declared);
+        vm.set_watches(vec![watch(Some("start"), "x")]);
+
+        let ran = vm.run(&RunOptions::default());
+        assert!(matches!(ran.stop, Stop::Beat { .. }));
+        assert_eq!(hits(&mut vm), [[0]]);
     }
 
     /// A story that gives the global `bump` the function `make.raise`, which adds 1 to the local `n` of `make` that it captured, and then calls it before each of its three lines: first itself, and then through the library function `twice`, where a watch sees no frame of the call.
