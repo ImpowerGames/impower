@@ -849,7 +849,7 @@ const FAILURES: Record<string, readonly string[]> = {
   global: ["unknownGlobal"],
   setGlobal: ["constant", "unknownGlobal"],
   setHostField: ["notTable", "unknownGlobal"],
-  defineOf: ["notDefined", "notTable", "unknownGlobal"],
+  defineOf: ["notDefined", "notTable", "staleTable", "unknownGlobal"],
   restore: ["staleSnapshot", "unplaced"],
   loadSnapshot: ["staleSnapshot", "unloadable"],
   toSave: ["noBeatStart", "outOfMemory"],

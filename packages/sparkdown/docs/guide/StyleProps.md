@@ -694,8 +694,8 @@ replace layout textbox {
 }
 
 define style.box {
-  image = "ui_box"
-  (@showing(action)) { image = "ui_box:shape.action" }
+  image = image.ui_box
+  (@showing(action)) { image = image.ui_box:shape.action }
 }
 
 define morph.box_shape {
@@ -709,8 +709,8 @@ define morph.box_shape {
 
 `ui_box` is one layered picture whose `shape` group draws `dialogue`, its default, and `action`. While an action line shows, the box bends to its action shape, and it bends back when a dialogue line follows. The script writes nothing for the box.
 
-- The value is a picture written as a script line writes it: its name, then a colon and an option for each thing to set, such as `ui_box:shape.action:header.on`. A [named look](./Portraits.md#named-looks) works too, and `none` shows no picture.
-- `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
+- The value is a picture reference: `image.` and the picture's name, then a colon and an option for each thing to set, such as `image.ui_box:shape.action:header.on`. The name and its options are written as a script line writes them. In a style, a [named look](./Portraits.md#named-looks) works too, as `filteredimage.mia_party`. To show no picture, write `image = "none"` in a style, or `#image=none` on an element.
+- `image` may be written wherever a style property may be: as the style's own property, under any condition or state, under `#variant=` and `#speaker=`, in a nested selector, and inline on an element as `#image=image.ui_box:shape.action`. The last block that holds wins. A bound value, `#image={…}`, is not read, and the editor warns "`image` takes a written picture, not a bound value."
 - The picture is drawn the way a script line's picture is, so the morphs that fit it play on it. A looping morph plays from the moment the picture appears, and a [change morph](./PortraitMorphs.md#playing-on-a-change) plays when the value changes to other options of the same picture. A change to a different picture replaces the old one at once, and a picture that appears shows its state with no motion. When no block that holds sets `image`, the element shows no picture.
 - A line's typed text waits for the bend of a picture in its own layout, or in a layout around it, unless its typewriter says otherwise ([When a text starts](./Variants.md#when-a-text-starts)). The bend starts with the line, beside what else the line removes, moves and adds. One click during the wait finishes the bend and the text together.
 - The editor preview on a line, a step back, a loaded save, skipping and the click that finishes a line show the style's picture at once, with no bend.
@@ -727,9 +727,9 @@ layout menu {
 
 define style.menu {
   (>> confirm) {
-    image = "ui_button"
-    (@hovered) { image = "ui_button:pose.raised" }
-    (@pressed) { image = "ui_button:pose.pressed" }
+    image = image.ui_button
+    (@hovered) { image = image.ui_button:pose.raised }
+    (@pressed) { image = image.ui_button:pose.pressed }
   }
 }
 ```
@@ -744,9 +744,9 @@ A script line may still show a picture in an element whose style sets `image`, s
 
 A condition that changes puts the style's picture back even when it is the picture the style showed before the line, so the editor's preview of a line shows what play shows. `[[hide box]]` hides the picture until the style next writes. A save, a checkpoint and a step back keep which picture each element shows and which one its style last wrote.
 
-Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with rules of their own, `@showing(hud)` in the left one's rule ends the script's picture in the left box and leaves it in the right one. In the same way, `(@showing(hud)) { (>> frame > box) { image = "ui_box:shape.action" } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
+Each element keeps the script's picture on its own, and a script line holds only the elements its picture reaches. A condition puts the style's picture back only in the elements whose own styles test it, and a rule tests the elements its whole selector reaches. In `box.left` and `box.right` with rules of their own, `@showing(hud)` in the left one's rule ends the script's picture in the left box and leaves it in the right one. In the same way, `(@showing(hud)) { (>> frame > box) { image = image.ui_box:shape.action } }` tests the boxes inside `frame` and leaves a `box` elsewhere holding the script's picture. `[[show box#0 ui_box:shape.torn]]` holds the first box only.
 
-The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. It counts an element whose layout writes its text or picture inside it, such as `emblem { image "DAY" }`, the way play does. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays, and neither is an element inside an `if`, `match` or `for`, one whose `#clear` is a value in braces, or one whose written text is only a value in braces, so the preview can then differ from play.
+The editor's preview of a line replays the story without drawing any style, so it counts an element whose style sets a picture under no condition or state as showing while its layout is open. It counts an element that a script line fills, an element whose layout writes its text or picture inside it, such as `emblem { image "DAY" }`, and the elements around each of them, the way play does. A `@showing` that holds only because a picture chosen under a condition or state is showing, such as one under `@hovered`, is not seen while the preview replays. What a line or a style shows inside an element that is still hidden, because that element waits for content of its own, counts as showing in the preview and not in play. Also not seen is a style's picture on an element inside an `if`, `match` or `for`, text that a layout writes only as a value in braces, a `[[show box]]` without a picture on a box whose `#clear` is a value in braces, or what an element with `#clear` shows on the line that opens its layout again. In these cases the preview can differ from play.
 
 ### Slicing an image with `image_slice`
 
@@ -754,15 +754,15 @@ When an element's box grows or shrinks to fit its content — for example, a dia
 
 ```sparkdown
 define style.box {
-  image = "ui_box"
+  image = image.ui_box
   image_slice = "13.5 0 6.5 0"
 
   (@showing(action)) {
-    image = "ui_box:rim.action"
+    image = image.ui_box:rim.action
   }
 
   (@showing(phone)) {
-    image = "ui_box:rim.phone"
+    image = image.ui_box:rim.phone
     image_slice = "none"
   }
 }

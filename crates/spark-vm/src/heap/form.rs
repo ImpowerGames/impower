@@ -32,6 +32,12 @@ pub(crate) const KIND_FIELD: &[u8] = b"$type";
 /// The key of a definition's name.
 pub(crate) const NAME_FIELD: &[u8] = b"$name";
 
+/// The kind that the name of a picture with options has.
+const LOOK_KIND: &[u8] = b"filteredimage";
+
+/// The kind of the styles.
+const STYLE_KIND: &[u8] = b"style";
+
 /// The key under which a definition lists the names of the fields that an instance gets a copy of.
 const STORED_FIELDS: &[u8] = b"__storeProps";
 
@@ -424,13 +430,101 @@ pub(crate) trait HoldsTables {
         (self.defined(table).is_none() && !self.is_list(table)).then_some(table)
     }
 
-    /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block.
+    /// The record that `value` is where its fields join those of another. One that holds a `$type` and a `$name` alone names a definition, so it takes the place of what is there.
+    fn as_joined(&self, value: Value) -> Option<TableId> {
+        let record = self.as_record(value)?;
+        (!self.only_names_definition(record)).then_some(record)
+    }
+
+    /// Whether `table` holds a `$type` and a `$name`, or one of them, and nothing else. A table with a metatable, such as a block, only holds copies of them.
+    fn only_names_definition(&self, table: TableId) -> bool {
+        let entries = self.own_entries(table);
+        self.table(table).and_then(Table::metatable).is_none()
+            && !entries.is_empty()
+            && entries.iter().all(|(key, _)| self.is_name_field(*key))
+    }
+
+    /// Whether `table` only names a picture with options, such as `mia:face.sad`. That is no definition, so it has no fields to join another table to.
+    fn names_look(&self, table: TableId) -> bool {
+        let entries = self.own_entries(table);
+        let text = |field: &[u8]| {
+            entries.iter().find_map(|(key, value)| {
+                let (Value::String(key), Value::String(text)) = (*key, *value) else {
+                    return None;
+                };
+                (self.string(key) == Some(field)).then(|| self.string(text))?
+            })
+        };
+        text(KIND_FIELD) == Some(LOOK_KIND)
+            && text(NAME_FIELD).is_some_and(|name| name.contains(&b':'))
+            && self.only_names_definition(table)
+    }
+
+    /// Whether `key` is `$type` or `$name`.
+    fn is_name_field(&self, key: Value) -> bool {
+        let Value::String(key) = key else {
+            return false;
+        };
+        matches!(self.string(key), Some(KIND_FIELD | NAME_FIELD))
+    }
+
+    /// The table that `value` is where another can be joined into it: a record, a kind, a definition or a block, but not the name of a picture with options.
     fn as_mergeable(&self, value: Value) -> Option<TableId> {
         let Value::Table(table) = value else {
             return None;
         };
-        let joins = self.defined(table).is_some() || !self.is_list(table) || self.is_block(table);
+        let is_record = !self.is_list(table) && !self.names_look(table);
+        let joins = self.defined(table).is_some() || is_record || self.is_block(table);
         joins.then_some(table)
+    }
+
+    /// The table that `value` is where a table that `holder` states can be joined into it. In a style, a block replaces what names a definition, as it replaces a text.
+    fn as_mergeable_in(&self, holder: TableId, value: Value) -> Option<TableId> {
+        let table = self.as_mergeable(value)?;
+        (!self.is_in_style(holder) || !self.names_definition(table)).then_some(table)
+    }
+
+    /// The block of properties that `value` is in a style. A table that names a definition is a value there.
+    fn as_style_block(&self, value: Value) -> Option<TableId> {
+        let record = self.as_record(value)?;
+        (!self.names_definition(record)).then_some(record)
+    }
+
+    /// Whether `table` names a kind or a definition: it is one, changes one, was made from one with `new`, or holds a `$type` or a `$name`, which a block can inherit. A block of a style names none, whatever the block above it is.
+    fn names_definition(&self, table: TableId) -> bool {
+        let is_block = self.is_block(table);
+        if is_block && self.is_in_style(table) {
+            return false;
+        }
+        let is_plain = self.table(table).and_then(Table::metatable).is_none();
+        let fields = if is_plain || is_block {
+            self.block_fields(table)
+        } else {
+            Vec::new()
+        };
+        fields.iter().any(|(key, _)| self.is_name_field(*key))
+            || self.defined_above(table).is_some()
+    }
+
+    /// The kind or the definition that `table` was made from with `new`.
+    fn instance_origin(&self, table: TableId) -> Option<TableId> {
+        if self.is_block(table) || self.defined(table).is_some() {
+            return None;
+        }
+        self.defined_above(table)
+    }
+
+    /// Whether `table` is a style, the kind of the styles, or a block that one of them states.
+    fn is_in_style(&self, table: TableId) -> bool {
+        let mut holder = table;
+        for _ in 0..=MOST_LEVELS {
+            let Some(place) = self.block_place(holder) else {
+                break;
+            };
+            holder = place.holder;
+        }
+        let defined = self.defined(holder);
+        defined.is_some_and(|own| self.string(own.kind.unwrap_or(own.name)) == Some(STYLE_KIND))
     }
 
     /// The table that `table` reads the fields from that it does not hold.
@@ -448,7 +542,8 @@ pub(crate) trait HoldsTables {
         let deeper = depth.saturating_add(1);
         let from = self.inherited_past(place.holder, deeper)?;
         let above = self.field_past(from, place.field, deeper)?;
-        self.as_mergeable(above).filter(|above| *above != table)
+        self.as_mergeable_in(place.holder, above)
+            .filter(|above| *above != table)
     }
 
     /// Every table that decides what `table` gives of the fields it inherits, itself among them: the tables it reads from, the holder of a block with those the holder reads from, and the metatable of each, which says what it is.
@@ -578,14 +673,14 @@ pub(crate) trait HoldsTables {
         matches!(key, Value::String(key) if self.string(key).is_some_and(|key| key.starts_with(b"__")))
     }
 
-    /// The table of changes that a change `change` of a field holds, where it changes a table within.
+    /// The table of changes that a change `change` of a field holds, where it changes a table within. One that only names a definition is a value.
     fn changes_within(&self, change: Option<Value>) -> Option<TableId> {
         let Some(Value::Table(change)) = change else {
             return None;
         };
         let metatable = self.table(change)?.metatable();
         if metatable.is_none() {
-            return Some(change);
+            return (!self.only_names_definition(change)).then_some(change);
         }
         self.changed(change).map(|(_, changes)| changes)
     }
@@ -640,7 +735,7 @@ pub(crate) trait HoldsTables {
     /// Whether `value` is a record that is part of a definition: a plain one, a block or a changed definition.
     fn is_part_record(&self, table: TableId) -> bool {
         let metatable = self.table(table).and_then(Table::metatable);
-        self.as_record(Value::Table(table)).is_some()
+        self.as_joined(Value::Table(table)).is_some()
             && (metatable.is_none() || self.is_block(table) || self.changed(table).is_some())
     }
 
@@ -724,12 +819,14 @@ pub(crate) trait HoldsTables {
                 }
                 let listed = own.or(changes).and_then(|changes| self.held(changes, key));
                 let nested = self.changes_within(listed);
+                let joined =
+                    original.filter(|value| self.as_mergeable_in(record, *value).is_some());
                 let change = FieldChange {
                     key,
                     value,
                     is_written,
                     is_placed: self.placed_at(value, level, key).is_some(),
-                    within: self.compared_within(value, original, is_written, nested),
+                    within: self.compared_within(value, joined, is_written, nested),
                 };
                 match fields.iter_mut().find(|field| field.key == key) {
                     Some(field) => *field = change,

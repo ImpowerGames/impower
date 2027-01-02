@@ -1197,8 +1197,12 @@ export const getCssContent = (value: string): string => {
   return JSON.stringify(v);
 };
 
+const namedPicture = (value: unknown): unknown =>
+  typeof value === "object" && value !== null && "$name" in value ? value.$name : value;
+
 export const getPictureName = (value: unknown): string => {
-  let v = value == null ? "" : String(value).trim();
+  const written = namedPicture(value);
+  let v = written == null ? "" : String(written).trim();
   if (v.length >= 2 && (v[0] === '"' || v[0] === "'") && v.endsWith(v[0])) {
     v = v.slice(1, -1);
   }

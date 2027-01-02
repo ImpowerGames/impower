@@ -287,7 +287,7 @@ export class ProgramView {
     if (cached && cached.compiled === compiled && cached.origins === origins && cached.declared === declared) {
       return cached.styles;
     }
-    const styles = mergedStyles(compiledStylesOf(this._program), declared);
+    const styles = mergedStyles(compiledStylesOf(this._program), declared, this._declaredStyles);
     this._overlaidStyles = { compiled, origins, declared, styles };
     return styles;
   }
