@@ -121,13 +121,12 @@ describe.each([
     ]);
   });
 
-  test("a define the script writes over a builtin type clashes with a label of its name", () => {
+  test("a define the script writes over a builtin type is a redefinition and does not clash with a label of its name", () => {
     const define = "define color {\n  prop = 3\n}\n";
     const label = "scene start\n  label color\n  Hi.\nend\n";
-    const { program } = programCompiler({ [MAIN_URI]: define }, { seedBuiltinsIntoStory: seeded }).compile();
-    expect(reports(program, 2)).toEqual([`0:7-0:12 ${coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })}`]);
-    expectReports(define, label, [duplicate(4, 8, "color", "define", 1)]);
-    expectReports(label, define, [duplicate(4, 7, "color", "label", 2)]);
+    const redefined = (line: number) => `${line}:7-${line}:12 ${coded("redefined-builtin", { definition: "`color`", form: "override color { … }" })}`;
+    expectReports(define, label, [redefined(0)]);
+    expectReports(label, define, [redefined(4)]);
     expect(cold(label)).toEqual([]);
   });
 });

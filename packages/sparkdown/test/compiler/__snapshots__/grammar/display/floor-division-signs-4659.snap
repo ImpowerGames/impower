@@ -293,31 +293,37 @@ sparkdown [0..265]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [107..108]
  │   │   │   │       └─ RequiredWhitespace [107..108]: " "
  │   │   │   ├─ LuauSparkdownExplicitStatement_content [108..114]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [108..110]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 108
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [108..109]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [108..109]
- │   │   │   │   │   │       └─ LuauVariable [108..109]
- │   │   │   │   │   │           └─ LuauVariable_c1 [108..109]
- │   │   │   │   │   │               └─ LuauVariableName [108..109]: "n"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [109..110]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [109..110]
- │   │   │   │   │           └─ OptionalWhitespace [109..110]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [110..114]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 110
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 110
- │   │   │   │       │       └─ OptionalWhitespace 110
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [110..114]
- │   │   │   │       │   ├─ LuauAssignmentOperator [110..113]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [110..113]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [110..112]: "\\="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [112..113]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [112..113]: " "
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 113
- │   │   │   │       │   └─ LuauNumericDecimal [113..114]
- │   │   │   │       │       ├─ LuauNumericDecimal_c1 [113..114]: "2"
- │   │   │   │       │       └─ LuauNumericDecimal_c2 114
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 114
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [108..114]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [108..109]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 108
+ │   │   │   │       │   │   └─ OptionalWhitespace 108
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [108..109]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [108..109]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 108
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [108..109]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [108..109]
+ │   │   │   │       │           │       └─ LuauVariable [108..109]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [108..109]
+ │   │   │   │       │           │               └─ LuauVariableName [108..109]: "n"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 109
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 109
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [109..114]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [109..114]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [109..110]
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [109..110]
+ │   │   │   │       │       │       └─ OptionalWhitespace [109..110]: " "
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [110..114]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [110..113]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [110..113]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [110..112]: "\\="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [112..113]
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [112..113]: " "
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 113
+ │   │   │   │       │       │   └─ LuauNumericDecimal [113..114]
+ │   │   │   │       │       │       ├─ LuauNumericDecimal_c1 [113..114]: "2"
+ │   │   │   │       │       │       └─ LuauNumericDecimal_c2 114
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 114
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 114
  │   │   │   └─ LuauSparkdownExplicitStatement_end 114
  │   │   ├─ Newline [114..115]: "\n"
  │   │   ├─ LuauSparkdownExplicitStatement [115..123]
@@ -329,31 +335,37 @@ sparkdown [0..265]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [118..119]
  │   │   │   │       └─ RequiredWhitespace [118..119]: " "
  │   │   │   ├─ LuauSparkdownExplicitStatement_content [119..123]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [119..120]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 119
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [119..120]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [119..120]
- │   │   │   │   │   │       └─ LuauVariable [119..120]
- │   │   │   │   │   │           └─ LuauVariable_c1 [119..120]
- │   │   │   │   │   │               └─ LuauVariableName [119..120]: "n"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end 120
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 120
- │   │   │   │   │           └─ OptionalWhitespace 120
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [120..123]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 120
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 120
- │   │   │   │       │       └─ OptionalWhitespace 120
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [120..123]
- │   │   │   │       │   ├─ LuauAssignmentOperator [120..122]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [120..122]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [120..122]: "\\="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 122
- │   │   │   │       │   │   │       └─ OptionalWhitespace 122
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 122
- │   │   │   │       │   └─ LuauNumericDecimal [122..123]
- │   │   │   │       │       ├─ LuauNumericDecimal_c1 [122..123]: "2"
- │   │   │   │       │       └─ LuauNumericDecimal_c2 123
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 123
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [119..123]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [119..120]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 119
+ │   │   │   │       │   │   └─ OptionalWhitespace 119
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [119..120]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [119..120]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 119
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [119..120]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [119..120]
+ │   │   │   │       │           │       └─ LuauVariable [119..120]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [119..120]
+ │   │   │   │       │           │               └─ LuauVariableName [119..120]: "n"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 120
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 120
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [120..123]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [120..123]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 120
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 120
+ │   │   │   │       │       │       └─ OptionalWhitespace 120
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [120..123]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [120..122]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [120..122]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [120..122]: "\\="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 122
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace 122
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 122
+ │   │   │   │       │       │   └─ LuauNumericDecimal [122..123]
+ │   │   │   │       │       │       ├─ LuauNumericDecimal_c1 [122..123]: "2"
+ │   │   │   │       │       │       └─ LuauNumericDecimal_c2 123
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 123
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 123
  │   │   │   └─ LuauSparkdownExplicitStatement_end 123
  │   │   ├─ Newline [123..124]: "\n"
  │   │   ├─ ImplicitAction [124..188]

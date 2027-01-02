@@ -15,7 +15,7 @@ const LINES = [
   "Then lead on, and tell me about the gate while we walk.",
 ];
 
-const STORY = `layout exchange {
+const STORY = `replace layout exchange {
   stream.lines #advance=auto {
     template.line #kind=dialogue #variant=left {
       rule
@@ -28,7 +28,7 @@ const STORY = `layout exchange {
   }
 }
 
-define style.exchange {
+override style.exchange {
   (@initial) { opacity = 0.5 }
   (>> rule) { height = "2px", visibility = "visible" }
   (>> line) {

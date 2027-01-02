@@ -17,7 +17,9 @@ import {
   buildLoadCall,
   buildUnjoinedWarning,
   separateTags,
+  speakerEntries,
 } from "./displayCall";
+import type { ResumedLine } from "./leavableTable";
 import {
   BODY_MARKS,
   type BeatRange,
@@ -133,6 +135,14 @@ interface BeatLoweringContext {
   readonly joinedRouting: () => ReturnType<typeof lexicalRouting>;
 }
 
+function resumedLine(state: BeatLoweringContext, index: number): ResumedLine {
+  if (index > 0) return { flags: [] };
+  const repeats = state.cueDirectives ? ["repeats"] : [];
+  if (!state.isContinuation) return { flags: repeats };
+  const routed = state.joinedRouting();
+  return { routing: speakerEntries(routed?.target, routed?.cue), flags: ["inherit"] };
+}
+
 function appendBeatCall(
   range: BeatRange,
   index: number,
@@ -190,6 +200,7 @@ function appendBeatCall(
         repeats: state.cueDirectives && index > 0,
         open: divertJoins,
         continues: beatLeads,
+        resumed: () => resumedLine(state, index),
       },
     ),
   );

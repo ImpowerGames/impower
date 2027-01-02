@@ -1,5 +1,15 @@
 emits-no-include-flow-for-any-script-of-a-project-and-declares-d9b2abf6
+follows-the-global-s-edited-function-never-the-member-function-4250b2f0
 has-no-include-flow-for-its-member-functions-writes-which-run-b-e71d0734
 has-no-include-flow-of-its-own-and-a-top-level-run-statement-is-116713aa
 is-part-of-the-program-with-no-include-line-its-store-and-its-s-2b15fc30
+keeps-it-when-its-script-is-renamed
+keeps-the-global-s-function-s-closure-when-the-member-function-is-edited
+keeps-the-write-s-function-when-a-save-taken-on-this-program-lo-652a085a
+keeps-the-write-s-function-when-a-save-taken-on-this-program-lo-ea5bb382
+keeps-the-write-s-function-when-its-script-is-renamed-below-other-writes
+loads-after-a-line-was-inserted-above-its-statement-at-the-same-a3af7bc1
+loads-after-an-edit-above-it-at-a-menu-the-scene-raised-and-tak-f29215fe
+loads-after-an-edit-above-it-inside-a-tunnel-the-scene-called-a-04946df9
+never-takes-a-write-s-closure-for-it-after-a-global-above-is-re-10e4a685
 runs-a-top-level-run-statement-s-luau-file-with-the-declaration-a6bbbcee

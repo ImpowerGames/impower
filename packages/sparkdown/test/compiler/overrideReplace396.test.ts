@@ -21,13 +21,17 @@ function compile(main: string, other?: string): SparkProgram {
   return programCompiler(texts, { seedBuiltinsIntoStory: true }).compile().program;
 }
 
-function tablesOf(program: SparkProgram): { compiled: Tables; live: Tables } {
-  expect(errorsOf(program)).toEqual([]);
+function publishedTables(program: SparkProgram): { compiled: Tables; live: Tables } {
   const compiled = (program.context ?? {}) as Tables;
   const defines = new ChunkStore().runtimeDefines(program.chunks!);
   const live = buildDefinesContext(defines) as Tables;
   live["style"] = mergedStyles(compiledStylesOf(program), declaredStylesOf(defines) ?? {});
   return { compiled, live };
+}
+
+function tablesOf(program: SparkProgram): { compiled: Tables; live: Tables } {
+  expect(errorsOf(program)).toEqual([]);
+  return publishedTables(program);
 }
 
 function bothTables(main: string, other?: string): Tables[] {
@@ -377,32 +381,32 @@ ${mode} ware.torch {
   });
 });
 
-describe("what stays as it was", () => {
-  test("define on a built-in still merges, with a warning", () => {
+describe("without the word", () => {
+  test("define on a built-in is an error and changes nothing", () => {
     const program = compile(`define config.ui {
   screen_match_mode = "expand"
 }
 `);
-    expect(warningsOf(program)).toEqual([
+    expect(errorsOf(program)).toEqual([
       [0, coded("redefined-builtin", { definition: "config `ui`", form: "override config.ui { … }" })],
     ]);
-    for (const tables of Object.values(tablesOf(program))) {
-      expect(tables["config"]!["ui"]).toMatchObject({ screen_match_mode: "expand", layouts_element_name: "layouts" });
+    const untouched = tablesOf(compile(""));
+    for (const [from, tables] of Object.entries(publishedTables(program))) {
+      expect(tables["config"]!["ui"], from).toEqual(untouched[from as keyof typeof untouched]["config"]!["ui"]);
     }
   });
 
-  test("a layout with a built-in's name still takes its place, with a warning", () => {
+  test("a layout with a built-in's name is an error and does not take its place", () => {
     const program = compile(`layout main {
   column {
     text "mine"
   }
 }
 `);
-    expect(errorsOf(program)).toEqual([]);
-    expect(warningsOf(program)).toEqual([
+    expect(errorsOf(program)).toEqual([
       [0, coded("redefined-builtin-element", { definition: "layout `main`", form: "replace layout main { … }" })],
     ]);
-    expect(treeText(program, "layout", "main")).toContain("column");
+    expect(treeText(program, "layout", "main")).toBe(treeText(compile(""), "layout", "main"));
   });
 
   test("both words stay ordinary names in code", () => {

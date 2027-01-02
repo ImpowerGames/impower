@@ -20,7 +20,8 @@ use alloc::vec::Vec;
 
 use super::Story;
 use crate::heap::{
-    Defined, Digest, Digester, Marker, Notes, Role, StringId, Table, TableId, Trace,
+    Beside, Defined, Digest, Digester, HoldsTables, MOST_ABOVE, Marker, Role, StringId, Table,
+    TableId, Trace,
 };
 use crate::value::Value;
 
@@ -31,14 +32,8 @@ use inherit::Inheritance;
 /// How many tables inside each other a definition is followed through. A table nested deeper is taken as it is.
 const MOST_NESTED: usize = 64;
 
-/// How many tables the levels above a definition are read through.
-const MOST_ABOVE: usize = 64;
-
 /// How many times tables are made again from what they follow when one declaration ends. No story comes near it: it ends two definitions that follow one another round.
 const MOST_UPDATES: usize = 100_000;
-
-/// The kinds whose definitions a second `define` of the same name replaces whole.
-const WHOLE_KINDS: [&[u8]; 2] = [b"layout", b"component"];
 
 /// The kind whose fields are the properties of a style.
 const STYLE: &[u8] = b"style";
@@ -178,7 +173,7 @@ impl Trace for Unsettled {
 
 /// The definitions that wait for one of their kind or of a kind beneath it. The only part of a story's [`Definitions`] that says anything once no declaration and no call runs, so a snapshot holds it.
 #[derive(Clone, Debug, Default)]
-pub(super) struct WaitingDefinitions(Vec<Waiting>);
+pub(crate) struct WaitingDefinitions(Vec<Waiting>);
 
 impl WaitingDefinitions {
     /// How many bytes it holds.
@@ -299,12 +294,10 @@ pub struct DefinitionName {
     pub kind: Value,
 }
 
-/// The table that a `define` writes to, and what it took the place of.
+/// The table that a `define` writes to.
 struct Taken {
     /// The definition's table.
     definition: TableId,
-    /// A copy of what the definition was before, where it was defined already.
-    replaced: Option<TableId>,
     /// Whether the table stood for the definition while it was only named.
     awaited: bool,
 }
@@ -465,34 +458,6 @@ impl Story {
         }
     }
 
-    /// The tables that `table` inherits from in turn, itself first.
-    fn above(&self, table: TableId) -> Vec<TableId> {
-        let mut levels = Vec::from([table]);
-        while levels.len() < MOST_ABOVE
-            && let Some(above) = levels.last().and_then(|level| self.heap.index_of(*level))
-        {
-            levels.push(above);
-        }
-        levels
-    }
-
-    /// Whether the way up from `table` comes to `target`.
-    fn leads_to(&self, table: TableId, target: TableId) -> bool {
-        let mut seen = Vec::new();
-        let mut level = Some(table);
-        while let Some(reached) = level {
-            if reached == target {
-                return true;
-            }
-            if seen.contains(&reached) {
-                return false;
-            }
-            seen.push(reached);
-            level = self.heap.index_of(reached);
-        }
-        false
-    }
-
     /// The string of `bytes` as a key.
     fn key(&mut self, bytes: &[u8]) -> Value {
         Value::String(self.heap.intern(bytes))
@@ -621,93 +586,26 @@ impl Story {
         self.heap.role_table(role, index)
     }
 
-    /// The table that the definition `name` of `kind` is written to, holding what `table` holds: the one it is already, the one that stood for it while it was only named, or `table` itself.
-    fn take_definition(
-        &mut self,
-        kind: TableId,
-        kind_name: StringId,
-        name: StringId,
-        table: TableId,
-    ) -> Taken {
-        let key = Value::String(name);
-        let held = self.heap.held(kind, key).unwrap_or(Value::Nil);
-        let defined = held.as_table().filter(|defined| {
-            *defined != table
-                && self.heap.is_member(kind, held, key)
-                && self.heap.is_declared_under(kind, held, key)
-        });
+    /// The table that the definition `name` of `kind` is written to, holding what `table` holds: the one that stood for it while it was only named, or `table` itself.
+    fn take_definition(&mut self, kind_name: StringId, name: StringId, table: TableId) -> Taken {
         let awaited = &mut self.definitions.unsettled.awaited;
-        let taken = defined.or_else(|| {
-            let place = awaited
-                .iter()
-                .position(|(held, _)| *held == (kind_name, name))?;
-            Some(awaited.remove(place).1)
-        });
-        let Some(definition) = taken else {
+        let place = awaited
+            .iter()
+            .position(|(held, _)| *held == (kind_name, name));
+        let Some(place) = place else {
             return Taken {
                 definition: table,
-                replaced: None,
                 awaited: false,
             };
         };
-        let replaced = defined.map(|defined| self.set_aside(kind, defined));
+        let definition = awaited.remove(place).1;
         self.writes(definition);
         let fields = self.heap.own_entries(table);
         self.refill(definition, &fields);
         Taken {
             definition,
-            replaced,
-            awaited: defined.is_none(),
+            awaited: true,
         }
-    }
-
-    /// Moves what the definition `defined` of `kind` is to a new table, with everything that leads to it, so that the definition can be written anew.
-    fn set_aside(&mut self, kind: TableId, defined: TableId) -> TableId {
-        let fields = self.heap.own_entries(defined);
-        let aside = self.table_with(&fields);
-        let metatable = self.heap.table(defined).and_then(Table::metatable);
-        self.set_role(aside, metatable);
-        self.move_links(kind, defined, aside);
-        for (key, value) in fields {
-            let stated = self.stated_in(defined, key, value);
-            self.hold(aside, key, stated);
-        }
-        self.inherit_all(aside);
-        aside
-    }
-
-    /// Makes `to` stand for `from` wherever a definition of `kind` leads to it, waits for another or was given copies.
-    fn move_links(&mut self, kind: TableId, from: TableId, to: TableId) {
-        let notes = self.heap.table(from).and_then(Table::notes);
-        let children = notes.map(|notes| notes.children.clone());
-        let copies = notes.and_then(|notes| notes.copies.clone());
-        for child in children.iter().flatten() {
-            self.lead(*child, to);
-        }
-        let moved = children.unwrap_or_default();
-        self.heap.note(from, |notes| {
-            notes.children.clear();
-            notes.copies = None;
-        });
-        self.heap.note(to, |notes| {
-            notes.children = moved;
-            notes.copies = copies;
-        });
-        let rename = |child: &mut TableId| {
-            if *child == from {
-                *child = to;
-            }
-        };
-        if let Some(parent) = self.heap.index_of(to) {
-            self.heap
-                .note(parent, |notes| notes.children.iter_mut().for_each(rename));
-        }
-        self.heap.note(kind, |notes| {
-            let waiting = notes.waiting.iter_mut();
-            waiting.for_each(|(_, child)| rename(child));
-        });
-        let waiting = self.definitions.waiting.0.iter_mut();
-        waiting.for_each(|waiting| rename(&mut waiting.child));
     }
 
     /// Makes the metatable of `child` lead to `parent`.
@@ -720,7 +618,7 @@ impl Story {
 
     /// Makes `child` inherit from `parent`, unless that inherits from it. The answer is whether it does now.
     fn link(&mut self, child: TableId, parent: TableId) -> bool {
-        if self.leads_to(parent, child) {
+        if self.heap.leads_to(parent, child) {
             return false;
         }
         self.writes(child);
@@ -743,26 +641,17 @@ impl Story {
         let empty = self.heap.intern(b"");
         let name = self.name_in(name.name).unwrap_or(empty);
         let key = Value::String(name);
-        let taken = self.take_definition(kind, kind_name, name, table);
+        let taken = self.take_definition(kind_name, name, table);
         let definition = taken.definition;
         self.writes(definition);
         let role = self.role_of(name, Some(kind_name), Some(kind));
         self.set_role(definition, Some(role));
-        let held = self.heap.held(kind, key);
-        let replaced = taken.replaced.map(Value::Table).or(held);
-        let replaced = replaced.filter(|replaced| *replaced != Value::Table(definition));
-        let replaced = replaced.filter(|replaced| self.heap.is_member(kind, *replaced, key));
-        if let Some(Value::Table(replaced)) = replaced {
-            self.fill(definition, replaced, None);
-        }
         if let Some(parent) = self.name_in(parent) {
             let named = Value::String(parent);
-            let above = if parent == name {
-                replaced
-            } else {
-                self.heap.held(kind, named)
-            };
-            let above = above.filter(|above| self.heap.is_member(kind, *above, named));
+            let above = self
+                .heap
+                .held(kind, named)
+                .filter(|above| self.heap.is_member(kind, *above, named));
             match above {
                 Some(Value::Table(above)) if above != definition => {
                     self.link(definition, above);
@@ -804,7 +693,7 @@ impl Story {
         let name = self.name_in(name.name).unwrap_or(empty);
         let key = Value::String(name);
         let kind = self.kind_for(kind_name);
-        let taken = self.take_definition(kind, kind_name, name, table);
+        let taken = self.take_definition(kind_name, name, table);
         let definition = taken.definition;
         self.writes(definition);
         let role = self.role_of(name, Some(kind_name), Some(kind));
@@ -821,20 +710,8 @@ impl Story {
                 });
             }
         }
-        let held = self.heap.held(kind, key);
-        let replaced = taken.replaced.map(Value::Table).or(held);
-        let is_whole = WHOLE_KINDS
-            .iter()
-            .any(|whole| self.reads(Value::String(kind_name), whole));
-        if let Some(Value::Table(replaced)) = replaced
-            && !is_whole
-            && replaced != definition
-            && self.heap.is_member(kind, Value::Table(replaced), key)
-        {
-            self.fill(definition, replaced, None);
-        }
         self.copy_stored_down(definition);
-        for level in self.above(kind) {
+        for level in self.heap.above(kind) {
             self.list_member(level, key, definition, taken.awaited);
         }
         self.link_waiting(kind, name, definition);
@@ -939,32 +816,19 @@ impl Story {
     /// Changes the notes of the role of `table`.
     fn change_defined(&mut self, table: TableId, change: impl FnOnce(&mut Defined)) {
         self.writes(table);
-        let metatable = self.heap.table(table).and_then(Table::metatable);
-        if let Some(metatable) = metatable {
-            self.heap.note(metatable, |notes: &mut Notes| {
-                if let Some(Role::Defined(defined)) = &mut notes.role {
-                    change(defined);
-                }
-            });
-        }
+        self.heap.change_defined(table, change);
     }
 
     /// Keeps `value` as the field that stood under `key` of `kind` before a definition of that name came.
     fn set_displaced(&mut self, kind: TableId, key: Value, value: Value) {
-        let fields = self.heap.defined(kind).and_then(|own| own.displaced);
-        let mut fields = fields.map_or_else(Vec::new, |fields| self.heap.own_entries(fields));
-        crate::heap::put_in(&mut fields, key, value);
-        let fields = self.table_with(&fields);
-        self.change_defined(kind, |own| own.displaced = Some(fields));
+        self.writes(kind);
+        self.heap.keep_beside(kind, Beside::Displaced, key, value);
     }
 
     /// Keeps `value` as the field that was given under `key` of `kind` after a definition of that name came.
     fn set_restated(&mut self, kind: TableId, key: Value, value: Value) {
-        let fields = self.heap.defined(kind).and_then(|own| own.restated);
-        let mut fields = fields.map_or_else(Vec::new, |fields| self.heap.own_entries(fields));
-        crate::heap::put_in(&mut fields, key, value);
-        let fields = self.table_with(&fields);
-        self.change_defined(kind, |own| own.restated = Some(fields));
+        self.writes(kind);
+        self.heap.keep_beside(kind, Beside::Restated, key, value);
     }
 
     /// Whether `table` lists a definition under `key`.
@@ -1062,7 +926,7 @@ impl Story {
         let metatable = self.table_with(&[(index, Value::Table(definition))]);
         let instance = self.heap.new_table(Table::new());
         self.set_role(instance, Some(metatable));
-        let levels = self.above(definition);
+        let levels = self.heap.above(definition);
         self.copy_stored(&levels, instance);
         let init = self.key(b"init");
         let inits = levels
@@ -1074,7 +938,7 @@ impl Story {
 
     /// Gives `instance` the fields of `given`, the table that `new` was given for a definition with no `init`. A kind, a definition, and a table that inherits from one, give none.
     pub(crate) fn give_fields(&mut self, instance: TableId, given: TableId) {
-        let levels = self.above(given);
+        let levels = self.heap.above(given);
         if levels
             .iter()
             .any(|level| self.heap.defined(*level).is_some())
@@ -1093,7 +957,7 @@ impl Story {
             instance,
             keys: keys.clone(),
         };
-        for level in self.above(instance).into_iter().skip(1) {
+        for level in self.heap.above(instance).into_iter().skip(1) {
             self.follow(level, instance, &update);
         }
         self.update(update);
@@ -1150,25 +1014,9 @@ impl Story {
         self.settle_written(written);
     }
 
-    /// The definitions that a loop over `kind` goes through, each with its name: those that the kind at the top of the way up from `kind` lists and that inherit from it, in the order they were defined.
-    pub(crate) fn instances_of(&self, kind: TableId) -> Vec<(Value, Value)> {
-        let home = self.above(kind).last().copied().unwrap_or(kind);
-        let entries = self.heap.own_entries(home).into_iter();
-        entries
-            .filter(|(key, member)| {
-                let Value::Table(table) = *member else {
-                    return false;
-                };
-                self.heap.is_declared_under(home, *member, *key)
-                    && table != kind
-                    && (home == kind || self.leads_to(table, kind))
-            })
-            .collect()
-    }
-
     /// The kind or the definition that the kind at the top of the way up from `kind` lists under `name`, or `None` where it lists none there.
     pub(crate) fn instance_named(&self, kind: TableId, name: Value) -> Option<Value> {
-        let home = self.above(kind).last().copied().unwrap_or(kind);
+        let home = self.heap.above(kind).last().copied().unwrap_or(kind);
         let held = self.heap.table(home)?.get(name);
         self.heap.is_defined(held).then_some(held)
     }

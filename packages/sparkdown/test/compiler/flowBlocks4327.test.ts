@@ -87,7 +87,7 @@ describe("the nodes of the block itself", () => {
         expect(nodesBeside(node), node.name).toEqual([node]);
       },
     });
-    expect(parts).toBe(10);
+    expect(parts).toBe(14);
   });
 
   test("are stepped over by a walk that starts anywhere in the script", () => {

@@ -44,7 +44,7 @@ const KNOWN_PRODUCER_SITES: Record<string, { sites: number; carries: string[] }>
     ],
   },
   "compiler/lower/display/alternators.ts": {
-    sites: 2,
+    sites: 1,
     carries: ["a braced alternator's value", `${NO_VALUE}an arm's text, where braces are text`],
   },
   "compiler/lower/display/displayCall.ts": {

@@ -8,6 +8,12 @@ in-a-do-block-of-an-if-above-a-later-local-of-the-if
 in-a-story-alternator-s-arm-from-the-arm-beside-it
 in-an-if-above-a-later-local
 in-an-if-between-two-locals
+keeps-both-from-a-save-written-before-the-later-local
+keeps-both-from-a-save-written-before-the-later-local-2
+keeps-both-from-a-save-written-below-the-later-local
+keeps-both-from-a-save-written-below-the-later-local-2
+keeps-both-from-a-save-written-once-the-closure-is-built
+keeps-both-from-a-save-written-once-the-closure-is-built-2
 means-the-global-where-no-local-is-above-the-branch
 means-the-local-above-the-branch-not-one-below-it
 past-a-branch-s-local-to-the-branch-s-parameter-not-a-scene-s-l-c81a0e22

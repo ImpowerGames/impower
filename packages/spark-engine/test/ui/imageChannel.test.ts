@@ -385,6 +385,41 @@ describe("pictures cleared from the screen", () => {
     expect(Object.keys(t.store.state.image!)).toEqual(["portrait"]);
   });
 
+  test("a picture shown by number is cleared with its name, and its pending picture is taken back", async () => {
+    const t = channelOf({ box: ["a", "b"], "box#1": ["b"], boxes: ["c"] });
+    await t.images.write("box#1", [show("sky", { after: 5 })]);
+    await t.images.write("boxes", [show("sea")], true);
+    t.requests.length = 0;
+    await t.images.clearMarked(["box"]);
+    expect(Object.keys(t.store.state.image!)).toEqual(["boxes"]);
+    expect(drawn(t.requests)).toEqual([["box#1", [], undefined], ["box", [], undefined]]);
+  });
+
+  test("pictures shown by number and cleared for a beat come back in the order they were shown", async () => {
+    const t = channelOf({ box: ["a", "b"], "box#0": ["a"], "box#1": ["b"] });
+    await t.images.write("box#1", [show("sky")], true);
+    await t.images.write("box#0", [show("sea")], true);
+    await t.images.clearTransient(["box"]);
+    expect(t.store.state.image).toEqual({});
+    t.requests.length = 0;
+    await t.images.restoreCleared({ extended: {} });
+    expect(drawn(t.requests)).toEqual([["box#1", ["show sky"], undefined], ["box#0", ["show sea"], undefined]]);
+    expect(Object.keys(t.store.state.image!)).toEqual(["box#1", "box#0"]);
+  });
+
+  test("a beat that shows one numbered element keeps the picture of another, as play does", async () => {
+    const t = channelOf({ box: ["a", "b"], "box#0": ["a"], "box#1": ["b"] });
+    await t.images.write("box#1", [show("sky")], true);
+    await t.images.write("box#0", [show("sea")], true);
+    await t.images.clearTransient(["box"]);
+    const beat = { image: { "box#0": [show("sky")] } };
+    expect(t.images.clearedNames(beat)).toEqual(["sky"]);
+    expect(t.images.clearedNames({ image: { box: [show("sky")] } })).toEqual([]);
+    expect(t.images.clearedNames({ image: { other: [show("sky")] } })).toEqual([]);
+    await t.images.restoreCleared(beat);
+    expect(Object.keys(t.store.state.image!)).toEqual(["box#1"]);
+  });
+
   test("a forgotten clear brings nothing back", async () => {
     const t = channelOf({ backdrop: ["a"] });
     await t.images.write("backdrop", [show("sky")], true);

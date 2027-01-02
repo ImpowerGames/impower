@@ -27,7 +27,7 @@ const fading = (name: string, layout = "stage") => `override style.${layout} {
 
 const FADES = fading("portrait") + fading("actor");
 
-const story = (portrait: string, lines: string[], styles = "") => `define config.ui {
+const story = (portrait: string, lines: string[], styles = "") => `override config.ui {
   layouts_initial = { }
 }
 
@@ -42,7 +42,7 @@ define image.mia {
 replace layout stage {
   ${portrait}
 }
-layout main {
+replace layout main {
   content #kind=dialogue #clear { text }
   content #kind=action #clear { text }
   speakername #clear { text }

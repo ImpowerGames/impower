@@ -114,7 +114,7 @@ variables:
     - -(?![>])
     - '[=~]='
     - '[:][:\w]'
-    - (?<={{LUAU_NAME_START_BEHIND}}for{{WS}}[^\n]*)[,=]
+    - (?<={{LUAU_NAME_START_BEHIND}}for{{WS}}[^\n]*)[,:=]
     - (?<={{LUAU_NAME_START_BEHIND}}for{{WS}}[^\n]*)in{{LUAU_NAME_END}}
 
   STORY_VALUE_LINE_BEHIND:

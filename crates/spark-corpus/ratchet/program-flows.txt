@@ -8,7 +8,12 @@ counts-the-label-above-across-declarations-that-run-no-code
 counts-the-labels-written-right-before-the-label-a-jump-lands-on
 do-not-count-a-flow-again-for-a-jump-from-inside-it-to-its-own-31a64d86
 keeps-a-target-written-in-a-loop-s-header-as-the-author-s-throu-3efd24bb
+keeps-an-alternator-s-count-when-the-statement-that-writes-it-is-edited
+keeps-each-alternator-s-count-when-arms-that-differ-only-by-the-08dfd370
+keeps-each-alternator-s-count-when-arms-that-differ-only-by-the-0bd4eed2
 keeps-the-locals-of-the-blocks-a-jump-stays-in
+resumes-a-scene-from-a-save-taken-inside-a-thread-it-forked
+resumes-a-scene-from-a-save-taken-inside-a-thread-it-forked-2
 returns-the-first-line-of-two-with-a-thread-between-them-before-891289c3
 runs-a-divert-into-the-middle-of-a-scene-from-another-scene-cou-c6daf9a5
 runs-a-divert-to-the-target-a-variable-holds

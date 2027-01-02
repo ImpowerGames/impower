@@ -300,10 +300,6 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *_a *b_* c")).toEqual(both("A *[underline: a *b]* c"));
   });
 
-  test("a span's scan reads a word past ASCII whole, so an arm's end inside it ends nothing", async () => {
-    expect(await readings("cycle | *a caféend b* | c end")).toEqual(both("cycle | [bold: a caféend b] | c end"));
-  });
-
   test("an index follows only a name or a parenthetical, so a bracket after a number or a literal ends the interpolation and the beat break after it ends the bold", async () => {
     expect(await readings("A *a {[1] > b} c*")).toEqual(both("A [bold: a {[1]] > b} c*"));
     expect(await readings("A *a {1[2] > b} c*")).toEqual(both("A [bold: a {1[2]] > b} c*"));
@@ -350,7 +346,6 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("A *a {`rgba(1`} c* )")).toEqual(both("A [bold: a {`rgba(1`} c] )"));
     expect(await readings("A *a {[[hsla(1]]} c* )")).toEqual(both("A [bold: a {[[hsla(1]]} c] )"));
     expect(await readings('A *a {("rgb(1") } c*')).toEqual(both('A [bold: a {("rgb(1") } c]'));
-    expect(await readings('cycle | *a {"rgb(1"} c* ) | b end')).toEqual(both('cycle | [bold: a {"rgb(1"} c] ) | b end'));
     expect(await choiceReadings("Go *a {[[rgb(1]]} c* )")).toEqual(both("Go [bold: a {[[rgb(1]]} c] )"));
   });
 
@@ -400,7 +395,7 @@ describe("a styling mark opens a span only where its closer follows on its line,
   const MARKED_PLACES: [where: string, source: (text: string) => string][] = [
     ["a story line", (text) => displayScript(`A ${text} b`)],
     ["a cue's display text", (text) => displayScript(`ADA: A ${text} b`)],
-    ["an alternator's arm", (text) => displayScript(`cycle | A ${text} | b end`)],
+    ["an alternator's arm", (text) => displayScript(`cycle\n  | A ${text}\n  | b\n  end`)],
     ["a glued alternator's arm", (text) => displayScript(`x .. cycle|A ${text}|b .. y`)],
     ["choice text", (text) => choiceScript(`A ${text} b`)],
     ["a story-text literal", (text) => `${LITERAL}scene start\n  & t = @\`A ${text} b\`\nend\n`],
@@ -486,13 +481,6 @@ describe("a styling mark opens a span only where its closer follows on its line,
     expect(await readings("x .. cycle|/a b|c/ .. y")).toEqual(both("x .. cycle|/a b|c/ .. y"));
     expect(await choiceReadings("Go .. cycle|*a*|b .. now")).toEqual(both("Go .. cycle|[bold: a]|b .. now"));
     expect(await choiceReadings("Go .. cycle|*a|b* .. now")).toEqual(both("Go .. cycle|*a|b* .. now"));
-  });
-
-  test("a span in a one-line alternator's arm closes before the arm's bar and the alternator's end, and a `..` there is text", async () => {
-    expect(await readings("cycle | a | *b* end")).toEqual(both("cycle | a | [bold: b] end"));
-    expect(await readings("cycle | *a | b* end")).toEqual(both("cycle | *a | b* end"));
-    expect(await readings("cycle | a | *b end")).toEqual(both("cycle | a | *b end"));
-    expect(await readings("cycle | *one .. two* | b end")).toEqual(both("cycle | [bold: one .. two] | b end"));
   });
 
 

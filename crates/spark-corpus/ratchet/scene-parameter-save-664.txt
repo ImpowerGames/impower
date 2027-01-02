@@ -1,0 +1,10 @@
+a-scene-entered-with-fewer-arguments-than-parameters-gives-the-91baa5c2
+a-scene-entered-with-its-argument-binds-it
+a-scene-entered-without-its-argument-runs-with-it-nil-and-saves
+a-scene-entered-without-its-variadic-arguments-runs-with-empty-and-saves
+a-variadic-scene-entered-with-arguments-takes-them-all-in
+control-a-scene-without-parameters-saves-after-it-runs
+the-durable-save-of-a-scene-entered-without-its-argument-writes-7a98b501
+the-durable-save-of-a-scene-entered-without-its-argument-writes-7a98b501-2
+the-save-of-a-scene-entered-without-its-argument-loads
+the-save-of-a-scene-entered-without-its-argument-loads-2

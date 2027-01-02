@@ -2346,37 +2346,43 @@ sparkdown [0..1382]
  │   │   │   │   └─ LuauSparkdownExplicitStatement_begin_c3 [1358..1359]
  │   │   │   │       └─ RequiredWhitespace [1358..1359]: " "
  │   │   │   ├─ LuauSparkdownExplicitStatement_content [1359..1377]
- │   │   │   │   ├─ LuauSparkdownExplicitAccessPath [1359..1367]
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_begin 1359
- │   │   │   │   │   ├─ LuauSparkdownExplicitAccessPath_content [1359..1366]
- │   │   │   │   │   │   └─ LuauSparkdownExplicitAccessPart [1359..1366]
- │   │   │   │   │   │       └─ LuauVariable [1359..1366]
- │   │   │   │   │   │           └─ LuauVariable_c1 [1359..1366]
- │   │   │   │   │   │               └─ LuauVariableName [1359..1366]: "replace"
- │   │   │   │   │   └─ LuauSparkdownExplicitAccessPath_end [1366..1367]
- │   │   │   │   │       └─ LuauSparkdownExplicitAccessPath_end_c1 [1366..1367]
- │   │   │   │   │           └─ OptionalWhitespace [1366..1367]: " "
- │   │   │   │   └─ LuauSparkdownExplicitAssignmentOperation [1367..1377]
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_begin 1367
- │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 1367
- │   │   │   │       │       └─ OptionalWhitespace 1367
- │   │   │   │       ├─ LuauSparkdownExplicitAssignmentOperation_content [1367..1377]
- │   │   │   │       │   ├─ LuauAssignmentOperator [1367..1369]
- │   │   │   │       │   │   ├─ LuauAssignmentOperator_begin [1367..1369]
- │   │   │   │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1367..1368]: "="
- │   │   │   │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1368..1369]
- │   │   │   │       │   │   │       └─ OptionalWhitespace [1368..1369]: " "
- │   │   │   │       │   │   └─ LuauAssignmentOperator_end 1369
- │   │   │   │       │   └─ LuauSparkdownExplicitAccessPath [1369..1377]
- │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_begin 1369
- │   │   │   │       │       ├─ LuauSparkdownExplicitAccessPath_content [1369..1377]
- │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPart [1369..1377]
- │   │   │   │       │       │       └─ LuauVariable [1369..1377]
- │   │   │   │       │       │           └─ LuauVariable_c1 [1369..1377]
- │   │   │   │       │       │               └─ LuauVariableName [1369..1377]: "override"
- │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath_end 1377
- │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 1377
- │   │   │   │       └─ LuauSparkdownExplicitAssignmentOperation_end 1377
+ │   │   │   │   └─ LuauSparkdownExplicitReassignment [1359..1377]
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_begin [1359..1366]
+ │   │   │   │       │   ├─ LuauSparkdownExplicitReassignment_begin_c1 1359
+ │   │   │   │       │   │   └─ OptionalWhitespace 1359
+ │   │   │   │       │   └─ LuauSparkdownExplicitReassignment_begin_c2 [1359..1366]
+ │   │   │   │       │       └─ LuauSparkdownExplicitAccessPath [1359..1366]
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_begin 1359
+ │   │   │   │       │           ├─ LuauSparkdownExplicitAccessPath_content [1359..1366]
+ │   │   │   │       │           │   └─ LuauSparkdownExplicitAccessPart [1359..1366]
+ │   │   │   │       │           │       └─ LuauVariable [1359..1366]
+ │   │   │   │       │           │           └─ LuauVariable_c1 [1359..1366]
+ │   │   │   │       │           │               └─ LuauVariableName [1359..1366]: "replace"
+ │   │   │   │       │           └─ LuauSparkdownExplicitAccessPath_end 1366
+ │   │   │   │       │               └─ LuauSparkdownExplicitAccessPath_end_c1 1366
+ │   │   │   │       ├─ LuauSparkdownExplicitReassignment_content [1366..1377]
+ │   │   │   │       │   └─ LuauSparkdownExplicitAssignmentOperation [1366..1377]
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_begin [1366..1367]
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAssignmentOperation_begin_c1 [1366..1367]
+ │   │   │   │       │       │       └─ OptionalWhitespace [1366..1367]: " "
+ │   │   │   │       │       ├─ LuauSparkdownExplicitAssignmentOperation_content [1367..1377]
+ │   │   │   │       │       │   ├─ LuauAssignmentOperator [1367..1369]
+ │   │   │   │       │       │   │   ├─ LuauAssignmentOperator_begin [1367..1369]
+ │   │   │   │       │       │   │   │   ├─ LuauAssignmentOperator_begin_c1 [1367..1368]: "="
+ │   │   │   │       │       │   │   │   └─ LuauAssignmentOperator_begin_c2 [1368..1369]
+ │   │   │   │       │       │   │   │       └─ OptionalWhitespace [1368..1369]: " "
+ │   │   │   │       │       │   │   └─ LuauAssignmentOperator_end 1369
+ │   │   │   │       │       │   └─ LuauSparkdownExplicitAccessPath [1369..1377]
+ │   │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_begin 1369
+ │   │   │   │       │       │       ├─ LuauSparkdownExplicitAccessPath_content [1369..1377]
+ │   │   │   │       │       │       │   └─ LuauSparkdownExplicitAccessPart [1369..1377]
+ │   │   │   │       │       │       │       └─ LuauVariable [1369..1377]
+ │   │   │   │       │       │       │           └─ LuauVariable_c1 [1369..1377]
+ │   │   │   │       │       │       │               └─ LuauVariableName [1369..1377]: "override"
+ │   │   │   │       │       │       └─ LuauSparkdownExplicitAccessPath_end 1377
+ │   │   │   │       │       │           └─ LuauSparkdownExplicitAccessPath_end_c1 1377
+ │   │   │   │       │       └─ LuauSparkdownExplicitAssignmentOperation_end 1377
+ │   │   │   │       └─ LuauSparkdownExplicitReassignment_end 1377
  │   │   │   └─ LuauSparkdownExplicitStatement_end 1377
  │   │   └─ Newline [1377..1378]: "\n"
  │   └─ SceneBlock_end [1378..1381]

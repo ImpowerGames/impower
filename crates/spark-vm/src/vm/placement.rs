@@ -5,24 +5,26 @@
 //! - `align` lines up two versions of a list of sources.
 //! - `form` writes the forms.
 //! - `find` places them.
+//! - `symbol` writes what names a symbol from one version of the program to the next.
 
 mod align;
 mod find;
 mod form;
+mod symbol;
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use spark_program::{Chunk, ChunkId, ChunkPart, ChunkParts, Instruction, LineStart, Mark, Program};
 
-pub(super) use align::Print;
-
+pub(crate) use align::Print;
 pub(super) use find::{Arrival, Placed, Placer, raising};
-pub(super) use form::Forms;
+pub(crate) use form::Forms;
+pub(crate) use symbol::{Bound, Owners, SymbolForm};
 
 /// One of the four lists of a statement's parts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PartKind {
+pub(crate) enum PartKind {
     /// The functions written in the statement.
     Function,
     /// Its alternators.
@@ -35,10 +37,10 @@ enum PartKind {
 
 impl PartKind {
     /// Every kind, in the order a statement's parts are looked through.
-    const ALL: [Self; 4] = [Self::Function, Self::Alternator, Self::Choice, Self::Head];
+    pub(crate) const ALL: [Self; 4] = [Self::Function, Self::Alternator, Self::Choice, Self::Head];
 
     /// The parts of this kind among `parts`.
-    fn of(self, parts: &ChunkParts) -> &[ChunkPart] {
+    pub(crate) fn of(self, parts: &ChunkParts) -> &[ChunkPart] {
         match self {
             Self::Function => &parts.functions,
             Self::Alternator => &parts.alternators,
@@ -50,7 +52,7 @@ impl PartKind {
 
 /// Which of a script's declarations a listing holds. The two are told apart because one line of source can be a statement of each.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Role {
+pub(crate) enum Role {
     /// Those that declare a global.
     Globals,
     /// The others: the write of a member function and the call of a file that runs at the top level.
@@ -59,7 +61,7 @@ enum Role {
 
 impl Role {
     /// The role of the declaration that `chunk` is.
-    fn of(chunk: &Chunk) -> Self {
+    pub(crate) fn of(chunk: &Chunk) -> Self {
         let declares = chunk.code().iter().any(|instruction| {
             if let Instruction::SetVar { assignment, .. } = instruction {
                 assignment.declares() && assignment.is_global()
@@ -77,53 +79,62 @@ impl Role {
 
 /// The prints of the statements of one body, as they stood around the positions that were written.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Listing {
+pub(crate) struct Listing {
     /// How many statements the body held.
-    length: usize,
+    pub(crate) length: usize,
     /// The stretches of the body that are listed, none of which touches another.
-    windows: Vec<Window>,
+    pub(crate) windows: Vec<Window>,
 }
 
 /// One stretch of a body.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Window {
+pub(crate) struct Window {
     /// The place of its first statement in the body.
-    from: usize,
+    pub(crate) from: usize,
     /// The print of each statement.
-    prints: Vec<Print>,
+    pub(crate) prints: Vec<Print>,
 }
 
 /// What a set of forms refers to: each body they stand in and each list of parts they name one of.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-struct Source {
-    listings: Vec<Listing>,
-    parts: Vec<Vec<Print>>,
+pub(crate) struct Source {
+    pub(crate) listings: Vec<Listing>,
+    pub(crate) parts: Vec<PartList>,
+}
+
+/// The parts of one kind that a statement had.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PartList {
+    /// Their kind.
+    pub(crate) kind: PartKind,
+    /// The print of each.
+    pub(crate) prints: Vec<Print>,
 }
 
 /// A part of a statement.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PartRef {
+pub(crate) struct PartRef {
     /// The list of the statement's parts of that kind, among the lists of a [`Source`].
-    list: usize,
-    kind: PartKind,
+    pub(crate) list: usize,
+    pub(crate) kind: PartKind,
     /// The part's place in the list.
-    index: usize,
+    pub(crate) index: usize,
 }
 
 /// One body on the way from a flow down to a position, and where in it the way goes on.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Level {
+pub(crate) struct Level {
     /// The body's listing in a [`Source`].
-    listing: usize,
+    pub(crate) listing: usize,
     /// The place of the statement among those listed, or their number for the end of the body.
-    entry: usize,
+    pub(crate) entry: usize,
     /// Whose body it is.
-    of: BodyOf,
+    pub(crate) of: BodyOf,
 }
 
 /// Whose body a level is.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum BodyOf {
+pub(crate) enum BodyOf {
     /// That of the flow with this qualified name.
     Flow(Box<[u8]>),
     /// The declarations with one role of the script with this uri.
@@ -139,7 +150,7 @@ enum BodyOf {
 
 /// What a block is found again by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Head {
+pub(crate) enum Head {
     /// The part of the statement that the block's body belongs to.
     Part(PartRef),
     /// The block's place among the statement's, for one that belongs to no part.
@@ -148,15 +159,18 @@ enum Head {
 
 /// A position as a place in the source.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Form {
+pub(crate) struct Form {
     /// The bodies the position is in, the flow's own first.
-    levels: Vec<Level>,
-    anchor: Anchor,
+    pub(crate) levels: Vec<Level>,
+    /// Where in its statement the position is.
+    pub(crate) anchor: Anchor,
+    /// What the entries of the flows around the position bound, where a frame that stands there holds it. A choice has none.
+    pub(crate) bound: Option<Bound>,
 }
 
 /// Where in its statement a position is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Anchor {
+pub(crate) enum Anchor {
     /// At its start.
     Start,
     /// Past the last statement of the body.
@@ -175,11 +189,11 @@ enum Anchor {
 
 /// A place in a statement's code, counted in what the layout of the code is the hash of. An edge of a printed value and the start of a line that goes on are no part of that, so the same layout can hold them at other places.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Offset {
+pub(crate) struct Offset {
     /// How many words of the layout stand before the place.
-    written: u32,
+    pub(crate) written: u32,
     /// How many instructions that are no part of the layout stand between the last of those words and the place.
-    unwritten: u32,
+    pub(crate) unwritten: u32,
 }
 
 /// How many words of a statement's layout an instruction is.
@@ -217,7 +231,7 @@ impl Offset {
     }
 
     /// The instruction of `chunk` that stands at the place, or `None` where the code ends before it.
-    fn instruction(self, chunk: &Chunk) -> Option<u32> {
+    pub(crate) fn instruction(self, chunk: &Chunk) -> Option<u32> {
         let mut at = Self::default();
         let mut instruction: u32 = 0;
         let mut code = chunk.code().iter().map(words_of).peekable();
@@ -244,13 +258,15 @@ pub(super) fn same_place(was: &Chunk, instruction: u32, now: &Chunk) -> Option<u
 
 /// The instruction that raises a choice, and the one the choice goes on at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct ChoiceCode {
-    at: u32,
-    to: u32,
+pub(crate) struct ChoiceCode {
+    /// The instruction that raises it.
+    pub(crate) at: u32,
+    /// The one it goes on at.
+    pub(crate) to: u32,
 }
 
 /// The instructions that raise the choices of the statement `chunk`, in the order of its parts, or `None` where the program lists another number of choices among its parts.
-fn choices_of(program: &Program, chunk: &Chunk) -> Option<Vec<ChoiceCode>> {
+pub(crate) fn choices_of(program: &Program, chunk: &Chunk) -> Option<Vec<ChoiceCode>> {
     let code = (0..).zip(chunk.code());
     let raised = code.filter_map(|(at, instruction)| {
         if let Instruction::Choice { to, .. } = instruction {
@@ -265,7 +281,7 @@ fn choices_of(program: &Program, chunk: &Chunk) -> Option<Vec<ChoiceCode>> {
 }
 
 /// The prints of the parts of one kind that the statement `chunk` has.
-fn prints_of(program: &Program, chunk: ChunkId, kind: PartKind) -> Vec<Print> {
+pub(crate) fn prints_of(program: &Program, chunk: ChunkId, kind: PartKind) -> Vec<Print> {
     let parts = program.chunk_parts(chunk).map(|parts| kind.of(parts));
     let parts = parts.unwrap_or_default().iter();
     parts

@@ -72,6 +72,33 @@ impl Trace for Kept {
     }
 }
 
+/// What every table and every cell held at the time of a [`Kept`], read over the ones it was taken over, without going back to it.
+#[derive(Debug)]
+pub(crate) struct Held<'kept> {
+    tables: Layered<'kept, TableId, TableVersionId>,
+    cells: Layered<'kept, CellId, Value>,
+}
+
+impl<'kept> Held<'kept> {
+    /// What the tables and the cells held at the time of the newest of `layers`, which is the first of them, where the last keeps everything there was.
+    pub(crate) fn in_layers(layers: &[&'kept Kept]) -> Self {
+        Self {
+            tables: Layered::of(layers.iter().map(|kept| &kept.tables)),
+            cells: Layered::of(layers.iter().map(|kept| &kept.cells)),
+        }
+    }
+
+    /// The version that `table` had, or `None` for one that was made later.
+    pub(crate) fn version(&self, table: TableId) -> Option<TableVersionId> {
+        self.tables.get(table)
+    }
+
+    /// What `cell` held, or `None` for one that was made later.
+    pub(crate) fn cell(&self, cell: CellId) -> Option<Value> {
+        self.cells.get(cell)
+    }
+}
+
 impl Heap {
     /// Keeps what every table and every cell holds now.
     pub(crate) fn keep_all(&mut self) -> Kept {

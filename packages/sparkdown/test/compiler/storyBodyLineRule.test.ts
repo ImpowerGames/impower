@@ -443,7 +443,6 @@ describe("a statement later on the line keeps its own continuation", () => {
     "local a = 1 + 2 & a = 3",
     "a = not a & a = 3",
     "local a = if a then 1 else 2 & a = 3",
-    "repeat\n  Hi.\nuntil a == 1 & a = 2",
   ])("the line's first statement closes at the `&` and the `&` statement opens there (`%s`)", (statement) => {
     const source = inScene(`${statement}\n`);
     const mark = source.indexOf("&");

@@ -62,7 +62,7 @@ describe("a repeat loop whose body ends with a local declaration", () => {
     );
     expect(tree).not.toContain("ERROR_INCOMPLETE");
     expect(tree).toMatch(/^ [├└]─ LuauSparkdownRepeatLoop \[12\.\.48\]$/m);
-    expect(tree).toMatch(/─ LuauSparkdownRepeatLoop_end_c2 \[43\.\.48\]\n.*─ LuauUntilKeyword \[43\.\.48\]: "until"$/m);
+    expect(tree).toMatch(/─ LuauSparkdownRepeatLoop_end_c\d+ \[43\.\.48\]\n.*─ LuauUntilKeyword \[43\.\.48\]: "until"$/m);
     expect(tree).toMatch(/^ [├└]─ LuauSparkdownExplicitUntilCondition \[48\.\.53\]$/m);
   });
 });

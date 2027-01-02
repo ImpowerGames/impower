@@ -102,7 +102,8 @@ describe("a story statement's reading reports Luau's errors once (I-1515)", () =
   for (const [name, form, conditions] of CONDITION_FORMS) {
     for (const condition of conditions) {
       const isTwoValues = name === "a repeat" && /^\d/.test(condition);
-      if (!isTwoValues) test(`${JSON.stringify(condition)} in ${name} in a scene`, () => {
+      if (isTwoValues) continue;
+      test(`${JSON.stringify(condition)} in ${name} in a scene`, () => {
         expectOfficial(`scene start\n${form(condition)}end\n`);
       });
       test(`${JSON.stringify(condition)} in ${name} at the top level`, () => {

@@ -4,7 +4,7 @@ import { coded, reportText } from "../reportText";
 
 const URI = "file:///main.sd";
 
-const reportsOf = (text: string, severity: number): string[] => {
+const errorsOf = (text: string): string[] => {
   const compiler = new SparkdownCompiler();
   compiler.configure({
     files: [
@@ -21,11 +21,9 @@ const reportsOf = (text: string, severity: number): string[] => {
   } as never);
   const program = compiler.compile({ textDocument: { uri: URI } }).program;
   return (program.diagnostics?.[URI] ?? [])
-    .filter((d) => d.severity === severity)
+    .filter((d) => d.severity === 1)
     .map((d) => (reportText(d)));
 };
-
-const errorsOf = (text: string): string[] => reportsOf(text, 1);
 
 const redefinedShow = coded("redefined-builtin-with-parent", {
   definition: "animation `show`",
@@ -52,16 +50,15 @@ describe("a define whose `as` parent is its own name", () => {
 
   test("a style is not its own parent when an earlier style has its name", () => {
     const text = `define style.span { }\n\ndefine style.span as span { }\n`;
-    expect(errorsOf(text)).toEqual([ownParent("style", "span")]);
-    expect(reportsOf(text, 2)).toEqual([
-      coded("merged-redefinition-with-parent", { definition: "style `span`", form: "override style.span { … }", line: 1, parent: "span" }),
+    expect(errorsOf(text)).toEqual([
+      ownParent("style", "span"),
+      coded("redefinition-with-parent", { definition: "style `span`", form: "override style.span { … }", line: 1, parent: "span" }),
     ]);
   });
 
   test("an animation is not its own parent when a builtin animation has its name", () => {
     const text = `define animation.show as show { }\n`;
-    expect(errorsOf(text)).toEqual([ownParent("animation", "show")]);
-    expect(reportsOf(text, 2)).toEqual([redefinedShow]);
+    expect(errorsOf(text)).toEqual([ownParent("animation", "show"), redefinedShow]);
   });
 
   test("an animation re-defining a builtin animation without `as` compiles", () => {
@@ -78,9 +75,8 @@ describe("a define whose `as` parent is its own name", () => {
     expect(errorsOf(`define ${kind}.character { }\n\ndefine character.hero { }\n\ndefine ${kind}.hero as hero { }\n`)).toEqual([]);
   });
 
-  test("an animation named like a builtin animation takes a define of one of its kinds with that name as its parent", () => {
+  test("an animation named like a builtin animation with a define of one of its kinds as its parent is only a redefinition", () => {
     const text = `define animation.character { }\n\ndefine character.show { }\n\ndefine animation.show as show { }\n`;
-    expect(errorsOf(text)).toEqual([]);
-    expect(reportsOf(text, 2)).toEqual([redefinedShow]);
+    expect(errorsOf(text)).toEqual([redefinedShow]);
   });
 });
