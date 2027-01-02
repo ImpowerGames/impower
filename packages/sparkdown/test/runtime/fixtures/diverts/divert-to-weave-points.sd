@@ -6,7 +6,8 @@ scene knot
   branch stitch
     - hello
     choose
-      + (choice) test
+      + label choice
+        test
         choice content
     end
     label gather

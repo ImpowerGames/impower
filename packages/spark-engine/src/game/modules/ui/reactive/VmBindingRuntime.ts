@@ -175,6 +175,7 @@ export class VmBindingRuntime {
     if (!isStoryRef(collection) || collection.kind !== "table") {
       return [];
     }
+    this.noteReads({ globals: [], tables: [collection.table] });
     return (this._port.vm().entries(collection.table) ?? []).map(({ key, value }) => [String(key), resultOf(value)]);
   }
 

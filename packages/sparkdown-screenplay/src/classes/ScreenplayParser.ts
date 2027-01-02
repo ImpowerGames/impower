@@ -41,7 +41,7 @@ const TITLE_COMMENTS = new Set(["SparkdownBlockComment", "SparkdownInlineComment
 
 const TEXT_UNPRINTED = new Set(["Glue", "SparkdownBlockComment", "Divert"]);
 
-const CHOICE_UNPRINTED = new Set(["SparkdownBlockComment", "SparkdownInlineComment", "Divert", "Tags", "Tag"]);
+const CHOICE_UNPRINTED = new Set(["ChoiceLabelLine", "SparkdownBlockComment", "SparkdownInlineComment", "Divert", "Tags", "Tag"]);
 
 const ARM_UNPRINTED = new Set(["ArmTag", "ArmDivert", "ArmTunnel", "ArmUnknown", "ArmLineComment", "SparkdownBlockComment", "SparkdownInlineComment"]);
 
@@ -338,6 +338,7 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
       return join(...parts);
     };
     const readChoiceText = (node: SyntaxNode): Reading => {
+      const markSource = choiceSource.length;
       const glued = new Map<number, Reading>();
       const gluedReading = (child: SyntaxNode) => {
         if (!GLUED_ALTERNATOR_BLOCKS.has(child.name)) return undefined;
@@ -353,7 +354,9 @@ export const screenplayTokens = (tree: Tree, script: string, positions = false):
         const reading = gluedReading(child);
         return reading && flatReading(reading);
       }, positions);
-      return { text, ...styled };
+      const printed = text.trimStart();
+      choiceSource.push(...trimRanges(choiceSource.splice(markSource), text.length - printed.length, 0));
+      return { text: printed, ...trimReading(styled, { end: false }) };
     };
 
     const appendReading = (token: ScreenplayToken, reading: Reading) => {

@@ -54,11 +54,16 @@ const ARM_MARKS = nodeNameSet(["LuauAlternatorSeparator"]);
 
 const STORY_SETS = nodeNameSet(["LuauSparkdownConditionalAlternatorBlock", "LuauSparkdownSequentialAlternatorBlock"]);
 
-const TEXT_LINES = nodeNameSet(["ImplicitAction"]);
+const OPTION_TEXT = "ChoiceStartText";
+
+const OPTION_MARKS = nodeNameSet(["ChoiceMark"]);
+
+const TEXT_LINES = nodeNameSet(["ImplicitAction", OPTION_TEXT]);
 
 export const KEYWORD_LINES = nodeNameSet([
   ...HEADED_LINE_NAMES,
   "ImplicitAction",
+  OPTION_TEXT,
   "LabelAnchor",
   "DoneStatement",
   "FinStatement",
@@ -167,6 +172,10 @@ function armMarkOf(inner: SyntaxNodeLike): SyntaxNodeLike | null {
   return set && STORY_SETS.has(set.name) ? mark : null;
 }
 
+const lineMarkOf = (inner: SyntaxNodeLike): SyntaxNodeLike | null => enclosing(inner, (name) => OPTION_MARKS.has(name)) ?? armMarkOf(inner);
+
+const LINE_MARK = /[|*+]/;
+
 interface LineStart {
   markWidth?: number;
 }
@@ -179,10 +188,10 @@ function lineBegunAt(at: number, node: SyntaxNodeLike, read: ReadText, noteRead:
     if (before === "") return line;
     const inner = treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1);
     const comment = enclosing(inner, (name) => BLOCK_COMMENT.test(name));
-    const mark = comment ? null : armMarkOf(inner);
+    const mark = comment ? null : lineMarkOf(inner);
     if (!comment && !mark) return null;
     if (mark && line.markWidth === undefined && lineStart === lineStartOf(at, read)) line.markWidth = before.length;
-    start = mark ? mark.from + read(mark.from, mark.to).indexOf("|") : comment!.from + read(comment!.from, comment!.to).indexOf("/*");
+    start = mark ? mark.from + read(mark.from, mark.to).search(LINE_MARK) : comment!.from + read(comment!.from, comment!.to).indexOf("/*");
     noteRead(start, at);
   }
 }
@@ -190,7 +199,7 @@ function lineBegunAt(at: number, node: SyntaxNodeLike, read: ReadText, noteRead:
 function followsLineStart(at: number, node: SyntaxNodeLike, read: ReadText): boolean {
   const lineStart = lineStartOf(at, read);
   const before = read(lineStart, at).trimEnd();
-  return before === "" || armMarkOf(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1)) !== null;
+  return before === "" || lineMarkOf(treeOf(node as SyntaxNode).resolveInner(lineStart + before.length, -1)) !== null;
 }
 
 const HOLDS_SLASHES = /^(?:Luau\w*String|LuauRegexLiteral|TextChunk|Sparkdown(?:Block|Line|Inline)Comment(?:OnLine)?|Luau(?:Block|Line|DocLine)Comment)$/;
@@ -413,11 +422,6 @@ function headerOf(node: SyntaxNodeLike, keyword: SyntaxNodeLike, name: string, r
       });
       return { part: read(keyword.from, to).trim().replace(/\s+/g, " "), to, complete: true };
     }
-    case "then": {
-      const begin = findChildByName(node, `${node.name}_begin`)!;
-      const label = getDescendent("Label", begin);
-      return { to: label ? label.from + read(label.from, label.to).trimEnd().length : keyword.to, complete: true };
-    }
     case "label": {
       const place = getDescendent("LabelDeclarationName", node);
       return { part: place && read(place.from, place.to), to: place?.to ?? keyword.to, complete: place !== undefined };
@@ -487,8 +491,11 @@ function closesStoryBlock(from: number, to: number, node: SyntaxNodeLike): boole
   return closes;
 }
 
+const startsLine = (at: number, read: ReadText): boolean => read(lineStartOf(at, read), at).trim() === "";
+
 function readText(node: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): KeywordLine | null {
   const word = FIRST_KEYWORD.exec(read(node.from, node.to));
+  if (node.name === OPTION_TEXT && (word?.[1] !== "label" || startsLine(node.from, read))) return null;
   const line = word && followsLineStart(node.from, node, read) ? lineBegunAt(node.from, node, read, noteRead) : null;
   if (!word || !line) return null;
   const keyword = word[1]!;
@@ -578,4 +585,12 @@ export function readKeywordLine(node: SyntaxNodeLike, read: ReadText, noteRead: 
     is: isBlock && (text.startsWith("|") || closesStoryBlock(line.rest.from, to, node)) ? "block" : "text",
     opensBlock: isBlock && !isWhole && !closesOwnBlock(node, read),
   };
+}
+
+export function readKeywordLineAt(offset: number, inTreeOf: SyntaxNodeLike, read: ReadText, noteRead: NoteRead): KeywordLine | null {
+  for (let at: SyntaxNodeLike | null = treeOf(inTreeOf as SyntaxNode).resolveInner(offset, 1); at; at = at.parent) {
+    const line = KEYWORD_LINES.has(at.name) ? readKeywordLine(at, read, noteRead) : null;
+    if (line?.from === offset) return line;
+  }
+  return null;
 }

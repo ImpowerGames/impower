@@ -10,7 +10,8 @@ scene main
       * not displayed
     end
     if true then
-      * (name) two
+      * label name
+        two
     end
     if false then
       * also not displayed

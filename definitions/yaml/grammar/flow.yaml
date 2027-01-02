@@ -224,19 +224,6 @@ repository:
   LabelAnchor:
     match: '{{FLOW_STATEMENT_START}}{{#LuauLabelKeyword}}{{#OptionalWhitespace}}{{#LabelDeclarationName}}{{#ExtraWhitespace}}?'
 
-  Label:
-    match: '{{#LabelBeginMark}}{{#ExtraWhitespace}}?{{#LabelDeclarationName}}{{#ExtraWhitespace}}?{{#LabelEndMark}}{{#OptionalWhitespace}}'
-
-  LabelBeginMark:
-    tag: keyword
-    name: keyword.flow.label.sd
-    match: '[(]'
-
-  LabelEndMark:
-    tag: keyword
-    name: keyword.flow.label.sd
-    match: '[)]'
-
   LabelDeclarationName:
     tag: definition(heading)
     name: keyword.control.section.sd

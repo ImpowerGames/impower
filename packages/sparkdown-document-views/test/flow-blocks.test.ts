@@ -35,13 +35,13 @@ describe("screenplay preview — Luau flow blocks", () => {
     expect(text).not.toMatch(/\bend\b/);
   });
 
-  it("renders choices + then-clause action; hides the (label) and choose/then/end/done", () => {
+  it("renders choices + then-clause action; hides the label and choose/then/end/done", () => {
     const src =
       `scene main\n` +
       `  choose\n` +
       `    * Hi\n` +
       `    * Hey\n` +
-      `  then (greeting)\n` +
+      `  then\n    label greeting\n` +
       `    She nods.\n` +
       `  end\n` +
       `  done\n` +
@@ -57,6 +57,14 @@ describe("screenplay preview — Luau flow blocks", () => {
     expect(text).not.toMatch(/\bchoose\b/);
     expect(text).not.toMatch(/\bdone\b/);
     expect(text).not.toMatch(/\bend\b/);
+  });
+
+  it("renders an option's text under its label; hides the label", () => {
+    const text = joined("scene main\n  choose\n    * label spot\n      Hi there\n    * Hey\n  end\nend\n");
+    expect(text).toContain("Hi there");
+    expect(text).toContain("Hey");
+    expect(text).not.toContain("label");
+    expect(text).not.toContain("spot");
   });
 
   it("renders nested dialogue inside branch/if; hides condition and divert", () => {

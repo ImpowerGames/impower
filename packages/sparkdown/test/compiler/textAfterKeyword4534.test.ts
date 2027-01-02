@@ -390,7 +390,7 @@ describe("the text the report marks and shows (I-4534)", () => {
     ["a comment over lines before the text of a `match`", ["match n --[[", "  note", "]] Hello.", "  | 0 => One.", "end"], "Hello.", coded("text-after-alternator-value", { keyword: "match" })],
     ["an open bracket in a comment after the text", ["repeat", "  Once.", "until x Hello. -- (note"], "Hello. -- (note", coded("text-after-keyword-condition", { keyword: "until", text: "`Hello. -- (note`" })],
     ["a comment of each sign and no text", ["if x then /* a */ --[[ b ]]", ...YES], "/* a */ --[[ b ]]", coded("comment-after-keyword-part", { part: "then", keyword: "if", comment: "`// a b`" })],
-    ["the name of a `then`", ["choose", "  * One", "then (spot) Hello.", "end"], "Hello.", coded("text-after-keyword", { header: "then", text: "`Hello.`" })],
+    ["a name in brackets after a `then`", ["choose", "  * One", "then (spot)", "  Hello.", "end"], "(spot)", coded("text-after-keyword", { header: "then", text: "`(spot)`" })],
     ["a value over two lines before a sentence", ["match math.max(1,", "  n) is great.", "  | 0 => One.", "end"], "is great.", coded("text-after-alternator-value", { keyword: "match" })],
     ["a `break` after `else`", ["repeat", "  if x then", "    Yes.", "  else break", "  end", "until x"], "break", coded("text-after-keyword", { header: "else", text: "`break`" })],
     ["a comment after the text", ["if x then Hello. // note", ...YES], "Hello.", coded("text-after-keyword-part", { part: "then", keyword: "if", text: "`Hello.`" })],

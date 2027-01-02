@@ -44,6 +44,8 @@ Anything else on the line is an error, and the message says where it goes. A men
 
 Only a comment may follow a keyword and what belongs to it (see [Comments](./Comments.md)).
 
+`label` can also stand after the `*` or `+` of an option, where it [names the option](./Choices.md#labels-name-a-place-or-an-option), and the same rule holds for the rest of that line. Every other keyword after an option's mark is text.
+
 Three places keep their text or their short form:
 
 - An arm of an alternator holds its text after its `|` or its `=>`, as in `| I wait.` and `| rain => It rains.` A keyword there follows the same rule as at the start of a line.

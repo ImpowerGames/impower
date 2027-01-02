@@ -116,7 +116,7 @@ end
     const subjects = Object.entries(program.styleImages ?? {}).flatMap(([key, list]) =>
       [list].flat().map((conditions) => ({ subject: parseStyleSubject(key), conditions })),
     );
-    const names = savedShowingNames({ layout: [{ path: ["textbox", "action"] }] } as never, subjects as never, imageHolders(program));
+    const names = savedShowingNames({ layout: [{ path: ["textbox", "action"] }] } as never, subjects as never, imageHolders(program), { drawnTree: () => [], placeKeys: () => new Map(), waits: () => false });
     expect([...names]).toEqual(expect.arrayContaining(["textbox", "frame", "continuemark"]));
   });
 });
