@@ -232,7 +232,7 @@ describe("in Chromium, what comes back while it is leaving turns round from the 
 
   test("a character that comes back, goes and comes back again before the first motion has ended", async () => {
     await inPage(stage({}), async (page) => {
-      const { shots, turns, told } = await quickly(page, ".actor", { clicks: 3 });
+      const { shots, turns, told } = await quickly(page, ".actor", { clicks: 3, over: true });
       const last = shots.slice(turns[2]!);
       expect(of(shots, "mia").every((seen) => seen.length < 2), told).toBe(true);
       expect(of(shots, "sam").every((seen) => seen.length < 2), told).toBe(true);
