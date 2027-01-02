@@ -46,7 +46,7 @@ end
 `,
   },
   {
-    name: "a jump to another scene and a call inside a line",
+    name: "a jump to another scene and a call in a line",
     last: "Five.",
     opening: "p1@1 p2@2",
     source: `${CHARACTERS}
@@ -59,7 +59,7 @@ scene start
   [[show portrait p1]]
   RAFFLES: One.
   [[show portrait p2]]
-  BUNNY: Two.
+  BUNNY: Two {same("x")}
   -> next
 end
 
@@ -86,6 +86,9 @@ const drawnAhead = (h: Harness): string | undefined =>
 const fetchedAhead = (h: Harness): string => {
   const fetches = sent(h, "assets/prefetch").map((m) => m?.params);
   const list = fetches.slice(fetches.findLastIndex((fetch) => fetch.replace));
+  if (list[0]?.items.length) {
+    expect(list[0].linesShown).toBe(sent(h, "assets/draw").at(-1)?.params.linesShown);
+  }
   return list
     .slice(0, list.findIndex((fetch) => !fetch.more) + 1)
     .flatMap((fetch) => fetch.items.map((item: any, i: number) => `${item.src.match(/p[0-9]/)}@${fetch.lines?.[i]}`))
