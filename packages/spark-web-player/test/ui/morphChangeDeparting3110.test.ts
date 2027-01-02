@@ -374,7 +374,13 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     expect({ released: p.edgesIn(target), live: prepared.live }).toEqual({ released: [12, 20, 80], live: false });
   });
 
-  const turnedBack = async (source = KIT_SOURCE, files = KIT_FILES) => {
+  const setOpacity = (p: Awaited<ReturnType<typeof changed>>, opacity: string) => {
+    p.h.overlay.querySelector<HTMLElement>(".portrait")!.style.opacity = opacity;
+    p.playback.requestRelayout();
+    return flushMicrotasks(4);
+  };
+
+  const turnedBack = async (source = KIT_SOURCE, files = KIT_FILES, unseen = false) => {
     const p = await changed(source, files, { decoding: true });
     p.playback.attachClock(p.h);
     p.hold(false);
@@ -382,8 +388,9 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     await flushMicrotasks(10);
     await until(() => p.changedSpan() && !!p.layer()?.live && !!p.layer()?.drawn, "the first change's canvas");
     p.playback.advance(FRAME);
+    if (unseen) await setOpacity(p, "0");
     p.playback.advance(FRAME);
-    expect(p.edges()).toEqual([12, 20, 80]);
+    expect(p.edges()).toEqual(unseen ? [12, 20] : [12, 20, 80]);
     p.hold(true);
     p.rebase();
     await p.h.display(p.h.nextBeat()!, false);
@@ -405,6 +412,12 @@ describe("a change morph's arriving layer shows the departing drawing until its 
     expect(p.edges()).toEqual([12, 20, 80]);
     for (let i = 0; i < 6; i++) p.playback.advance(FRAME);
     expect(p.edges()).toEqual([12, 20]);
+  });
+
+  test("a layered picture that turns back while it cannot be seen starts from the pose its change had reached (#5184)", async () => {
+    const p = await turnedBack(KIT_SOURCE, KIT_FILES, true);
+    await setOpacity(p, "1");
+    expect(p.edges()).toEqual([12, 20, 80]);
   });
 
   test("a layered picture that turns back again while still waiting keeps the frame on screen (#3119)", async () => {

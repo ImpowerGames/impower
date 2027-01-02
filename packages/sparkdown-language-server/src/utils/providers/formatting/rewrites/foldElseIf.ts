@@ -54,24 +54,21 @@ function firstInside(node: SyntaxNode, name: string): Span | undefined {
   return found;
 }
 
-export function foldElseIf({ document, tree, walk, edits }: Rewrite): void {
+export function foldElseIf({ document, edits, nodes }: Rewrite): void {
   const droppedEnds: Span[] = [];
-  tree.iterate({
-    ...walk,
-    enter: ({ name, node }) => {
-      const ifBlock = elseIfInside(name, childEnding(node, "_content"));
-      const elseBegin = ifBlock && childEnding(node, "_begin");
-      const ifEnd = ifBlock && childEnding(ifBlock, "_end");
-      if (!ifBlock || !elseBegin || !ifEnd) return;
-      const elseKeyword = firstInside(elseBegin, "LuauElseKeyword");
-      const ifKeyword = firstInside(ifBlock, "LuauIfKeyword");
-      const endKeyword = firstInside(ifEnd, "LuauEndKeyword");
-      if (!elseKeyword || !ifKeyword || !endKeyword) return;
-      const join: Span = { from: elseKeyword.to, to: ifKeyword.from };
-      if (!edits.accepts({ from: join.from, to: reachOfDeletedEnd(document, endKeyword) })) return;
-      edits.push(join, "", "elseif_join");
-      droppedEnds.push(endKeyword);
-    },
-  });
+  for (const node of nodes) {
+    const ifBlock = elseIfInside(node.name, childEnding(node, "_content"));
+    const elseBegin = ifBlock && childEnding(node, "_begin");
+    const ifEnd = ifBlock && childEnding(ifBlock, "_end");
+    if (!ifBlock || !elseBegin || !ifEnd) continue;
+    const elseKeyword = firstInside(elseBegin, "LuauElseKeyword");
+    const ifKeyword = firstInside(ifBlock, "LuauIfKeyword");
+    const endKeyword = firstInside(ifEnd, "LuauEndKeyword");
+    if (!elseKeyword || !ifKeyword || !endKeyword) continue;
+    const join: Span = { from: elseKeyword.to, to: ifKeyword.from };
+    if (!edits.accepts({ from: join.from, to: reachOfDeletedEnd(document, endKeyword) })) continue;
+    edits.push(join, "", "elseif_join");
+    droppedEnds.push(endKeyword);
+  }
   for (const span of deletionsOfEnds(document, droppedEnds)) edits.push(span, "", "elseif_drop_end");
 }
