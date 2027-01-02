@@ -9,4 +9,12 @@ export default defineDiagnostics({
     severity: "error",
     text: "The picture option `{{option}}` takes no second `.`. Another option starts with `:`.",
   },
+  "dot-before-picture-options": {
+    severity: "error",
+    text: "A picture's options start with `:`, not `.`, such as `image.mia:face.sad`.",
+  },
+  "unread-picture-text": {
+    severity: "error",
+    text: "`{{text}}` cannot be part of a picture reference. The words of a picture's name and options are letters and digits joined by `_`.",
+  },
 });
