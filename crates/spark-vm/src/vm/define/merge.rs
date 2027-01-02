@@ -172,7 +172,7 @@ impl Story {
         }
     }
 
-    /// Gives the field of `kind` that its listing of the definition `key` hides the value `value`, joined to what the field holds.
+    /// Gives the field of `kind` that its listing of the definition `key` hides the value `value`, joined to what the field holds. Where the kind has no such field yet, the listing moves behind the fields it has.
     fn restate_beside(
         &mut self,
         kind: TableId,
@@ -180,6 +180,13 @@ impl Story {
         value: Value,
         active: &mut Vec<TableId>,
     ) {
+        if !self.heap.gives_field(kind, key)
+            && let Some(listed) = self.heap.held(kind, key)
+        {
+            self.writes(kind);
+            self.take_out(kind, key);
+            self.hold(kind, key, listed);
+        }
         let held = self.heap.shadowed(kind, key);
         let held = held.and_then(|held| self.heap.as_mergeable(held));
         let held = held.filter(|_| self.heap.as_joined(value).is_some());

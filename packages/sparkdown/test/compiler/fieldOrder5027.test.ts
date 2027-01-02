@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { compiledStylesOf, declaredStylesOf, mergedStyles } from "../../src/compiler/context";
 import type { RecordingContext } from "../corpus/recordedStory";
-import { compileScript, errorsOf, recordedScript, storyBeats } from "../program/programHarness";
+import { compileScript, errorsOf, MAIN_URI, programCompiler, recordedScript, storyBeats } from "../program/programHarness";
 
 type Struct = Record<string, any>;
 
@@ -87,6 +87,10 @@ const HELD_BLOCK = `{
 
 const SCENE = "scene start\n  Hello.\nend\n";
 
+const LISTED = "define look {\n  first = 1\n}\ndefine look.axe {\n  power = 2\n}\n";
+
+const HERO = "define look.hero {\n  second = 2\n  axe = 3\n}\n";
+
 const ordersOf = (text: string, type: string, name: string) => {
   const { program, compiler } = compileScript(text + SCENE, { seedBuiltinsIntoStory: true });
   expect(errorsOf(program)).toEqual([]);
@@ -108,8 +112,36 @@ describe("a property written again keeps its place, and a new one goes after tho
     ["a block over a reference of the definition it starts from", `${HELD}define look.child as base ${HELD_BLOCK}`, "look", "child", "first held(reach power) last"],
     ["a layer of a picture that starts from another", `${DUO}define layeredimage.trio as duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "trio", "assets(coat badge)"],
     ["a layer of an `override`", `${DUO}override layeredimage.duo {\n  assets {\n    coat = image.coat_sand\n  }\n}\n`, "layeredimage", "duo", "assets(coat badge)"],
+    ["a property with the name of another definition of the kind", `${LISTED}${HERO}`, "look", "hero", "first second axe"],
+    ["and in a definition that starts from that one", `${LISTED}${HERO}define look.child as hero {\n  axe = 4\n  third = 1\n  second = 5\n}\n`, "look", "child", "first second axe third"],
+    ["a property of the kind with the name of a definition, in an `override`", `${LISTED}override look {\n  second = 2\n  axe = 3\n}\ndefine look.hero {\n  own = 1\n}\n`, "look", "hero", "first second axe own"],
+    ["a property of the kind with the name of a definition above the kind", "define look.axe {\n  power = 2\n}\ndefine look {\n  first = 1\n  axe = 3\n}\ndefine look.hero {\n  axe = 4\n  own = 2\n  first = 5\n}\n", "look", "hero", "first axe own"],
   ])("%s", (_name, text, type, name, expected) => {
     expect(ordersOf(text, type, name)).toEqual({ compiled: expected, live: expected });
+  });
+
+  test("after an edit, as in a first compile", () => {
+    const text = `${BASE}override look.base {\n  word = 'b'\n  num = 2\n}\n${SCENE}`;
+    const { compiler, compile } = programCompiler({ [MAIN_URI]: text }, { seedBuiltinsIntoStory: true });
+    const orders = () => {
+      const { program } = compile();
+      expect(errorsOf(program)).toEqual([]);
+      const live = buildDefinesContext(compiler.chunkStore!.runtimeDefines(program.chunks!)) as Struct;
+      return [(program.context as Struct)["look"]["base"], live["look"]["base"]].map(orderOf);
+    };
+    const first = "num word block(x y z) list ref last";
+    expect(orders()).toEqual([first, first]);
+    const line = text.split("\n").indexOf("  word = 'b'");
+    const edit = (version: number, end: number, inserted: string) =>
+      compiler.updateDocument({
+        textDocument: { uri: MAIN_URI, version },
+        contentChanges: [{ range: { start: { line, character: 0 }, end: { line: end, character: 0 } }, text: inserted }],
+      });
+    edit(2, line, "  list = { 3 }\n  fresh = 1\n  block {\n    w = 1\n    x = 2\n  }\n");
+    const second = "num word block(x y z w) list ref last fresh";
+    expect(orders()).toEqual([second, second]);
+    edit(3, line + 6, "");
+    expect(orders()).toEqual([first, first]);
   });
 
   test("a value from the story", () => {
@@ -140,6 +172,9 @@ describe("`pairs` reads a definition's properties in that order", () => {
     ["an override of the kind", `${WEAPONS}define look ${FIELDS}define look.child {\n  fresh = 1\n  last = 2\n}\noverride look ${WRITTEN}`, ["look.child", "look.child.block"], ["last fresh", "x y z w"]],
     ["an override of a stored property", "define look {\n  a = 1\n  store b = 2\n  c = 3\n}\ndefine look.base {\n  c = 4\n  d = 5\n}\noverride look.base {\n  d = 1\n  b = 3\n  a = 7\n}\n", ["look.base"], ["a b c d"]],
     ["a block over a reference", `${HELD}override look.base ${HELD_BLOCK}`, ["look.base", "look.base.held"], ["first held last", "reach power"]],
+    ["a property with the name of another definition", `${LISTED}${HERO}`, ["look.hero"], ["second axe"]],
+    ["a kind's property with the name of a definition", `${LISTED}${HERO}override look {\n  second = 2\n  axe = 3\n}\n`, ["look.hero"], ["second axe"]],
+    ["the rules of a style", "store tint = 'red'\ndefine style.crate {\n  (@hovered) { color = tint }\n  (@pressed) { color = tint }\n}\noverride style.crate {\n  (@focused) { color = tint }\n  (@hovered) { opacity = tint, color = tint }\n}\n", ["style.crate", "style.crate['@hovered']"], ["@hovered @pressed @focused", "color opacity"]],
   ])("%s", ([_name, declarations, reads, expected], context) => {
     expect(readInStory(declarations, reads, context as unknown as RecordingContext)).toEqual(expected);
   });

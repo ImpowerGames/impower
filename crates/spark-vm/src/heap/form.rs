@@ -401,6 +401,15 @@ pub(crate) trait HoldsTables {
         }
     }
 
+    /// Whether `table` gives a table that inherits from it a field under `key`, which its listing of a definition alone is not.
+    fn gives_field(&self, table: TableId, key: Value) -> bool {
+        let is_listing = self
+            .held(table, key)
+            .is_some_and(|held| self.is_member(table, held, key))
+            && self.shadowed(table, key).is_none();
+        !is_listing && self.inherited_entry(table, key).is_some()
+    }
+
     /// Every entry of `table` itself, those that hold nil of their own last.
     fn own_entries(&self, table: TableId) -> Vec<(Value, Value)> {
         let held = self.table(table);

@@ -111,6 +111,16 @@ mod define {
         fields: &[(&'static str, Written)],
         listed: &[(&'static str, Written)],
     ) -> Statement {
+        Statement::new(&amending(name, kind, fields, listed))
+    }
+
+    /// The code of `override kind.name { … }`.
+    fn amending(
+        name: &str,
+        kind: &str,
+        fields: &[(&'static str, Written)],
+        listed: &[(&'static str, Written)],
+    ) -> Vec<Code> {
         let mut code = table(fields, false);
         code.extend([Code::str(name), Code::str(kind), Code::str("merge")]);
         if listed.is_empty() {
@@ -124,7 +134,7 @@ mod define {
             Code::call_std("__amend", 7),
             Code::Pop,
         ]);
-        Statement::new(&code)
+        code
     }
 
     fn story(declarations: Vec<Statement>, functions: Vec<Function>) -> Packed {
@@ -470,6 +480,35 @@ mod define {
         assert_eq!(names(&kid[1]), ["num", "block", "face", "held", "last"]);
         assert_eq!(at(&kid[1], &["face"]), SurfaceValue::Nil);
         assert_eq!(names(&at(&lone[0], &["block"])), ["x", "y", "z"]);
+    }
+
+    #[test]
+    fn a_restored_snapshot_gives_a_definition_the_order_it_had() {
+        let given = [
+            ("num", Number(3)),
+            ("fresh", Number(1)),
+            ("word", Number(2)),
+        ];
+        let mut vm = vm(
+            vec![
+                define("look", "", "", &[]),
+                define(
+                    "base",
+                    "look",
+                    "",
+                    &[("word", Number(1)), ("num", Number(1))],
+                ),
+            ],
+            vec![does("change", &amending("base", "look", &given, &[]))],
+        );
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        for _ in 0..2 {
+            assert_eq!(names(&levels(&vm, "base")[0]), ["word", "num"]);
+            vm.call("change", &[]).unwrap();
+            assert_eq!(names(&levels(&vm, "base")[0]), ["word", "num", "fresh"]);
+            vm.restore(snapshot, Placement::Translated).unwrap();
+        }
     }
 
     #[test]

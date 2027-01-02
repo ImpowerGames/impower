@@ -123,9 +123,7 @@ impl Story {
             let mut shared: Vec<Value> = own
                 .iter()
                 .map(|(key, _)| *key)
-                .filter(|key| {
-                    !places.contains(key) && self.heap.inherited_entry(level, *key).is_some()
-                })
+                .filter(|key| !places.contains(key) && self.heap.gives_field(level, *key))
                 .collect();
             if shared.is_empty() {
                 continue;

@@ -52,6 +52,7 @@ import {
   displacedField,
   holdsDefinition,
   inheritedEntries,
+  givesField,
   inheritedEntry,
   isDeclaredUnder,
   isDefinition,
@@ -2359,7 +2360,7 @@ function inheritedPlaces(own: ReadonlyMap<string, AbstractValue>, above: readonl
   for (const level of above.toReversed()) {
     const shared = new Set<string>();
     for (const key of own.keys()) {
-      if (!places.has(key) && inheritedEntry(level, key) !== undefined) shared.add(key);
+      if (!places.has(key) && givesField(level, key)) shared.add(key);
     }
     if (shared.size === 0) continue;
     for (const key of level.value!.keys()) {
@@ -2572,6 +2573,12 @@ function restateMemberField(
   active: Set<ObjectValue>,
   definitions: NamedDefinitions,
 ): void {
+  if (!givesField(type, key)) {
+    const listed = type.value!.get(key)!;
+    written(type);
+    type.value!.delete(key);
+    type.value!.set(key, listed);
+  }
   const held = shadowedField(type, key);
   const merged =
     isMergeable(held) && isJoinedTable(value)
