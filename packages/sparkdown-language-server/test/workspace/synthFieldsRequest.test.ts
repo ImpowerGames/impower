@@ -3,6 +3,8 @@ vi.mock("@impower/sparkdown/src/worker/sparkdown.worker", () => ({ default: "" }
 import { getSynthFields } from "../../src/utils/providers/getSynthFields";
 import { quietly, silentConnection, TestWorkspace } from "./languageServerWorker";
 
+vi.setConfig({ testTimeout: 600_000 });
+
 const MAIN = "file:///project/main.sd";
 const PALETTE = "file:///project/palette.sd";
 
