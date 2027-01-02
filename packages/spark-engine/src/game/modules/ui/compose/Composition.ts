@@ -22,6 +22,7 @@ export interface BeatWait {
   lag: number;
   number: number;
   wordless?: boolean;
+  passes?: boolean;
   turns?: boolean;
   pages?: PageTurn[];
   entersInTurn?: boolean;

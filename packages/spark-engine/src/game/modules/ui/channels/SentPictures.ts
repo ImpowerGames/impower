@@ -52,6 +52,14 @@ export class SentPictures {
     this._sent.clear();
   }
 
+  retime(requests: ReadonlySet<string | number>, time: number): void {
+    for (const event of [...this._sent.values()].flatMap(({ events }) => events)) {
+      if (event.id !== undefined && requests.has(event.id) && (event.params.time ?? time) < time) {
+        event.params = { ...event.params, time };
+      }
+    }
+  }
+
   restart(target: string): void {
     this._sent.delete(target);
   }

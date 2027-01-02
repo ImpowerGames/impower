@@ -54,19 +54,30 @@ export class TimedPage {
 
   protected read = 0;
 
-  protected last?: unknown;
-
   protected readonly due: { id: string | number; motion: Motion }[] = [];
 
-  constructor(readonly h: UIHarness) {}
+  constructor(readonly h: UIHarness) {
+    let standing = coordinator(h);
+    Object.defineProperty(h.game, "_coordinator", {
+      get: () => standing,
+      set: (next: any) => {
+        standing = next;
+        if (next) {
+          this.turns.push({ line: lineOf(next._instructions), at: this.now });
+        }
+      },
+    });
+  }
 
-  static async open(source: string, { transitions = true, assets = [], holdWordsPainted = false, composeBeats = true }: { transitions?: boolean; assets?: File[]; holdWordsPainted?: boolean; composeBeats?: boolean } = {}): Promise<TimedPage> {
+  static async open(source: string, { transitions = true, assets = [], holdWordsPainted = false, holdAssets = false, holdPresence = false, composeBeats = true }: { transitions?: boolean; assets?: File[]; holdWordsPainted?: boolean; holdAssets?: boolean; holdPresence?: boolean; composeBeats?: boolean } = {}): Promise<TimedPage> {
     let page: TimedPage | undefined;
     const h = createHarness(source, 0, {
       reactive: true,
       autoOpenAll: false,
       holdAnimations: true,
       holdWordsPainted,
+      holdAssets,
+      holdPresence,
       assets,
       beforeConnect: (game) => {
         game.context.system.previewing = undefined;
@@ -148,34 +159,41 @@ export class TimedPage {
     for (; this.read < this.h.messages.length; this.read += 1) {
       const sent = this.h.messages[this.read];
       const start = sent?.params?.time ?? this.now;
-      const messages = wire([sent]);
-      const ended = new Set(messages.flatMap(endedBy));
-      const stopped = this.motions.filter(({ end, elements }) => end > this.now && elements.some((id) => ended.has(id)));
-      stopped.forEach((motion) => elementsEnded(motion, ended));
-      if (stopped.length > 0) {
-        stopped.forEach((motion) => (motion.cut ??= this.now));
-        await this.answer((motion) => stopped.includes(motion));
-      }
-      for (const message of messages.filter((each: any) => each?.method === "ui/animate" && "id" in each && !each.params.settle)) {
-        const { effects } = message.params;
-        const parts: any[] = effects.flatMap((effect: any) => effect.animations);
-        const lengths = parts.map(({ timing = {} }) =>
-          timing.iterations === "infinite" ? Infinity : (seconds(timing.delay) + seconds(timing.duration)) * 1000,
-        );
-        const motion = {
-          names: parts.map((part) => part.$name),
-          elements: effects.map((effect: any) => effect.element),
-          start,
-          end: start + Math.max(0, ...lengths),
-        };
-        this.motions.push(motion);
-        this.due.push({ id: message.id, motion });
+      for (const message of wire([sent])) {
+        await this.end(new Set(endedBy(message)));
+        this.begin(message, start);
       }
     }
-    const standing = coordinator(this.h);
-    if (standing && standing !== this.last) {
-      this.last = standing;
-      this.turns.push({ line: this.line, at: this.now });
+  }
+
+  protected async end(ended: Set<string>): Promise<void> {
+    const stopped = this.motions.filter(({ end, elements }) => end > this.now && elements.some((id) => ended.has(id)));
+    if (stopped.length === 0) {
+      return;
     }
+    stopped.forEach((motion) => {
+      elementsEnded(motion, ended);
+      motion.cut ??= this.now;
+    });
+    await this.answer((motion) => stopped.includes(motion));
+  }
+
+  protected begin(message: any, start: number): void {
+    if (message?.method !== "ui/animate" || !("id" in message) || message.params.settle) {
+      return;
+    }
+    const { effects } = message.params;
+    const parts: any[] = effects.flatMap((effect: any) => effect.animations);
+    const lengths = parts.map(({ timing = {} }) =>
+      timing.iterations === "infinite" ? Infinity : (seconds(timing.delay) + seconds(timing.duration)) * 1000,
+    );
+    const motion = {
+      names: parts.map((part) => part.$name),
+      elements: effects.map((effect: any) => effect.element),
+      start,
+      end: start + Math.max(0, ...lengths),
+    };
+    this.motions.push(motion);
+    this.due.push({ id: message.id, motion });
   }
 }

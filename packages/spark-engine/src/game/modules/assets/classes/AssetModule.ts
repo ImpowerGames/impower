@@ -272,8 +272,16 @@ export class AssetModule extends Module<
     }
   }
 
-  onBeatDisplayed(): void {
-    this._pins.releasePendingBeatPins();
+  onBeatKept(): void {
+    this._pins.keepBeatPins();
+  }
+
+  onBeatDisplayed(onlyKept = false): void {
+    if (onlyKept) {
+      this._pins.releaseKeptBeatPins();
+    } else {
+      this._pins.releasePendingBeatPins();
+    }
     if (this.silent) {
       return;
     }

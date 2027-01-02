@@ -44,6 +44,7 @@ function visibilityOf() {
           work();
         },
         afterSent: (work: () => void) => void sent.push(work),
+        sendAlone: (work: () => void) => work(),
       } as never,
       text: { change: (reason: string, targets: string[]) => void log.push(["text", reason, targets]) } as never,
       image: { clearAll: (targets: string[]) => void log.push(["image", targets]) } as never,

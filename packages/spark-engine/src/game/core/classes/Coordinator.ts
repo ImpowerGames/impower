@@ -8,6 +8,7 @@ import type { Instructions } from "../types/Instructions";
 import { drawsSettled, playsSound } from "../utils/drawsSettled";
 import { isAdvanceKey } from "../utils/isAdvanceKey";
 import { pageKey } from "../utils/pageKey";
+import { changesOnlyStage, joinLines, passedAlone, whenSent } from "../utils/passingLines";
 import { BEAT_LEAD_MS } from "../utils/sharedClock";
 
 const CARRIED_AUDIO_WAIT_MS = 1000;
@@ -538,6 +539,39 @@ export class Coordinator<G extends Game> {
     return true;
   }
 
+  protected joinsPassing(instant: boolean | undefined): boolean {
+    const { load, cutscene } = this._instructions;
+    return !instant && this._executes && !load && !cutscene;
+  }
+
+  protected passes(): boolean {
+    return (
+      this._executes &&
+      !this._whole &&
+      !this._carriedAudio &&
+      changesOnlyStage(this._instructions)
+    );
+  }
+
+  protected passOn(start: () => void): void {
+    start();
+    const { ui, assets } = this._game.module;
+    if (!ui.passing) {
+      return;
+    }
+    assets.onBeatKept();
+    let moved = false;
+    if (!this._game.paused && this._game.presents(this)) {
+      moved = this.shouldContinue() === 1;
+      if (moved) {
+        this._game.autoAdvancedToContinue();
+      }
+    }
+    if (ui.endPassing()) {
+      passedAlone(this._game, moved);
+    }
+  }
+
   protected continueOnInteraction(waitingForChoice: boolean | undefined): number {
     if (this._interacted) {
       this._interacted = false;
@@ -599,13 +633,15 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       this._onTick = () => {};
       this.display({ instant: true, presented: true });
+    } else {
+      joinLines(this._game, false);
     }
   }
 
   protected finishExecution(): void {
     if (!this._finishedExecution) {
       const game = this._game;
-      game.module.ui.afterCompose(() => game.module.assets.onBeatSettled());
+      whenSent(game, () => game.module.assets.onBeatSettled());
     }
     this._finishedExecution = true;
     if (this._reportsShown && !this._reportedFinished) {
@@ -667,6 +703,7 @@ export class Coordinator<G extends Game> {
     const previewing = options?.preview;
     const settles = options?.presented || options?.skipped;
 
+    joinLines(game, this.joinsPassing(instant));
     game.module.ui.setMotion(
       !instant && !this._still,
       this._still,
@@ -864,7 +901,7 @@ export class Coordinator<G extends Game> {
       this._startedExecution = true;
       const time = game.context.system.now() + BEAT_LEAD_MS;
       beatTime = time;
-      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, !showsText(instructions));
+      const beat = game.module.ui.beginBeat(time, this._beatNumber, instructions.wordsAfter, !showsText(instructions), this.passes());
       if (assetTriggerId != null) {
         assets.trigger(assetTriggerId);
       }
@@ -880,13 +917,11 @@ export class Coordinator<G extends Game> {
       if (beat) {
         this._beatStartedMS = null;
         this._startBeat = () => start();
-        void beat.then((at) =>
-          at === null ? start(undefined, false) : start(at),
-        );
+        void beat.then((at) => this.passOn(() => start(at ?? undefined, at !== null)));
       } else {
         start(game.module.ui.wordsTime(time));
       }
-      game.module.ui.afterCompose(() => assets.onBeatDisplayed());
+      whenSent(game, () => assets.onBeatDisplayed());
       return true;
     };
     this._recheckReadiness = () => {
