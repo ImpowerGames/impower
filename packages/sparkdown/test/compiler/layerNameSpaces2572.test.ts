@@ -9,7 +9,6 @@ import { resolveImageLayers } from "../../src/compiler/syntax/imageResolution";
 import { resolveImageReference } from "../../src/compiler/syntax/imageResolution";
 import { sortFilteredName } from "../../src/compiler/syntax/imageResolution";
 import { SparkdownWorkspace } from "../../src/workspace/classes/SparkdownWorkspace";
-import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 import { coded, isCoded, reportText } from "../reportText";
 
 const workspace = Object.create(SparkdownWorkspace.prototype) as SparkdownWorkspace;
@@ -58,7 +57,7 @@ const warnings = (program: SparkProgram) =>
 
 const parsed = (name: string) => {
   const { label, conditions, default: isDefault, diagnostics } = parseLayerName(name);
-  return { label, conditions, default: isDefault, codes: diagnostics.map((d) => wordedCode(d)) };
+  return { label, conditions, default: isDefault, codes: diagnostics.map((d) => d.report.code) };
 };
 
 describe("a layer name is words separated by spaces (#2572)", () => {
@@ -91,7 +90,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
     for (const space of [" ", " ", "　", "​"]) {
       const result = parseLayerName(`hair_top${space}hat.off`);
       expect(result.conditions).toEqual([]);
-      expect(result.diagnostics.map((d) => wordedCode(d))).toEqual(["odd-space-in-layer-name"]);
+      expect(result.diagnostics.map((d) => d.report.code)).toEqual(["odd-space-in-layer-name"]);
     }
   });
 
@@ -100,7 +99,7 @@ describe("a layer name is words separated by spaces (#2572)", () => {
       const result = parseLayerName(name);
       expect(result.conditions).toEqual([]);
       expect(result.default).toBe(false);
-      expect(result.diagnostics.map((d) => wordedCode(d))).toEqual([name.includes(".") ? "invalid-layer-condition" : "invalid-layer-label"]);
+      expect(result.diagnostics.map((d) => d.report.code)).toEqual([name.includes(".") ? "invalid-layer-condition" : "invalid-layer-label"]);
     }
   });
 

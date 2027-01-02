@@ -4,7 +4,6 @@ import { SparkdownTypechecker } from "../../src/compiler/typecheck/bridge/Sparkd
 import { modeFromName } from "../../src/compiler/typecheck/bridge/LuauDocumentChecker";
 import { diagnoseDetailed } from "../luau-conformance/diagnosticTestHarness";
 import { withTypes } from "../typecheck/compiledTypes";
-import { wordedCode } from "../../src/compiler/diagnostics/wordedDiagnostics";
 
 const KINDS = ["queue", "cycle", "chain", "shuffle", "match", "plural"] as const;
 type Kind = (typeof KINDS)[number];
@@ -199,7 +198,7 @@ describe("the type checker's return paths", () => {
     const native = (program.diagnostics?.[URI] ?? []).filter(({ code }) => code === "FunctionExitsWithoutReturning" || code === "ImplicitReturn").map(({ code }) => code);
     const checker = new SparkdownTypechecker();
     checker.beginCompile([], []);
-    const ported = checker.checkDocument(URI, text, compiler.documents.tree(URI)!, modeFromName("strict")!).map((found) => wordedCode(found));
+    const ported = checker.checkDocument(URI, text, compiler.documents.tree(URI)!, modeFromName("strict")!).map((found) => found.report.code);
     return { native, ported };
   };
 

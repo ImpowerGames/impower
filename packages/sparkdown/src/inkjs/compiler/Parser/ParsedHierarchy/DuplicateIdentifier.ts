@@ -1,4 +1,4 @@
-import { DUPLICATE_NAME_CODE } from "../../../../compiler/types/diagnosticTypes";
+import { DUPLICATE_NAME_CODE, type NamedScriptData } from "../../../../compiler/types/diagnosticTypes";
 import { isLibraryFunctionName } from "../../../../program/stdlib/libraryFunctionNames";
 import type { ParsedObject } from "./Object";
 
@@ -28,6 +28,11 @@ const isRefusedForLibraryName = (
 
 const positionOf = (declaration: NamedDeclaration) =>
   declaration.identifier?.debugMetadata ?? declaration.debugMetadata;
+
+const namedScriptData = (declaration: NamedDeclaration): { data?: NamedScriptData } => {
+  const namedScript = declaration.isPreludeDeclaration ? undefined : positionOf(declaration)?.filePath;
+  return namedScript ? { data: { namedScript } } : {};
+};
 
 export const duplicateIdentifierMessage = (name: string, kind: string, place: unknown): string =>
   `Duplicate identifier \`${name}\`. A ${kind} named \`${name}\` already exists on ${place}`;
@@ -92,7 +97,7 @@ export function reportDuplicateIdentifier<
     later.identifier?.debugMetadata ? later.identifier : later.debugMetadata,
     false,
     raiser,
-    { code: DUPLICATE_NAME_CODE },
+    { code: DUPLICATE_NAME_CODE, ...namedScriptData(earlier) },
   );
   markReported(later);
   return earlier;

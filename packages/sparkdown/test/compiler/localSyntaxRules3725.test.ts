@@ -10,8 +10,8 @@ import { DIRECTIVE_ILLEGAL_CHAR, DIRECTIVE_SYNTAX, UNCLOSED_DIRECTIVE } from "..
 import { SELECTOR_SYNTAX } from "../../src/compiler/validators/syntax/selectorSyntax";
 import { SPARKLE_PROP_SYNTAX, SPARKLE_TREE_SYNTAX } from "../../src/compiler/validators/syntax/sparkleSyntax";
 import { HEADER_TRAILING_TEXT, STORY_TAG_SYNTAX, UNCLOSED_BLOCK_COMMENT } from "../../src/compiler/validators/syntax/storyTextSyntax";
-import { wordingOf } from "../../src/compiler/diagnostics/wordedDiagnostics";
-import { coded, messageText } from "../reportText";
+import { severityOfLevel } from "../../src/compiler/diagnostics/wordedDiagnostics";
+import { coded } from "../reportText";
 import { reportUpstream } from "../../src/compiler/diagnostics/defineDiagnostics";
 
 const FACTS: ScriptFacts = {
@@ -20,7 +20,7 @@ const FACTS: ScriptFacts = {
   builtinTypes: NO_NAMES,
 };
 
-const markText = (mark: ValidationMark): string => (mark.report ? coded(mark.report.code, mark.report.values) : (mark.message ?? ""));
+const markText = (mark: ValidationMark): string => coded(mark.report.code, mark.report.values);
 
 interface RuleReport {
   from: number;
@@ -62,14 +62,14 @@ function runRuleStandalone(
     });
     for (const outcome of outcomes) {
       if (outcome.kind !== "diagnostic") continue;
-      const { severity, code, message } = wordingOf(outcome);
+      const { severity, code, values } = outcome.report;
       results.push({
         from: offset + outcome.from,
         to: offset + outcome.to,
-        severity,
+        severity: severityOfLevel(severity),
         code,
-        values: outcome.report?.values,
-        message: outcome.report ? coded(code, outcome.report.values) : messageText(message),
+        values,
+        message: coded(code, values),
       });
     }
   } while (cursor.next());

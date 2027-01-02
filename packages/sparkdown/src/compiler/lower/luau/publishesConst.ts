@@ -24,7 +24,7 @@ import { isReportedAt, makeSource } from "../weave/debugMetadata";
 import { functionBindings, resolveFunctionBinding } from "./functionBindings";
 import { offsetAt, rangeOf } from "./luauAst";
 import { reportUpstream, type Reported } from "../../diagnostics/defineDiagnostics.ts";
-import { LOWERING_CODE } from "../../types/diagnosticTypes";
+import { SYNTAX_ERROR_CODE } from "../../types/diagnosticTypes";
 
 export function publishesConst(ctx: LowerContext): boolean {
   return !ctx.functionScopeStack?.length && !ctx.localConsts;
@@ -43,7 +43,7 @@ function reportLuauConstError(
   ctx.diagnostics?.push({ report: reported, source });
 }
 
-export const missingConstInitializer = (): Reported => reportUpstream(LOWERING_CODE, "error", "Missing initializer in const declaration");
+export const missingConstInitializer = (): Reported => reportUpstream(SYNTAX_ERROR_CODE, "error", "Missing initializer in const declaration");
 
 export function reassignedConstName(target: AstExpr): AstExprLocal | undefined {
   if (
@@ -72,7 +72,7 @@ export function reportReassignedConst(
       : undefined;
   if (name === undefined) return;
   reportLuauConstError(
-    reportUpstream(LOWERING_CODE, "error", `Variable '${name}' is constant and may not be reassigned`),
+    reportUpstream(SYNTAX_ERROR_CODE, "error", `Variable '${name}' is constant and may not be reassigned`),
     (local ?? target).location,
     node,
     ctx,
