@@ -38,12 +38,12 @@ define style.box {
 
 const keysOf = (style: Struct): string[] => Object.keys(style).filter((key) => !key.startsWith("$"));
 
-async function drawnRules(declarations: string, name: string): Promise<string[]> {
+async function drawnStyle(declarations: string, name: string): Promise<Struct> {
   const harness = createHarness(`${declarations}scene start\n  One.\nend\n`);
   await harness.ready;
   expect(harness.errors).toEqual([]);
   const sheets = harness.snapshotFiltered("ui/create") as Struct[];
-  return keysOf(sheets.findLast(({ params }) => params?.name === "style-styles")!["params"].content.styles[name]);
+  return sheets.findLast(({ params }) => params?.name === "style-styles")!["params"].content.styles[name];
 }
 
 describe("the rules of a style are drawn in the order that its definition has them", () => {
@@ -54,6 +54,22 @@ describe("the rules of a style are drawn in the order that its definition has th
     ["an `override` of `(@hovered)` with a fixed value stays before `(@pressed)`", `${STATES}override style.box {\n  (@hovered) { color = 'yellow' }\n}\n`, "box", ["@hovered", "@pressed"]],
     ["an `override` of `(@hovered)` with a value from the story stays before `(@pressed)`", `${STATES}override style.box {\n  (@hovered) { color = tint }\n}\n`, "box", ["@hovered", "@pressed"]],
   ])("%s", async (_name, declarations, name, expected) => {
-    expect(await drawnRules(declarations, name)).toEqual(expected);
+    expect(keysOf(await drawnStyle(declarations, name))).toEqual(expected);
+  });
+
+  test("an animation after its own duration stays there in a style that starts from that one, inside a rule too", async () => {
+    const written = "animation_duration = '2s', animation = animation.sway";
+    const style = await drawnStyle(
+      `${SWAY}layout kid {\n  text "KID"\n}\ndefine style.base { ${written}, (@hovered) { ${written} } }\ndefine style.kid as base { color = 'white', (@hovered) { color = 'white' } }\n`,
+      "kid",
+    );
+    const expected = ["animation_duration", "animation", "color"];
+    expect(keysOf(style)).toEqual([...expected, "@hovered"]);
+    expect(keysOf(style["@hovered"])).toEqual(expected);
+  });
+
+  test("a property from the story keeps its place before the style's own that follows it", async () => {
+    const style = await drawnStyle("store wide = '2px'\nlayout kid {\n  text \"KID\"\n}\ndefine style.base { border = wide, color = 'red' }\ndefine style.kid as base { color = 'white', border_top = '0' }\n", "kid");
+    expect(keysOf(style)).toEqual(["border", "color", "border_top"]);
   });
 });

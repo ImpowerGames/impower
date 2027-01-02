@@ -11,11 +11,18 @@ export const blockIn = (fields: Struct, key: string): Struct | undefined => {
 
 export const isRule = (field: unknown): boolean => isStructMap(field) && !Object.hasOwn(field, "$name");
 
+function inTurn(keys: readonly string[], placed: readonly string[]): string[] {
+  const known = new Set(placed);
+  const turns = placed.values();
+  return keys.map((key) => (known.has(key) ? turns.next().value! : key));
+}
+
 export function inPlacesOf(places: Struct, fields: Struct, rulesLast = false): Struct {
   const keys = Object.keys(fields);
   const placed = Object.keys(places).filter((key) => Object.hasOwn(fields, key));
   const isFieldRule = (key: string) => isRule(fields[key]);
-  const order = new Set(rulesLast ? [...keys.filter((key) => !isFieldRule(key)), ...placed.filter(isFieldRule), ...keys] : [...placed, ...keys]);
+  const isPlain = (key: string) => !isFieldRule(key);
+  const order = new Set(rulesLast ? [...inTurn(keys.filter(isPlain), placed.filter(isPlain)), ...placed.filter(isFieldRule), ...keys] : [...placed, ...keys]);
   const ordered: Struct = {};
   for (const key of order) {
     const [rule, place] = [isFieldRule(key) ? blockIn(fields, key) : undefined, blockIn(places, key)];
