@@ -5,6 +5,7 @@ import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
+import { endedBlocks, endsAny, inheritedPastEnded, NONE_ENDED, withoutEnded, type EndedBlocks } from "./endedBlocks";
 import { blockIn, isRule, without, withoutSpellingsOf, type Struct } from "./styleFields";
 import { builtinBeneath, parentNameOf } from "./styleOrigins";
 
@@ -16,7 +17,9 @@ export interface DeclaredStyle {
 
 export type DeclaredStyles = Readonly<Record<string, DeclaredStyle>>;
 
-type CompiledStyles = Required<Pick<SparkProgram, "styles" | "styleOrigins">>;
+type StyleChannels = Pick<SparkProgram, "styles" | "styleOrigins" | "styleParents">;
+
+type CompiledStyles = Required<StyleChannels>;
 
 const STYLE = "style";
 
@@ -25,7 +28,8 @@ const plainFields = (fields: Struct): Struct => Object.fromEntries(Object.entrie
 export const compiledStylesOf = ({
   styles = {},
   styleOrigins = { builtin: {}, authored: styles },
-}: Pick<SparkProgram, "styles" | "styleOrigins">): CompiledStyles => ({ styles, styleOrigins });
+  styleParents = {},
+}: StyleChannels): CompiledStyles => ({ styles, styleOrigins, styleParents });
 
 export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | undefined {
   const declared: Record<string, DeclaredStyle> = {};
@@ -95,23 +99,55 @@ const withDeclared = (compiled: StyleTable, declared: DeclaredStyles, layer: (na
   return styles;
 };
 
-export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles, all = declared): StyleTable {
-  const compiledKind = plainFields(blockIn(styles, KIND_DEFAULTS) ?? {});
-  const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
-  return withDeclared(styles, declared, (name, style) => {
-    const fields = blockIn(styles, name) ?? {};
-    if (name === KIND_DEFAULTS) return layered(style, fields);
-    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
-    const parents = withParentPictures(style.parents, own(all, parentNameOf(fields) ?? ""));
-    const given = { own: deepMerge(parents, style.own, true), kind: style.kind };
-    return layered({ ...style, parents, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind, true) }, without(fields, without(compiledKind, written)));
-  });
+interface ShownStyle {
+  readonly style: Struct;
+  readonly parent: Struct;
+  readonly ended: EndedBlocks;
 }
 
-export function shownStyleOrigins({ styles, styleOrigins: compiled }: CompiledStyles, declared: DeclaredStyles | undefined): StyleOrigins {
+function shownStyleReader({ styles, styleParents, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles): (name: string) => ShownStyle {
+  const compiledKind = plainFields(blockIn(styles, KIND_DEFAULTS) ?? {});
+  const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
+  const known = new Map<string, ShownStyle>();
+  const shownWith = (name: string, fields: Struct, parent: Struct, ended: EndedBlocks): Struct => {
+    const style = own(declared, name);
+    if (!style) return fields;
+    if (name === KIND_DEFAULTS) return layered(style, fields);
+    const written = blockIn(styleParents, name) ?? deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
+    const parents = inheritedPastEnded(withParentPictures(style.parents, own(declared, parentNameOf(fields) ?? "")), parent, ended);
+    const given = { own: deepMerge(parents, style.own, true), kind: style.kind };
+    const ofEvery = deepMerge(withoutReplacedBlocks(withoutEnded(compiledKind, ended), kind, given), withoutEnded(style.kind, ended), true);
+    return layered({ ...style, parents, kind: ofEvery }, without(fields, without(compiledKind, written)));
+  };
+  const read = (name: string): ShownStyle => {
+    const found = known.get(name);
+    if (found) return found;
+    const fields = blockIn(styles, name) ?? blockIn(styleParents, name) ?? {};
+    known.set(name, { style: fields, parent: {}, ended: NONE_ENDED });
+    const parentName = parentNameOf(fields);
+    const { style: parent, ended: parentEnded } = parentName ? read(parentName) : { style: {}, ended: NONE_ENDED };
+    const whole = shownWith(name, fields, parent, NONE_ENDED);
+    const ended = endedBlocks(whole, parent, parentEnded);
+    const shown = { style: endsAny(ended) ? shownWith(name, fields, parent, ended) : whole, parent, ended };
+    known.set(name, shown);
+    return shown;
+  };
+  return read;
+}
+
+export function mergedStyles(compiled: CompiledStyles, declared: DeclaredStyles, all = declared): StyleTable {
+  const read = shownStyleReader(compiled, all);
+  return withDeclared(compiled.styles, declared, (name) => read(name).style);
+}
+
+export function shownStyleOrigins(program: CompiledStyles, declared: DeclaredStyles | undefined, all = declared): StyleOrigins {
+  const { styles, styleOrigins: compiled } = program;
   if (!declared) return compiled;
+  const read = shownStyleReader(program, all ?? declared);
   const authored = withDeclared(compiled.authored, declared, (name, style) => {
-    return layered({ ...style, kind: without(style.kind, blockIn(compiled.builtin, name) ?? {}, true) }, blockIn(compiled.authored, name) ?? {});
+    const { parent, ended } = read(name);
+    const kind = withoutEnded(without(style.kind, blockIn(compiled.builtin, name) ?? {}, true), ended);
+    return layered({ ...style, parents: inheritedPastEnded(style.parents, parent, ended), kind }, blockIn(compiled.authored, name) ?? {});
   });
   const names = new Set([...Object.keys(styles), ...Object.keys(declared)]);
   return {

@@ -226,6 +226,7 @@ export interface SparkProgram {
   components?: { [name: string]: any };
   styles?: StyleTable;
   styleOrigins?: StyleOrigins;
+  styleParents?: StyleTable;
   sparkle?: {
     layouts?: { [name: string]: LayoutNode };
     components?: { [name: string]: ComponentNode };

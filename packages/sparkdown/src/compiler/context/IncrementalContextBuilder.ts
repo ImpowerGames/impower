@@ -22,6 +22,7 @@ import type { VariableFields } from "../syntax/contextEntries";
 import { amendedByAll, amendedDefinitions, amendedFile, amendmentsByTarget, inheritParent, unreadFields, withoutGivenLists } from "./contextAmendments";
 import { inheritDefaults, isStructMap } from "../syntax/inheritDefaults";
 import { replacedComponents, withoutLooksOf } from "./replacedComponents";
+import { endedBlocks, endsAny, withoutEnded, type EndedBlocks } from "./endedBlocks";
 import { parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { publishedReport, wordedCode } from "../diagnostics/wordedDiagnostics";
 
@@ -321,8 +322,8 @@ export class IncrementalContextBuilder {
     const beside = this.assets(run, draft, sources, memory);
     this.implicitImages(run, draft);
     this.amend(run, draft, fromFiles, amendedFile);
-    this.ancestors(run, draft, sources.bindings, unread);
-    this.defaults(run, draft);
+    const ended = this.ancestors(run, draft, sources.bindings, unread);
+    this.defaults(run, draft, ended);
     const base = this.keep(draft, memory?.base);
     const { diagnostics, collisions } = run;
     const revision = base === memory?.base ? memory.revision : ++this._revisionCounter;
@@ -711,20 +712,22 @@ export class IncrementalContextBuilder {
     }
   }
 
-  protected defaults(run: Build, draft: Context): void {
+  protected defaults(run: Build, draft: Context, endedIn: ReadonlyMap<string, EndedBlocks>): void {
     for (const [type, structs] of Object.entries(draft)) {
       const defaultStruct = structs?.["$default"];
       if (!defaultStruct || typeof defaultStruct !== "object") continue;
       for (const [name, struct] of Object.entries(structs)) {
         if (name.startsWith("$") || !isStructMap(struct)) continue;
-        structs[name] = run.value(`default:${type}/${name}`, `${type}/${name}`, [defaultStruct, struct], () =>
-          inheritDefaults(defaultStruct, struct, false, type === "style"),
+        const ended = endedIn.get(`${type}/${name}`);
+        structs[name] = run.value(`default:${type}/${name}`, `${type}/${name}`, [defaultStruct, struct, ended && JSON.stringify(ended)], () =>
+          inheritDefaults(ended ? withoutEnded(defaultStruct, ended) : defaultStruct, struct, false, type === "style"),
         );
       }
     }
   }
 
-  protected ancestors(run: Build, draft: Context, bindings: ContextSources["bindings"], unread: Context): void {
+  protected ancestors(run: Build, draft: Context, bindings: ContextSources["bindings"], unread: Context): ReadonlyMap<string, EndedBlocks> {
+    const endedIn = new Map<string, EndedBlocks>();
     const parentOf = new Map<string, string>();
     for (const { kind, name, parent } of bindings?.values() ?? []) {
       if (parent && Object.hasOwn(draft[kind] ?? {}, name)) parentOf.set(`${kind}/${name}`, parent);
@@ -735,7 +738,7 @@ export class IncrementalContextBuilder {
         if (parent && !parentOf.has(`${kind}/${name}`)) parentOf.set(`${kind}/${name}`, parent);
       }
     }
-    if (parentOf.size === 0) return;
+    if (parentOf.size === 0) return endedIn;
     const effective = new Map<string, any>();
     const resolving = new Set<string>();
     const effectiveEntry = (kind: string, name: string): any => {
@@ -755,6 +758,10 @@ export class IncrementalContextBuilder {
             inheritParent(withoutGivenLists(base, unreadAbove, kind === "style"), own, unreadHere, kind === "style"),
           )
         : own;
+      if (kind === "style" && isStructMap(base)) {
+        const ended = endedBlocks(result, withoutGivenLists(base, unreadAbove), endedIn.get(`${kind}/${parent}`));
+        if (endsAny(ended)) endedIn.set(key, ended);
+      }
       effective.set(key, result);
       return result;
     };
@@ -764,6 +771,7 @@ export class IncrementalContextBuilder {
       const name = key.slice(at + 1);
       setContextEntry(draft, kind, name, effectiveEntry(kind, name));
     }
+    return endedIn;
   }
 
   protected keep(draft: Context, previous: Context | undefined): Context {

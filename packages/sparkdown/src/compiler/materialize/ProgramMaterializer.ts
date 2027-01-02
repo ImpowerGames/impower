@@ -4,7 +4,7 @@ import type {
   ContextSources,
   IncrementalContextBuilder,
 } from "../context/IncrementalContextBuilder";
-import { shownOrigins } from "../context/shownStyles";
+import { hiddenParents, shownOrigins } from "../context/shownStyles";
 import { stampOrigin } from "../diagnostics/compilerDiagnostics";
 import type { PassWorkCounter } from "../diagnostics/passWork";
 import { profile } from "../diagnostics/profile";
@@ -542,7 +542,11 @@ export class ProgramMaterializer<
     );
     program.context = built.context;
     program.contextRevision = built.revision;
-    if (built.styleOrigins) program.styleOrigins = shownOrigins(built.styleOrigins, program);
+    if (built.styleOrigins) {
+      program.styleOrigins = shownOrigins(built.styleOrigins, program);
+      const styleParents = hiddenParents(built.styleOrigins, program.styleOrigins);
+      if (styleParents) program.styleParents = styleParents;
+    }
     profile("start", this._profilerId, "contextDiagnosticsReplay", program.uri);
     for (const [diagnosticUri, diagnostics] of Object.entries(
       built.diagnostics,
