@@ -249,7 +249,7 @@ describe("everything a line starts opens with its first frame, whatever comes be
     hold.gate();
     const letter = makeAnim(1000, -600_000);
     const fade = makeAnim(1000, 0);
-    void hold.add(letter, true, true);
+    void hold.add(letter, true, { spoken: true });
     void hold.add(fade);
     if (stands) hold.pose();
     hold.retime(letter, heard);
@@ -269,7 +269,7 @@ describe("everything a line starts opens with its first frame, whatever comes be
     const hold = new AnimationHold();
     hold.gate();
     const letter = makeAnim(1000, 5);
-    void hold.add(letter, true, true);
+    void hold.add(letter, true, { spoken: true });
     hold.pose();
     letter.timeline = { currentTime: 1050 + 2 * FRAME } as never;
     hold.open(1050 + FRAME, 50);
@@ -277,22 +277,89 @@ describe("everything a line starts opens with its first frame, whatever comes be
     expect(letter.startTime).toBeCloseTo(995);
   });
 
+  const delayed = (painted: number, time: number, delay: number, rate = 1, duration = 300) => {
+    const animation = makeAnim(painted, time / rate);
+    animation.playbackRate = rate;
+    animation.currentTime = time;
+    animation.effect.getComputedTiming = () => ({ delay, endTime: delay + duration, activeDuration: duration }) as never;
+    return animation;
+  };
+
   test.each([
-    ["is due before the line is drawn starts whole with it", 20, 1030],
-    ["is due after the line is drawn keeps its time", 500, 1000],
-  ])("a picture that waits for a word and %s", (_, delay, starts) => {
+    ["due before the line is drawn, starts with the line", 20, 1030],
+    ["due in the line's last frame, starts with the line", 35, 1015],
+    ["due just after the line is drawn, keeps its time", 51, 1000],
+    ["due much later, keeps its time", 500, 1000],
+  ])("a picture that waits for a word, %s", (_, delay, starts) => {
     const { restore } = installJSDOM();
     cleanups.push(restore);
     const hold = new AnimationHold();
     hold.gate();
-    const picture = makeAnim(1000, 0);
-    picture.effect.getComputedTiming = () => ({ delay, endTime: delay + 300 }) as never;
+    const picture = delayed(1000, 0, delay);
     void hold.add(picture, true);
     hold.pose();
-    picture.timeline = { currentTime: 1050 + 2 * FRAME } as never;
-    hold.open(1050 + FRAME);
+    expect(picture.currentTime).toBe(0);
+    picture.timeline = { currentTime: 1050 + FRAME } as never;
+    hold.open(1050);
     hold.release();
     expect(picture.startTime).toBeCloseTo(starts);
+    expect(1050 + FRAME - picture.startTime! - delay).toBeLessThan(FRAME + 0.01);
+  });
+
+  test.each([
+    ["at its own speed", 10, 1],
+    ["at twice the speed", 20, 2],
+  ])("a picture that waits for less than a frame takes its steps with its line, %s", (_, delay, rate) => {
+    const { restore } = installJSDOM();
+    cleanups.push(restore);
+    const hold = new AnimationHold();
+    hold.gate();
+    const picture = delayed(1000, 0, delay, rate);
+    void hold.add(picture, true);
+    hold.pose();
+    expect(picture.currentTime).toBeCloseTo(FRAME * rate);
+    picture.timeline = { currentTime: 1000 + FRAME } as never;
+    hold.open(1000);
+    hold.release();
+    expect((1000 + FRAME - picture.startTime!) * rate).toBeCloseTo(2 * FRAME * rate);
+  });
+
+  test.each([0, 50])("a picture still waiting in a line asked for late keeps its time, %i ms late", (late) => {
+    const { restore } = installJSDOM();
+    cleanups.push(restore);
+    const hold = new AnimationHold();
+    hold.gate();
+    const picture = delayed(1000, 50, 500);
+    void hold.add(picture, true);
+    hold.pose();
+    expect(picture.currentTime).toBe(50);
+    picture.timeline = { currentTime: 1000 + late + FRAME } as never;
+    hold.open(1000 + late, late);
+    hold.release();
+    expect(picture.startTime).toBeCloseTo(950);
+  });
+
+  test.each([
+    ["with its line", 0, true, 0],
+    ["with its line, which has no time of its own", 0, false, 0],
+    ["with its line, asked for late", 0, true, 40],
+    ["with its line, after less than a frame", 10, true, 0],
+    ["at a word that is due before the line is drawn", 20, true, 0],
+    ["at a later word", 500, true, 0],
+  ])("what follows another motion starts as that one ends, where that one starts %s", async (_, delay, timed, asked) => {
+    const { restore } = installJSDOM();
+    cleanups.push(restore);
+    const hold = new AnimationHold();
+    hold.gate();
+    const first = delayed(1000, asked, delay);
+    const next = delayed(1000, asked - 300, delay);
+    void hold.add(first, timed);
+    void hold.add(next, timed, { follows: { delay, length: 300 } });
+    hold.pose();
+    first.timeline = next.timeline = { currentTime: 1043 + FRAME } as never;
+    hold.open(1043);
+    hold.release();
+    expect(next.startTime! - first.startTime!).toBeCloseTo(300);
   });
 
   test("a motion further on stands still when its line opens in a pause", () => {
@@ -425,7 +492,7 @@ const standing = () => {
     bendsFrom: () => undefined,
     layersIn: () => [],
     held: () => undefined,
-    behind: () => prepared.behind,
+    line: () => prepared.line,
     reveal: () => {},
     keepsSize: () => false,
     answer: () => {},
@@ -490,7 +557,7 @@ const standing = () => {
     if (framed) inFrame(apply);
     else apply();
   };
-  return { page, at, hold, prepared, morphs, words, motion, bend, shows, draw, line, request, win };
+  return { page, at, hold, prepared, morphs, words, motion, bend, shows, draw, run, line, request, win };
 };
 
 describe("lines that come close together each keep their own start (I-5178)", () => {
@@ -564,10 +631,60 @@ describe("lines that come close together each keep their own start (I-5178)", ()
     t.draw(1000 + frames * FRAME);
     t.draw(1000 + (frames + 1) * FRAME);
     expect((await asked).line).toBeCloseTo(clicked);
-    expect(t.prepared.behind).toBe(0);
+    expect(t.prepared.line.behind).toBe(0);
     expect((await before).line).toBeCloseTo(1000 + (framed ? frames : frames - 1) * FRAME);
     t.hold.release();
     expect(later.startTime).toBeCloseTo(1100);
+  });
+
+  test.each([
+    ["the line before it", 0],
+    ["the line after it", 1],
+  ])("a picture that waits for a word of its line does not move with the words told for %s", (_, pictured) => {
+    const t = standing();
+    const picture = t.motion();
+    picture.effect.getComputedTiming = () => ({ delay: 500, endTime: 800, activeDuration: 300 }) as never;
+    for (const at of [0, 1]) {
+      t.line(() => {
+        if (at === pictured) void t.hold.add(picture, true);
+        else void t.words.ask({ texts: [{ elements: [], waits: "resize", until: [] }], line: 1000 });
+        void t.hold.add(t.motion());
+      }, { framed: true });
+    }
+    t.draw(1000 + 4 * FRAME);
+    t.hold.release();
+    expect(picture.startTime).toBeCloseTo(1000);
+  });
+
+  test("a picture that waits for a word told late moves with that word", async () => {
+    const t = standing();
+    const picture = t.motion();
+    picture.effect.getComputedTiming = () => ({ delay: 500, endTime: 800, activeDuration: 300 }) as never;
+    let told!: ReturnType<WordStarts["ask"]>;
+    t.line(() => {
+      void t.hold.add(picture, true);
+      told = t.words.ask({ texts: [{ elements: [], waits: "resize", until: [] }], line: 1000 });
+    }, { framed: true });
+    t.draw(1000 + 4 * FRAME);
+    t.hold.release();
+    expect(picture.startTime).toBeCloseTo((await told).line!);
+    expect(picture.startTime).toBeCloseTo(1000 + 3 * FRAME);
+  });
+
+  test.each([
+    ["whose clock stands still", true],
+    ["that draws no more frames", false],
+  ])("on a page %s, lines that keep coming do not hold the first one back past the time limit", (_, draws) => {
+    const t = standing();
+    const fade = t.motion();
+    let opened: number | undefined;
+    for (let ms = 0; ms <= 200 && opened === undefined; ms += 50) {
+      t.page.precise = 1000 + ms;
+      t.line(() => void t.hold.add(ms === 0 ? fade : t.motion()));
+      if (draws) t.run(1000);
+      if (!t.hold.waits(fade)) opened = ms;
+    }
+    expect(opened).toBe(150);
   });
 
   test("where the page draws 120 frames a second, a bend runs with the fades", () => {

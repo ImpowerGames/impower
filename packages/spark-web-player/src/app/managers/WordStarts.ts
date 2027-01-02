@@ -9,6 +9,7 @@ import {
 import { resizesBox } from "../../../../spark-engine/src/game/core/utils/boxSizeStyles";
 import { LEAVING_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/leavingCondition";
 import { STYLE_IMAGE_ATTRIBUTE } from "../../../../sparkle-style-transformer/src/utils/sparkleSelector";
+import type { LineStart } from "../../../../spark-dom/src/classes/AnimationHold";
 import type { MorphLayer } from "../morph/MorphPlayback";
 import { animationsOf, endAfter } from "../utils/remainingMs";
 import { movesLetters } from "../utils/letterMotion";
@@ -32,7 +33,7 @@ export interface WordStartsHost {
   bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
   held(element: HTMLElement): unknown;
-  behind(): number;
+  line(): LineStart;
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
   answer(request: RequestMessage, starts: Starts): void;
@@ -70,7 +71,9 @@ export class WordStarts {
 
   ask(params: StartWordsParams): Promise<Starts> {
     return new Promise((answer) => {
-      this._asked.push({ params, lag: this._host.lag(), behind: this._host.behind(), answer });
+      const line = this._host.line();
+      line.told = true;
+      this._asked.push({ params, lag: this._host.lag(), behind: line.behind, answer });
     });
   }
 

@@ -1,4 +1,5 @@
 import type AnimationHold from "../../../../spark-dom/src/classes/AnimationHold";
+import type { LineStart } from "../../../../spark-dom/src/classes/AnimationHold";
 import { tickAround } from "../../../../spark-dom/src/utils/tickWithPage";
 import type { MorphPlayback } from "../morph/MorphPlayback";
 import { pageHidden } from "../utils/pageFrame";
@@ -49,9 +50,9 @@ export class PreparedStart<Batch> {
 
   protected _applied?: number;
 
-  protected _behind = 0;
-  get behind(): number {
-    return this._behind;
+  protected _line: LineStart = { behind: 0, told: false };
+  get line(): LineStart {
+    return this._line;
   }
 
   constructor(protected readonly _host: PreparedStartHost<Batch>) {}
@@ -66,17 +67,17 @@ export class PreparedStart<Batch> {
 
   gate(): void {
     const host = this._host;
+    const precise = host.preciseNow(host.now());
     const { drawn = Infinity } = this._opening ?? {};
-    if (this._opening && this.storyNow() > Math.min(drawn, this._applied! + FRAME_LIMIT_MS)) {
+    if (this._opening && (this.storyNow() > drawn || precise - host.lag(precise) > this._applied! + FRAME_LIMIT_MS)) {
       this.open();
     }
-    const precise = host.preciseNow(host.now());
     const now = this.storyNow();
     const unframed = this.framesCome() ? nextFire(now, precise - host.lag(precise)) : this.lastFrame();
     const first = host.framed() ? now : unframed;
     this._applied ??= first;
-    this._behind = Math.max(0, first - this._applied);
-    host.hold.gate(this._behind);
+    this._line = { behind: Math.max(0, first - this._applied), told: false };
+    host.hold.gate(this._line);
     host.morphs()?.gate();
   }
 
@@ -126,7 +127,7 @@ export class PreparedStart<Batch> {
     this._armed = undefined;
     this._opening = undefined;
     this._applied = undefined;
-    this._behind = 0;
+    this._line = { behind: 0, told: false };
     if (armed) {
       this._host.marks.dropped(armed.batch);
     }
@@ -222,12 +223,12 @@ export class PreparedStart<Batch> {
     this.stopWaiting(this._opening);
     this._opening = undefined;
     this._applied = undefined;
-    this._behind = 0;
+    this._line = { behind: 0, told: false };
     const start = Math.max(drawn, this.lastFrame());
     const lag = host.lag();
     tickAround(host.swaps.starting());
     const waited = host.hold.waiting;
-    const late = host.asked() ? start - applied : 0;
+    const late = start - applied;
     host.hold.open(start + lag, late);
     if (waited) {
       host.posed();

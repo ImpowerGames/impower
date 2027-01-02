@@ -300,7 +300,7 @@ describe("pausing PLAY holds the typewriter (#2179)", () => {
     hold.pose();
     hold.open(50, 50);
     page.frame(50);
-    expect(animations.map((animation) => Math.round(Number(animation.currentTime)))).toEqual([17, -500]);
+    expect(animations.map((animation) => Math.round(Number(animation.currentTime)))).toEqual([17, -483]);
   });
 
   test("a fade that follows wrapper effects of different lengths starts when the longest one actually ends after a pause", async () => {

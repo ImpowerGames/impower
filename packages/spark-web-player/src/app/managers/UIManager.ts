@@ -700,7 +700,7 @@ export default class UIManager extends Manager {
     bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     held: (element) => (element as any).__sdHeldReveal,
-    behind: () => this._unfired.behind,
+    line: () => this._unfired.line,
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
@@ -5605,7 +5605,7 @@ export default class UIManager extends Manager {
         held ? this.documentNow() + HELD_REVEAL_MS : startTime,
         settle,
         held || startTime != null,
-        true,
+        { spoken: true },
       );
     }
     await showing;
@@ -6360,15 +6360,15 @@ export default class UIManager extends Manager {
         const animations = player.add(e);
         created?.set(e.element, [...(created.get(e.element) ?? []), ...animations]);
       }
-      return players.map(({ after, player }) =>
-        player.play(
-          startTime == null
-            ? undefined
-            : startTime + (after?.endTimeUndelayed ?? 0),
+      return players.map(({ after, player }) => {
+        const follows = after?.longest;
+        return player.play(
+          startTime == null ? undefined : startTime + (follows?.length ?? 0),
           onEnd,
           timed,
-        ),
-      );
+          follows?.length ? { follows } : undefined,
+        );
+      });
     };
     const entering = new Map<HTMLElement, ReturnType<AnimationPlayer["add"]>>();
     const played = Promise.all([

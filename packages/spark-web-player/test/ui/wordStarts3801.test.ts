@@ -42,7 +42,7 @@ const startsBeside = async (attribute: string | undefined, waits: "resize" | "mo
     layersIn: () => [{ span, changeLeft: () => 600, holdsChange: () => !drawn } as never],
     reveal: (_, start) => revealed.push(start),
     held: () => undefined,
-    behind: () => 0,
+    line: () => ({ behind: 0, told: false }),
     keepsSize: () => false,
     answer: () => {},
   });
@@ -77,7 +77,7 @@ describe("words asked for with their entry, ahead of the sound (I-4855)", () => 
       layersIn: () => [],
       reveal: (_, start) => revealed.push(start),
       held: () => undefined,
-      behind: () => 0,
+      line: () => ({ behind: 0, told: false }),
       keepsSize: () => true,
       answer: (_, starts) => answers.push(starts),
     });

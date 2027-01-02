@@ -40,7 +40,7 @@ const STILL = `(>> content) { position = "absolute"; left = 0; top = "40px"; wid
 
 const BENDS = `(@speaker(toby)) { image = "ui_box:shape.tall" }`;
 
-const STORY = (sizes: string, words: string, bends = BENDS) => `define character.iris {
+const STORY = (sizes: string, words: string, bends = BENDS, picture = "[[toby]]") => `define character.iris {
   name = "IRIS"
 }
 
@@ -145,7 +145,7 @@ scene start
     [[iris]]
     <speed=0>Follow me.
   TOBY:
-    [[toby]]
+    ${picture}
     ${words}
   IRIS:
     [[iris]]
@@ -335,5 +335,22 @@ describe("in Chromium, what a line starts moves one step on from its first frame
     expect(starts[0]!.own, seen).toBeUndefined();
     expect(clockIn(firstMoved(frames, "transition")!, "transition")!.time, seen).toBeLessThan(TWO_STEPS);
     expect(Math.max(...[...letters].map(Math.abs)), seen).toBeLessThan(1);
+  }, 60_000);
+
+  test.each([
+    ["for a word that comes later keeps its time", 0.3],
+    ["for a word that is due in that frame starts whole", 0.03],
+  ])("where a line is slow as it starts, a picture that waits %s", async (_, wait) => {
+    const { frames, starts } = await started(STORY(STILL, TYPED, "", `[[show portrait toby using fade over 0.3s after ${wait}s]]`), "as it starts");
+    const seen = summed(frames, starts);
+    const clocks = frames.flatMap((frame) => frame.clocks.map((clock) => ({ ...clock, at: frame.at })));
+    const moved = clocks.find(({ name, time }) => name === "player" && time > 1)!;
+    const shown = frames.filter(({ line }) => line === "TOBY");
+    expect(moved.time, seen).toBeLessThan(STEP_MS + 1.5);
+    if (wait * 1000 > SLOW_MS + 2 * STEP_MS) {
+      expect(Math.abs(moved.start! - starts[0]!.line - wait * 1000), seen).toBeLessThan(1);
+    } else {
+      expect(moved.at, seen).toBe(shown.find(({ at }) => at > shown[0]!.at + SLOW_MS / 2)!.at);
+    }
   }, 60_000);
 });

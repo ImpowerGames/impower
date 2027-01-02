@@ -355,7 +355,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     void hold.add(animation, true);
     expect(animation.currentTime).toBe(-220);
     hold.pose();
-    hold.open(1530);
+    hold.open(1510);
     hold.release();
     expect(animation.startTime).toBe(1520);
   });
@@ -374,7 +374,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     cleanups.push(() => restoreProperty(page, "timeline", timeline));
     Object.defineProperty(page, "timeline", { configurable: true, value: { currentTime: 1000 } });
     await player.play(...given);
-    expect(added).toHaveBeenCalledWith(animation, timed, false);
+    expect(added).toHaveBeenCalledWith(animation, timed, undefined);
   });
 
   test("a game pause while the batch is prepared keeps it held when the batch fires, until the game resumes", () => {

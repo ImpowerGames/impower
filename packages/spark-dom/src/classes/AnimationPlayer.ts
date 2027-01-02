@@ -4,6 +4,7 @@ import { getCssEquivalent } from "../../../sparkle-style-transformer/src/utils/g
 import type { ThemeVariables } from "../../../sparkle-style-transformer/src/types/themeVariables";
 import { getCssTokenValue } from "../utils/getCssTokenValue";
 import type AnimationHold from "./AnimationHold";
+import type { MotionClock, MotionSpan } from "./AnimationHold";
 import { getMilliseconds } from "../utils/getMilliseconds";
 import { keepAnimation } from "../utils/keepAnimation";
 import { PAGE_TICK_PROPERTY } from "../utils/tickWithPage";
@@ -267,21 +268,24 @@ export default class AnimationPlayer {
   }
 
   get endTimeUndelayed(): number {
-    let end = 0;
-    for (const instance of this._instances) {
-      const effect = instance.animation.effect;
-      const computed = Number(effect?.getComputedTiming?.().endTime ?? 0);
+    return this.longest.length;
+  }
+
+  get longest(): MotionSpan {
+    let longest: MotionSpan = { delay: 0, length: 0 };
+    for (const { animation: { effect } } of this._instances) {
       const delay = Number(effect?.getTiming?.().delay ?? 0);
-      end = Math.max(end, computed - delay);
+      const length = Number(effect?.getComputedTiming?.().endTime ?? 0) - delay;
+      longest = length > longest.length ? { delay, length } : longest;
     }
-    return end;
+    return longest;
   }
 
   async play(
     startTime?: number,
     onEnd?: (animation: Animation) => void,
     timed = startTime != null,
-    spoken = false,
+    clock?: MotionClock,
   ): Promise<void> {
     await Promise.allSettled(
       this._instances.map(async (instance) => {
@@ -293,7 +297,7 @@ export default class AnimationPlayer {
         }
         keepAnimation(instance.animation);
         await (this._hold
-          ? this._hold.add(instance.animation, timed, spoken)
+          ? this._hold.add(instance.animation, timed, clock)
           : instance.animation.finished);
         this.release(instance.animation, instance.element);
         onEnd?.(instance.animation);

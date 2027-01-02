@@ -24,10 +24,25 @@ const over = (animation: Animation): boolean =>
 const fading = (element: Element): boolean =>
   (element.getAnimations?.() ?? []).some(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().activeDuration) > 0);
 
+export interface LineStart {
+  readonly behind: number;
+  told: boolean;
+}
+
+export interface MotionSpan {
+  delay: number;
+  length: number;
+}
+
+export interface MotionClock {
+  spoken?: boolean;
+  follows?: MotionSpan;
+}
+
 interface OwnStart {
   at: number;
   since: number;
-  behind: number;
+  line: LineStart;
 }
 
 export default class AnimationHold {
@@ -64,7 +79,9 @@ export default class AnimationHold {
 
   protected _spoken = new WeakSet<Animation>();
 
-  protected _behind = 0;
+  protected _follows = new WeakMap<Animation, MotionSpan>();
+
+  protected _line: LineStart = { behind: 0, told: false };
 
   protected _posing = false;
 
@@ -86,12 +103,15 @@ export default class AnimationHold {
     return this._restarts.get(animation);
   }
 
-  add(animation: Animation, timed = false, spoken = false): Promise<unknown> {
+  add(animation: Animation, timed = false, { spoken = false, follows }: MotionClock = {}): Promise<unknown> {
     if (timed) {
       this._timed.add(animation);
     }
     if (spoken) {
       this._spoken.add(animation);
+    }
+    if (follows) {
+      this._follows.set(animation, follows);
     }
     const reachedBefore = this._animations.get(animation);
     let reached!: () => void;
@@ -169,9 +189,9 @@ export default class AnimationHold {
     }
   }
 
-  gate(behind = 0): void {
+  gate(line: LineStart = { behind: 0, told: false }): void {
     this._gated ??= new Set();
-    this._behind = behind;
+    this._line = line;
   }
 
   pose(root?: Element): void {
@@ -182,12 +202,12 @@ export default class AnimationHold {
     }
   }
 
-  open(start?: number, shift = 0): void {
+  open(start?: number, late = 0): void {
     const gated = this._gated;
     this._gated = undefined;
     this._posing = false;
     for (const animation of gated ?? []) {
-      const from = this._begun.has(animation) ? this.beginFrom(animation, start, shift) : this.startFrom(animation, start);
+      const from = this._begun.has(animation) ? this.beginFrom(animation, start, late) : this.startFrom(animation, start);
       if (this._held) {
         this.keepWait(animation, from, this.paintedTime(animation));
       } else {
@@ -314,10 +334,11 @@ export default class AnimationHold {
     }
     const rate = this.rateOf(animation);
     const end = this.endOf(animation);
-    const frame = FRAME_MS * rate;
+    const moves = this.movesAt(animation);
+    const frame = (moves + FRAME_MS) * rate;
     const step = Math.min(frame, end - END_SLACK_MS);
     const timed = this._timed.has(animation);
-    const due = time + (timed ? (now - painted + DUE_SLACK_MS) * rate : 0) >= 0;
+    const due = time / rate - moves + (timed ? now - painted + DUE_SLACK_MS : 0) >= 0;
     const atOnce = end <= frame && Number(animation.effect?.getComputedTiming().activeDuration) === 0;
     if (this._spoken.has(animation) && !(due && atOnce)) {
       this._gated?.delete(animation);
@@ -328,7 +349,7 @@ export default class AnimationHold {
     }
     if (!due) {
       if (timed) {
-        this._begun.set(animation, { at: painted, since: painted, behind: this._behind });
+        this._begun.set(animation, { at: painted, since: painted, line: this._line });
       }
       return;
     }
@@ -346,7 +367,7 @@ export default class AnimationHold {
     if (time > step) {
       return;
     }
-    this._begun.set(animation, timed && this.delayOf(animation) > 0 ? { at: painted - time / rate + FRAME_MS, since: painted, behind: this._behind } : undefined);
+    this._begun.set(animation, undefined);
     this.hold(animation, reached, step);
   }
 
@@ -354,13 +375,13 @@ export default class AnimationHold {
     return this._pausedAt === undefined ? at : at + Math.max(0, now - Math.max(this._pausedAt, since));
   }
 
-  protected beginFrom(animation: Animation, start: number | undefined, shift: number): number | undefined {
+  protected beginFrom(animation: Animation, start: number | undefined, late: number): number | undefined {
     const now = this.paintedTime(animation);
     if (start === undefined || now === undefined || !this.stands(animation)) {
       return now;
     }
     const own = this._begun.get(animation);
-    const at = own ? this.ownStart(animation, own, start, now, shift) : start;
+    const at = own ? this.ownStart(animation, own, start, now, late) : start;
     if (at > now) {
       return at;
     }
@@ -368,10 +389,10 @@ export default class AnimationHold {
     return now;
   }
 
-  protected ownStart(animation: Animation, own: OwnStart, start: number, now: number, shift: number): number {
-    const at = this.startsAt(own, now) + Math.max(0, shift - own.behind);
-    const moves = at + (this.delayOf(animation) - Number(animation.currentTime)) / this.rateOf(animation);
-    return at + Math.max(0, start - FRAME_MS - moves);
+  protected ownStart(animation: Animation, own: OwnStart, start: number, now: number, late: number): number {
+    const at = this.startsAt(own, now) + (own.line.told ? Math.max(0, late - own.line.behind) : 0);
+    const moves = at + this.movesAt(animation) - Number(animation.currentTime) / this.rateOf(animation);
+    return at + Math.max(0, start - moves);
   }
 
   protected startFrom(animation: Animation, start: number | undefined): number | undefined {
@@ -478,8 +499,10 @@ export default class AnimationHold {
     return this.rateOf(animation) > 0 ? time >= this.endOf(animation) : time <= 0;
   }
 
-  protected delayOf(animation: Animation): number {
-    return Number(animation.effect?.getComputedTiming().delay ?? 0);
+  protected movesAt(animation: Animation): number {
+    const own = Number(animation.effect?.getComputedTiming().delay ?? 0) / this.rateOf(animation);
+    const { delay, length } = this._follows.get(animation) ?? { delay: own, length: 0 };
+    return (this._timed.has(animation) && delay > FRAME_MS ? delay : 0) - length;
   }
 
   protected endOf(animation: Animation): number {
