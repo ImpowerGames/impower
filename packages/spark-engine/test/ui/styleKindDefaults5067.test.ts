@@ -105,8 +105,8 @@ describe("a default that `override style { … }` sets for every style (#5067)",
     for (const read of [style.looked, style.drawn]) expect(read()).toEqual({ "@hovered": { border: WIDE, color: "red" } });
   });
 
-  test("a style whose block is a table from a variable takes nothing of the kind's block, and neither does a style written `as` it", async () => {
-    const style = await gameWith("override style { (@hovered) { opacity = 1 }, gap = '2px' }", "define style.box { (@hovered) = mine }", "define style.span as box { }");
+  test.each(["1", "full"])("a style whose block is a table from a variable takes nothing of the kind's block { opacity = %s }, and neither does a style written `as` it", async (opacity) => {
+    const style = await gameWith("store full = 1", `override style { (@hovered) { opacity = ${opacity} }, gap = '2px' }`, "define style.box { (@hovered) = mine }", "define style.span as box { }");
     for (const name of ["box", "span"]) {
       for (const read of [style.looked, style.drawn]) expect(read(name)).toEqual({ gap: "2px", "@hovered": { color: "red" } });
     }
@@ -165,4 +165,29 @@ describe("a default that `override style { … }` sets for every style (#5067)",
     expect(await pictures("override style { image = 'ink' }", "define style.box { color = 'red' }")).toBeDefined();
     expect(await pictures("override style { image = pic }", "define style.box { image = 'none' }")).toEqual(await pictures("define style.box { image = 'none' }"));
   });
+
+  const PICTURE = ["define image.framed { src = '/framed.png' }", "store pic: any = image.framed"];
+  const blocks = ["color = 'red'", "color = tint"];
+
+  test.each(["image.framed", "pic"].flatMap((picture) => blocks.map((block) => [picture, block] as const)))(
+    "the picture %s gives way whole to a style's own block { %s }",
+    async (picture, block) => {
+      const style = await gameWith(...PICTURE, `override style { image = ${picture}, gap = '2px' }`, `define style.box { image { ${block} } }`);
+      for (const read of [style.looked, style.drawn]) expect(read()).toEqual({ gap: "2px", image: { color: "red" } });
+    },
+  );
+
+  test.each(["opacity = 0.5", "opacity = half"].flatMap((ofKind) => ["image.framed", "pic", "'framed'"].flatMap((picture) => blocks.map((block) => [ofKind, picture, block] as const))))(
+    "a block { %s } stays out of a style written `as` one that holds the picture %s and writes the block { %s }",
+    async (ofKind, picture, block) => {
+      const style = await gameWith(
+        ...PICTURE,
+        "store half = 0.5",
+        `override style { image { ${ofKind} } }`,
+        `define style.span { image = ${picture} }`,
+        `define style.box as span { image { ${block} } }`,
+      );
+      for (const read of [style.looked, style.drawn]) expect(read()).toEqual({ image: { color: "red" } });
+    },
+  );
 });

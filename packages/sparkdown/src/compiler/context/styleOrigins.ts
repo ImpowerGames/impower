@@ -1,6 +1,7 @@
 import { setStructField } from "../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { inheritDefaults, isStructMap, styleSpelling } from "../syntax/inheritDefaults";
+import { namesDefinition } from "../types/mergedBlock";
 import type { StyleOrigins, StyleTable } from "../types/programTypes";
 import { amendedByAll, inheritParent, withoutGivenLists, withoutGivenTables, type TargetAmendments } from "./contextAmendments";
 import { blockIn, plainFields, without, type Struct } from "./styleFields";
@@ -76,6 +77,20 @@ function withParents(styles: StyleTable, merged: StyleTable, inherit: (parent: S
   return inheriting;
 }
 
+export function withoutReplacedBy(kind: Struct, style: Struct): Struct {
+  let left = kind;
+  for (const key of Object.keys(style)) {
+    const [block, over] = [blockIn(kind, key), blockIn(style, key)];
+    if (!block) continue;
+    const rest = over && !namesDefinition(over) ? withoutReplacedBy(block, over) : undefined;
+    if (rest === block) continue;
+    if (left === kind) left = { ...kind };
+    if (rest) setStructField(left, key, rest);
+    else delete left[key];
+  }
+  return left;
+}
+
 function kindValuesOf(merged: StyleTable, unread: StyleTable): StyleTable | undefined {
   const kind = plainFields(blockIn(merged, KIND_DEFAULTS) ?? {});
   if (Object.keys(kind).length === 0) return undefined;
@@ -88,7 +103,7 @@ function kindValuesOf(merged: StyleTable, unread: StyleTable): StyleTable | unde
     const parent = Object.hasOwn(merged, name) ? parentNameOf(merged[name]) : undefined;
     const above = parent === undefined ? kind : valuesFor(parent);
     const given = blockIn(unread, name);
-    const values = given ? withoutGivenTables(above, given) : above;
+    const values = withoutReplacedBy(given ? withoutGivenTables(above, given) : above, blockIn(merged, name) ?? {});
     found.set(name, values);
     return values;
   };
