@@ -300,7 +300,7 @@ function numberFrames(box: string, sized: string, busy = 0, plain?: string, fram
   };
   const marks = document.body.appendChild(document.createElement("div"));
   marks.style.cssText = `position: fixed; left: 0; top: ${NUMBER_TOP}px; display: flex; z-index: 9999`;
-  const cells = Array.from({ length: NUMBER_BITS }, () => marks.appendChild(document.createElement("i")));
+  const cells = Array.from({ length: NUMBER_BITS + 1 }, () => marks.appendChild(document.createElement("i")));
   const pulse = document.body.appendChild(document.createElement("i"));
   pulse.style.cssText = "position: fixed; left: 0; top: 0; height: 1px; visibility: hidden";
   numbered = [];
@@ -325,7 +325,7 @@ function numberFrames(box: string, sized: string, busy = 0, plain?: string, fram
     number += 1;
     pulse.style.width = `${1 + (number % 2)}px`;
     cells.forEach((cell, bit) => {
-      cell.style.cssText = `width: ${NUMBER_CELL}px; height: ${NUMBER_CELL}px; background: ${(number >> bit) & 1 ? "#fff" : "#000"}`;
+      cell.style.cssText = `width: ${NUMBER_CELL}px; height: ${NUMBER_CELL}px; background: ${(bit < NUMBER_BITS ? number >> bit : ~number) & 1 ? "#fff" : "#000"}`;
     });
     port2.postMessage(number);
     requestAnimationFrame(mark);

@@ -60,7 +60,7 @@ export const getAnimationContent = (
             if (k === "offset") {
               continue;
             }
-            const cssEntries = getCssEquivalent(k, getCssTokenValue(v), theme);
+            const cssEntries = getCssEquivalent(k, getCssTokenValue(v, k), theme);
             for (const [k, v] of cssEntries) {
               domKeyframe[k] = v;
             }

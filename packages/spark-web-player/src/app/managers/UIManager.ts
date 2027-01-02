@@ -4686,7 +4686,7 @@ export default class UIManager extends Manager {
               if (v != null) {
                 const cssEntries = getCssEquivalent(
                   k,
-                  getCssTokenValue(v),
+                  getCssTokenValue(v, k),
                   this._theme,
                 );
                 for (const [k, v] of cssEntries) {
@@ -5076,7 +5076,7 @@ export default class UIManager extends Manager {
           el.style.removeProperty(cssProp);
         }
       } else {
-        for (const [cssProp, cssValue] of getCssEquivalent(k, getCssTokenValue(v), this._theme)) {
+        for (const [cssProp, cssValue] of getCssEquivalent(k, getCssTokenValue(v, k), this._theme)) {
           el.style.setProperty(cssProp, cssValue);
         }
       }
@@ -5088,7 +5088,7 @@ export default class UIManager extends Manager {
     style: Record<string, string | number | null>,
   ) {
     for (const [k, v] of Object.entries(style)) {
-      const cssEntries = getCssEquivalent(k, getCssTokenValue(v), this._theme);
+      const cssEntries = getCssEquivalent(k, getCssTokenValue(v, k), this._theme);
       if (v == null) {
         for (const [cssProp] of cssEntries) {
           el.style.removeProperty(cssProp);

@@ -32,6 +32,7 @@ import { poseContainers } from "../../syntax/morphPoseStates";
 import { validateFramingBody } from "../validation/validateConfigDefineBody";
 import type { ConfigDefineKind } from "../../syntax/defineSyntax";
 import { validateAndLowerTextEffectBody } from "../validation/validateTextEffectBody";
+import { namesDefinition } from "../../types/mergedBlock";
 import ownDiagnostics from "./configDefineDeclaration.diagnostics.ts";
 
 export type StructKind = ConfigDefineKind;
@@ -60,7 +61,7 @@ function readFromContext(style: Record<string, unknown>): void {
   for (const value of Object.values(style)) {
     if (value instanceof ConfigVariable) {
       if (value.expression instanceof DefinitionReference) value.expression.isPublishedOnly = true;
-    } else if (value && typeof value === "object" && !Array.isArray(value)) {
+    } else if (value && typeof value === "object" && !Array.isArray(value) && !namesDefinition(value as Record<string, unknown>)) {
       readFromContext(value as Record<string, unknown>);
     }
   }

@@ -1,8 +1,8 @@
 import { tableFromPairs } from "../evaluation";
 import type { InkObject } from "../Object";
-import { blockFields, continues, definitionNamedBy, fieldChanges, fieldOf } from "../definitionBlocks";
+import { blockFields, continues, definitionNamedBy, fieldChanges, fieldOf, instanceOrigin, isInStyle, namesDefinition } from "../definitionBlocks";
 import { entriesOf, isList, numberedItems } from "../tableEntries";
-import { changedDefinitionOf, definitionNameField, isDefinitionField } from "../typeFields";
+import { changedDefinitionOf, DEFINE_MARKER, DEFINE_PARENT_MARKER, definitionNameField, isDefinitionField, metaText } from "../typeFields";
 import type { VmContext } from "../VmContext";
 import { canonicalParts, deepFreeze, type StoryPart } from "../../display/storyParts";
 import { PartsValue } from "../PartsValue";
@@ -62,6 +62,18 @@ export const scalarOf = (value: InkObject | null | undefined): Scalar | undefine
 const copyName = (definition: ObjectValue): ValueMap =>
   Object.fromEntries(["$type", "$name"].map((field) => [field, scalarOf(definitionNameField(definition, field)) ?? null]));
 
+const copyOrigin = (origin: ObjectValue): ValueMap => {
+  const [name, type] = [metaText(origin, DEFINE_MARKER), metaText(origin, DEFINE_PARENT_MARKER)];
+  return type === null ? { $type: name, $name: null } : { $type: type, $name: name };
+};
+
+const isWithinStyle = (path: ReadonlySet<ObjectValue>): boolean => {
+  const nearest = [...path].reverse().find((table) => isInStyle(table) || namesDefinition(table));
+  return nearest !== undefined && isInStyle(nearest);
+};
+
+const isMap = (value: Value | undefined): value is ValueMap => typeof value === "object" && value !== null && !Array.isArray(value);
+
 const copyChanges = (record: ObjectValue, source: ObjectValue, changes: ObjectValue | null, within: Set<ObjectValue>): ValueMap => {
   const path = new Set(within).add(record);
   const fields: [string, Value][] = [];
@@ -92,9 +104,12 @@ const copyEntry = (
   const held = above ? fieldOf(above, key) : undefined;
   if (continues(one, held)) return copyChanges(one, held, null, path);
   const definition = definitionNamedBy(one);
-  return definition && definition !== one
-    ? { ...copyName(definition), ...copyChanges(one, definition, changedDefinitionOf(one)?.changes ?? null, path) }
-    : copyOutOrUndefined(one, path);
+  if (definition && definition !== one) {
+    return { ...copyName(definition), ...copyChanges(one, definition, changedDefinitionOf(one)?.changes ?? null, path) };
+  }
+  const copy = copyOutOrUndefined(one, path);
+  const origin = instanceOrigin(one);
+  return origin && isMap(copy) && isWithinStyle(path) ? { ...copyOrigin(origin), ...copy } : copy;
 };
 
 const copyMap = (
