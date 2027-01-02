@@ -62,7 +62,10 @@ function screenLayoutsOf() {
         restoreChanges: note("restore changes"),
       },
       reconciler: {
-        refresh: (root) => root(note("refresh scope")),
+        refresh: (root, rereadAll) => {
+          did.push(["refresh", rereadAll]);
+          root(note("refresh scope"));
+        },
         get refreshesAll() {
           return now.refreshesAll;
         },
@@ -131,7 +134,7 @@ describe("ScreenLayouts", () => {
   test("refreshes the mounted layouts, then the held rooms, then sends", () => {
     const { screen, now, taken } = screenLayoutsOf();
     screen.refresh();
-    expect(taken().map(([what]) => what)).toEqual(["refresh mounts", "hold rooms", "flush"]);
+    expect(taken().map(([what]) => what)).toEqual(["refresh", "refresh mounts", "hold rooms", "flush"]);
     now.system = { simulating: true };
     screen.refresh();
     expect(taken()).toEqual([]);
@@ -158,6 +161,24 @@ describe("ScreenLayouts", () => {
       ["reveal"],
       ["release closed"],
       ["restore content"],
+    ]);
+  });
+
+  test("a restore after the story was replaced reads the mounted layouts again before it restores the content", async () => {
+    const { screen, showings, taken } = screenLayoutsOf();
+    showings.record([open("note")]);
+    await screen.restore(true);
+    expect(taken().map(([what, asked]) => (what === "refresh" ? [what, asked] : what))).toEqual([
+      "mount",
+      "hide unwritten",
+      "take changes",
+      "reveal",
+      ["refresh", true],
+      "refresh mounts",
+      "hold rooms",
+      "flush",
+      "release closed",
+      "restore content",
     ]);
   });
 
