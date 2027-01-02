@@ -1,27 +1,15 @@
-import type { SimulationError } from "@impower/sparkdown/src/route";
 import type { SnapshotId } from "@impower/sparkdown/src/vm";
 import type {
   KeptCheckpoints,
   LeavingCheckpoints,
 } from "../classes/KeptCheckpoints";
-import type { Instructions } from "../types/Instructions";
 import { followsKeptRoute, type KeptRoute } from "./keptRoute";
-
-export interface RouteError {
-  at: number;
-  error: SimulationError;
-}
-
-export interface RouteCheckpointMeta {
-  readonly cursor: number;
-  readonly shown: Instructions | undefined;
-  readonly taken: number | undefined;
-}
-
-export interface RouteCheckpointMark {
-  readonly meta: RouteCheckpointMeta | undefined;
-  readonly errors: readonly RouteError[];
-}
+import {
+  errorsByCheckpoint,
+  type RouteCheckpointMark,
+  type RouteCheckpointMeta,
+  type RouteError,
+} from "./routeCheckpointMark";
 
 interface ReplayedRoute {
   readonly route: KeptRoute;
@@ -72,10 +60,7 @@ export const leavingRoute = (
       checkpoint != null && snapshotOf(checkpoint) !== undefined,
     takenAt: (checkpoint) => metas.get(checkpoint)?.taken ?? 0,
   };
-  const errorsAt = new Map<number, RouteError[]>();
-  for (const error of errors) {
-    errorsAt.set(error.at, [...(errorsAt.get(error.at) ?? []), error]);
-  }
+  const errorsAt = errorsByCheckpoint(errors, 0);
   return {
     route: () => ({
       steps: route.steps.map((step) => ({ ...step })),

@@ -21,7 +21,7 @@ import {
 } from "../preview/GamePreviewController";
 import type { ProgramView } from "../program/ProgramView";
 import type { KeptRoute } from "../route/keptRoute";
-import type { RouteCheckpointMark } from "../route/leavingRoute";
+import type { RouteCheckpointMark } from "../route/routeCheckpointMark";
 import { RoutePlanner, type PlannerHost } from "../route/RoutePlanner";
 import { GameSaveStore, type SaveHost } from "../saves/GameSaveStore";
 import { SaveValueEditor } from "../saves/SaveValueEditor";
@@ -197,6 +197,7 @@ const beatHost = (
       parts.view.documentLocationOf(parts.planner.startAddress),
     checkpoint: () => game.checkpoint(),
     pause: () => game.pause(),
+    sendTogether: (work) => game.connection.together(work),
     notifyAwaitingInteraction: (choices) =>
       parts.reporter.awaitingInteraction(choices),
     notifyFinished: (ending) => parts.reporter.finished(ending),

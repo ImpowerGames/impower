@@ -37,16 +37,17 @@ import type { PreviewRoute, ScriptSource } from "../types/PreviewRoute";
 import type { RouteResumption } from "../types/RouteResumption";
 import { storyRuns } from "../utils/storyRuns";
 import { findKeptStep, sameChunksSince, type KeptRoute } from "./keptRoute";
-import {
-  leavingRoute,
-  type RouteCheckpointMark,
-  type RouteCheckpointMeta,
-  type RouteError,
-} from "./leavingRoute";
+import { leavingRoute } from "./leavingRoute";
 import { LevelZeroWorks } from "./LevelZeroWorks";
 import { planGameRoute, type RouteBudget } from "./planGameRoute";
 import { previewRouteOf } from "./PreviewRoutePresenter";
+import type {
+  RouteCheckpointMark,
+  RouteCheckpointMeta,
+  RouteError,
+} from "./routeCheckpointMark";
 import { endingAhead } from "./routeEnding";
+import { RouteHeadway } from "./RouteHeadway";
 import { resumptionOf } from "./routeResumePoints";
 import { RouteChoices, sameChoiceKeys } from "./RouteChoices";
 import { routeSearchFailure, searchErrorsIn } from "./routeSearchFailure";
@@ -188,9 +189,9 @@ export class RoutePlanner {
 
   protected _plannedRouteStepCursor = 0;
 
-  protected _routeStepsPassed = 0;
-  get routeStepsPassed(): number {
-    return this._routeStepsPassed;
+  protected readonly _headway = new RouteHeadway();
+  get routeHeadway(): number {
+    return this._headway.count;
   }
 
   protected _routeCheckpoints = new Map<number, RouteCheckpointMeta>();
@@ -366,10 +367,16 @@ export class RoutePlanner {
     to: ProgramAddress,
     budget?: RouteBudget,
   ): RoutePlan | null {
-    return RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
-      callDepthLimit: this._runner.callDepthLimit,
-      ...budget,
-    });
+    return this._headway.explore(() =>
+      RoutePlanner.planRoute(this._vm, this._view.root, from, to, {
+        callDepthLimit: this._runner.callDepthLimit,
+        ...budget,
+      }),
+    );
+  }
+
+  noteProgress(): void {
+    this._headway.noteProgress();
   }
 
   simulate(): void {
@@ -624,7 +631,7 @@ export class RoutePlanner {
       step.checkpoint = latestCheckpoint;
     }
     this._plannedRouteStepCursor++;
-    this._routeStepsPassed++;
+    this._headway.noteStep();
     if (this._plannedRouteStepCursor === route.steps.length - 1) {
       this._targetWatch.start();
     }
@@ -812,17 +819,21 @@ export class RoutePlanner {
     }
     return ending
       ? { kind: ending, at: this._runner.storyEndedAt }
-      : runAhead(this._vm, {
-          tunnelAtBase: this._runner.tunnelAtBase,
-          callDepthLimit: this._runner.callDepthLimit,
-        });
+      : this._headway.explore(() =>
+          runAhead(this._vm, {
+            tunnelAtBase: this._runner.tunnelAtBase,
+            callDepthLimit: this._runner.callDepthLimit,
+          }),
+        );
   }
 
   jumpShowsBeat(address: ProgramAddress): boolean {
     this._runner.jumpTo(address, true);
-    return showsBeatAhead(this._vm, {
-      tunnelAtBase: this._runner.tunnelAtBase,
-    });
+    return this._headway.explore(() =>
+      showsBeatAhead(this._vm, {
+        tunnelAtBase: this._runner.tunnelAtBase,
+      }),
+    );
   }
 
   protected plannedRouteStartsAs(from: string): boolean {

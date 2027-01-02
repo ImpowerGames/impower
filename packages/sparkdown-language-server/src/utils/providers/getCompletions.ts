@@ -97,6 +97,7 @@ import { type SyntaxNode, type Tree } from "@lezer/common";
 import {
   Command,
   CompletionItemKind,
+  CompletionTriggerKind,
   InsertTextFormat,
   InsertTextMode,
   MarkupKind,
@@ -164,6 +165,7 @@ import {
   alternatorKeywordDocumentation,
   alternatorOptionStartAt,
 } from "./alternatorKeywordHelp";
+import { labelCompletion, labelTypedAtOptionStart, startsLabelStatement } from "./labelKeywordHelp";
 import { isLayoutVerb, LAYOUT_VERBS, LayoutVerb } from "@impower/sparkdown/language/sparkdown.layout-verbs";
 import { flowBlockHolding, layoutDirectiveTargetNames } from "@impower/sparkdown/src/compiler/syntax";
 import { directiveClauseDescription } from "./directiveClauseDescriptions";
@@ -2432,7 +2434,14 @@ const completionsAt = (
     }
   }
 
+  const lineBeforeCursor = document.getLineText(position.line).slice(0, position.character);
+  const lineAfterCursor = document.getLineText(position.line).slice(position.character);
   const optionStart = alternatorOptionStartAt(tree, documentCursorOffset, read);
+  const action = leftStack.find((node) => node.name === "ImplicitAction");
+  const isLabelPlace =
+    !optionStart?.isSingleLine &&
+    startsLabelStatement(optionStart?.typed ?? lineBeforeCursor, lineAfterCursor) &&
+    (!action || startsLabelStatement(read(action.from, documentCursorOffset), lineAfterCursor));
   const optionKeywords = optionStart
     ? ALTERNATOR_KEYWORDS.filter((keyword) => keyword.startsWith(optionStart.typed))
     : [];
@@ -2448,6 +2457,9 @@ const completionsAt = (
           value: alternatorKeywordDocumentation(keyword),
         },
       });
+    }
+    if (isLabelPlace) {
+      addMissing([labelCompletion()]);
     }
     return buildCompletions();
   }
@@ -3907,12 +3919,26 @@ const completionsAt = (
       (beforeTrailing?.name === "ChoiceStartText"
         ? (beforeTrailing as GrammarSyntaxNode<SparkdownNodeName>)
         : undefined);
-    if (startText && !getDescendent("ChoiceCue", choiceNode.node)) {
+    const labelTyped = labelTypedAtOptionStart(
+      read(choiceNode.from, documentCursorOffset),
+      lineAfterCursor,
+    );
+    const startsEmptyOption = labelTyped === "" && !startText;
+    const offersLabel =
+      labelTyped !== undefined &&
+      !(startsEmptyOption && context?.triggerKind === CompletionTriggerKind.TriggerCharacter);
+    if ((startText && !getDescendent("ChoiceCue", choiceNode.node)) || (startsEmptyOption && offersLabel)) {
       const cueStart = cueStartBeingWritten(startText);
       if (cueStart.speakerEndsCue || isCursorAfterNodeText(startText)) {
         addCueStartCompletions(startText, cueStart);
-        return buildCompletions();
+        if (!offersLabel) {
+          return buildCompletions();
+        }
       }
+    }
+    if (offersLabel) {
+      addMissing([labelCompletion()]);
+      return buildCompletions();
     }
     return undefined;
   }
@@ -3987,6 +4013,9 @@ const completionsAt = (
           contentNode,
           read,
         );
+        if (isLabelPlace) {
+          addMissing([labelCompletion()]);
+        }
         addTriggeredKeywordCompletions(
           completions,
           "flow",
@@ -4017,6 +4046,11 @@ const completionsAt = (
       }
       return buildCompletions();
     }
+  }
+
+  if (isLabelPlace && action) {
+    addMissing([labelCompletion()]);
+    return buildCompletions();
   }
 
   return undefined;

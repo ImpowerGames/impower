@@ -149,6 +149,16 @@ describe("the story VM's value operations over ProgramStory", () => {
     expect(vm.defineOf(["box", "lid", "x"])).toEqual({ ok: false, failure: { kind: "notTable", depth: 1 } });
     expect(vm.defineOf(["gold"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
     expect(vm.defineOf(["box"])).toEqual({ ok: false, failure: { kind: "notDefined" } });
+    const idOf = (name: string): number => {
+      const { value } = vm.variables({ kind: "globals" })!.find((variable) => variable.name === name)!;
+      return value.kind === "table" ? value.table : -1;
+    };
+    expect(vm.defineOf(idOf("direct"))).toEqual(right);
+    expect(vm.defineOf(idOf("made"))).toEqual(right);
+    expect(vm.defineOf(idOf("box"))).toEqual({ ok: false, failure: { kind: "notDefined" } });
+    const made = idOf("made");
+    vm.reset(1);
+    expect(vm.defineOf(made)).toEqual({ ok: false, failure: { kind: "staleTable" } });
   });
 
   test("names a define only as far through __index as a script's field read goes", () => {
