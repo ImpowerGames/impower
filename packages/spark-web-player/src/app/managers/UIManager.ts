@@ -135,9 +135,12 @@ import { WaitingBatches, type Answer, type DirectOp, type Waiting } from "./Wait
 import { MorphGroup, MorphPlayback, readElementImageSlice, type MorphLayer, type PictureBitmap } from "../morph/MorphPlayback";
 import { keyframeScale, keyframesScale } from "@impower/spark-engine/src/game/modules/ui/utils/keyframeScale";
 import { ConfigureAssetsMessage } from "../../../../spark-engine/src/game/modules/assets/classes/messages/ConfigureAssetsMessage";
+import { drawsOnCanvas } from "../../../../spark-engine/src/game/modules/assets/utils/drawsOnCanvas";
 import { DrawAheadMessage, type DrawAheadPicture } from "../../../../spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
 import { BoxForecast } from "./BoxForecast";
-import { DrawAhead } from "./DrawAhead";
+import { isSvgFile } from "../assets/AssetCache";
+import { BitmapPaint, FAINTEST_PAINTED_OPACITY, framePaint, type BitmapBox, type PictureDrawing } from "./BitmapPaint";
+import { DrawAhead, type AheadDrawing } from "./DrawAhead";
 import { LeavingElements } from "./LeavingElements";
 import { PresenceRequests } from "./PresenceRequests";
 import { carriesStyleBends, keepsLayoutMotion, StyleBends } from "./StyleBends";
@@ -217,7 +220,7 @@ interface PendingBatch {
   lag: number;
   timer?: ReturnType<typeof setTimeout>;
   owner: UIManager;
-  drawing?: MorphLayer[];
+  drawing?: PictureDrawing[];
   drawTimer?: ReturnType<typeof setTimeout>;
   veil?: boolean;
   leaving?: boolean;
@@ -228,6 +231,7 @@ interface PendingBatch {
 
 interface LaterDrawing {
   layers: MorphLayer[];
+  paints: BitmapPaint[];
   pictures: Map<MorphLayer, string>;
   waits: Set<MorphLayer>;
   srcs: string[];
@@ -504,7 +508,7 @@ interface LeftOut {
   redraws: Map<MorphLayer, { group: MorphGroup; staged?: MorphLayer }>;
 }
 
-const STAGE_STYLE = "position:fixed;left:0;top:0;width:0;height:0;overflow:hidden;visibility:hidden;pointer-events:none;contain:strict";
+const STAGE_STYLE = `position:fixed;left:0;top:0;width:64px;height:64px;overflow:hidden;visibility:hidden;opacity:${FAINTEST_PAINTED_OPACITY};pointer-events:none;contain:strict`;
 
 const STAGED_SPAN_STYLE: readonly [string, string][] = [
   ["position", "absolute"],
@@ -531,6 +535,7 @@ interface StagedSlot {
 interface PreparedSpan {
   span: HTMLElement;
   layer: MorphLayer;
+  painted: boolean;
   group: MorphGroup;
   property: string;
   base: string;
@@ -540,6 +545,7 @@ function unstage(span: HTMLElement): void {
   for (const [name] of STAGED_SPAN_STYLE) {
     span.style.removeProperty(name);
   }
+  span.style.removeProperty("visibility");
 }
 
 type PictureSpan = HTMLElement & { __sdSrcs?: string[] };
@@ -567,7 +573,18 @@ function renewMorph(span: Element, epoch = 0): void {
 
 function drawsPicture(instruction: WriteImageInstruction): boolean {
   const content = instruction.content;
-  return instruction.control !== "hide" && !!content && !content.video && (!!content.morph || (content.pictures?.length ?? 0) > 0);
+  return instruction.control !== "hide" && !!content && drawsOnCanvas(content);
+}
+
+function bitmapsIn(content: DrawAheadPicture["content"]): string[] {
+  if (content.video) {
+    return [];
+  }
+  const canvas = drawsOnCanvas(content);
+  const drawn = new Set(
+    [...(content.pictures ?? []), ...(content.morph?.plays ?? []).flatMap(({ picture }) => picture ?? [])].flatMap(({ files }) => files.map(({ src }) => src)),
+  );
+  return content.srcs.filter((src) => !drawn.has(src) && !(canvas && isSvgFile(src)));
 }
 
 function standsStill({ control, content, targetAnimations }: WriteImageInstruction): boolean {
@@ -886,7 +903,7 @@ export default class UIManager extends Manager {
       for (const layer of layers) {
         const span = layer.span;
         layer.dispose();
-        span.remove();
+        span?.remove();
       }
     },
   });
@@ -2593,9 +2610,9 @@ export default class UIManager extends Manager {
         later = this.drawBatch(params, ops, plan);
       }
     }
-    const drawing = (later?.layers ?? []).filter((layer) => !layer.drawn);
+    const drawing = [...(later?.layers ?? []), ...(later?.paints ?? [])].filter((each) => !each.drawn);
     const late = this.latePicturesIn(params.beat, ops, plan);
-    const lateLayers = drawing.filter((layer) => late.has(later?.pictures.get(layer) ?? ""));
+    const lateLayers = (later?.layers ?? []).filter((layer) => !layer.drawn && late.has(later?.pictures.get(layer) ?? ""));
     const veil = !!overlay && !force && this.veilsBatch(ops, plan);
     if (drawing.length === 0 && !veil) {
       this._batchMarks.ready(params);
@@ -2794,10 +2811,14 @@ export default class UIManager extends Manager {
       return [];
     }
     const group = new MorphGroup();
+    const painted = (picture.pictures ?? []).some(({ files }) => files.some(({ src }) => !isSvgFile(src)));
     return slots.map(({ property, base }) => {
       const span = createImageElement(stage, property, picture.background, picture.imageNames, [], this.applyStyle.bind(this));
       for (const [name, value] of STAGED_SPAN_STYLE) {
         span.style.setProperty(name, value);
+      }
+      if (painted) {
+        span.style.setProperty("visibility", "visible");
       }
       const layer = mountPicture(
         morphs,
@@ -2811,7 +2832,7 @@ export default class UIManager extends Manager {
         true,
         { reach, ...options },
       );
-      return { span, layer, group, property, base };
+      return { span, layer, group, property, base, painted };
     });
   }
 
@@ -3030,7 +3051,27 @@ export default class UIManager extends Manager {
     const srcs = new Set<string>();
     const prepared: WriteImageInstruction[] = [];
     const later = new Set<MorphLayer>();
+    const paints = new Map<string, BitmapPaint>();
+    const canvases = new Set<MorphLayer>();
+    const moves = params.time != null && !params.settled && !this.passesUnseen();
+    const paintBitmaps = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">) => {
+      for (const instruction of moves ? instructions : []) {
+        const srcs = instruction.content && instruction.control !== "hide" ? bitmapsIn(instruction.content) : [];
+        if (srcs.length === 0) {
+          continue;
+        }
+        const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
+        const box = this.bitmapBox(page?.targets(target, elements) ?? [], reach);
+        for (const src of srcs) {
+          const key = `${src}|${box.width}|${box.height}|${box.fit}`;
+          if (!paints.has(key)) {
+            paints.set(key, this.paintBitmap(src, box));
+          }
+        }
+      }
+    };
     const stagePrepared = ({ target, elements, instructions, travels }: Pick<WriteImageParams, "target" | "elements" | "instructions" | "travels">, waits = false) => {
+      paintBitmaps({ target, elements, instructions, travels });
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const reach = this.pictureReach(target, instruction, instructions, page, all, elements, travels);
@@ -3042,8 +3083,11 @@ export default class UIManager extends Manager {
         if (!waits) {
           prepared.push(instruction);
         }
-        for (const { layer } of entries) {
+        for (const { layer, painted } of entries) {
           pictures.set(layer, pictureKey(target, content));
+          if (painted) {
+            canvases.add(layer);
+          }
           if (waits) {
             later.add(layer);
           }
@@ -3073,6 +3117,7 @@ export default class UIManager extends Manager {
     const staged = new Set<string>();
     const stageWaiting = (write: RequestMessage<string, WriteImageParams>) => {
       const { target, elements, instructions, travels } = write.params;
+      paintBitmaps(write.params);
       for (const instruction of instructions.filter(drawsPicture)) {
         const content = instruction.content!;
         const picture = pictureKey(target, content);
@@ -3088,8 +3133,11 @@ export default class UIManager extends Manager {
           }
         }
         const slots = this.kindsOf(this.stagedSlots(target, elements, page), "later", target);
-        for (const { layer } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
+        for (const { layer, painted } of this.stageLayers(content, slots, reach, { notes, quiet: true })) {
           pictures.set(layer, picture);
+          if (painted) {
+            canvases.add(layer);
+          }
           waits.add(layer);
         }
       }
@@ -3111,13 +3159,17 @@ export default class UIManager extends Manager {
         }
       }
     }
+    if (moves && canvases.size > 0) {
+      paints.set("", framePaint(stage.ownerDocument, [...canvases]));
+    }
     const layers = [...pictures.keys(), ...this.stageRedraws()];
-    if (layers.length === 0) {
+    if (layers.length === 0 && paints.size === 0) {
       return undefined;
     }
     let released = false;
     return {
       layers,
+      paints: [...paints.values()],
       pictures,
       waits,
       srcs: [...srcs],
@@ -3129,6 +3181,9 @@ export default class UIManager extends Manager {
           return;
         }
         released = true;
+        for (const paint of paints.values()) {
+          paint.dispose();
+        }
         for (const instruction of prepared) {
           this._prepared.delete(instruction);
         }
@@ -3192,12 +3247,12 @@ export default class UIManager extends Manager {
     return this._styleBends.chooseSettled(page, settled, settledHidden);
   }
 
-  protected overdueLater(later: LaterDrawing | undefined, layers: readonly MorphLayer[]): void {
+  protected overdueLater(later: LaterDrawing | undefined, layers: readonly PictureDrawing[]): void {
     for (const layer of layers) {
       if (layer.drawn) {
         continue;
       }
-      const picture = later?.pictures.get(layer);
+      const picture = later?.pictures.get(layer as MorphLayer);
       if (picture !== undefined) {
         later!.overdue.add(picture);
       }
@@ -3301,9 +3356,41 @@ export default class UIManager extends Manager {
     return late;
   }
 
-  protected mountAhead(picture: DrawAheadPicture): MorphLayer[] {
+  protected paintBitmap(src: string, box: BitmapBox): BitmapPaint {
+    const cache = this.app.assets?.cache ?? this.app.assetCache;
+    return new BitmapPaint(this.app.overlay!.ownerDocument, src, box, {
+      isResident: (key) => cache?.isResident(key) === true,
+      whenLoaded: (key) => cache?.whenLoaded(key) ?? Promise.resolve(),
+    });
+  }
+
+  protected bitmapBox(targets: readonly HTMLElement[], reach: { zoom: number; scale: number }): BitmapBox {
+    const overlay = this.app.overlay!;
+    const view = overlay.ownerDocument.defaultView;
+    const holders = targets
+      .flatMap((target) => this.pictureTargets(this.peekElement((target as HTMLElement & { __sdId?: string }).__sdId ?? "") ?? target))
+      .flatMap(({ els }) => els);
+    const sized = holders
+      .map((holder) => ({ holder, rect: holder.getBoundingClientRect() }))
+      .filter(({ rect }) => rect.width > 0 && rect.height > 0)
+      .sort((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0];
+    const { width, height } = sized?.rect ?? overlay.getBoundingClientRect();
+    const picture = sized?.holder.querySelector("[image]") ?? undefined;
+    const fit = picture && view?.getComputedStyle(picture).backgroundSize;
+    const grow = reach.zoom * reach.scale;
+    return { width: Math.ceil(width * grow), height: Math.ceil(height * grow), fit: fit && !fit.includes(",") ? fit : "cover" };
+  }
+
+  protected mountAhead(picture: DrawAheadPicture): AheadDrawing[] {
+    const srcs = bitmapsIn(picture.content);
+    const box = srcs.length > 0 ? this.bitmapBox(this.batchPage()?.targets(picture.target) ?? [], picture) : undefined;
+    const bitmaps = box ? srcs.map((src) => this.paintBitmap(src, box)) : [];
     const slots = this.kindsOf(this.stagedSlots(picture.target, undefined, this.batchPage()), "ahead", picture.target);
-    return this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true }).map(({ layer }) => layer);
+    const staged = this.stageLayers(picture.content, slots, { zoom: picture.zoom, scale: picture.scale }, { forecast: picture.distance, quiet: true });
+    const layers = staged.map(({ layer }) => layer);
+    const canvases = staged.filter(({ painted }) => painted).map(({ layer }) => layer);
+    const frames = canvases.length > 0 ? [framePaint(this.app.overlay!.ownerDocument, canvases)] : [];
+    return [...layers, ...bitmaps, ...frames];
   }
 
   protected _veil?: { lift: () => void; overdue: () => void; late: (pictures: ReadonlySet<string>) => void; drop: () => void };

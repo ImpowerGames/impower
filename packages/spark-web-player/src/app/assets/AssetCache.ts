@@ -77,9 +77,11 @@ interface Tracked {
   keys: string[];
 }
 
+export const isSvgFile = (src: string): boolean =>
+  /\.svg(\?|$)/i.test(src) || src.includes("attributes=");
+
 const isSvg = (item: AssetItem): boolean =>
-  item.kind === "image" &&
-  (/\.svg(\?|$)/i.test(item.src) || item.src.includes("attributes="));
+  item.kind === "image" && isSvgFile(item.src);
 
 const isFilteredSvg = (item: AssetItem): boolean =>
   item.kind === "image" && item.src.includes("attributes=");

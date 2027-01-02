@@ -2934,7 +2934,7 @@ export class MorphLayer {
   }
 
   protected hidden(): boolean {
-    if (!this.span.isConnected) return true;
+    if (this.held || !this.span.isConnected) return true;
     const view = this.span.ownerDocument.defaultView;
     if (!view) return false;
     if (view.getComputedStyle(this.span).visibility === "hidden") return true;
