@@ -323,6 +323,7 @@ export class BeatQueueStore {
     if (!layout || Object.keys(rest).length > 0) return undefined;
     const joined = structuredClone(beat);
     this.merge(joined, structuredClone({ layout, end }), true);
+    joined.layoutsAbove = layout.length;
     return joined;
   }
 

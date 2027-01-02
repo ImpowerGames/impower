@@ -4,9 +4,8 @@ import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
 import { planBeatWrites, prepareBeatWrites, writeBeatWrites } from "./beatWrites";
 import type { PresentOptions, Presenter } from "./Presenter";
-import { applyLayoutDirectives, clearStage, writeStage } from "./stage";
+import { applyLayoutsBeforeClear, clearStage, writeStage } from "./stage";
 import {
-  changesTextLayout,
   keptThroughMenu,
   menuLeavesWithItsLayout,
   presentsText,
@@ -100,10 +99,8 @@ export class VisualNovelPresenter implements Presenter {
     const stage = this._options.stage;
     const textOnly = Boolean(this._options.textOnly);
 
-    const layoutsFirst = stage && !textOnly && changesTextLayout(game, instructions);
-    if (layoutsFirst) {
-      applyLayoutDirectives(game, instructions, instant);
-    }
+    const layoutsAfter =
+      stage && !textOnly ? applyLayoutsBeforeClear(game, instructions, instant) : undefined;
 
     const writePlan = planBeatWrites(instructions.writes, Boolean(instant));
 
@@ -140,7 +137,7 @@ export class VisualNovelPresenter implements Presenter {
     const written = this.textElementIds();
 
     if (stage) {
-      writeStage(game, instructions, instant, time, layoutsFirst, textOnly);
+      writeStage(game, instructions, instant, time, layoutsAfter, textOnly);
     }
     return written;
   }

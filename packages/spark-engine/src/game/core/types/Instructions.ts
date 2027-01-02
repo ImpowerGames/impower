@@ -61,6 +61,10 @@ export interface Instructions {
   imageOrder?: string[];
   audio?: Record<string, AudioInstruction[]>;
   layout?: LayoutInstruction[];
+  /** How many of the leading `layout` events come from the screen line above
+   *  this beat, which a preview joins to it. They are applied before the beat
+   *  clears the screen, as they are when the line above plays by itself. */
+  layoutsAbove?: number;
   passedLayouts?: string[];
   choices?: string[];
   uuids?: string[];

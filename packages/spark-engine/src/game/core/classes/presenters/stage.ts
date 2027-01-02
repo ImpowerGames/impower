@@ -1,6 +1,8 @@
+import type { LayoutInstruction } from "../../types/Instruction";
 import type { Instructions } from "../../types/Instructions";
 import type { Game } from "../Game";
 import type { PresentOptions } from "./Presenter";
+import { changesTextLayout, layoutEvents } from "./textLayouts";
 
 export function clearStage(
   game: Game,
@@ -22,18 +24,34 @@ export function clearStage(
   game.module.ui.image.restoreCleared(instructions, Boolean(preview) && !instant, kept);
 }
 
-export function applyLayoutDirectives(
+function applyLayoutDirectives(
   game: Game,
-  instructions: Instructions,
+  layout: LayoutInstruction[],
   instant?: boolean,
 ): void {
-  if (instructions.layout) {
+  if (layout.length > 0) {
     const settle =
       !!instant || game.module.ui.still || Boolean(game.context.system.simulating);
     game.module.ui.composeWait(
-      game.module.ui.applyLayoutInstructions(instructions.layout, settle),
+      game.module.ui.applyLayoutInstructions(layout, settle),
     );
   }
+}
+
+export function applyLayoutsBeforeClear(
+  game: Game,
+  instructions: Instructions,
+  instant?: boolean,
+): LayoutInstruction[] {
+  const layout = layoutEvents(instructions);
+  const above = instructions.layoutsAbove ?? 0;
+  const own = layout.slice(above);
+  applyLayoutDirectives(game, layout.slice(0, above), instant);
+  if (!changesTextLayout(game, { ...instructions, layout: own })) {
+    return own;
+  }
+  applyLayoutDirectives(game, own, instant);
+  return [];
 }
 
 export function writeStage(
@@ -41,7 +59,7 @@ export function writeStage(
   instructions: Instructions,
   instant?: boolean,
   time?: number,
-  layoutsApplied = false,
+  layouts = layoutEvents(instructions),
   textOnly = false,
 ): void {
   if (textOnly) {
@@ -63,9 +81,7 @@ export function writeStage(
 
   game.module.ui.speak(instructions.speech, instant, time);
 
-  if (!layoutsApplied) {
-    applyLayoutDirectives(game, instructions, instant);
-  }
+  applyLayoutDirectives(game, layouts, instant);
 
   game.module.ui.streams.show(Boolean(instant), time);
   if (textOnly) {

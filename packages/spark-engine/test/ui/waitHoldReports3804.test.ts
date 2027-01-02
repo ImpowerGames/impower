@@ -77,6 +77,18 @@ describe("what a `wait` does with the page's report of when its motion ends (#38
     expect(holds.holding).toBe(false);
   });
 
+  test("layouts of one line that are applied in two parts are waited for together (I-5072)", async () => {
+    const { asked, holds, begin, report } = holdsWith();
+    const beat = begin(true);
+    holds.begin(beat, false);
+    holds.add(beat, { id: "page-2" } as Element);
+    expect(holds.holdsWords(beat)).toBe(true);
+    holds.sent(beat);
+    expect(asked).toEqual([["page-1", "page-2"]]);
+    await report({ line: 0, motion: -1 });
+    expect(holds.holding).toBe(false);
+  });
+
   test("it asks once, when everything it waits for has really started", () => {
     const { clock, asked, holds, begin } = holdsWith({ waits: true });
     const beat = begin();
