@@ -64,6 +64,7 @@ export interface Composition {
   expected: (string | number)[];
   ending?: boolean;
   heldForBeat?: boolean;
+  closing?: IMessage;
   time?: number;
   sweep?: boolean;
   swap?: boolean;

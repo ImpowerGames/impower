@@ -9,6 +9,7 @@ function sweepOf() {
     kind: "display" as string | undefined,
     epoch: 1,
     presentation: 1,
+    endsTransitions: true,
     strays: [] as string[],
     unmounted: [] as string[],
     screens: 0,
@@ -27,7 +28,7 @@ function sweepOf() {
           return now.kind;
         },
         noteStanding: (screen: unknown) => did.push(["note", screen]),
-        hold: (screen: unknown) => did.push(["hold", screen]),
+        hold: (screen: unknown, closing?: { method: string; params: unknown }) => did.push(["hold", screen, ...(closing ? [closing.method, closing.params] : [])]),
         flush: () => did.push("flush"),
         end: async (options: unknown) => void did.push(["end", options]),
       } as never,
@@ -58,6 +59,7 @@ function sweepOf() {
     {
       epoch: () => now.epoch,
       presentation: () => now.presentation,
+      endsTransitions: () => now.endsTransitions,
       composeWait: (work) => void waits.push(work),
       emit: ({ method, params }) => void did.push([method, params]),
     },
@@ -117,9 +119,12 @@ describe("the screen redrawn for a beat to play", () => {
     const { sweep, now, taken } = sweepOf();
     now.composing = true;
     sweep.holdForPlay();
-    expect(taken()).toEqual([["hold", "screen 1"]]);
+    expect(taken()).toEqual([["hold", "screen 1", "ui/reconcile-sweep", { beforeBeat: true, settled: true }]]);
     sweep.sweepReconcile();
     expect(taken()).toEqual([["note", "screen 2"]]);
+    now.endsTransitions = false;
+    sweep.holdForPlay();
+    expect(taken()).toEqual([["hold", "screen 3", "ui/reconcile-sweep", { beforeBeat: true, settled: false }]]);
   });
 });
 

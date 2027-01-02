@@ -18,6 +18,7 @@ export interface RedrawSweepParts {
 export interface RedrawSweepPort {
   epoch(): number;
   presentation(): number;
+  endsTransitions(): boolean;
   composeWait(work: Promise<unknown>): void;
   emit(message: NotificationMessage): void;
 }
@@ -46,7 +47,8 @@ export class RedrawSweep {
     const { composer, standing } = this._parts;
     if (composer.composing) {
       this.reconcileRoutedLayouts();
-      composer.hold(standing.screen());
+      const closing = SweepReconcileMessage.type.notification({ beforeBeat: true, settled: this._port.endsTransitions() });
+      composer.hold(standing.screen(), closing);
     } else {
       this.sweepReconcile();
     }

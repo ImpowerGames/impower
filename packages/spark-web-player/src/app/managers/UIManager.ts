@@ -89,7 +89,7 @@ import {
 import { ColorSchemeHost } from "../ColorSchemeHost";
 import { SkipCutsceneMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SkipCutsceneMessage";
 import { EndLeaveMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/EndLeaveMessage";
-import { SweepReconcileMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
+import { SweepReconcileMessage, type SweepReconcileParams } from "../../../../spark-engine/src/game/modules/ui/classes/messages/SweepReconcileMessage";
 import { UnobserveElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UnobserveElementMessage";
 import { UpdateElementMessage } from "../../../../spark-engine/src/game/modules/ui/classes/messages/UpdateElementMessage";
 import {
@@ -391,6 +391,9 @@ function batchOps(params: BatchElementsParams): IMessage[] {
       : [message],
   );
 }
+
+const closesStartingScreen = (op: IMessage): op is NotificationMessage<string, SweepReconcileParams> =>
+  SweepReconcileMessage.type.isNotification(op as NotificationMessage) && (op as NotificationMessage<string, SweepReconcileParams>).params?.beforeBeat === true;
 
 function retiredOnly(msg: IMessage): boolean {
   if (BatchElementsMessage.type.isNotification(msg as NotificationMessage)) {
@@ -3804,7 +3807,14 @@ export default class UIManager extends Manager {
   protected applyBatchOps(params: BatchElementsParams, ops: IMessage[], plan: Map<IMessage, WriteDecision>): boolean {
     this._batchOps = ops;
     try {
-      return this.applyBatchOpsNow(params, ops, plan);
+      const start = ops.findIndex(closesStartingScreen);
+      if (start < 0) {
+        return this.applyBatchOpsNow(params, ops, plan);
+      }
+      const { settled } = (ops[start] as NotificationMessage<string, SweepReconcileParams>).params;
+      this.applyBatchOpsNow({ messages: [], sweep: true, settled }, ops.slice(0, start), plan);
+      const beat = ops.slice(start + 1);
+      return this.applyBatchOpsNow(params, beat, this.planBatch(beat));
     } finally {
       this._batchOps = [];
     }
@@ -4229,6 +4239,11 @@ export default class UIManager extends Manager {
       !making.has(el) &&
       (passInBatch ? state(el).txt !== undefined : this._staleTextTargets.has(el));
     for (const op of ops) {
+      if (closesStartingScreen(op)) {
+        waiting.splice(0).forEach(applyClear);
+        passOpen = false;
+        continue;
+      }
       if (BeginReconcileMessage.type.isNotification(op as NotificationMessage)) {
         if (!(op as NotificationMessage<string, { content?: boolean }>).params?.content) {
           cursor.clear();
@@ -4681,7 +4696,7 @@ export default class UIManager extends Manager {
               if (v != null) {
                 const cssEntries = getCssEquivalent(
                   k,
-                  getCssTokenValue(v),
+                  getCssTokenValue(v, k),
                   this._theme,
                 );
                 for (const [k, v] of cssEntries) {
@@ -5010,6 +5025,9 @@ export default class UIManager extends Manager {
         this._passBegun = false;
         this.sweepReconcile();
       }
+      if (msg.params?.settled && this.app.overlay) {
+        finishTransitions([this.app.overlay]);
+      }
       return;
     }
     if (BatchElementsMessage.type.isNotification(msg)) {
@@ -5071,7 +5089,7 @@ export default class UIManager extends Manager {
           el.style.removeProperty(cssProp);
         }
       } else {
-        for (const [cssProp, cssValue] of getCssEquivalent(k, getCssTokenValue(v), this._theme)) {
+        for (const [cssProp, cssValue] of getCssEquivalent(k, getCssTokenValue(v, k), this._theme)) {
           el.style.setProperty(cssProp, cssValue);
         }
       }
@@ -5083,7 +5101,7 @@ export default class UIManager extends Manager {
     style: Record<string, string | number | null>,
   ) {
     for (const [k, v] of Object.entries(style)) {
-      const cssEntries = getCssEquivalent(k, getCssTokenValue(v), this._theme);
+      const cssEntries = getCssEquivalent(k, getCssTokenValue(v, k), this._theme);
       if (v == null) {
         for (const [cssProp] of cssEntries) {
           el.style.removeProperty(cssProp);

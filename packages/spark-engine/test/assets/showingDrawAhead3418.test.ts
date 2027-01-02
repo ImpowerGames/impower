@@ -69,6 +69,20 @@ describe("drawing ahead the pictures a style selects through a condition (#3418)
     expect(drawn(h.messages)).toContainEqual({ target: "box", name: "ui_box:shape.action", distance: 1 });
   });
 
+  it("lists the @showing picture a style names by reference, as it lists the quoted name (I-4767)", async () => {
+    const written = STORY.replace('"ui_box"', "image.ui_box").replace('"ui_box:shape.action"', "image.ui_box:shape.action");
+    const listed = async (story: string) => {
+      const h = createHarness(story, LINE_ZERO, { assets: ASSETS, beforeConnect: playing });
+      await h.ready;
+      h.reset();
+      h.game.module.assets.onBeatSettled();
+      return drawn(h.messages);
+    };
+    const pictures = await listed(written);
+    expect(pictures).toContainEqual({ target: "box", name: "ui_box:shape.action", distance: 1 });
+    expect(pictures).toEqual(await listed(STORY));
+  });
+
   it("lists the @showing picture while previewing", async () => {
     const h = createHarness(STORY, LINE_ZERO, { assets: ASSETS });
     await h.ready;
