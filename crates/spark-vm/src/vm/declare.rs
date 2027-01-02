@@ -321,7 +321,7 @@ impl Story {
                 }
             }
             self.count(host, Some(next.address));
-            self.perform::<false>(host, next)?;
+            self.perform(host, next)?;
             self.collect_when_wanted();
         }
     }

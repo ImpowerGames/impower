@@ -54,9 +54,11 @@ impl Story {
         }
     }
 
-    /// Notes that the instruction at `address` is executed.
-    pub(super) fn observe(&mut self, address: Address) {
-        if let Some(observed) = &mut self.observed {
+    /// Notes the instruction that is executed next, where there is one.
+    pub(super) fn observe_ahead(&mut self) {
+        self.count_beginning();
+        let next = self.fetch().map(|next| next.address);
+        if let (Some(observed), Some(address)) = (&mut self.observed, next) {
             if observed.breakpoints.contains(&address) {
                 observed.breaks.push(Break::Address(address));
             }

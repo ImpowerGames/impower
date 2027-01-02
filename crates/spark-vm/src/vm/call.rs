@@ -957,7 +957,10 @@ impl Story {
                 let left = left.checked_sub(1);
                 self.callback_left = Some(left.ok_or(VmAbort::CallbackSteps { limit })?);
             }
-            self.advance::<INSTRUMENTED>(host)?;
+            if INSTRUMENTED {
+                self.observe_ahead();
+            }
+            self.advance(host)?;
             if let Some(abort) = &self.abort {
                 self.aborted = self.aborted.or(self.running);
                 return Err(abort.clone().into());

@@ -297,8 +297,9 @@ impl Story {
             self.callback_left = limits.callback_steps;
             if INSTRUMENTED {
                 self.observe_next(errors);
+                self.observe_ahead();
             }
-            let ended = self.step::<INSTRUMENTED>(host, errors);
+            let ended = self.step(host, errors);
             let has_hit = INSTRUMENTED && self.settle_breaks();
             if let Some(ended) = ended {
                 self.release_addresses();
@@ -408,12 +409,8 @@ impl Story {
     }
 
     /// Executes the story's next instruction, and gives the end of the story when that ended it.
-    fn step<const INSTRUMENTED: bool>(
-        &mut self,
-        host: &mut dyn Host,
-        errors: &mut Vec<Diagnostic>,
-    ) -> Option<Ended> {
-        match self.advance::<INSTRUMENTED>(host) {
+    fn step(&mut self, host: &mut dyn Host, errors: &mut Vec<Diagnostic>) -> Option<Ended> {
+        match self.advance(host) {
             Ok(()) => self.ended.take(),
             Err(fault) => {
                 errors.push(self.diagnostic_of(&fault));
@@ -429,16 +426,13 @@ impl Story {
         }
     }
 
-    /// Executes the next instruction of the flow that is running, or ends the flow where it has none left. `INSTRUMENTED` is whether the run looks at each instruction.
-    pub(super) fn advance<const INSTRUMENTED: bool>(
-        &mut self,
-        host: &mut dyn Host,
-    ) -> Result<(), Fault> {
+    /// Executes the next instruction of the flow that is running, or ends the flow where it has none left.
+    pub(super) fn advance(&mut self, host: &mut dyn Host) -> Result<(), Fault> {
         self.count_beginning();
         let next = self.fetch();
         self.count(host, next.map(|next| next.address));
         match next {
-            Some(next) => self.perform::<INSTRUMENTED>(host, next),
+            Some(next) => self.perform(host, next),
             None => self.run_out(),
         }
     }
@@ -451,12 +445,8 @@ impl Story {
         }
     }
 
-    /// Runs the handler of `next` with the story standing right after it, moves the story on to the next statement where that is where it then stands, and notes which beat the instruction belongs to. `INSTRUMENTED` is whether the run looks at each instruction.
-    pub(super) fn perform<const INSTRUMENTED: bool>(
-        &mut self,
-        host: &mut dyn Host,
-        next: Next,
-    ) -> Result<(), Fault> {
+    /// Runs the handler of `next` with the story standing right after it, moves the story on to the next statement where that is where it then stands, and notes which beat the instruction belongs to.
+    pub(super) fn perform(&mut self, host: &mut dyn Host, next: Next) -> Result<(), Fault> {
         let after = Some(next.at.at(next.at.instruction().saturating_add(1)));
         self.previous = Some(next.address);
         self.position = after;
@@ -464,9 +454,6 @@ impl Story {
         self.executing = Some(next.at);
         self.running = Some(next.address);
         self.note_address(next.address);
-        if INSTRUMENTED {
-            self.observe(next.address);
-        }
         let done = self.execute(host, next.instruction);
         let done = done.and_then(|()| {
             if self.stack.len() > self.most(MOST_VALUES) {
