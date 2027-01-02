@@ -111,6 +111,16 @@ mod define {
         fields: &[(&'static str, Written)],
         listed: &[(&'static str, Written)],
     ) -> Statement {
+        Statement::new(&amending(name, kind, fields, listed))
+    }
+
+    /// The code of `override kind.name { … }`.
+    fn amending(
+        name: &str,
+        kind: &str,
+        fields: &[(&'static str, Written)],
+        listed: &[(&'static str, Written)],
+    ) -> Vec<Code> {
         let mut code = table(fields, false);
         code.extend([Code::str(name), Code::str(kind), Code::str("merge")]);
         if listed.is_empty() {
@@ -124,7 +134,7 @@ mod define {
             Code::call_std("__amend", 7),
             Code::Pop,
         ]);
-        Statement::new(&code)
+        code
     }
 
     fn story(declarations: Vec<Statement>, functions: Vec<Function>) -> Packed {
@@ -180,6 +190,17 @@ mod define {
         let levels = found(vm, name).levels.into_iter();
         levels
             .map(|level| SurfaceValue::Map(level.to_vec()))
+            .collect()
+    }
+
+    /// The names of the fields of the map `value`, in their order.
+    fn names(value: &SurfaceValue) -> Vec<&str> {
+        let SurfaceValue::Map(fields) = value else {
+            panic!("a map");
+        };
+        let fields = fields.iter();
+        fields
+            .map(|(name, _)| core::str::from_utf8(name).unwrap())
             .collect()
     }
 
@@ -413,7 +434,81 @@ mod define {
         assert_eq!(at(&bob[0], &["face", "$name"]), text("mia"));
         assert_eq!(at(&ann[0], &["look"]), luck);
         let mia = map(&[("$type", text("image")), ("$name", text("mia"))]);
-        assert_eq!(ann[1], map(&[("face", mia)]));
+        assert_eq!(ann[1], map(&[("look", SurfaceValue::Nil), ("face", mia)]));
+    }
+
+    #[test]
+    fn a_field_that_a_definition_writes_again_keeps_the_place_it_has() {
+        let picture = Table(vec![
+            ("$type", Text("filteredimage")),
+            ("$name", Text("mia:sad")),
+        ]);
+        let held = [
+            ("num", Number(1)),
+            ("block", Table(vec![("x", Number(1)), ("y", Number(2))])),
+            ("face", picture),
+            ("held", Definition("weapon", "axe")),
+            ("last", Number(9)),
+        ];
+        let written = [
+            ("held", Definition("weapon", "bow")),
+            ("fresh", Number(1)),
+            ("face", Table(vec![("luck", Number(5))])),
+            ("block", Table(vec![("z", Number(3)), ("y", Number(5))])),
+            ("num", Number(2)),
+        ];
+        let vm = vm(
+            vec![
+                define("weapon", "", "", &[("power", Number(1))]),
+                define("axe", "weapon", "", &[("power", Number(2))]),
+                define("bow", "weapon", "", &[("power", Number(3))]),
+                define("look", "", "", &[]),
+                define("base", "look", "", &held),
+                define("kid", "look", "base", &written),
+                define("lone", "look", "", &held),
+                amend("lone", "look", &written),
+            ],
+            vec![],
+        );
+
+        let (lone, kid) = (levels(&vm, "lone"), levels(&vm, "kid"));
+        assert_eq!(
+            names(&lone[0]),
+            ["num", "block", "face", "held", "last", "fresh"]
+        );
+        assert_eq!(names(&kid[0]), ["num", "block", "face", "held", "fresh"]);
+        assert_eq!(names(&kid[1]), ["num", "block", "face", "held", "last"]);
+        assert_eq!(at(&kid[1], &["face"]), SurfaceValue::Nil);
+        assert_eq!(names(&at(&lone[0], &["block"])), ["x", "y", "z"]);
+    }
+
+    #[test]
+    fn a_restored_snapshot_gives_a_definition_the_order_it_had() {
+        let given = [
+            ("num", Number(3)),
+            ("fresh", Number(1)),
+            ("word", Number(2)),
+        ];
+        let mut vm = vm(
+            vec![
+                define("look", "", "", &[]),
+                define(
+                    "base",
+                    "look",
+                    "",
+                    &[("word", Number(1)), ("num", Number(1))],
+                ),
+            ],
+            vec![does("change", &amending("base", "look", &given, &[]))],
+        );
+        let snapshot = vm.capture(SnapshotKind::Keyframe);
+
+        for _ in 0..2 {
+            assert_eq!(names(&levels(&vm, "base")[0]), ["word", "num"]);
+            vm.call("change", &[]).unwrap();
+            assert_eq!(names(&levels(&vm, "base")[0]), ["word", "num", "fresh"]);
+            vm.restore(snapshot, Placement::Translated).unwrap();
+        }
     }
 
     #[test]
@@ -909,9 +1004,9 @@ mod define {
                     amend("style", "", &held()),
                     define("card", "style", "", &block("border", 2)),
                 ],
-                before: [shown("border", 2), map(&[])],
+                before: [shown("border", 2), map(&[("image", SurfaceValue::Nil)])],
                 writes: paints.clone(),
-                after: [shown("border", 2), map(&[])],
+                after: [shown("border", 2), map(&[("image", SurfaceValue::Nil)])],
                 paths: [COLOR, ABOVE],
                 reads: [SurfaceValue::Nil, number(9)],
             },

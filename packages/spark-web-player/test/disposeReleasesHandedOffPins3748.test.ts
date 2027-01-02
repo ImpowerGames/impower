@@ -85,7 +85,7 @@ describe("a disposed player lets go of what its apps last displayed (#3748)", ()
           handedOff = true;
         },
         audio: { pausePlayers() {}, discardHeldMovies() {}, setNewSourcesHeld() {}, setPlaysAudio() {}, setOutputOpen() {} },
-        ui: { _batchMarks: {}, beginPreviewReplay() {}, holdDrawingAhead() {}, releaseDrawingAhead() {}, clearPreviewReplays() {} },
+        ui: { _batchMarks: {}, cutscenes: { beginReplay() {}, clearReplays() {} }, holdDrawingAhead() {}, releaseDrawingAhead() {} },
       };
       return app;
     };

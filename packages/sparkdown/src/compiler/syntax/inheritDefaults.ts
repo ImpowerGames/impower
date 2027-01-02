@@ -132,7 +132,18 @@ const yieldSchemeVariants = (
   }
 };
 
-export const inheritDefaults = (base: any, override: any, styled = false, ofStyle = styled): any => {
+function withRewrittenRulesLast(fields: Record<string, any>, base: Record<string, any>, override: Record<string, any>): Record<string, any> {
+  const entries = Object.entries(fields);
+  const isRule = ([, field]: [string, unknown]) => isNestedBlock(field);
+  const first = entries.findIndex((entry) => isRule(entry) && Object.hasOwn(base, entry[0]) && Object.hasOwn(override, entry[0]));
+  const after = first < 0 ? [] : entries.slice(first);
+  if (after.every(isRule)) return fields;
+  const ordered: Record<string, any> = {};
+  for (const [key, field] of [...entries.slice(0, first), ...after.filter((entry) => !isRule(entry)), ...after.filter(isRule)]) setStructField(ordered, key, field);
+  return ordered;
+}
+
+const join = (base: any, override: any, styled: boolean, ofStyle: boolean, order: "written" | "drawn"): any => {
   if (!isStructMap(base) || !isStructMap(override)) {
     return override;
   }
@@ -164,12 +175,16 @@ export const inheritDefaults = (base: any, override: any, styled = false, ofStyl
     }
     const bv = inherited !== null ? base[inherited] : undefined;
     if (isStructMap(bv) && isStructMap(v)) {
-      delete result[k];
-      setStructField(result, k, mergedBlock(bv, v, () => inheritDefaults(bv, v, styled, ofStyle), ofStyle));
+      setStructField(result, k, mergedBlock(bv, v, () => join(bv, v, styled, ofStyle, order), ofStyle));
     } else {
       setStructField(result, k, v);
     }
   }
+  if (order === "drawn") result = withRewrittenRulesLast(result, base, override);
   yieldSchemeVariants(base, override, result);
   return result;
 };
+
+export const joinInPlace = (base: any, override: any, styled = false): any => join(base, override, styled, styled, "written");
+
+export const inheritDefaults = (base: any, override: any, styled = false, ofStyle = styled): any => join(base, override, styled, ofStyle, ofStyle ? "drawn" : "written");

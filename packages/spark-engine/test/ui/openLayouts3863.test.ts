@@ -134,7 +134,7 @@ describe("what the open list reads from the program (I-3863)", () => {
     expect(tree.pathTo("hud")).toEqual(["hud"]);
     expect(tree.pathTo("menu")).toEqual(["menu"]);
     expect(tree.pathTo("pause")).toEqual(["menu", "pause"]);
-    for (const name of ["main", "loading", "ending", "shop", "constructor", ""]) {
+    for (const name of ["main", "loading", "ending", "cutscene", "shop", "constructor", ""]) {
       expect(tree.pathTo(name)).toBeUndefined();
     }
     expect(layoutTreeOf(() => undefined).pathTo("hud")).toBeUndefined();

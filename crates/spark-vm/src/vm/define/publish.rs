@@ -78,13 +78,21 @@ impl core::error::Error for DefineError {}
 /// A level as it is copied, and the fields that it has in the place of the ones that the levels after it hold there.
 struct Level {
     fields: Arc<Fields>,
-    replaced: Vec<FieldPath>,
+    replaced: Vec<Replaced>,
+}
+
+/// A field that a level has in the place of the one that a level after it holds.
+#[derive(Clone)]
+struct Replaced {
+    path: FieldPath,
+    /// Whether the copy of the level holds the field.
+    is_copied: bool,
 }
 
 impl<H: Host> Vm<H> {
     /// Every kind and definition that a global of the story holds, and every definition that one of those lists, in that order.
     ///
-    /// A level leaves out a field, inside a block too, where a nearer level has a list, or another table that is no block, under the same name, since that one takes its place. A block that a definition states in part is in its level with the fields that it states.
+    /// A level holds nil for a field, inside a block too, where a nearer level has a list, or another table that is no block, under the same name: that one takes its value and keeps its place. A block that a definition states in part is in its level with the fields that it states.
     ///
     /// ```
     /// use std::sync::Arc;
@@ -226,7 +234,7 @@ impl Story {
         copies: &mut BTreeMap<TableId, Level>,
     ) -> Vec<Arc<Fields>> {
         let mut levels = Vec::new();
-        let mut replaced: Vec<FieldPath> = Vec::new();
+        let mut replaced: Vec<Replaced> = Vec::new();
         let mut last = kind;
         let mut level = Some(define);
         while let Some(table) = level
@@ -237,9 +245,9 @@ impl Story {
             }
             let copy = copies.entry(table).or_insert_with(|| self.level(table));
             let mut fields = Arc::clone(&copy.fields);
-            for path in &replaced {
+            for Replaced { path, is_copied } in &replaced {
                 if has_field(&fields, path) {
-                    drop_field(Arc::make_mut(&mut fields), path);
+                    take_field(Arc::make_mut(&mut fields), path, *is_copied);
                 }
             }
             levels.push(fields);
@@ -256,9 +264,15 @@ impl Story {
         entries.retain(|(key, field)| {
             !self.heap.is_defined(*field) || self.heap.is_definition_field(table, *field, *key)
         });
+        let fields = self.heap.copy_fields(table, &entries, above);
+        let replaced = above.map_or_else(Vec::new, |above| self.replaced_fields(table, above));
+        let replaced = replaced.into_iter().map(|path| Replaced {
+            is_copied: has_field(&fields, &path),
+            path,
+        });
         Level {
-            fields: Arc::new(self.heap.copy_fields(table, &entries, above)),
-            replaced: above.map_or_else(Vec::new, |above| self.replaced_fields(table, above)),
+            replaced: replaced.collect(),
+            fields: Arc::new(fields),
         }
     }
 
@@ -348,17 +362,22 @@ fn has_field(fields: &Fields, path: &[Box<[u8]>]) -> bool {
     }
 }
 
-/// Takes the field that `path` leads to out of `fields`.
-fn drop_field(fields: &mut Fields, path: &[Box<[u8]>]) {
+/// Takes the value of the field that `path` leads to out of `fields`, and leaves nil in its place where `keeps_place`.
+fn take_field(fields: &mut Fields, path: &[Box<[u8]>], keeps_place: bool) {
     let Some((name, rest)) = path.split_first() else {
         return;
     };
-    if rest.is_empty() {
+    if rest.is_empty() && !keeps_place {
         fields.retain(|(held, _)| held != name);
-    } else if let Some((_, SurfaceValue::Map(inner))) =
-        fields.iter_mut().find(|(held, _)| held == name)
-    {
-        drop_field(inner, rest);
+        return;
+    }
+    let Some((_, field)) = fields.iter_mut().find(|(held, _)| held == name) else {
+        return;
+    };
+    if rest.is_empty() {
+        *field = SurfaceValue::Nil;
+    } else if let SurfaceValue::Map(inner) = field {
+        take_field(inner, rest, keeps_place);
     }
 }
 

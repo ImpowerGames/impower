@@ -1,3 +1,4 @@
+import { CUTSCENE_LAYOUT } from "@impower/sparkdown/src/compiler/syntax";
 import type { Game } from "../../src/game/core/classes/Game";
 import {
   holdsPresentedText,
@@ -26,7 +27,8 @@ export function openEveryLayout(game: Game): void {
           !(textInMain && name === TEXTBOX_LAYOUT) &&
           !(ownText && LINE_LAYOUTS.includes(name)) &&
           !(ownMenu && name === MENU_LAYOUT) &&
-          name !== CHAT_LAYOUT,
+          name !== CHAT_LAYOUT &&
+          name !== CUTSCENE_LAYOUT,
       ),
     );
   };

@@ -25,6 +25,7 @@ export interface DisplayPreviewResult {
   refused?: string;
   ending?: GameEnding;
   playing?: boolean;
+  playsCutscene?: boolean;
   beatRefusal?: string;
   shownBeatDescription?: ShownBeatDescription | null;
   shownAddress?: number;

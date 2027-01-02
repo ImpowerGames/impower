@@ -82,18 +82,27 @@ override config.movie {
 }
 ```
 
-The cutscene's backdrop is black, and the video is scaled to fit inside the screen. A cutscene belongs to no layout of yours, so its look is part of `style.layouts`, the style of the root that holds every layout: `cutscene` is the backdrop and `cutscenevideo` the video in it. Restyle them there, with the block copied as it is written here:
+The screen behind the video is black, and the video is scaled to fit inside it. Both belong to the built-in `cutscene` layout, which opens by itself when a cutscene starts and closes when it ends. The video shows in the layout's `image`. Restyle it the way you restyle any layout:
 
 ```sparkdown
-override style.layouts {
-  (:has(> * > &) > cutscene) {
-    background_color = "white"
-    (> cutscenevideo) {
-      object_fit = "cover"
-    }
+override style.cutscene {
+  background_color = "white"
+  (> image) {
+    object_fit = "cover"
   }
 }
 ```
+
+To show something beside the video, replace the layout. What you write next to the `image` shows over the video, and a `text` there is white:
+
+```sparkdown
+replace layout cutscene {
+  image
+  text "Click to skip"
+}
+```
+
+A click on an element with a handler of its own, such as `button "Mute" @click={…}`, does what you wrote and does not end the cutscene. A click anywhere else ends it, and so does the key that advances the story. When the layout holds more than one `image`, the video shows in the first one with no picture of its own. With no `image` at all only the sound plays, and the editor warns.
 
 ## 14.4 Sound, pausing and the preview
 

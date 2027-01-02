@@ -2,7 +2,7 @@ import { continues, defineTableOf, definitionNamedBy, fieldChanges, fieldOf, inh
 import { INDEX_DEPTH_LIMIT, storedFieldNames } from "../storedFields";
 import { DEFINE_MARKER, DEFINE_PARENT_MARKER, holdsDefinition, inheritedEntries, isDeclaredUnder, isDefinitionField, metaText, type FieldPath } from "../typeFields";
 import { ObjectValue, VariablePointerValue } from "../Value";
-import type { Define, ValueMap } from "../../vm";
+import type { Define, Value, ValueMap } from "../../vm";
 import type { ProgramStory } from "../ProgramStory";
 import { copyFields } from "./storyValues";
 
@@ -28,21 +28,39 @@ const replacedFields = (table: ObjectValue, above: ObjectValue): FieldPath[] =>
     return continues(block, held) ? replacedWithin(block, held).map((path) => [key, ...path]) : [[key]];
   });
 
-const withoutField = (fields: ValueMap, [key, ...rest]: FieldPath): ValueMap => {
-  const { [key!]: field, ...others } = fields;
-  if (field === undefined || rest.length === 0) return others;
-  if (field === null || typeof field !== "object" || Array.isArray(field)) return fields;
-  return { ...fields, [key!]: withoutField(field as ValueMap, rest) };
+interface ReplacedField {
+  readonly path: FieldPath;
+  readonly isPublished: boolean;
+}
+
+const innerMap = (field: Value | undefined): ValueMap | null =>
+  typeof field === "object" && field !== null && !Array.isArray(field) ? (field as ValueMap) : null;
+
+const holdsField = (fields: ValueMap, [key, ...rest]: FieldPath): boolean => {
+  if (rest.length === 0) return Object.hasOwn(fields, key!);
+  const inner = Object.hasOwn(fields, key!) ? innerMap(fields[key!]) : null;
+  return inner !== null && holdsField(inner, rest);
+};
+
+const withoutField = (fields: ValueMap, { path: [key, ...rest], isPublished }: ReplacedField): ValueMap => {
+  if (!Object.hasOwn(fields, key!)) return fields;
+  if (rest.length === 0) {
+    if (isPublished) return { ...fields, [key!]: null };
+    const { [key!]: _, ...others } = fields;
+    return others;
+  }
+  const inner = innerMap(fields[key!]);
+  return inner ? { ...fields, [key!]: withoutField(inner, { path: rest, isPublished }) } : fields;
 };
 
 interface PublishedLevel {
   readonly fields: ValueMap;
-  readonly replaced: readonly FieldPath[];
+  readonly replaced: readonly ReplacedField[];
 }
 
 const levelsOf = (define: ObjectValue, kind: ObjectValue | null, copies: Map<ObjectValue, PublishedLevel>): ValueMap[] => {
   const levels: ValueMap[] = [];
-  const replaced: FieldPath[] = [];
+  const replaced: ReplacedField[] = [];
   let own = kind;
   let level: ObjectValue | null = define;
   while (level?.value && levels.length < MAX_LEVELS) {
@@ -52,10 +70,9 @@ const levelsOf = (define: ObjectValue, kind: ObjectValue | null, copies: Map<Obj
       const holder = level;
       const isField = (field: unknown, key: string) => !isDefine(field) || isDefinitionField(holder, field, key);
       const above = inheritedFrom(holder);
-      copy = {
-        fields: copyFields(holder, isField, inheritedEntries(holder), above),
-        replaced: above ? replacedFields(holder, above) : [],
-      };
+      const fields = copyFields(holder, isField, inheritedEntries(holder), above);
+      const replacing = above ? replacedFields(holder, above) : [];
+      copy = { fields, replaced: replacing.map((path) => ({ path, isPublished: holdsField(fields, path) })) };
       copies.set(level, copy);
     }
     levels.push(replaced.reduce(withoutField, copy.fields));

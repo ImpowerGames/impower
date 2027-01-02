@@ -907,6 +907,9 @@ impl Story {
         if let Some(earlier) = self.amended_before(table) {
             self.keep_written_tables(target, table, earlier, amending);
         }
+        if let (Amending::Replaces, Some(target)) = (amending, target) {
+            self.heap.note(target, |notes| notes.order = None);
+        }
         match (kind, target) {
             (None, Some(kind)) => {
                 self.keep_field_lists(table, kind);

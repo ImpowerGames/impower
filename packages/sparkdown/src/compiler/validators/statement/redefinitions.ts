@@ -6,6 +6,7 @@ import { keywordBraceBody } from "../../syntax/braceBlocks";
 import { DECLARATION_PLACEMENT_CODES } from "../../syntax/declarationPlacement";
 import { defineParentNode, ownKeywordNode } from "../../syntax/defineSyntax";
 import { definitionHeaderOf, namesLibraryFunction, type DefinitionHeader } from "../../syntax/definitionTargets";
+import { namesRootStyle } from "../../syntax/uniqueNames";
 import type { AmendMode } from "../../types/definitionTypes";
 import type { RedefinitionData } from "../../types/diagnosticTypes";
 import type { FactPlace, GroupOutcome, GroupValidator, NodeView, ProjectReadView, StatementValidator } from "../contracts";
@@ -129,9 +130,9 @@ export const REDEFINITIONS: GroupValidator<DefinitionFact> = {
   check(_key, facts, read, place) {
     const [first, ...repeats] = facts.flatMap(({ amends }, fact) => (amends ? [] : [fact]));
     if (first === undefined) return [];
-    const outcomes: GroupOutcome[] = isBuiltIn(read, facts[first]!)
-      ? [redefinition(first, facts, builtinReport(facts[first]!))]
-      : [];
+    const builtIn = isBuiltIn(read, facts[first]!);
+    if (builtIn && namesRootStyle(facts[first]!.kind, facts[first]!.name)) return [];
+    const outcomes: GroupOutcome[] = builtIn ? [redefinition(first, facts, builtinReport(facts[first]!))] : [];
     if (repeats.length === 0) return outcomes;
     const at = place(first, facts[first]!.from);
     return [

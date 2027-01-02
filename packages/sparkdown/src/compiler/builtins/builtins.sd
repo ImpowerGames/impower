@@ -1323,20 +1323,6 @@ define style.layouts {
   (>> nobr) {
     white_space = "nowrap"
   }
-  (:has(> * > &) > cutscene) {
-    position = "absolute"
-    inset = 0
-    z_index = 2000
-    background_color = "black"
-    pointer_events = "auto"
-    (> cutscenevideo) {
-      position = "absolute"
-      inset = 0
-      width = "100%"
-      height = "100%"
-      object_fit = "contain"
-    }
-  }
 }
 
 define style.row {
@@ -1538,6 +1524,28 @@ define style.loading {
     transform = "scaleX(0)"
     transform_origin = "left"
     transition = "transform 0.15s linear"
+  }
+}
+
+define style.cutscene {
+  z_index = 2000
+  background_color = "black"
+  text_color = "white"
+  pointer_events = "auto"
+  (> image) {
+    z_index = -1
+  }
+  (>> image) {
+    object_fit = "contain"
+    (> *) {
+      object_fit = "inherit"
+      (> object) {
+        left = 0
+        width = "100%"
+        transform = "none"
+        object_fit = "inherit"
+      }
+    }
   }
 }
 
@@ -3628,6 +3636,10 @@ layout loading {
       level #transform="scaleX({game.loading.progress})"
     }
   }
+}
+
+layout cutscene {
+  image
 }
 
 layout ending {

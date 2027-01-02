@@ -8,10 +8,8 @@ const TINT_ALPHA = 0.1;
 const TINT = "&:where(:not(@busy)) @before";
 const TINT_ON = "@hovered @before, @pressed @before, @focused @before";
 
-const CUTSCENE = "layouts :has(> * > &) > cutscene";
-
 const TEXTLESS: { name: string; holds: (path: string, alpha: number) => boolean }[] = [
-  ...["loading >> background", "loading >> bar", "loading >> level", CUTSCENE, "progress"].map((style) => ({
+  ...["loading >> background", "loading >> bar", "loading >> level", "progress"].map((style) => ({
     name: style,
     holds: (path: string) => path === style || path.startsWith(`${style} `),
   })),

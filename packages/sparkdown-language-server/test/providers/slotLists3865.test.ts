@@ -64,7 +64,7 @@ describe("completion inside a slot's list (I-3865)", { timeout: 60_000 }, () => 
   ])("%s", (_, menu, expected) => {
     const { own, labels, detail } = offered(menu);
     expect(own).toEqual(expected);
-    expect(labels.filter((label) => ["stage", "main", "curtain", "loading", "ending"].includes(label))).toEqual([]);
+    expect(labels.filter((label) => ["stage", "main", "curtain", "loading", "ending", "cutscene"].includes(label))).toEqual([]);
     expect(detail(expected[0]!)).toBe("layout");
   });
 

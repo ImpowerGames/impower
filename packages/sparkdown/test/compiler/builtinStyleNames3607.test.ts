@@ -28,7 +28,7 @@ describe("the names the built-in styles take (I-3607)", () => {
   });
 
   test("a top-level style for a part of a layout is found", () => {
-    for (const part of ["bubble", "choice", "page", "accent", "chatbubble", "foldoutlabel", "cutscene", "bold", "object"]) {
+    for (const part of ["bubble", "choice", "page", "accent", "chatbubble", "foldoutlabel", "bold", "object"]) {
       expect(strays({ ...builtin, [part]: {} }), part).toContain(part);
     }
   });
@@ -51,7 +51,7 @@ describe("the names the built-in styles take (I-3607)", () => {
       "lowercase", "smallcaps", "nobr",
     ];
     expect(parts.filter((part) => !Object.hasOwn(builtin["layouts"], `>> ${part}`))).toEqual([]);
-    expect(builtin["layouts"][":has(> * > &) > cutscene"]["> cutscenevideo"]).toBeDefined();
+    expect(builtin["cutscene"]["> image"]).toBeDefined();
     expect(builtin["foldout"]["> foldoutlabel"]).toBeDefined();
     expect(builtin["curtain"][">> screen"]).toBeDefined();
   });

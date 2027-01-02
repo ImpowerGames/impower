@@ -203,6 +203,7 @@ export type StyleTable = { [name: string]: any };
 export interface StyleOrigins {
   builtin: StyleTable;
   authored: StyleTable;
+  places?: StyleTable;
   kinds?: StyleTable;
   hiddenParents?: StyleTable;
 }

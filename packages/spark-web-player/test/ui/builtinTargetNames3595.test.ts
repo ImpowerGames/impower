@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Clock } from "../../../spark-engine/src/game/core/classes/Clock";
 import { Coordinator } from "../../../spark-engine/src/game/core/classes/Coordinator";
-import { createCutsceneElement } from "../../../spark-dom/src/utils/createVideoElement";
 import { createDOMHarness, flushMicrotasks } from "./domTestHarness";
 
 const STORY = `define character.MIA {
@@ -18,7 +17,7 @@ type IndicatorPresenter = {
   writeIndicator(instant?: boolean): void;
 };
 
-describe("builtin display target, typewriter, cutscene and layout sub-style names", () => {
+describe("builtin display target, typewriter and layout sub-style names", () => {
   test("routes dialogue speaker name/parenthetical, continuemark, the text box's parts, and typewriter chunk classes", async () => {
     const h = createDOMHarness(STORY, 0, { reactive: true, autoOpenAll: false });
     await h.ready;
@@ -128,17 +127,5 @@ ${STORY}`,
       .map((style) => style.textContent ?? "")
       .join("\n");
     expect(css).toMatch(/\.dialogue \{[^}]*background-color: rgb\(1, 2, 3\)/);
-  });
-
-  test("creates cutscene video elements with the cutscenevideo class", () => {
-    const parent = document.createElement("div");
-    const cutscene = createCutsceneElement(parent, {
-      src: "/intro.webm",
-      fileSrc: "/intro.webm",
-      loop: false,
-      muted: true,
-    });
-    const video = cutscene.querySelector("video");
-    expect(video?.className).toBe("object cutscenevideo");
   });
 });

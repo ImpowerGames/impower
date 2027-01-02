@@ -17,7 +17,7 @@ import { setStructField } from "../../../program/StructDefinition";
 import { KIND_DEFAULTS } from "../../syntax/amendSyntax";
 import { ownKeywordNode } from "../../syntax/defineSyntax";
 import { withoutCleared, writtenKeys } from "../../syntax/inheritDefaults";
-import type { AmendMode, DefinitionAmendment } from "../../types/definitionTypes";
+import type { AmendMode, DefinitionAmendment, OwnValues } from "../../types/definitionTypes";
 import { SYNTH_TYPE } from "../../types/inspectionTypes";
 import type { LowerContext } from "../context";
 import type { CompiledBlock } from "../types";
@@ -52,6 +52,19 @@ function variableNames(table: ObjectExpression | undefined): Record<string, unkn
   return names;
 }
 
+type WrittenTable = Exclude<OwnValues, boolean>;
+
+const tableOf = (keys: OwnValues | undefined): WrittenTable => (typeof keys === "object" ? keys : {});
+
+function keysInPlace(written: WrittenTable, given: WrittenTable): WrittenTable {
+  const keys: WrittenTable = {};
+  for (const key of new Set([...Object.keys(written), ...Object.keys(given)])) {
+    const [own, inner] = [Object.hasOwn(given, key) ? given[key]! : false, Object.hasOwn(written, key) ? written[key] : undefined];
+    setStructField(keys, key, typeof own === "object" && typeof inner === "object" ? keysInPlace(inner, own) : own);
+  }
+  return keys;
+}
+
 const textExpression = (text: string): Expression => new StringExpression([new Text(text)]);
 
 function amendmentDeclaration(
@@ -59,6 +72,7 @@ function amendmentDeclaration(
   table: ObjectExpression | undefined,
   at: SyntaxNode,
   ctx: LowerContext,
+  written: OwnValues | undefined,
 ): VariableAssignment {
   const { mode, type, name, struct } = record;
   const changesKind = name === KIND_DEFAULTS;
@@ -75,7 +89,7 @@ function amendmentDeclaration(
       textExpression(changesKind ? type : name),
       textExpression(changesKind ? "" : type),
       textExpression(mode),
-      contextValueToExpression(type === "style" ? writtenKeys(struct) : {}),
+      contextValueToExpression(type === "style" ? keysInPlace(tableOf(written), writtenKeys(struct) as WrittenTable) : {}),
       contextValueToExpression(type === SYNTH_TYPE),
       ...(clears ? [contextValueToExpression(true)] : []),
     ]),
@@ -111,7 +125,7 @@ export function amendmentBlock(
     ...(Object.keys(variables).length > 0 ? { variables } : {}),
   };
   const nameNode = getDescendent("LuauDefineName", node) ?? node;
-  const statement = wrapInWeave([amendmentDeclaration(record, table, nameNode, ctx)]);
+  const statement = wrapInWeave([amendmentDeclaration(record, table, nameNode, ctx, writtenValues?.keys)]);
   return {
     ...rest,
     ...statement,

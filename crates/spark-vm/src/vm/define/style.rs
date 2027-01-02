@@ -23,6 +23,8 @@ enum Property {
     Block(Properties),
     /// A property that the script writes and whose value came out as nil.
     Unset,
+    /// The place of a property that the script writes and whose value only the story holds.
+    Place,
 }
 
 /// The properties of a style, in order.
@@ -93,13 +95,13 @@ fn joined(heap: &Heap, base: &Properties, given: &Properties) -> Properties {
             }
             respell(&mut result, *key, &others);
         }
-        if let (Some(Property::Block(above)), Property::Block(own)) = (inherited, value) {
-            result.retain(|(held, _)| held != key);
-            let block = joined(heap, above, own);
-            result.push((*key, Property::Block(block)));
-        } else {
-            place(&mut result, *key, value.clone());
-        }
+        let value = match (inherited, value) {
+            (Some(Property::Block(above)), Property::Block(own)) => {
+                Property::Block(joined(heap, above, own))
+            }
+            _ => value.clone(),
+        };
+        place(&mut result, *key, value);
     }
     yield_schemes(heap, base, given, &mut result);
     result
@@ -208,7 +210,7 @@ impl Story {
         properties
     }
 
-    /// The properties that the script writes in `literals`, none of which has a value.
+    /// The properties that the script writes in `literals`, none of which has a value. One that is false there is a place only.
     fn literal_properties(&mut self, literals: TableId) -> Properties {
         let mut properties = Properties::new();
         for (key, value) in self.heap.own_entries(literals) {
@@ -219,7 +221,14 @@ impl Story {
             place(
                 &mut properties,
                 key,
-                inner.map_or(Property::Unset, Property::Block),
+                inner.map_or(
+                    if value == Value::Bool(false) {
+                        Property::Place
+                    } else {
+                        Property::Unset
+                    },
+                    Property::Block,
+                ),
             );
         }
         properties
@@ -274,7 +283,7 @@ impl Story {
             && properties.iter().all(|(key, property)| {
                 let field = found_in(&fields, *key);
                 match property {
-                    Property::Unset => false,
+                    Property::Unset | Property::Place => false,
                     Property::Value(value) => field == Some(*value),
                     Property::Block(inner) => field
                         .and_then(|field| self.heap.as_style_block(field))
@@ -288,7 +297,7 @@ impl Story {
         let mut fields = Vec::new();
         for (key, property) in properties {
             let block = match property {
-                Property::Unset => continue,
+                Property::Unset | Property::Place => continue,
                 Property::Value(value) => {
                     fields.push((*key, *value));
                     continue;
@@ -376,26 +385,43 @@ impl Story {
             put_in(&mut fields, *key, *member);
         }
         self.refill(kind, &fields);
-        for (key, _) in members {
-            let value = found_in(&joined, key);
-            if value.is_some() || found_in(&defaults, key).is_some() {
-                self.set_field(kind, key, value.unwrap_or(Value::Nil));
+        for (key, _) in &members {
+            let value = found_in(&joined, *key);
+            if value.is_some() || found_in(&defaults, *key).is_some() {
+                self.set_field(kind, *key, value.unwrap_or(Value::Nil));
+            }
+        }
+        for (_, member) in members {
+            if let Value::Table(member) = member
+                && self.heap.above(member).contains(&kind)
+            {
+                self.keep_inherited_places(member);
             }
         }
     }
 }
 
-/// The properties `given` with those that the script writes and that have no value among them, which `literals` lists.
+/// The properties `given` with those that the script writes and that have no value among them, which `literals` lists in the order they are written.
 fn with_literals(given: &Properties, literals: &Properties) -> Properties {
-    let mut all = literals.clone();
-    for (key, value) in given {
-        let value = match (value, property(literals, *key)) {
-            (Property::Block(own), Some(Property::Block(literal))) => {
+    let mut all = Properties::new();
+    for (key, literal) in literals {
+        let value = match (property(given, *key), literal) {
+            (Some(Property::Block(own)), Property::Block(literal)) => {
                 Property::Block(with_literals(own, literal))
             }
-            (value, _) => value.clone(),
+            (None, Property::Block(literal)) => {
+                Property::Block(with_literals(&Properties::new(), literal))
+            }
+            (Some(own), _) => own.clone(),
+            (None, Property::Place) => continue,
+            (None, _) => literal.clone(),
         };
         place(&mut all, *key, value);
+    }
+    for (key, own) in given {
+        if property(&all, *key).is_none() {
+            place(&mut all, *key, own.clone());
+        }
     }
     all
 }

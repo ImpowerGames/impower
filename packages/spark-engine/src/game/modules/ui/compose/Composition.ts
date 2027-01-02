@@ -79,3 +79,16 @@ export interface Composition {
   bending?: Element[];
   settledStyleElements?: Element[];
 }
+
+export const closeStartingScreen = (
+  c: Composition | undefined,
+  flush: () => void,
+  opening: (messages: readonly IMessage[]) => Pick<SweepReconcileParams, "openingPictures">,
+): void => {
+  if (c?.heldForBeat && c.closing) {
+    flush();
+    c.messages.push({ ...c.closing, params: { ...c.closing.params, ...opening(c.messages) } } as typeof c.closing);
+    c.closing = undefined;
+    c.created = new WeakSet();
+  }
+};

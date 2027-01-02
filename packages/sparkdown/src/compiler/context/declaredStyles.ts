@@ -2,11 +2,12 @@ import { own } from "../../morph/own";
 import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { withoutOverriddenVariants } from "../syntax/inheritDefaults";
+import { styleSpelling, withoutOverriddenVariants } from "../syntax/inheritDefaults";
+import { ROOT_STYLE } from "../syntax/uniqueNames";
 import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
-import { blockIn, isRule, plainFields, without, withoutSpellingsOf, type Struct } from "./styleFields";
+import { blockIn, inPlacesOf, isRule, plainFields, rulesLast, without, type Struct } from "./styleFields";
 import { builtinBeneath, kindValuesFor, parentNameOf, withoutReplacedBy } from "./styleOrigins";
 
 export interface DeclaredStyle {
@@ -32,7 +33,7 @@ export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | u
     const isKind = !define.type && define.name === STYLE;
     if (!isKind && !(define.type && define.within.includes(STYLE))) continue;
     const name = isKind ? KIND_DEFAULTS : define.name;
-    if (Object.hasOwn(declared, name)) continue;
+    if (name === ROOT_STYLE || Object.hasOwn(declared, name)) continue;
     const [level = {}, ...above] = define.levels;
     const parents = isKind ? [] : above.slice(0, -1);
     const fields = convertDefine({ ...define, levels: [level] });
@@ -58,25 +59,32 @@ function withoutReplacedBlocks(compiledKind: Struct, kind: Struct, declared: Pic
   return left;
 }
 
+function placesOver(lower: Struct, upper: Struct): Set<string> {
+  const respelled = new Map(Object.keys(upper).flatMap((key) => (isRule(upper[key]) ? [] : [[styleSpelling(key) ?? key, key]])));
+  const places = new Set<string>();
+  for (const key of Object.keys(lower)) {
+    const isKept = Object.hasOwn(upper, key) || isRule(lower[key]);
+    places.add(isKept ? key : (respelled.get(styleSpelling(key) ?? key) ?? key));
+  }
+  for (const key of Object.keys(upper)) places.add(key);
+  return places;
+}
+
 function laidOver(lower: Struct, upper: Struct, ofKind = false): Struct {
   const kept = ofKind ? withoutOverriddenVariants(lower, upper) : lower;
-  const beneath = Object.entries(withoutSpellingsOf(kept, upper)).filter(([key]) => !Object.hasOwn(upper, key));
-  const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
-    const [block, under] = [blockIn(upper, key), blockIn(kept, key)];
-    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block, ofKind), true) : field];
-  });
-  const laid = [...beneath, ...above];
   const fields: Struct = {};
-  for (const [key, field] of [...laid.filter(([, value]) => !isRule(value)), ...laid.filter(([, value]) => isRule(value))]) {
-    setStructField(fields, key, field);
+  for (const key of placesOver(kept, upper)) {
+    const [block, under] = [blockIn(upper, key), blockIn(kept, key)];
+    const given = Object.hasOwn(upper, key) ? upper[key] : kept[key];
+    setStructField(fields, key, block && under ? mergedBlock(under, block, () => laidOver(under, block, ofKind), true) : given);
   }
   return fields;
 }
 
 const overKind = (kind: Struct, fields: Struct): Struct => laidOver(kind, fields, true);
 
-const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct): Struct =>
-  overKind(kind, laidOver(parents, laidOver(written, given)));
+const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct, places: Struct): Struct =>
+  inPlacesOf(places, overKind(kind, laidOver(parents, laidOver(written, given))), rulesLast);
 
 function picturesIn(fields: Struct): Struct {
   const pictures: Struct = {};
@@ -93,6 +101,8 @@ function withParentPictures(parents: Struct, parent: DeclaredStyle | undefined):
 }
 
 const UNDECLARED: DeclaredStyle = { own: {}, parents: {}, kind: {} };
+
+const placesIn = ({ styles, styleOrigins: { places = {} } }: CompiledStyles, name: string): Struct => blockIn(places, name) ?? blockIn(styles, name) ?? {};
 
 const heldKindOf = (declared: DeclaredStyles): Struct => plainFields(own(declared, KIND_DEFAULTS)?.own ?? {});
 
@@ -121,7 +131,7 @@ export function mergedStyles(compiled: CompiledStyles, declared: DeclaredStyles,
   const { styles, styleOrigins: { builtin, authored, kinds } } = compiled;
   const merged: StyleTable = { ...styles };
   const kind = own(declared, KIND_DEFAULTS);
-  if (kind) setStructField(merged, KIND_DEFAULTS, layered(kind, blockIn(styles, KIND_DEFAULTS) ?? {}));
+  if (kind) setStructField(merged, KIND_DEFAULTS, layered(kind, blockIn(styles, KIND_DEFAULTS) ?? {}, placesIn(compiled, KIND_DEFAULTS)));
   const held = heldKindOf(declared);
   for (const name of namesOver(styles, declared, kind !== undefined)) {
     const fields = blockIn(styles, name) ?? {};
@@ -130,7 +140,7 @@ export function mergedStyles(compiled: CompiledStyles, declared: DeclaredStyles,
     const given = own(declared, name);
     const style = given && { ...given, parents: withParentPictures(given.parents, own(all, parentNameOf(fields) ?? "")) };
     const kindBelow = kindReaching(name, kindBeneath(fixed, held, style), compiled, all);
-    setStructField(merged, name, layered({ ...(style ?? UNDECLARED), kind: kindBelow }, without(fields, without(fixed, written))));
+    setStructField(merged, name, layered({ ...(style ?? UNDECLARED), kind: kindBelow }, without(fields, without(fixed, written)), placesIn(compiled, name)));
   }
   return merged;
 }
@@ -145,11 +155,12 @@ export function shownStyleOrigins(program: CompiledStyles, declared: DeclaredSty
   const authored: StyleTable = { ...compiled.authored };
   for (const name of names) {
     const style = own(declared, name);
+    const places = placesIn(program, name);
     const kind = kindReaching(name, kindBeneath(kindValuesFor(compiled.kinds, name), held, style), program, all);
     const builtinFields = blockIn(compiled.builtin, name);
-    if (builtinFields && Object.keys(kind).length > 0) setStructField(builtin, name, overKind(kind, builtinFields));
+    if (builtinFields && Object.keys(kind).length > 0) setStructField(builtin, name, inPlacesOf(places, overKind(kind, builtinFields), rulesLast));
     if (style || !builtinFields) {
-      setStructField(authored, name, layered({ ...(style ?? UNDECLARED), kind: builtinFields ? {} : kind }, blockIn(compiled.authored, name) ?? {}));
+      setStructField(authored, name, layered({ ...(style ?? UNDECLARED), kind: builtinFields ? {} : kind }, blockIn(compiled.authored, name) ?? {}, places));
     }
   }
   const order = namesOver(styles, declared, true);

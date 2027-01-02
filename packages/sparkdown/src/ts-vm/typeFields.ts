@@ -219,6 +219,9 @@ export const inheritedEntry = (level: ObjectValue, key: string): AbstractValue |
   return field === undefined ? held : field instanceof NullValue ? undefined : field;
 };
 
+export const givesField = (level: ObjectValue, key: string): boolean =>
+  inheritedEntry(level, key) !== undefined && !(holdsMember(level, key) && shadowedField(level, key) === undefined);
+
 export const inheritedEntries = (level: ObjectValue): ReadonlyMap<string, AbstractValue> => {
   const entries: Entries = new Map();
   for (const key of level.value!.keys()) {
