@@ -32,6 +32,7 @@ export interface WordStartsHost {
   bendsFrom(): number | undefined;
   layersIn(root: Element): MorphLayer[];
   held(element: HTMLElement): unknown;
+  behind(): number;
   reveal(element: HTMLElement, startTime: number): void;
   keepsSize(texts: readonly WaitingText[], ops: readonly IMessage[], plan: ReadonlyMap<IMessage, string>): boolean;
   answer(request: RequestMessage, starts: Starts): void;
@@ -44,6 +45,7 @@ const askOf = (op: IMessage): AskRequest | undefined => (StartWordsMessage.type.
 interface Asked {
   params: StartWordsParams;
   lag: number;
+  behind: number;
   answer: (starts: Starts) => void;
   reveals?: Map<string, unknown>;
 }
@@ -68,7 +70,7 @@ export class WordStarts {
 
   ask(params: StartWordsParams): Promise<Starts> {
     return new Promise((answer) => {
-      this._asked.push({ params, lag: this._host.lag(), answer });
+      this._asked.push({ params, lag: this._host.lag(), behind: this._host.behind(), answer });
     });
   }
 
@@ -127,9 +129,9 @@ export class WordStarts {
       return;
     }
     const now = this._host.now();
-    for (const { params, lag, answer, reveals } of this._asked.splice(0)) {
+    for (const { params, lag, behind, answer, reveals } of this._asked.splice(0)) {
       const { texts, line } = params;
-      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag + late }) }, now, fires, bends, reveals));
+      answer(this.startAll({ texts, ...(line === undefined ? {} : { line: line + this._host.lag() - lag + Math.max(0, late - behind) }) }, now, fires, bends, reveals));
     }
   }
 

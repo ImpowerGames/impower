@@ -24,6 +24,7 @@ const page = () => {
     layersIn: (root) => left.filter(([span]) => root.contains(span)).map(([span, ms]) => ({ span, changeLeft: () => ms, holdsChange: () => false }) as never),
     reveal: (element) => revealed.push(Object.keys(elements).find((id) => elements[id] === element)!),
     held: () => undefined,
+    behind: () => 0,
     keepsSize: () => true,
     answer: () => {},
   });

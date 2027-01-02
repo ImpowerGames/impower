@@ -49,6 +49,11 @@ export class PreparedStart<Batch> {
 
   protected _applied?: number;
 
+  protected _behind = 0;
+  get behind(): number {
+    return this._behind;
+  }
+
   constructor(protected readonly _host: PreparedStartHost<Batch>) {}
 
   get pending(): boolean {
@@ -65,12 +70,12 @@ export class PreparedStart<Batch> {
     if (this._opening && this.storyNow() > Math.min(drawn, this._applied! + FRAME_LIMIT_MS)) {
       this.open();
     }
-    if (this._applied === undefined) {
-      const precise = host.preciseNow(host.now());
-      const now = this.storyNow();
-      this._applied = host.framed() ? now : nextFire(now, precise - host.lag(precise));
-    }
-    host.hold.gate();
+    const precise = host.preciseNow(host.now());
+    const now = this.storyNow();
+    const first = host.framed() ? now : nextFire(now, precise - host.lag(precise));
+    this._applied ??= first;
+    this._behind = Math.max(0, first - this._applied);
+    host.hold.gate(this._behind);
     host.morphs()?.gate();
   }
 

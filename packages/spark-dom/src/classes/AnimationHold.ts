@@ -24,9 +24,10 @@ const over = (animation: Animation): boolean =>
 const fading = (element: Element): boolean =>
   (element.getAnimations?.() ?? []).some(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().activeDuration) > 0);
 
-interface Begun {
+interface OwnStart {
   at: number;
   since: number;
+  behind: number;
 }
 
 export default class AnimationHold {
@@ -59,7 +60,11 @@ export default class AnimationHold {
 
   protected _stilled = new WeakMap<Animation, number>();
 
-  protected _begun = new Map<Animation, Begun>();
+  protected _begun = new Map<Animation, OwnStart | undefined>();
+
+  protected _retimed = new WeakSet<Animation>();
+
+  protected _behind = 0;
 
   protected _posing = false;
 
@@ -158,6 +163,7 @@ export default class AnimationHold {
     if (this._gated && !this._held && reached && now !== undefined) {
       this._gated.add(animation);
       this._timed.add(animation);
+      this._retimed.add(animation);
       this.hold(animation, reached, (now - startTime) * this.rateOf(animation));
       if (this._posing) {
         this.begin(animation);
@@ -171,8 +177,9 @@ export default class AnimationHold {
     }
   }
 
-  gate(): void {
+  gate(behind = 0): void {
     this._gated ??= new Set();
+    this._behind = behind;
   }
 
   pose(root?: Element): void {
@@ -221,8 +228,8 @@ export default class AnimationHold {
     }
     this._held = false;
     if (this._pausedAt !== undefined && at !== undefined) {
-      for (const animation of this._begun.keys()) {
-        this._begun.set(animation, { at: this.begunAt(animation, at), since: at });
+      for (const [animation, own] of this._begun) {
+        this._begun.set(animation, own && { ...own, at: this.startsAt(own, at), since: at });
       }
     }
     this._pausedAt = undefined;
@@ -316,7 +323,7 @@ export default class AnimationHold {
     const due = time + (timed ? (now - painted + DUE_SLACK_MS) * rate : 0);
     if (!(due >= 0)) {
       if (timed) {
-        this._begun.set(animation, { at: painted, since: painted });
+        this._begun.set(animation, { at: painted, since: painted, behind: this._behind });
       }
       return;
     }
@@ -334,12 +341,11 @@ export default class AnimationHold {
     if (time > step) {
       return;
     }
-    this._begun.set(animation, { at: painted - time / rate + FRAME_MS, since: painted });
+    this._begun.set(animation, this._retimed.has(animation) ? { at: painted - time / rate + FRAME_MS, since: painted, behind: this._behind } : undefined);
     this.hold(animation, reached, step);
   }
 
-  protected begunAt(animation: Animation, now: number): number {
-    const { at, since } = this._begun.get(animation)!;
+  protected startsAt({ at, since }: OwnStart, now: number): number {
     return this._pausedAt === undefined ? at : at + Math.max(0, now - Math.max(this._pausedAt, since));
   }
 
@@ -348,7 +354,8 @@ export default class AnimationHold {
     if (start === undefined || now === undefined || !this.stands(animation)) {
       return now;
     }
-    const at = this._timed.has(animation) ? this.begunAt(animation, now) + shift : start;
+    const own = this._begun.get(animation);
+    const at = own ? this.startsAt(own, now) + Math.max(0, shift - own.behind) : start;
     if (at > now) {
       return at;
     }

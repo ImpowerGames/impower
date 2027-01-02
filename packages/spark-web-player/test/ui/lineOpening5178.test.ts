@@ -205,6 +205,22 @@ describe("everything a line starts opens with its first frame, whatever comes be
     expect(anim.startTime).toBeCloseTo(1050);
   });
 
+  test.each([0, 50])("words given the sound's time keep it, as much later as the line is late: %i ms", (late) => {
+    const { restore } = installJSDOM();
+    cleanups.push(restore);
+    const hold = new AnimationHold();
+    hold.gate();
+    const anim = makeAnim(1000, -600_000, 300);
+    void hold.add(anim, true);
+    hold.retime(anim, 995);
+    hold.pose();
+    expect(anim.currentTime).toBeCloseTo(FRAME);
+    anim.timeline = { currentTime: 1000 + late + 2 * FRAME } as never;
+    hold.open(1000 + late + FRAME, late);
+    hold.release();
+    expect(anim.startTime).toBeCloseTo(995 + late);
+  });
+
   test("a motion further on stands still when its line opens in a pause", () => {
     const { restore } = installJSDOM();
     cleanups.push(restore);
@@ -299,99 +315,212 @@ describe("everything a line starts opens with its first frame, whatever comes be
     internals.applyBatch({}, [], new Map(), false, true, true);
     expect(bends).toBeCloseTo(1000 - lateness!() * 1000);
   });
+});
+
+const standing = () => {
+  const { overlay, win, restore } = installJSDOM();
+  const { request, cancel, run } = framesByHand();
+  const page = { now: 1000, precise: 1000, framed: false };
+  Object.defineProperty(win.document, "timeline", { configurable: true, get: () => ({ currentTime: page.now }) });
+  Object.assign(win, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
+  const inFrame = (act: () => void) => {
+    page.framed = true;
+    try {
+      act();
+    } finally {
+      page.framed = false;
+    }
+  };
+  const at = (time: number) => {
+    page.now = time;
+    page.precise = time;
+  };
+  const hold = new AnimationHold();
+  const morphs = new MorphPlayback(overlay, { requestFrame: request as never, cancelFrame: cancel });
+  const words = new WordStarts({
+    element: () => undefined,
+    now: () => page.now,
+    preciseNow: () => page.precise,
+    outputLatency: () => 0,
+    paused: () => false,
+    lag: () => 0,
+    displayTime: (time) => time,
+    clockTime: (time) => time,
+    waits: (animation) => hold.waits(animation),
+    restartsAt: (animation) => hold.restartsAt(animation),
+    bendsFrom: () => undefined,
+    layersIn: () => [],
+    held: () => undefined,
+    behind: () => prepared.behind,
+    reveal: () => {},
+    keepsSize: () => false,
+    answer: () => {},
+  });
+  const prepared: PreparedStart<string> = new PreparedStart<string>({
+    hold,
+    morphs: () => morphs,
+    swaps: { changing: () => [], starting: () => [] },
+    root: () => overlay,
+    now: () => page.now,
+    preciseNow: () => page.precise,
+    lag: () => 0,
+    paused: () => false,
+    framed: () => page.framed,
+    inFrame,
+    posed: () => {},
+    asked: () => words.asked,
+    opened: (start, late) => words.opened(start, start - FRAME, late),
+    marks: { fired: () => {}, dropped: () => {} },
+    drain: () => {},
+  });
+  cleanups.push(restore, () => win.close(), () => hold.release(), () => prepared.drop());
+  const motion = (time = 0) => {
+    const animation = makeAnim(page.now, time);
+    Object.defineProperty(animation, "timeline", { configurable: true, get: () => ({ currentTime: page.now }) });
+    return animation;
+  };
+  const internals = morphs as unknown as { occurrences: Map<string, Occurrence>; layers: Set<unknown>; time: number };
+  const bend = (key: string) => {
+    const timing = { trigger: "change" as const, duration: 0.3, easing: "linear", delay: 0, iterations: 1, direction: "normal" as const, fill: "both" as const };
+    const occurrence: Occurrence = { key, timing, timeline: new MorphTimeline(timing, () => 0), start: 0, cycles: 0, users: 1, preempted: 0, preemptedAt: 0 };
+    internals.occurrences.set(key, occurrence);
+    const starts = (told?: unknown) => !!occurrence.unpainted && (!told || morphs.toldOf(occurrence) === told);
+    internals.layers.add({
+      span: overlay.appendChild(win.document.createElement("div")),
+      live: false,
+      render: () => {},
+      changing: () => false,
+      holdsChange: starts,
+      paintedChanges: (told: unknown) => {
+        const painted = starts(told);
+        if (painted) morphs.painted(occurrence);
+        return painted;
+      },
+    });
+    morphs.startChange(occurrence);
+    return { occurrence, shows: () => (internals.time - occurrence.start) * 1000 };
+  };
+  const shows = (animation: Animation) => (animation.playState === "running" ? page.now - Number(animation.startTime) : Number(animation.currentTime));
+  const draw = (time: number) => {
+    at(time);
+    run(time);
+  };
+  const line = (fill: () => void, { framed = false, moves = false } = {}) => {
+    const apply = () => {
+      prepared.gate();
+      fill();
+      prepared.arm("line", !moves);
+    };
+    if (framed) inFrame(apply);
+    else apply();
+  };
+  return { page, at, hold, morphs, words, motion, bend, shows, draw, line, request, win };
+};
+
+describe("lines that come close together each keep their own start (I-5178)", () => {
+  test.each([
+    ["applied in a frame", { framed: true }, [], 1000, 1],
+    ["applied in a frame that took long", { framed: true }, [], 1000, 4],
+    ["applied in a frame, on a page that draws 120 a second", { framed: true }, [], 1000, 0.5],
+    ["that moves a box", { framed: true, moves: true }, [1000 + FRAME], 1000 + FRAME, 1],
+    ["applied between two frames", {}, [1000 + FRAME], 1000 + FRAME, 1],
+    ["applied between two frames, on a page that draws 120 a second", {}, [1000 + FRAME / 2], 1000 + FRAME / 2, 0.5],
+  ] as [string, { framed?: boolean; moves?: boolean }, number[], number, number][])("a fade that has its time from a line %s runs with the line's other fades", (_, how, before, first, after) => {
+    const t = standing();
+    const fade = t.motion();
+    const own = t.motion();
+    t.line(() => {
+      void t.hold.add(fade);
+      void t.hold.add(own, true);
+    }, how);
+    before.forEach(t.draw);
+    expect([t.shows(fade), t.shows(own)]).toEqual([expect.closeTo(FRAME), expect.closeTo(FRAME)]);
+    t.draw(first + after * FRAME);
+    const moved = FRAME + Math.min(after, 1) * FRAME;
+    expect(t.shows(fade)).toBeCloseTo(moved);
+    expect(t.shows(own)).toBeCloseTo(moved);
+  });
+
+  test.each([
+    ["between two frames", false, 1],
+    ["in a frame, before its bends are drawn in it,", true, 2],
+  ])("a line that comes %s leaves the bend of the line before it running with its fade", (_, framed, steps) => {
+    const t = standing();
+    t.morphs.advance(FRAME / 1000);
+    const fade = t.motion();
+    let bend!: ReturnType<typeof t.bend>;
+    t.line(() => {
+      void t.hold.add(fade);
+      bend = t.bend("first");
+    }, { framed: true });
+    t.at(1000 + FRAME);
+    let next!: ReturnType<typeof t.bend>;
+    t.line(() => {
+      void t.hold.add(t.motion());
+      next = t.bend("next");
+    }, { framed });
+    t.morphs.advance(FRAME / 1000);
+    expect(t.shows(fade)).toBeCloseTo(steps * FRAME);
+    expect(bend.shows()).toBeCloseTo(steps * FRAME);
+    expect(next.shows()).toBeCloseTo(FRAME);
+    t.at(1000 + 2 * FRAME);
+    t.morphs.advance(FRAME / 1000);
+    expect(t.shows(fade)).toBeCloseTo((steps + 1) * FRAME);
+    expect(bend.shows()).toBeCloseTo((steps + 1) * FRAME);
+    expect(next.shows()).toBeCloseTo(FRAME);
+  });
+
+  test.each([
+    ["once the line before it is drawn", true, 1005, 1],
+    ["after the line before it took long to draw", true, 1060, 4],
+    ["while the line before it is still to be drawn", false, 1060, 4],
+  ])("a line that comes %s is not late because that one was", async (_, framed, clicked, frames) => {
+    const t = standing();
+    const before = t.words.ask({ texts: [{ elements: [], waits: "resize", until: [] }], line: 1000 });
+    t.line(() => void t.hold.add(t.motion()), { framed });
+    t.page.precise = clicked;
+    const later = t.motion(-100);
+    let asked!: ReturnType<WordStarts["ask"]>;
+    t.line(() => {
+      void t.hold.add(later, true);
+      asked = t.words.ask({ texts: [{ elements: [], waits: "resize", until: [] }], line: clicked });
+    });
+    t.draw(1000 + frames * FRAME);
+    t.draw(1000 + (frames + 1) * FRAME);
+    expect((await asked).line).toBeCloseTo(clicked);
+    expect((await before).line).toBeCloseTo(1000 + (framed ? frames : frames - 1) * FRAME);
+    t.hold.release();
+    expect(later.startTime).toBeCloseTo(1100);
+  });
 
   test("where the page draws 120 frames a second, a bend runs with the fades", () => {
-    const { overlay, win, restore } = installJSDOM();
-    cleanups.push(restore);
-    const { request, cancel, run } = framesByHand();
-    let now = 1000;
-    let inFrame = false;
-    Object.defineProperty(win.document, "timeline", { configurable: true, get: () => ({ currentTime: now }) });
-    Object.assign(win, { requestAnimationFrame: request, cancelAnimationFrame: cancel });
-
-    const clock = new Clock({ get currentTime() { return now / 1000; } }, request as never);
-    const morphs = new MorphPlayback(overlay, { requestFrame: request as never, cancelFrame: cancel });
-    const bendClock = new BendClock({
-      advance: (seconds) => morphs.advance(seconds),
-      timed: () => true,
-      now: () => now,
-    });
-    morphs.attachClock(bendClock);
-    clock.add((c) => bendClock.update(c.elapsedTime));
+    const t = standing();
+    const clock = new Clock({ get currentTime() { return t.page.now / 1000; } }, t.request as never);
+    const bends = new BendClock({ advance: (seconds) => t.morphs.advance(seconds), timed: () => true, now: () => t.page.now });
+    t.morphs.attachClock(bends);
+    clock.add((each) => bends.update(each.elapsedTime));
     clock.start();
-    now = 1000 + FRAME;
-    run(now);
-    now = 1000 + 2 * FRAME;
-    run(now);
+    cleanups.push(() => clock.stop());
+    t.draw(1000 + FRAME);
+    t.draw(1000 + 2 * FRAME);
+    const fade = t.motion();
+    let bend!: ReturnType<typeof t.bend>;
+    t.line(() => {
+      void t.hold.add(fade);
+      bend = t.bend("box");
+    }, { framed: true });
+    t.draw(1000 + 2.5 * FRAME);
+    t.draw(1000 + 3 * FRAME);
+    expect(t.shows(fade)).toBeCloseTo(2 * FRAME);
+    expect(bend.shows()).toBeCloseTo(2 * FRAME);
+  });
 
-    const hold = new AnimationHold();
-    const prepared = new PreparedStart<string>({
-      hold,
-      morphs: () => morphs,
-      swaps: { changing: () => [], starting: () => [] },
-      root: () => overlay,
-      now: () => now,
-      preciseNow: () => now,
-      lag: () => 0,
-      paused: () => false,
-      framed: () => inFrame,
-      inFrame: (fn) => {
-        inFrame = true;
-        fn();
-        inFrame = false;
-      },
-      posed: () => {},
-      asked: () => false,
-      opened: () => {},
-      marks: { fired: () => {}, dropped: () => {} },
-      drain: () => {},
-    });
-
-    const timing = { trigger: "change" as const, duration: 0.3, easing: "linear", delay: 0, iterations: 1, direction: "normal" as const, fill: "both" as const };
-    const occurrence: Occurrence = {
-      key: "box",
-      timing,
-      timeline: new MorphTimeline(timing, () => 0),
-      start: 0,
-      cycles: 0,
-      users: 1,
-      preempted: 0,
-      preemptedAt: 0,
-    };
-    const morphInternals = morphs as unknown as {
-      occurrences: Map<string, Occurrence>;
-      time: number;
-      startUnpainted: () => void;
-    };
-    morphInternals.occurrences.set("box", occurrence);
-    const origStartUnpainted = morphInternals.startUnpainted.bind(morphs);
-    morphInternals.startUnpainted = () => {
-      origStartUnpainted();
-      if (!morphs.told.early) {
-        morphs.painted(occurrence);
-      }
-    };
-
-    const anim = makeAnim(now, 0, 300);
-    inFrame = true;
-    prepared.gate();
-    void hold.add(anim);
-    morphs.startChange(occurrence);
-    prepared.arm("line", true);
-    inFrame = false;
-
-    const base = now;
-    now = base + FRAME / 2;
-    run(now);
-    now = base + FRAME;
-    run(now);
-
-    const animElapsedAtFrameC = now - Number(anim.startTime);
-    const bendElapsedAtFrameC = (morphInternals.time - occurrence.start) * 1000;
-    expect(animElapsedAtFrameC).toBeCloseTo(2 * FRAME);
-    expect(bendElapsedAtFrameC).toBeCloseTo(2 * FRAME);
-
-    clock.stop();
-    hold.release();
+  test("a bend let go before the page has drawn any waits for its first drawing", () => {
+    const t = standing();
+    Object.defineProperty(t.win.document, "timeline", { configurable: true, value: undefined });
+    t.morphs.gate();
+    const { occurrence } = t.bend("box");
+    t.morphs.open(true);
+    expect(occurrence.unpainted).toBe(true);
   });
 });

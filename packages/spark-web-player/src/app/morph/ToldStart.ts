@@ -9,6 +9,10 @@ export class ToldStart {
     this._lateness = lateness;
   }
 
+  get known(): boolean {
+    return this._lateness !== undefined;
+  }
+
   get late(): number {
     return this._lateness ? Math.max(FRAME_SECONDS, this._lateness()) : 0;
   }

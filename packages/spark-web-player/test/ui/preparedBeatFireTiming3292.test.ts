@@ -110,7 +110,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
 
   test.each([
     ["a fade waits for it", 300, false, 1000],
-    ["what has a time of its own keeps that time", 300, true, 950],
+    ["a fade that has its time from the line waits with it", 300, true, 1000],
     ["what shows at once is shown", 0, false, 950],
   ])("where the start is still to come, %s (I-4469)", (_, duration, timed, starts) => {
     const hold = new AnimationHold();
@@ -305,7 +305,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
   });
 
   test.each([
-    ["comes before the pause", true, 1005],
+    ["comes before the pause", true, 1010 - FRAME],
     ["comes during the pause", false, 960],
   ])("what has a time of its own and %s leaves out a pause shorter than a frame (I-4816)", (_, before, starts) => {
     const hold = new AnimationHold();
@@ -321,7 +321,7 @@ describe("an animation started while a batch is prepared waits for the batch to 
     hold.resume(1010);
     hold.open(1010);
     hold.release();
-    expect(animation.startTime).toBe(starts);
+    expect(animation.startTime).toBeCloseTo(starts);
   });
 
   test.each([

@@ -785,7 +785,7 @@ export default class UIManager extends Manager {
     write: (leaf, instructions) => this.processText(leaf, instructions, true, [], 0, [], [], []),
   });
 
-  protected _wordStarts = new WordStarts({
+  protected _wordStarts: WordStarts = new WordStarts({
     element: (id) => this.peekElement(id) ?? undefined,
     now: () => this.documentNow(),
     preciseNow: (now) => this.preciseNow(now),
@@ -799,6 +799,7 @@ export default class UIManager extends Manager {
     bendsFrom: () => this._bendClock.resumedAt,
     layersIn: (root) => this.morphs?.layersIn(root) ?? [],
     held: (element) => (element as any).__sdHeldReveal,
+    behind: () => this._unfired.behind,
     reveal: (element, startTime) => this.startHeldReveal([element], startTime),
     keepsSize: (texts, ops, plan) => this._boxForecast.keepsSize(texts, ops, plan),
     answer: (request, starts) => this.app.answer(request, Promise.resolve(StartWordsMessage.type.result(starts))),
@@ -3772,7 +3773,7 @@ export default class UIManager extends Manager {
     }
   }
 
-  protected _unfired = new PreparedStart<BatchElementsParams>({
+  protected _unfired: PreparedStart<BatchElementsParams> = new PreparedStart({
     hold: this._hold,
     morphs: () => this.morphs,
     swaps: this._swaps,

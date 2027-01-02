@@ -605,6 +605,7 @@ export interface Occurrence {
   preempted: number;
   preemptedAt: number;
   unpainted?: boolean;
+  told?: ToldStart;
   resume?: { offset: number; skip: number; from: number; hull?: MorphEasingRange };
 }
 
@@ -1433,15 +1434,28 @@ export class MorphPlayback {
 
   protected gated = false;
 
-  readonly told = new ToldStart();
+  told = new ToldStart();
 
   gate() {
+    if (!this.gated && this.told.known) {
+      for (const occurrence of this.occurrences.values()) if (occurrence.unpainted) occurrence.told ??= this.told;
+      this.told = new ToldStart();
+    }
     this.gated = true;
     this.told.set(undefined);
   }
 
-  protected get late(): number {
-    return this.gated ? FRAME_SECONDS : this.told.late;
+  toldOf(occurrence: Occurrence): ToldStart {
+    return occurrence.told ?? this.told;
+  }
+
+  protected lateOf(told: ToldStart): number {
+    return this.gated && told === this.told ? FRAME_SECONDS : told.late;
+  }
+
+  protected tolds(): Set<ToldStart> {
+    const given = [...this.occurrences.values()].flatMap(({ unpainted, told }) => (unpainted && told ? [told] : []));
+    return new Set([...given, this.told]);
   }
 
   pose() {
@@ -1453,7 +1467,7 @@ export class MorphPlayback {
   open(framed: boolean, lateness?: () => number) {
     this.gated = false;
     this.told.set(lateness ?? (framed ? () => FRAME_SECONDS : undefined));
-    if (framed && !this.paused && this.advancedIn === this.pageFrame && this.holdUnpainted()) {
+    if (framed && !this.paused && this.advancedIn !== undefined && this.advancedIn === this.pageFrame && this.holdUnpainted()) {
       this.render();
       this.startUnpainted();
     }
@@ -1462,26 +1476,29 @@ export class MorphPlayback {
 
   protected startUnpainted() {
     this.holdWaiters();
-    if (this.gated || this.told.early) return;
-    tickAround(this.startingChanges());
-    const started = [...this.layers].filter((layer) => layer.paintedChanges()).map((layer) => layer.span);
-    startPendingAround(started, this.told.late * 1000);
-    this.told.set(undefined);
+    for (const told of this.tolds()) {
+      if (told.early || (this.gated && told === this.told)) continue;
+      tickAround(this.startingChanges(told));
+      const started = [...this.layers].filter((layer) => layer.paintedChanges(told)).map((layer) => layer.span);
+      startPendingAround(started, told.late * 1000);
+      told.set(undefined);
+    }
   }
 
   protected holdUnpainted(): boolean {
-    const { late } = this;
     let held = false;
     for (const occurrence of this.occurrences.values()) {
       if (!occurrence.unpainted || occurrence.preempted) continue;
-      occurrence.start = this.time - late;
+      occurrence.start = this.time - this.lateOf(this.toldOf(occurrence));
       held = true;
     }
     return held;
   }
 
   painted(occurrence: Occurrence) {
-    if (!occurrence.preempted) delete occurrence.unpainted;
+    if (occurrence.preempted) return;
+    delete occurrence.unpainted;
+    delete occurrence.told;
   }
 
   protected waiters: { at: number; seconds: number; spans: readonly Element[]; resolve: () => void }[] = [];
@@ -1503,17 +1520,17 @@ export class MorphPlayback {
     return [...this.layers].filter((layer) => layer.holdsChange() || layer.changing()).map((layer) => layer.span);
   }
 
-  protected startingChanges(): Element[] {
-    return [...this.layers].filter((layer) => layer.holdsChange()).map((layer) => layer.span);
+  protected startingChanges(told: ToldStart): Element[] {
+    return [...this.layers].filter((layer) => layer.holdsChange(told)).map((layer) => layer.span);
   }
 
   protected holdWaiters() {
     if (this.waiters.length === 0) return;
-    const { late } = this;
-    const holding = new Set(this.startingChanges());
-    if (holding.size === 0) return;
-    for (const waiter of this.waiters) {
-      if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - late;
+    for (const told of this.tolds()) {
+      const holding = new Set(this.startingChanges(told));
+      for (const waiter of this.waiters) {
+        if (waiter.spans.some((span) => holding.has(span))) waiter.at = this.time + waiter.seconds - this.lateOf(told);
+      }
     }
   }
 
@@ -1554,6 +1571,7 @@ export class MorphPlayback {
   startChange(occurrence: Occurrence, offset?: number) {
     this.restart(occurrence);
     occurrence.unpainted = true;
+    delete occurrence.told;
     if (offset === undefined || !Number.isFinite(offset)) return;
     const reach = morphEasingRange(occurrence.timing.easing);
     const overshoots = reach.min < 0 || reach.max > 1;
@@ -2975,21 +2993,22 @@ export class MorphLayer {
     this.playback.track(this);
   }
 
-  paintedChanges(): boolean {
+  paintedChanges(told: ToldStart): boolean {
     if (this.frozen || this.disposed) return false;
-    const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => occurrence?.unpainted));
+    const starts = (occurrence?: Occurrence) => !!occurrence?.unpainted && this.playback.toldOf(occurrence) === told;
+    const waiting = this.images.filter((image) => image.plays.some(({ occurrence }) => starts(occurrence)));
     if (waiting.length === 0 || this.hidden()) return false;
     const shown = waiting.filter((image) => this.changeShown(image));
     for (const image of shown) {
-      for (const { occurrence } of image.plays) if (occurrence) this.playback.painted(occurrence);
+      for (const { occurrence } of image.plays) if (occurrence && starts(occurrence)) this.playback.painted(occurrence);
     }
     this.finishDepartures();
     return shown.length > 0;
   }
 
-  holdsChange(): boolean {
+  holdsChange(told?: ToldStart): boolean {
     if (this.frozen || this.disposed) return false;
-    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted));
+    return this.images.some((image) => image.plays.some(({ occurrence }) => !!occurrence?.unpainted && !occurrence.preempted && (!told || this.playback.toldOf(occurrence) === told)));
   }
 
   changing(): boolean {
