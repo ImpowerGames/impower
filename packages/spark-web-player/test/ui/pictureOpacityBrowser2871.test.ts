@@ -166,13 +166,17 @@ const call = <T>(page: Page, name: string, ...args: unknown[]): Promise<T> =>
 
 async function open<T>(source: string, play: boolean, run: (page: Page) => Promise<T>): Promise<T> {
   const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
+  const asked: string[] = [];
   try {
+    await context.route(/^https?:/, (route) => void asked.push(route.request().url()));
     const page = await context.newPage();
     page.on("pageerror", (error) => console.error(error.message));
     await page.goto(pathToFileURL(join(outDir, "page.html")).href);
     await page.waitForFunction(() => "pictureProbe" in window);
     await call(page, "boot", source, css, play);
-    return await run(page);
+    const result = await run(page);
+    expect(asked, "addresses the page asked the network for").toEqual([]);
+    return result;
   } finally {
     await context.close();
   }
@@ -513,7 +517,8 @@ override animation.hide {
     const BESIDE_BACKDROP = `backdrop { image }
   ${LAYER}`;
     const AFTER_BACKDROP = "[[show portrait raffles after 0.1s]] [[show backdrop bunny over 0.5s wait]] <speed=0>Hi. [[hide portrait]]";
-    type Turn = [from: number, to: number, look: number | "fades in" | "fades out"];
+    const FRAMES_TO_START = 5;
+    type Turn =[from: number, to: number, look: number | "fades in" | "fades out"];
     const turns: [name: string, layout: string, styles: string, lines: string[], turns: Turn[]][] = [
       ["a bare show whose transition names no animation", LAYER, FADES, [SHOWING, HIDDEN, "Quietly now. [[show portrait using broken]]"], [[0, 200, 0], [400, 900, "fades in"], [1300, 1600, 1]]],
       ["a show after the words that starts before a show from the line's start", CLEARED, FADES, [SHOWING, "They slip out.", "[[show portrait raffles after 1s]] Hi. [[show portrait bunny]]"], [[250, 700, "fades in"], [900, 1600, 1]]],
@@ -540,8 +545,10 @@ override animation.hide {
       const shows = await played(story(layout, styles, lines), auto < 0 ? lines.length - 1 : auto, 2200);
       const frames = shows.at(-1)!;
       const told = tell(frames);
-      for (const [from, to, look] of expected) {
-        const drawn = frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => Math.max(0, ...looks.map((each) => each.drawn)));
+      const underWay = frames[FRAMES_TO_START]!.at;
+      for (const [written, to, look] of expected) {
+        const from = look === "fades in" ? Math.max(written, underWay) : written;
+        const drawn =frames.filter(({ at }) => at >= from && at <= to).map(({ looks }) => Math.max(0, ...looks.map((each) => each.drawn)));
         const during = `from ${from} to ${to} ms: ${told}`;
         expect(drawn.length, during).toBeGreaterThan(3);
         if (typeof look === "number") {

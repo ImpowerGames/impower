@@ -24,7 +24,12 @@ export const flush = async (rounds = 10) => {
   }
 };
 
-export const assetFiles: object[] = [];
+export const assetFiles: { src?: string; [field: string]: unknown }[] = [];
+
+const PICTURE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNIKJgAAAKUAWFhZJVqAAAAAElFTkSuQmCC";
+
+const withPicturesInPage = (text: string): string =>
+  text.replace(/https:\/\/example\.com\/[\w-]+\.png/g, (address) => `${PICTURE}#${address}`);
 
 function compile(source: string) {
   const compiler = new SparkdownCompiler(vmBackendUnderTest);
@@ -37,11 +42,11 @@ function compile(source: string) {
         type: "script",
         name: "main",
         ext: "sd",
-        text: source,
+        text: withPicturesInPage(source),
         version: 1,
         languageId: "sparkdown",
       },
-      ...assetFiles,
+      ...assetFiles.map((file) => (file.src === undefined ? file : { ...file, src: withPicturesInPage(file.src) })),
     ] as never,
   });
   return compiler.compile({ textDocument: { uri: MAIN_URI } }).program;
