@@ -4,11 +4,12 @@
 
 use alloc::vec::Vec;
 
-use spark_program::{Address, Block, Chunk, Place, Program, Sequence, SequenceId};
+use spark_program::{Address, Block, Chunk, Place, Program, Sequence, SequenceId, SymbolId};
 
 use super::align::{Match, Print, matching, pairs};
 use super::{
-    Anchor, BodyOf, Form, Forms, Head, Level, PartRef, Role, Source, Window, choices_of, prints_of,
+    Anchor, BodyOf, Form, Forms, Head, Level, PartRef, Role, Source, SymbolForm, Window,
+    choices_of, prints_of,
 };
 use crate::vm::flow::Position;
 use crate::vm::land::{blocks_around, row_of};
@@ -105,7 +106,7 @@ impl Lined {
 
 /// Finds in one program where the forms of another's positions stand.
 #[derive(Debug)]
-pub(in crate::vm) struct Placer<'program> {
+pub(crate) struct Placer<'program> {
     program: &'program Program,
     source: Source,
     lined: Vec<(LinedKey, Lined)>,
@@ -114,10 +115,38 @@ pub(in crate::vm) struct Placer<'program> {
 impl<'program> Placer<'program> {
     /// A placer that finds in `program` where the forms that `forms` wrote stand.
     pub(in crate::vm) fn new(program: &'program Program, forms: &Forms<'_>) -> Self {
+        Self::of_source(program, forms.source())
+    }
+
+    /// A placer that finds in `program` where the forms stand that refer to `source`.
+    pub(crate) const fn of_source(program: &'program Program, source: Source) -> Self {
         Self {
             program,
-            source: forms.source(),
+            source,
             lined: Vec::new(),
+        }
+    }
+
+    /// The symbol that `form` names, which the program defines, or `None` where it has none that is that symbol. One without a name is the part of the statement found for it that is paired with the one it belonged to.
+    pub(crate) fn symbol(&mut self, form: &SymbolForm) -> Option<SymbolId> {
+        let program = self.program;
+        match form {
+            SymbolForm::Named(name) => {
+                let symbols = u32::try_from(program.symbol_count()).unwrap_or(u32::MAX);
+                let mut symbols = (0..symbols).filter_map(|number| program.symbol(number));
+                symbols.find(|symbol| {
+                    let definition = program.definition(*symbol);
+                    program.symbol_name(*symbol) == Some(&**name)
+                        && definition.is_some_and(|definition| definition.kind.is_some())
+                })
+            }
+            SymbolForm::Part { levels, part } => {
+                let statements = self.statements(levels);
+                let chunk = self.chunk(statements.last().copied().flatten()?)?;
+                let now = self.part_now(chunk, *part)?;
+                let parts = program.chunk_parts(chunk.id())?;
+                part.kind.of(parts).get(now)?.symbol()
+            }
         }
     }
 

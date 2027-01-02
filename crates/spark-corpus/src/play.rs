@@ -11,7 +11,7 @@ use spark_vm::heap::Tracking;
 use spark_vm::refs::EntryKey;
 use spark_vm::{
     Beats, Decisions, History, Literal, LiteralEntry, LiteralTable, Placement, RunOptions, Save,
-    SaveHistory, SnapshotId, SnapshotKind, StartError, StartTarget, SurfaceValue, TunnelAtBase,
+    SaveHistory, SnapshotId, SnapshotKind, StartPreset, StartTarget, SurfaceValue, TunnelAtBase,
     VariableScope, Verdict, Vm, VmOptions,
 };
 
@@ -20,6 +20,7 @@ use crate::compare::{Difference, first_difference};
 use crate::host::CorpusHost;
 use crate::names::Names;
 use crate::record::{self, Unplaced};
+use crate::save_values::{self, Changes};
 use crate::track;
 
 /// Why a case did not pass.
@@ -158,7 +159,37 @@ fn make(given: Given<'_>, vm: &mut Option<Vm<CorpusHost>>, step: &Value) -> Resu
     );
     let (made, declared) = made.map_err(|error| Stopped::Refused(error.to_string()))?;
     *vm = Some(made);
-    Ok(record::created(&declared, given.positions)?)
+    Ok(record::made("createVm", &declared, given.positions)?)
+}
+
+/// Performs a `sibling` step, whose sibling takes the place of `vm` with the same options, and writes its record.
+fn sibling(
+    given: Given<'_>,
+    vm: &mut Vm<CorpusHost>,
+    names: &mut Names,
+) -> Result<Value, Unplaced> {
+    let host = vm.host_mut().beside();
+    let options = given.case.steps.first();
+    let options = options.and_then(|line| vm_options(&line.step));
+    let (made, declared) = vm.sibling(host, options.unwrap_or_default());
+    *vm = made;
+    names.begin_vm();
+    record::made("sibling", &declared, given.positions)
+}
+
+/// Performs a `call` step and writes its record, or gives `None` where this runner does not read its name or its arguments.
+fn call(
+    positions: &Positions,
+    vm: &mut Vm<CorpusHost>,
+    step: &Value,
+) -> Option<Result<Value, Unplaced>> {
+    let name = step.get("name")?.as_str()?;
+    let arguments = step.get("args")?.as_array()?.iter().map(surface_value);
+    let arguments: Vec<SurfaceValue> = arguments.collect::<Option<_>>()?;
+    vm.host_mut().take_logged();
+    let record = record::called(&vm.call(name, &arguments), positions);
+    let logged = vm.host_mut().take_logged();
+    Some(record.and_then(|record| record::printing(record, &logged, positions)))
 }
 
 /// Performs one step and writes its record.
@@ -206,33 +237,19 @@ fn perform(
                 "run with an option other than steps, callbackSteps, callDepth, tunnelAtBase, recordBeatAddresses, history, stopAtBeats, decisions and within",
             ),
         },
-        ("call", 2, Some(vm)) => {
-            let name = step.get("name").and_then(Value::as_str);
-            let arguments = step.get("args").and_then(Value::as_array);
-            let arguments = arguments.map(|arguments| arguments.iter().map(surface_value));
-            let arguments: Option<Vec<SurfaceValue>> = arguments.and_then(Iterator::collect);
-            match (name, arguments) {
-                (Some(name), Some(arguments)) => {
-                    vm.host_mut().take_logged();
-                    let record = record::called(&vm.call(name, &arguments), positions)?;
-                    Ok(record::printing(
-                        record,
-                        &vm.host_mut().take_logged(),
-                        positions,
-                    )?)
-                }
-                _ => unsupported("a call whose name or arguments this runner does not read"),
-            }
-        }
+        ("call", 2, Some(vm)) => match call(positions, vm, step) {
+            Some(record) => Ok(record?),
+            None => unsupported("a call whose name or arguments this runner does not read"),
+        },
         ("global", 1, Some(vm)) => match step.get("name").and_then(Value::as_str) {
             Some(name) => Ok(record::global(&vm.global(name))),
             None => unsupported("a global with no name"),
         },
-        ("start", 1, Some(vm)) => match start(positions, vm, step) {
-            Some(started) => Ok(record::started(&started)?),
-            None => unsupported("a start at a target this runner does not read"),
+        ("start", 1 | 2, Some(vm)) => match start(positions, vm, names, step) {
+            Some(record) => Ok(record?),
+            None => unsupported("a start at a target or from a preset this runner does not read"),
         },
-        ("start", _, Some(_)) => unsupported("a start with a preset"),
+        ("sibling", 0, Some(vm)) => Ok(sibling(given, vm, names)?),
         ("choose", 1, Some(vm)) => match step.get("index").and_then(Value::as_u64) {
             Some(index) => Ok(record::chose(
                 vm.choose(usize::try_from(index).unwrap_or(usize::MAX)),
@@ -257,7 +274,8 @@ fn perform(
             let record = perform_search(positions, vm, names, op, step);
             let record = record.or_else(|| perform_on_snapshots(positions, vm, names, op, step));
             let record = record.or_else(|| track::perform(positions, vm, names, op, step));
-            match record.or_else(|| perform_on_saves(positions, vm, names, op, step)) {
+            let record = record.or_else(|| perform_on_saves(positions, vm, names, op, step));
+            match record.or_else(|| save_values::perform(positions, vm, names, op, step)) {
                 Some(record) => Ok(record?),
                 None => unsupported(&format!("the operation {op}, or an argument of it")),
             }
@@ -493,7 +511,7 @@ fn perform_on_saves(
                     }
                     return Some(record::loaded_save(&loaded, positions));
                 }
-                Err(error) => record::refused_save(&error),
+                Err(error) => record::refused_save(op, &error),
             }
         }
         _ => return None,
@@ -590,12 +608,13 @@ fn run_options(step: &Value) -> Option<RunOptions<'_>> {
     Some(options)
 }
 
-/// Starts the story at the target of `step`, or gives `None` when the step names a target this runner does not read.
+/// Starts the story at the target of `step`, from its preset where it has one, and writes the step's record. `None` when the step names a target or a value this runner does not read.
 fn start(
     positions: &Positions,
     vm: &mut Vm<CorpusHost>,
+    names: &Names,
     step: &Value,
-) -> Option<Result<(), StartError>> {
+) -> Option<Result<Value, Unplaced>> {
     let target = step.get("target")?.as_object()?;
     let text = |field: &str| target.get(field).and_then(Value::as_str);
     let arguments = match target.get("args") {
@@ -617,7 +636,26 @@ fn start(
         },
         _ => return None,
     };
-    Some(vm.start(&target))
+    let Some(preset) = step.get("preset") else {
+        return Some(record::started(&vm.start(&target, None)));
+    };
+    let changes = Changes::read(preset.get("values")?, names)?;
+    let preset = StartPreset {
+        seed: preset.get("seed")?.as_i64()?,
+        values: changes.values.clone(),
+        ..StartPreset::default()
+    };
+    let started = vm.start(&target, Some(&preset));
+    let mut record = record::started(&started);
+    if let (Ok(record), Ok(started)) = (&mut record, started) {
+        let diagnostics = record::declared(&started.declared, positions);
+        record["diagnostics"] = match diagnostics {
+            Ok(diagnostics) => diagnostics,
+            Err(unplaced) => return Some(Err(unplaced)),
+        };
+        record["skipped"] = changes.skipped(&started.skipped);
+    }
+    Some(record)
 }
 
 /// The literal a step writes as JSON, as `corpus/README.md` gives it, or `None` for JSON that is no literal.

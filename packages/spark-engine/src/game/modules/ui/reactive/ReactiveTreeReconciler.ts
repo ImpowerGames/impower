@@ -57,6 +57,8 @@ export class ReactiveTreeReconciler {
 
   protected _refreshAll = false;
 
+  protected _rereadAll = false;
+
   protected _refreshing = false;
 
   constructor(
@@ -84,14 +86,16 @@ export class ReactiveTreeReconciler {
     this._refreshAll = true;
   }
 
-  refresh(visit: (refreshScope: (scope: ReactiveScope) => void) => void): void {
+  refresh(visit: (refreshScope: (scope: ReactiveScope) => void) => void, rereadAll = false): void {
     const changes = depsOf(this._bindings.takeChanges());
     this._refreshing = true;
+    this._rereadAll = rereadAll;
     try {
       visit((scope) => this.refreshScope(scope, changes));
     } finally {
       this._refreshing = false;
       this._refreshAll = false;
+      this._rereadAll = false;
     }
   }
 
@@ -619,7 +623,7 @@ export class ReactiveTreeReconciler {
   }
 
   protected depsChanged(deps: ReactiveDeps, changes: ReactiveDeps): boolean {
-    if (this._refreshAll) {
+    if (this._refreshAll || this._rereadAll) {
       return true;
     }
     for (const g of deps.globals) {
