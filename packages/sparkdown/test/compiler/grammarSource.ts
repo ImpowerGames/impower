@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { expect } from "vitest";
+import { splitDefinitions } from "@impower/textmate-grammar-tree/src/grammar/utils/selfCallingGroups";
 import { patternForm } from "../../../../definitions/scripts/compare-grammar/patternForm";
 import type { PatternNode } from "../../../../definitions/src/grammarPattern";
 import { grammarFilesIn, readGrammarFiles, readGrammarSource as readSource } from "../../../../definitions/src/grammarSource";
@@ -27,6 +28,8 @@ export const readGrammarSource = (): any => structuredClone(SOURCE.grammar);
 export const readTopicSources = () =>
   readGrammarFiles(YAML_DIR).map(({ source }) => source as Record<string, Record<string, unknown> | undefined>);
 
+export const callingForm = (pattern: string): string => patternForm(splitDefinitions(pattern).rest);
+
 const endsIn = (node: PatternNode): string[] => {
   if (node.type === "options") return node.options.flatMap(endsIn);
   if (node.type === "look" && node.kind === "?=" && node.content.type === "options") {
@@ -35,7 +38,7 @@ const endsIn = (node: PatternNode): string[] => {
   return [JSON.stringify(node)];
 };
 
-export const patternEndsInOrder = (pattern: string): string[] => endsIn(JSON.parse(patternForm(pattern)));
+export const patternEndsInOrder = (pattern: string): string[] => endsIn(JSON.parse(callingForm(pattern)));
 
 export const patternEnds = (pattern: string): string[] => patternEndsInOrder(pattern).sort();
 

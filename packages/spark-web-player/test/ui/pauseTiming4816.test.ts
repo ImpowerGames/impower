@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { BEFORE, boot, fadedAt, FADES, LONG, onPage, openWordsPage, play, resizedAt, SOURCE, tell, typedAt, wholeOf } from "./harness/wordsWaitBrowser";
-import type { Followed, Pause } from "./harness/wordsWaitPage";
+import type { Fault, Followed, Pause } from "./harness/wordsWaitPage";
 
 openWordsPage();
 
@@ -178,20 +178,28 @@ end
 });
 
 describe("in Chromium, a pause just before a line's motion starts moves the box and the words by the same time (I-4806)", () => {
+  const settles = async (waits: string, fault: Fault) => {
+    for (let run = 0; run < 3; run += 1) {
+      const played = await play({ typewriter: `letter_pause = 0 start_after = "${waits}"`, line: FADES + LONG }, { ms: 2500, whole: wholeOf(LONG), fault });
+      const told = tell(played);
+      const settled = (waits === "resize" ? resizedAt : fadedAt)(played);
+      expect(played.seen[settled]!.at, told).toBeGreaterThan(waits === "resize" ? 500 : 800);
+      expect(typedAt(played) - settled, told).toBeGreaterThanOrEqual(0);
+      expect(typedAt(played) - settled, told).toBeLessThanOrEqual(2);
+    }
+  };
+
   test.each([
     ["resize", 20],
     ["resize", 30],
     ["resize", 40],
     ["motion", 20],
     ["motion", 30],
-  ])("with start_after = \"%s\", paused %i ms after the page was asked", async (waits, pauseAfter) => {
-    for (let run = 0; run < 3; run += 1) {
-      const played = await play({ typewriter: `letter_pause = 0 start_after = "${waits}"`, line: FADES + LONG }, { ms: 2500, whole: wholeOf(LONG), fault: { pauseAfter } });
-      const told = tell(played);
-      const settled = (waits === "resize" ? resizedAt : fadedAt)(played);
-      expect(played.seen[settled]!.at, told).toBeGreaterThan(500);
-      expect(typedAt(played) - settled, told).toBeGreaterThanOrEqual(0);
-      expect(typedAt(played) - settled, told).toBeLessThanOrEqual(2);
-    }
-  }, 120_000);
+  ])("with start_after = \"%s\", paused %i ms after the page was asked", (waits, pauseAfter) => settles(waits, { pauseAfter }), 120_000);
+
+  test.each(["resize", "motion"])(
+    "with start_after = \"%s\", paused late in the frame that starts the motion, before the page starts it (I-5035)",
+    (waits) => settles(waits, { pauseInFrame: 8 }),
+    120_000,
+  );
 });

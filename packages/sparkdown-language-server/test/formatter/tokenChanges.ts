@@ -69,6 +69,7 @@ interface Unit {
   from: number;
   boundary: boolean;
   trailingComma?: boolean;
+  closesLuauBracket?: boolean;
   node?: string;
 }
 
@@ -205,6 +206,7 @@ function units(text: string): Units {
         from: i,
         boundary: before.to <= i || after.from >= i,
         trailingComma: char === "," && isTrailingComma(tree, text, i),
+        closesLuauBracket: after.name === "PunctuationBracketClose",
       });
       gap = "";
     }
@@ -407,7 +409,8 @@ function compare(
         }
       }
       if (!fold && !x.literal && !prev.literal) {
-        if (x.spaced && !y.spaced && joins(prev.text, x.text)) {
+        const closers = prev.closesLuauBracket && x.closesLuauBracket;
+        if (x.spaced && !y.spaced && !closers && joins(prev.text, x.text)) {
           return changed(`tokens joined: ${context(a, i)} → ${context(b, j)}`);
         }
         if (!x.spaced && y.spaced && (!x.boundary || prev.text + x.text === "=>")) {

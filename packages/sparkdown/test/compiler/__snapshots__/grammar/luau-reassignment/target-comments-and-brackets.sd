@@ -1,0 +1,11 @@
+function f(t, k, j, alpha)
+  local a, b = 1, 2
+  a = 1 b --[[c]] = 2
+  a = 1 t --[[c]] .x = 2
+  a = 1 b --[[c]], --[[d]] t.y = 2, 3
+  t[ [[x]] ] = 4
+  t[ k[ j[1] ] ], b = 4, 5
+  alpha[=[a]b]=]
+  a, b = 1,
+b, --[[c]] 2
+end

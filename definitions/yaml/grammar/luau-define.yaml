@@ -140,9 +140,9 @@ variables:
   LUAU_DEFINE_TYPE_STRAY_IN_PARENTHESES: '[}\]>]{{LUAU_DEFINE_TYPE_REST}}*'
 
   LUAU_REASSIGNMENT_PATH_PART:
-    - '{{WS}}*{{LUAU_REASSIGNMENT_TARGET_FIELD}}'
-    - '{{WS}}*{{LUAU_REASSIGNMENT_CALL}}'
-    - '{{LUAU_REASSIGNMENT_METHOD_FIELD}}'
+    - '{{LUAU_REASSIGNMENT_FIELD}}'
+    - '{{LUAU_REASSIGNMENT_CALL}}'
+    - '{{LUAU_REASSIGNMENT_METHOD}}'
 
   # lookaround: a path whose last part is a call's `)`, which `LuauDefineCallBeforeComma` reads; any other path before a comma is a target of `LuauReassignment`.
   LUAU_PATH_TO_CALL: '{{LUAU_IDENTIFIER}}({{WS}}*{{LUAU_PATH_PART_BEFORE_CALL}})*(?<=[)])'
@@ -1323,7 +1323,7 @@ variants:
     from: Luau
     node: $original
     of: [LuauReassignment]
-    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_IDENTIFIER}}{{LUAU_REASSIGNMENT_PATH_PART}}+)(?={{WS}}*{{LUAU_ASSIGNMENT_OPERATORS}})'
+    begin: '{{#OptionalWhitespace}}(?<#LuauReassignmentTargets>{{LUAU_IDENTIFIER}}({{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_REASSIGNMENT_PATH_PART}})+)(?={{LUAU_LINE_TRIVIA_AHEAD}}{{LUAU_ASSIGNMENT_OPERATORS}})'
     end:
       - '{{$original}}'
       - (?<=^{{WS}}*)(?={{LUAU_DEFINE_FIELD_START}})
