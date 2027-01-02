@@ -25,6 +25,8 @@ import { replacedComponents, withoutLooksOf } from "./replacedComponents";
 import { inPlacesOf, inSlots } from "./styleFields";
 import { kindValuesFor, originsInPlacesOf, parentNameOf, styleOriginsOf } from "./styleOrigins";
 import { WrittenPlaces, type WrittenKeys } from "./writtenPlaces";
+import { namesRootStyle } from "../syntax/uniqueNames";
+import { declaresRootStyle, withoutRootStyle } from "./rootStyle";
 import { publishedReport } from "../diagnostics/wordedDiagnostics";
 
 export type Context = { [type: string]: { [name: string]: any } };
@@ -284,6 +286,7 @@ export class IncrementalContextBuilder {
     amendments: readonly DefinitionAmendment[],
     bindings: string,
     unread: string,
+    writtenKeys: readonly WrittenKeys[],
   ): memory is Memory {
     return (
       memory !== undefined &&
@@ -293,7 +296,7 @@ export class IncrementalContextBuilder {
       memory.stripImageData === sources.stripImageData &&
       memory.bindings === bindings &&
       memory.unread === unread &&
-      memory.writtenKeys === JSON.stringify(this._writtenKeys) &&
+      memory.writtenKeys === JSON.stringify(writtenKeys) &&
       sameItems(memory.files, sources.files) &&
       sameEntries(memory.contributions, contributions) &&
       sameEntries(memory.amendments, amendments) &&
@@ -307,6 +310,7 @@ export class IncrementalContextBuilder {
     amendments: readonly DefinitionAmendment[],
     bindings: string,
     unread: Context,
+    writtenKeys: readonly WrittenKeys[],
     memory: Memory | undefined,
     options: ContextBuildOptions,
   ): Memory {
@@ -315,7 +319,7 @@ export class IncrementalContextBuilder {
     const run = new Build(memory?.held);
     const replaced = replacedComponents(sources.seed, contributions, amendments);
     const draft = this.seed(run, sources, new Set(amendments.map(({ type }) => type)), replaced);
-    const places = new WrittenPlaces(this._writtenKeys, draft);
+    const places = new WrittenPlaces(writtenKeys, draft);
     this.merge(run, draft, contributions);
     const definedEntries: Context = {};
     const targets = amendmentsByTarget(draft, amendments);
@@ -357,7 +361,7 @@ export class IncrementalContextBuilder {
       files: sources.files,
       bindings,
       unread: JSON.stringify(unread),
-      writtenKeys: JSON.stringify(this._writtenKeys),
+      writtenKeys: JSON.stringify(writtenKeys),
       stripImageData: sources.stripImageData,
       held: run.held,
       ...beside,
@@ -372,22 +376,27 @@ export class IncrementalContextBuilder {
   }
 
   build(given: ContextSources, options: ContextBuildOptions): ContextBuild {
-    const amendments = this._amendments;
+    const ownsRoot = !declaresRootStyle(given.seed);
+    const readable = (contributed: Context[]) => (ownsRoot ? contributed : contributed.map(withoutRootStyle));
+    const readableEntries = <Entry extends { type: string; name: string }>(entries: readonly Entry[]) =>
+      ownsRoot ? entries : entries.filter(({ type, name }) => !namesRootStyle(type, name));
+    const amendments = readableEntries(this._amendments);
+    const writtenKeys = readableEntries(this._writtenKeys);
     const sources = { ...given, definitions: amendedDefinitions(given.definitions, amendments) };
     const { uri } = sources;
     profile("start", options.profilerId, "buildContext", uri);
     const memory = this.reuses() ? this._memory : undefined;
-    const contributions = this._pending;
+    const contributions = readable(this._pending);
     const bindings = bindingsSignature(sources.bindings);
-    const unread = { ...unreadFields(this._unread, amendments), style: this._styleVariables };
+    const unread = { ...unreadFields(readable(this._unread), amendments), ...readable([{ style: this._styleVariables }])[0] };
     let next: Memory;
-    if (this.canReuseMemory(memory, sources, contributions, amendments, bindings, JSON.stringify(unread))) {
+    if (this.canReuseMemory(memory, sources, contributions, amendments, bindings, JSON.stringify(unread), writtenKeys)) {
       next = { ...memory, contributions, amendments };
       let keys = 0;
       for (const table of Object.values(memory.base)) keys += Object.keys(table ?? {}).length;
       options.work.reused += keys;
     } else {
-      next = this.buildBase(sources, contributions, amendments, bindings, unread, memory, options);
+      next = this.buildBase(sources, contributions, amendments, bindings, unread, writtenKeys, memory, options);
     }
     const layer = this.layer(next.base, next, sources, options);
     if (options.commit) {

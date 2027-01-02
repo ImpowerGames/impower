@@ -44,9 +44,14 @@ export interface ScreenElementPort {
 
 const sanitizeIdPart = (s: string): string => s.trim().replace(/[^A-Za-z0-9]+/g, "_") || "el";
 
+const ROOT_ID = "e";
+
+export const isScreenElementId = (id: string | null | undefined): boolean =>
+  id === ROOT_ID || Boolean(id?.startsWith(`${ROOT_ID}-`));
+
 const generateId = (parent: Element | null, name: string, type: string): string => {
   if (!parent) {
-    return "e";
+    return ROOT_ID;
   }
   const base = sanitizeIdPart(name || type);
   const index = parent.nextChildIndex(base);

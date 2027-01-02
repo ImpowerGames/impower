@@ -754,7 +754,7 @@ export function installPlayerWorker(connection: MessageConnection, vmBackend?: P
             displayed,
             errors: [...(route.simulationErrors ?? []), ...beatErrors],
             ...(game.previewEnding ? { ending: game.previewEnding } : {}),
-            ...(params.playId != null ? { playing: game.playingBeat } : {}),
+            ...(params.playId != null ? { playing: game.playingBeat, playsCutscene: game.playingBeatCutscene } : {}),
             ...(game.previewShowsBeat
               ? game.previewedAddress != null
                 ? { shownAddress: game.previewedAddress }

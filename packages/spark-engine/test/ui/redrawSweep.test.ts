@@ -13,6 +13,8 @@ function sweepOf() {
     strays: [] as string[],
     unmounted: [] as string[],
     screens: 0,
+    drawsCutscenes: false,
+    cutscene: undefined as string | undefined,
   };
   const tree = { screenEdits: 5 };
   const waits: Promise<unknown>[] = [];
@@ -53,6 +55,13 @@ function sweepOf() {
         restoreRouted: () => {
           did.push("restore");
           return [Promise.resolve()];
+        },
+      },
+      cutscenes: {
+        beginRedraw: () => void (now.cutscene = "unclaimed"),
+        settleRedraw: () => {
+          if (now.cutscene === "unclaimed" && now.drawsCutscenes) did.push("close the cutscene");
+          now.cutscene = undefined;
         },
       },
     },
@@ -111,6 +120,46 @@ describe("sweeping what a redraw did not draw again", () => {
     taken();
     sweep.sweepReconcile();
     expect(taken()).toEqual([["note", "screen 7"], ["end", { sweep: true }]]);
+  });
+});
+
+describe("the cutscene that stood before a redraw", () => {
+  test("goes with the sweep, before the page is told to sweep", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.drawsCutscenes = true;
+    sweep.begin(true);
+    taken();
+    sweep.sweepReconcile();
+    const did = taken();
+    expect(did.indexOf("close the cutscene")).toBeGreaterThanOrEqual(0);
+    expect(did.indexOf("close the cutscene")).toBeLessThan(did.indexOf("flush"));
+  });
+
+  test.each([
+    ["swept at once", false, "flush"],
+    ["held for the beat", true, "hold"],
+  ])("stays when it was kept before the screen is %s", (_what, composing, next) => {
+    const { sweep, now, taken } = sweepOf();
+    now.drawsCutscenes = true;
+    now.composing = composing;
+    sweep.begin(true);
+    taken();
+    now.cutscene = "kept";
+    sweep.holdForPlay();
+    sweep.sweepReconcile();
+    const did = taken().map((each) => [each].flat()[0]);
+    expect(did).toContain(next);
+    expect(did).not.toContain("close the cutscene");
+  });
+
+  test("is closed on a screen held for a beat that did not keep it", () => {
+    const { sweep, now, taken } = sweepOf();
+    now.drawsCutscenes = true;
+    now.composing = true;
+    sweep.begin(true);
+    taken();
+    sweep.holdForPlay();
+    expect(taken().map((each) => [each].flat()[0])).toEqual(["close the cutscene", "close", "hold"]);
   });
 });
 

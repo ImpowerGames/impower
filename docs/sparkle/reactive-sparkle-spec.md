@@ -490,7 +490,7 @@ templates. v1 builtins = the union the reactive layouts need.
 `portrait`, `choices` (+ `choice`), `textbox` (+ `background`, `body`, `continuemark`),
 `dialogue` (+ `speakerinfo`, `speakername`, `speakerparen`, `content`), `row`, `column`, `stack`,
 `overlay`, `text`, `stroke`, `image`, `mask`, `object`, `loading` (+ `background`, `body`, `bar`, `level`),
-`cutscene`/`cutscenevideo` (the full-screen `[[play NAME]]` overlay, `z_index` 2000 above `loading`, and the video inside it).
+`cutscene` (the full-screen layout of `[[play NAME]]`, `z_index` 2000 above `loading`, with the video in its `image`).
 
 **Layout/text generic:** `box` (generic container), `span`, `scroller`, `label`, `divider`.
 

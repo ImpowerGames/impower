@@ -5,7 +5,9 @@ import { controlFlowBodies } from "./outerElements";
 
 export const ALWAYS_OPEN_LAYOUTS: readonly string[] = ["stage", "main", "curtain"];
 
-export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set([...ALWAYS_OPEN_LAYOUTS, "loading", "ending"]);
+export const CUTSCENE_LAYOUT = "cutscene";
+
+export const MANAGED_LAYOUTS: ReadonlySet<string> = new Set([...ALWAYS_OPEN_LAYOUTS, "loading", "ending", CUTSCENE_LAYOUT]);
 
 const NONE: readonly string[] = [];
 

@@ -253,6 +253,7 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     this.styleImages.forgetCarriedStyleImages();
     this.stateStore.forgetPassing();
     this.navigator.dropUnsettled("all");
+    this.parts.cutscenes.forget();
     this.timeline.reset();
     this.elementTree.forgetListeners();
     this._mountedLayouts.clear();
@@ -364,11 +365,13 @@ export class UIModule extends Module<UIState, UIMessageMap, UIBuiltins> {
     delete this._state.image;
   }
 
-  holdForPlay(beat: Instructions) {
+  holdForPlay(beat: Instructions): boolean {
     const kept = this.keptThrough(beat);
     this.restoreClearedText(kept);
     void this.image.restoreClearedBeforeBeat(beat, kept);
+    const plays = this.parts.cutscenes.keepFor(beat.cutscene?.[0]);
     this.parts.sweep.holdForPlay();
+    return plays;
   }
 
   finishConnect(epoch?: number, holdForFirstBeat = false): Promise<void> {

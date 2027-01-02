@@ -3,7 +3,10 @@ import type { Animation } from "../../types/Animation";
 
 export type PlayCutsceneMethod = typeof PlayCutsceneMessage.method;
 
+export const CUTSCENE_SHOWN = "--cutscene-shown";
+
 export interface PlayCutsceneParams {
+  element: string;
   src: string;
   loop: boolean;
   muted: boolean;

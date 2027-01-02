@@ -270,6 +270,8 @@ override gadget {
     "replace component card\n{",
     "override layout main {",
     "override component card {",
+    "override style.layouts {",
+    "replace style.layouts {",
   ])("says nothing on %j, which changes nothing", async (header) => {
     const text = `${PROJECT}${header}\n}\n`;
     const documents = new SparkdownDocumentRegistry(["references"]);

@@ -2538,14 +2538,14 @@ export class GamePlayerController {
   private setPreviewOutputApp(app: Application | undefined) {
     if (app === this._previewOutputApp) return;
     this._previewOutputApp?.audio?.setOutputOpen(false);
-    this._previewOutputApp?.ui?.clearPreviewReplays();
+    this._previewOutputApp?.ui?.cutscenes.clearReplays();
     this._previewOutputApp = app;
     this._previewBeat = undefined;
     this.updateStoppedPreviewOutput();
   }
 
   private setPreviewOutputIntent(intent: PreviewOutputIntent) {
-    if (intent.kind !== "beat" || intent.destination) this._previewOutputApp?.ui?.cancelPreviewReplay();
+    if (intent.kind !== "beat" || intent.destination) this._previewOutputApp?.ui?.cutscenes.cancelReplay();
     if (intent.kind !== "beat") this._previewOutputApp?.audio?.discardHeldMovies();
     this._previewOutputIntent = intent;
     this.updateStoppedPreviewOutput();
@@ -4333,7 +4333,7 @@ export class GamePlayerController {
     const displayedApp = this._previewOutputApp;
     const replay = options?.playId;
     const ui = displayedApp?.ui;
-    ui?.beginPreviewReplay(intent.kind === "beat" ? replay : undefined);
+    ui?.cutscenes.beginReplay(intent.kind === "beat" ? replay : undefined);
     displayedApp?.audio?.discardHeldMovies();
     displayedApp?.audio?.setNewSourcesHeld(true);
     if (intent.kind === "beat" && (intent.carry?.program !== program || options?.speculative)) {
@@ -4351,6 +4351,7 @@ export class GamePlayerController {
           refused?: string;
           ending?: GameEnding;
           playing?: boolean;
+          playsCutscene?: boolean;
           beatRefusal?: string;
           shownBeatDescription?: GameState["shownBeatDescription"];
           shownAddress?: number;
@@ -4396,12 +4397,12 @@ export class GamePlayerController {
       this.endBeatPlay(options.playId);
     }
     if (overtaken() || intent !== this._previewOutputIntent) {
-      if (replay != null) ui?.cancelPreviewReplay(replay);
+      if (replay != null) ui?.cutscenes.cancelReplay(replay);
       return false;
     }
     if (!result.displayed) {
       if (intent.kind === "beat") intent.carry = undefined;
-      if (replay != null) ui?.cancelPreviewReplay(replay);
+      if (replay != null) ui?.cutscenes.cancelReplay(replay);
       displayedApp?.audio?.discardHeldMovies();
       this.updateStoppedPreviewOutput();
       return false;
@@ -4421,7 +4422,7 @@ export class GamePlayerController {
       if (displayedApp && displayedApp === this._previewOutputApp &&
           (!destination || (destination.uri === file && destination.line === line && !options?.speculative))) {
         accepted = true;
-        ui?.confirmPreviewDisplay(replay, result.path === "repeat");
+        ui?.cutscenes.confirmDisplay(replay, result.path === "repeat", result.playsCutscene);
         this._previewBeat = { ...this._previewPosition, program, app: displayedApp, confirmed: true };
         if (destination) this.setPreviewOutputIntent({ kind: "beat" });
         else this.updateStoppedPreviewOutput();
@@ -4430,7 +4431,7 @@ export class GamePlayerController {
       options?.onAccepted?.();
       this.publishGameState();
     }
-    if (!accepted && replay != null) ui?.cancelPreviewReplay(replay);
+    if (!accepted && replay != null) ui?.cutscenes.cancelReplay(replay);
     return true;
   }
 }

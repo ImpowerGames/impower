@@ -96,6 +96,45 @@ scene start
 end
 `;
 
+const BESIDE_CUTSCENE = `override config.ui {
+  layouts_initial = { "main", "stage" }
+}
+
+replace layout stage {
+  frame {
+    box { image }
+  }
+}
+
+override style.stage {
+  (>> frame) {
+    position = "absolute"
+    left = 0
+    top = 0
+    height = "100px"
+    width = "40em"
+    transition = "layout 0.2s"
+  }
+  (@showing(cutscene)) { (>> frame) { width = "30em" } }
+}
+
+define style.box {
+  position = "absolute"
+  left = 0
+  top = 0
+  width = "100px"
+  height = "100px"
+  image = "${picture("speech")}"
+  (@showing(cutscene)) { image = "${picture("action")}" }
+}
+
+${MORPH(0.3)}
+
+define video.intro {
+  src = "inmemory:///intro.webm"
+}
+`;
+
 let stage: BendStage;
 
 beforeAll(async () => {
@@ -163,6 +202,40 @@ describe("in Chromium, a box's picture bends with the frame that holds it (I-380
       },
       false,
     );
+  }, 60_000);
+
+  test.each([
+    ["before the page has reported the picture it bends from", true],
+    ["from a checkpoint made without a page", false],
+  ])("bends with the frame when the editor replays a beat that plays a cutscene too, %s (I-5001)", async (_, reported) => {
+    const source = `${BESIDE_CUTSCENE}${LINES.replace("They leave.", "[[play intro]]")}`;
+    await played(
+      source,
+      async (probe) => {
+        if (!reported) {
+          await probe("leaveReportsOut");
+        }
+        const frames: BendSample[][] = await probe("replay", lineOf(source, "Hello there."), lineOf(source, "[[play intro]]"), ".box", ".frame", 900);
+        expect(await probe("sent")).toContain("ui/play-cutscene");
+        const ended = frames.at(-1)![0]!.width;
+        const start = firstWhere(frames, (sample) => sample.width > ended + 50);
+        expect(start, told(frames)).toBeGreaterThanOrEqual(0);
+        frames.splice(0, start);
+        expect(Math.abs(frames[0]![0]!.wide - SHAPES.speech), told(frames)).toBeLessThan(ONE_STEP);
+        expectBendsWithSize(frames);
+        await expectEnds(probe, frames, "action");
+      },
+      false,
+    );
+  }, 60_000);
+
+  test("bends with the frame when a click plays a cutscene (I-5001)", async () => {
+    await played(`${BESIDE_CUTSCENE}${LINES.replace("They leave.", "[[play intro]]")}`, async (probe) => {
+      const frames: BendSample[][] = await probe("advance", ".box", ".frame", 900);
+      expect(await probe("sent")).toContain("ui/play-cutscene");
+      expectBendsWithSize(frames);
+      await expectEnds(probe, frames, "action");
+    });
   }, 60_000);
 
   test.each([

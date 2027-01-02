@@ -151,7 +151,6 @@ describe("a top-level style names a layout or a component (I-4651)", () => {
     ["a built-in element that has a style", style("button", "override")],
     ["a built-in element that has none", style("box")],
     ["`cast`", style("cast", "override")],
-    ["the root of every layout", style("layouts", "override")],
     ["a part inside the style of its layout", `${PHONE}\ndefine style.phone {\n  (>> bubble) {\n    background_color = "red"\n  }\n}\n`],
     ["the defaults of every style", `override style ${RED}`],
   ])("%s gets no warning", (_what, source) => {

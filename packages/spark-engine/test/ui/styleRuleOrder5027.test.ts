@@ -38,13 +38,13 @@ define style.box {
 
 const keysOf = (style: Struct): string[] => Object.keys(style).filter((key) => !key.startsWith("$"));
 
-async function shownStyle(declarations: string, name: string): Promise<{ drawn: Struct; looked: Struct }> {
+async function shownStyle(declarations: string, name: string): Promise<{ drawn: Struct; looked: Struct; styles: Struct }> {
   const harness = createHarness(`${declarations}scene start\n  One.\nend\n`);
   await harness.ready;
   expect(harness.errors).toEqual([]);
   const sheets = harness.snapshotFiltered("ui/create") as Struct[];
   const drawn = sheets.findLast(({ params }) => params?.name === "style-styles")!["params"].content.styles[name];
-  return { drawn, looked: (harness.game.context as Struct)["style"][name] };
+  return { drawn, looked: (harness.game.context as Struct)["style"][name], styles: (harness.game.context as Struct)["style"] };
 }
 
 const drawnStyle = async (declarations: string, name: string): Promise<Struct> => (await shownStyle(declarations, name)).drawn;
@@ -107,5 +107,13 @@ describe("the rules of a style are drawn in the order that its definition has th
         expect(keysOf(looked), value).toEqual(expected);
       }
     });
+  });
+
+  test("a `replace` of `style.layouts`, which changes nothing, does not move its properties either", async () => {
+    const layoutsOf = async (declarations: string): Promise<string[]> =>
+      keysOf((await shownStyle(`store tint = 'red'\nlayout kid {\n  text "KID"\n}\ndefine style.kid { color = tint }\n${declarations}`, "kid")).styles["layouts"]);
+    const plain = await layoutsOf("");
+    expect(plain.slice(0, 2)).toEqual(["isolation", "text_size"]);
+    expect(await layoutsOf("replace style.layouts { text_size = tint, isolation = tint }\n")).toEqual(plain);
   });
 });

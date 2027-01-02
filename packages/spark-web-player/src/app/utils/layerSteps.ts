@@ -151,7 +151,7 @@ const heldPlayers = (layer: Element): AnimationPlayer[] => (heldSteps.get(layer)
 export const layerSteps = (
   layer: Element,
   instructions: readonly WriteImageInstruction[],
-  contents: readonly HTMLElement[],
+  picturesNow: () => HTMLElement[],
   players: AnimationPlayer[],
   createPlayer: () => AnimationPlayer,
 ): ((instruction: WriteImageInstruction) => LayerStep) => {
@@ -161,7 +161,7 @@ export const layerSteps = (
     heldSteps.delete(layer);
   }
   return ({ place }) => {
-    const drawn = contents.flatMap((content) => Array.from(content.children) as HTMLElement[]);
+    const drawn = picturesNow();
     const steps = heldSteps.get(layer);
     if (place === "hold") {
       const held = { player: createPlayer(), animations: [], pictures: drawn };

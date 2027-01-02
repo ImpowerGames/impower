@@ -28,6 +28,13 @@ export const createMovieElement = (
   return videoEl;
 };
 
+export const createVideoInstance = (doc: Document, video: MovieSource): HTMLElement => {
+  const el = doc.createElement("span");
+  el.className = "instance";
+  el.appendChild(createMovieElement(doc, video));
+  return el;
+};
+
 export const createVideoElement = (
   parent: HTMLElement,
   property: string,
@@ -39,27 +46,9 @@ export const createVideoElement = (
     style: Record<string, string | number | null>,
   ) => void,
 ): HTMLElement => {
-  const doc = parent.ownerDocument;
-  const el = doc.createElement("span");
-  el.className = "instance";
+  const el = createVideoInstance(parent.ownerDocument, video);
   el.setAttribute("image", imageNames);
   applyStyle(el, { [property]: background });
-  const videoEl = createMovieElement(doc, video);
-  el.appendChild(videoEl);
-  parent.appendChild(el);
-  return el;
-};
-
-export const createCutsceneElement = (
-  parent: HTMLElement,
-  video: MovieSource,
-): HTMLElement => {
-  const doc = parent.ownerDocument;
-  const el = doc.createElement("div");
-  el.className = "cutscene";
-  const videoEl = createMovieElement(doc, video);
-  videoEl.classList.add("cutscenevideo");
-  el.appendChild(videoEl);
   parent.appendChild(el);
   return el;
 };

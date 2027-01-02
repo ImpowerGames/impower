@@ -3,6 +3,7 @@ import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
 import { styleSpelling, withoutOverriddenVariants } from "../syntax/inheritDefaults";
+import { ROOT_STYLE } from "../syntax/uniqueNames";
 import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
@@ -32,7 +33,7 @@ export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | u
     const isKind = !define.type && define.name === STYLE;
     if (!isKind && !(define.type && define.within.includes(STYLE))) continue;
     const name = isKind ? KIND_DEFAULTS : define.name;
-    if (Object.hasOwn(declared, name)) continue;
+    if (name === ROOT_STYLE || Object.hasOwn(declared, name)) continue;
     const [level = {}, ...above] = define.levels;
     const parents = isKind ? [] : above.slice(0, -1);
     const fields = convertDefine({ ...define, levels: [level] });
