@@ -200,6 +200,7 @@ const beatHost = (
       parts.view.documentLocationOf(parts.planner.startAddress),
     checkpoint: () => game.checkpoint(),
     pause: () => game.pause(),
+    sendTogether: (work) => game.connection.together(work),
     notifyAwaitingInteraction: (choices) =>
       parts.reporter.awaitingInteraction(choices),
     notifyFinished: (ending) => parts.reporter.finished(ending),
