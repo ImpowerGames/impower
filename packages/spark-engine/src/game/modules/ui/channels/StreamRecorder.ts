@@ -21,7 +21,7 @@ import type { UIContext } from "../media/PictureResolver";
 import { showingName } from "../navigation/layoutPaths";
 import type { UIState, UIStateStore } from "../state/UIStateStore";
 import type { StreamAheadLine, StreamEntry, StreamRestart, StreamRunState, StreamState } from "../types/StreamState";
-import type { LiveClears } from "../utils/liveClears";
+import type { LiveClears, StreamClear } from "../utils/liveClears";
 import type { LiveStreamSettings } from "../utils/liveStreamSettings";
 import {
   aheadLine,
@@ -145,7 +145,7 @@ export class StreamRecorder {
   constructor(
     protected readonly _store: UIStateStore,
     protected readonly _page: Pick<PageChannel, "state">,
-    protected readonly _clears: Pick<LiveClears, "stream">,
+    protected readonly _clears: Pick<LiveClears, "streamAfter">,
     protected readonly _scopes: Pick<TemplatedScopes, "envOf" | "forLine" | "labelOf">,
     protected readonly _settings: Pick<LiveStreamSettings, "entryProps" | "turnOf">,
     protected readonly _port: StreamRecorderPort,
@@ -292,12 +292,17 @@ export class StreamRecorder {
     const stream = states[id] ?? { entries: [], current: 0 };
     const repeat = this.repeats(beat, id);
     const takes = line !== undefined || joins;
-    const empties =
-      !repeated &&
-      !takes &&
-      this._clears.stream(node, id) &&
-      stream.entries.length > (stream.reserved ?? 0) &&
+    const started = startedIn(stream);
+    const left = repeated || takes ? undefined : this._clears.streamAfter(node, id, started);
+    const clears =
+      left !== undefined &&
+      left.entries !== started &&
+      started.length > 0 &&
       this._port.endsLinesIn(instructions, name);
+    const empties = clears && left.entries.length === 0;
+    if (clears && !empties) {
+      this.emptyDrawings(stream, left);
+    }
     const turn = this._settings.turnOf(instructions, {
       node,
       at,
@@ -338,6 +343,14 @@ export class StreamRecorder {
     stream.key = beat.key;
     keep(stream, "stack", turn.kept);
     beat.live[id] = stream;
+  }
+
+  protected emptyDrawings(stream: StreamState, { entries, emptied }: StreamClear): void {
+    stream.entries = [...entries, ...reservedIn(stream)];
+    stream.emptied = {
+      ...stream.emptied,
+      ...Object.fromEntries(emptied.map((drawing) => [drawing, (ownEntry(stream.emptied, drawing) ?? 0) + 1])),
+    };
   }
 
   protected keepRun(
@@ -451,6 +464,7 @@ export class StreamRecorder {
         ];
     if (restart && !repeat) {
       stream.cleared = (stream.cleared ?? 0) + 1;
+      delete stream.emptied;
     }
     stream.next = next;
     this.keepEntries(stream, after, { before, head, extended, joined, entry, reserved, restart });

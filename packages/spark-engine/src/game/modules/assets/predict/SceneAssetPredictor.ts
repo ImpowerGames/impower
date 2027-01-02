@@ -219,7 +219,7 @@ export class SceneAssetPredictor {
       if (counted >= reach) {
         break;
       }
-      ahead.push({ beat, scope: [], distance: counted + 1, next: counted === 0 });
+      ahead.push({ beat, scope: [], distance: counted + 1, gathered: true });
       if (showsText(beat)) {
         counted += 1;
       }
@@ -231,14 +231,14 @@ export class SceneAssetPredictor {
         continue;
       }
       const certain = within(path, own);
-      ahead.push({ beat, scope: certain ? [] : own, distance: counted + 1, next: certain && counted === 0 });
+      ahead.push({ beat, scope: certain ? [] : own, distance: counted + 1, certain });
       if (showsText(beat)) {
         counted += 1;
       }
     }
     const routes =
       distance !== 0 && counted < reach
-        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1, counted === 0, scope)
+        ? this.loadedSuccessorRoutes(flow, reach - counted, counted + 1, scope)
         : [];
     if (routes.length === 0) {
       return pictureRuns(ahead, this._port, fallback);
@@ -302,20 +302,18 @@ export class SceneAssetPredictor {
     const order = shownIndex(nextEntry.beats);
     let rest = left;
     let covered = 0;
-    let next = follows;
     for (let j = 0; j < nextEntry.beats.length; j++) {
       const beat = nextEntry.beats[j]!;
       if (rest <= 0 || (limit > 0 && covered >= limit)) {
         break;
       }
       const scope = beat.scope ?? [];
-      beats.push({ beat, scope, distance: start + order[j]!, next: next && scope.length === 0 });
+      beats.push({ beat, scope, distance: start + order[j]!, certain: follows && scope.length === 0 });
       if (loads(beat)) {
         covered += 1;
       }
       if (showsText(beat)) {
         rest -= 1;
-        next = false;
       }
     }
     return { beats, rest, covered };
@@ -325,7 +323,6 @@ export class SceneAssetPredictor {
     flow: string,
     remaining: number,
     offset: number,
-    follows = false,
     scope?: Scope,
   ): PredictedBeat[][] {
     const sceneAssets = this._port.program.sceneAssets;
@@ -378,7 +375,7 @@ export class SceneAssetPredictor {
             new Set([...passed, next]),
             slice.rest,
             start + shownCount(nextEntry.beats),
-            only && shownCount(nextEntry.beats) === 0,
+            only,
           );
         } else {
           routes.push(through);
@@ -388,7 +385,7 @@ export class SceneAssetPredictor {
         routes.push(route);
       }
     };
-    walk(entry, [], new Set([flow]), remaining, offset, follows, scope);
+    walk(entry, [], new Set([flow]), remaining, offset, true, scope);
     return routes;
   }
 

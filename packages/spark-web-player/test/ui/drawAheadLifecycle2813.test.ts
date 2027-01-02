@@ -317,6 +317,72 @@ describe("drawing ahead keeps to its budget, its layout and its owner (#2813)", 
     expect(t.requests).toHaveLength(drawnAhead);
     expect(built.shown).toBe(0);
   });
+
+  test("a beat showing a portrait drawn ahead builds none of its poses' markup again when its changes are counted differently and a list without it arrives while a beat waits (I-5179)", async () => {
+    const t = await setup({ art: talkingPortrait(), host: true });
+    t.playback.frameBudget = () => 40_000 * 12;
+    const content = portrait();
+    const built = { ahead: 0, shown: 0 };
+    const mount = t.playback.mount.bind(t.playback);
+    t.playback.mount = (...args: Parameters<MorphPlayback["mount"]>) => {
+      const layer = mount(...args) as MorphLayer & { poseMarkup: (owner: unknown, artifact: unknown, frame: unknown) => string | undefined };
+      const build = layer.poseMarkup.bind(layer);
+      const forecast = layer.forecast !== undefined;
+      layer.poseMarkup = (owner, artifact, frame) => {
+        if (forecast) built.ahead += 1;
+        else built.shown += 1;
+        return build(owner, artifact, frame);
+      };
+      return layer;
+    };
+    const forecast = (t.ui as unknown as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
+    t.draw([t.ahead("nova", 1, content)]);
+    await until(() => built.ahead > 0 && !forecast.current && forecast.queue.length === 0 && !forecast.unlisten, "the portrait drawn ahead");
+    const drawnAhead = t.requests.length;
+    const recounted = { ...content, morph: { ...content.morph, plays: content.morph.plays.map((play) => ({ ...play, definition: "d2" })) } };
+    const { host } = (t.ui as unknown as { _drawAhead: { host: { busy: () => boolean } } })._drawAhead;
+    const busy = host.busy;
+    host.busy = () => true;
+    t.draw([]);
+    host.busy = busy;
+    t.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: recounted }], instant: true } }] },
+    } as never);
+    await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's portrait");
+    expect(t.requests).toHaveLength(drawnAhead);
+    expect(built.shown).toBe(0);
+  });
+
+  test("a beat showing a portrait drawn ahead builds its poses' markup again when a label's movement was edited (I-5179)", async () => {
+    const t = await setup({ art: talkingPortrait(), host: true });
+    t.playback.frameBudget = () => 40_000 * 12;
+    const content = moving("10px");
+    const built = { ahead: 0, shown: 0 };
+    const mount = t.playback.mount.bind(t.playback);
+    t.playback.mount = (...args: Parameters<MorphPlayback["mount"]>) => {
+      const layer = mount(...args) as MorphLayer & { poseMarkup: (owner: unknown, artifact: unknown, frame: unknown) => string | undefined };
+      const build = layer.poseMarkup.bind(layer);
+      const forecast = layer.forecast !== undefined;
+      layer.poseMarkup = (owner, artifact, frame) => {
+        if (forecast) built.ahead += 1;
+        else built.shown += 1;
+        return build(owner, artifact, frame);
+      };
+      return layer;
+    };
+    const forecast = (t.ui as unknown as { _drawAhead: { current?: unknown; queue: unknown[]; unlisten?: unknown } })._drawAhead;
+    t.draw([t.ahead("nova", 1, content)]);
+    await until(() => built.ahead > 0 && !forecast.current && forecast.queue.length === 0 && !forecast.unlisten, "the portrait drawn ahead");
+    t.ui.onReceiveNotification({
+      jsonrpc: "2.0",
+      method: "ui/batch",
+      params: { beat: ++beatNumber, messages: [{ jsonrpc: "2.0", id: "show", method: "ui/write-image", params: { target: "backdrop", instructions: [{ control: "show", content: moving("20px") }], instant: true } }] },
+    } as never);
+    await until(() => t.layers().some((layer) => layer.forecast === undefined && layer.drawn), "the beat's portrait");
+    expect(built.shown).toBeGreaterThan(0);
+  });
 });
 
 const portrait = (name = "nova") => ({
@@ -335,6 +401,12 @@ const portrait = (name = "nova") => ({
     ],
   },
 });
+
+const moving = (by: string) => {
+  const still = portrait();
+  const motion = { mouth: [{ offset: 0, values: { translate: "0px 0px" } }, { offset: 1, values: { translate: `0px ${by}` } }] };
+  return { ...still, morph: { ...still.morph, plays: still.morph.plays.map((play) => ({ ...play, motion })) } };
+};
 
 const ONE = 100 * 100 * 4;
 
