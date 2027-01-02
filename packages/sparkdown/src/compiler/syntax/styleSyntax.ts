@@ -167,7 +167,7 @@ const walkStyleImage = (
   const visit = (block: Record<string, unknown>, readings: SparkleSelectorReading[]) => {
     for (const [key, value] of Object.entries(block)) {
       if (key.startsWith("$")) continue;
-      if (value && typeof value === "object" && !Array.isArray(value)) {
+      if (value && typeof value === "object" && !Array.isArray(value) && !("$name" in value)) {
         const nested = withNestedKey(readings, key, options);
         if (!nested.at(-1)!.refused) {
           visit(value as Record<string, unknown>, nested);
@@ -225,7 +225,7 @@ export const styleImageSightings = (name: string, style: unknown, options: Selec
   walkStyleImage(name, style, options, (path, value) => {
     sightings.push({
       subject: formatStyleSubject(path.subject),
-      always: String(value).trim() !== "none" && !path.conditional,
+      always: getPictureName(value) !== "none" && !path.conditional,
       tested: path.tested,
       presence: path.presence,
     });

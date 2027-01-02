@@ -4,6 +4,7 @@ import type { BodyNode, ComponentNode, ElementNode } from "../types/sparkleTypes
 import { CONTENT_TAG, kindOf, TEMPLATE_TAG, takesKindProp, writtenKind } from "./contentKinds";
 import { controlFlowBodies } from "./layoutTree";
 import { componentBody } from "./outerElements";
+import { isPictureValue } from "./pictureReference";
 import { MANAGED_LAYOUTS } from "./slotLists";
 import { layoutKinds } from "./variantLayouts";
 import { isUniversalSubject, matchesStyleSubject, parseStyleSubject, subjectAnchor, type StyleSubjectTree } from "./styleSyntax";
@@ -201,7 +202,7 @@ export const inlinePicture = (value: unknown): string | undefined => {
   }
   const prop = value as { kind?: unknown; value?: unknown; content?: unknown };
   if (prop.kind === "literal") {
-    return String(prop.value).trim();
+    return isPictureValue(prop.value) ? prop.value.$name : String(prop.value).trim();
   }
   if (prop.kind === "content" && Array.isArray(prop.content)) {
     const parts = prop.content as { kind?: unknown; text?: unknown }[];

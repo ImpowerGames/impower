@@ -3,8 +3,9 @@ import GRAMMAR_DEFINITION from "@impower/sparkdown/language/sparkdown.language-g
 import { SparkdownCombinedAnnotator } from "@impower/sparkdown/src/compiler/documents";
 import { SparkdownDocument } from "@impower/sparkdown/src/compiler/documents";
 import { TextmateGrammarParser } from "@impower/textmate-grammar-tree/src/tree/classes/TextmateGrammarParser";
-import { type Position, type Range, TextEdit } from "vscode-languageserver";
+import { type Position, type Range } from "vscode-languageserver";
 import { getDocumentFormattingEdits } from "../../src/utils/providers/getDocumentFormattingEdits";
+import { applyTextEdits } from "../../src/utils/providers/getFormatDirtyRange";
 
 let cachedParser: TextmateGrammarParser | undefined;
 
@@ -13,19 +14,6 @@ function getParser(): TextmateGrammarParser {
     cachedParser = new TextmateGrammarParser(GRAMMAR_DEFINITION as any);
   }
   return cachedParser;
-}
-
-function applyEdits(doc: SparkdownDocument, edits: TextEdit[]): string {
-  const reverse = [...edits].sort(
-    (a, b) => doc.offsetAt(b.range.start) - doc.offsetAt(a.range.start),
-  );
-  let result = doc.getText();
-  for (const edit of reverse) {
-    const from = doc.offsetAt(edit.range.start);
-    const to = doc.offsetAt(edit.range.end);
-    result = result.slice(0, from) + edit.newText + result.slice(to);
-  }
-  return result;
 }
 
 export interface FormatOptions {
@@ -65,5 +53,5 @@ export function formatSource(
   }, options.range, options.typedAt);
 
   if (!edits || edits.length === 0) return source;
-  return applyEdits(doc, edits);
+  return applyTextEdits(doc, edits);
 }

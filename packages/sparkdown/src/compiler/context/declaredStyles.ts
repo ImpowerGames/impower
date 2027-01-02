@@ -2,11 +2,11 @@ import { own } from "../../morph/own";
 import { setStructField } from "../../program/StructDefinition";
 import type { Define } from "../../vm";
 import { KIND_DEFAULTS } from "../syntax/amendSyntax";
-import { mergedBlock } from "../types/mergedBlock";
+import { mergedBlock, namesDefinition } from "../types/mergedBlock";
 import type { SparkProgram, StyleOrigins, StyleTable } from "../types/programTypes";
 import { convertDefine, convertLevels, deepMerge } from "./buildContextFromStory";
 import { blockIn, isRule, without, withoutSpellingsOf, type Struct } from "./styleFields";
-import { builtinBeneath } from "./styleOrigins";
+import { builtinBeneath, parentNameOf } from "./styleOrigins";
 
 export interface DeclaredStyle {
   readonly own: Struct;
@@ -40,8 +40,8 @@ export function declaredStylesOf(defines: readonly Define[]): DeclaredStyles | u
     if (isKind && Object.keys(plainFields(fields)).length === 0) continue;
     setStructField(declared, name, {
       own: isKind ? { ...fields, $type: STYLE, $name: KIND_DEFAULTS } : fields,
-      parents: convertLevels(parents),
-      kind: convertLevels(above.slice(parents.length)),
+      parents: convertLevels(parents, undefined, true),
+      kind: convertLevels(above.slice(parents.length), undefined, true),
     });
   }
   return Object.keys(declared).length > 0 ? declared : undefined;
@@ -63,7 +63,7 @@ function laidOver(lower: Struct, upper: Struct): Struct {
   const beneath = Object.entries(withoutSpellingsOf(lower, upper)).filter(([key]) => !Object.hasOwn(upper, key));
   const above = Object.entries(upper).map(([key, field]): [string, unknown] => {
     const [block, under] = [blockIn(upper, key), blockIn(lower, key)];
-    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block)) : field];
+    return [key, block && under ? mergedBlock(under, block, () => laidOver(under, block), true) : field];
   });
   const laid = [...beneath, ...above];
   const fields: Struct = {};
@@ -75,21 +75,36 @@ function laidOver(lower: Struct, upper: Struct): Struct {
 
 const layered = ({ kind, parents, own: given }: DeclaredStyle, written: Struct): Struct => laidOver(laidOver(kind, parents), laidOver(written, given));
 
+function picturesIn(fields: Struct): Struct {
+  const pictures: Struct = {};
+  for (const key of Object.keys(fields)) {
+    const block = blockIn(fields, key);
+    const found = block && !namesDefinition(block) ? picturesIn(block) : block;
+    if (found && Object.keys(found).length > 0) setStructField(pictures, key, found);
+  }
+  return pictures;
+}
+
+function withParentPictures(parents: Struct, parent: DeclaredStyle | undefined): Struct {
+  return parent ? deepMerge(picturesIn(deepMerge(parent.parents, parent.own, true)), parents, true) : parents;
+}
+
 const withDeclared = (compiled: StyleTable, declared: DeclaredStyles, layer: (name: string, style: DeclaredStyle) => Struct): StyleTable => {
   const styles: StyleTable = { ...compiled };
   for (const [name, style] of Object.entries(declared)) setStructField(styles, name, layer(name, style));
   return styles;
 };
 
-export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles): StyleTable {
+export function mergedStyles({ styles, styleOrigins: { builtin, authored } }: CompiledStyles, declared: DeclaredStyles, all = declared): StyleTable {
   const compiledKind = plainFields(blockIn(styles, KIND_DEFAULTS) ?? {});
   const kind = own(declared, KIND_DEFAULTS)?.own ?? {};
   return withDeclared(styles, declared, (name, style) => {
     const fields = blockIn(styles, name) ?? {};
     if (name === KIND_DEFAULTS) return layered(style, fields);
-    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {});
-    const given = { own: deepMerge(style.parents, style.own), kind: style.kind };
-    return layered({ ...style, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind) }, without(fields, without(compiledKind, written)));
+    const written = deepMerge(blockIn(builtin, name) ?? {}, blockIn(authored, name) ?? {}, true);
+    const parents = withParentPictures(style.parents, own(all, parentNameOf(fields) ?? ""));
+    const given = { own: deepMerge(parents, style.own, true), kind: style.kind };
+    return layered({ ...style, parents, kind: deepMerge(withoutReplacedBlocks(compiledKind, kind, given), style.kind, true) }, without(fields, without(compiledKind, written)));
   });
 }
 

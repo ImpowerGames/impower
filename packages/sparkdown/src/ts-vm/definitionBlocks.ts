@@ -5,6 +5,7 @@ import {
   changedDefinitionOf,
   changesWithin,
   DEFINE_MARKER,
+  DEFINE_PARENT_MARKER,
   definitionNameField,
   definitionOf,
   INDEX_MARKER,
@@ -15,6 +16,7 @@ import {
   isSameValue,
   metaEntry,
   metaText,
+  onlyNamesDefinition,
 } from "./typeFields";
 import { ObjectValue, StringValue, type AbstractValue } from "./Value";
 
@@ -39,8 +41,16 @@ export const isDefineTable = (value: unknown): value is ObjectValue =>
 export const isRecordTable = (value: unknown): value is ObjectValue =>
   isPlainTable(value) && metaText(value, DEFINE_MARKER) === null && !isList(value.value!);
 
+export const isJoinedTable = (value: unknown): value is ObjectValue => isRecordTable(value) && !onlyNamesDefinition(value);
+
+const namesLook = (table: ObjectValue): boolean => {
+  const [type, name] = [table.value!.get("$type"), table.value!.get("$name")];
+  const isLook = type instanceof StringValue && type.value === "filteredimage" && name instanceof StringValue && name.value!.includes(":");
+  return isLook && onlyNamesDefinition(table);
+};
+
 export const isMergeable = (value: unknown): value is ObjectValue =>
-  isRecordTable(value) || isDefineTable(value) || isBlock(value);
+  (isRecordTable(value) && !namesLook(value)) || isDefineTable(value) || isBlock(value);
 
 export interface BlockPlace {
   readonly holder: ObjectValue;
@@ -122,13 +132,48 @@ const indexOf = (table: ObjectValue): ObjectValue | null => {
   return isPlainTable(index) ? index : null;
 };
 
+export const isInStyle = (table: ObjectValue): boolean => {
+  let holder = table;
+  for (let depth = 0; depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    const place = blockPlace(holder);
+    if (!place) break;
+    holder = place.holder;
+  }
+  return (metaText(holder, DEFINE_PARENT_MARKER) ?? metaText(holder, DEFINE_MARKER)) === "style";
+};
+
+export const defineTableOf = (value: unknown): ObjectValue | null => {
+  let level: unknown = value;
+  for (let depth = 0; level instanceof ObjectValue && depth <= INDEX_DEPTH_LIMIT; depth += 1) {
+    if (isDefineTable(level)) return level;
+    level = inheritedFrom(level);
+  }
+  return null;
+};
+
+export const instanceOrigin = (table: ObjectValue): ObjectValue | null =>
+  isBlock(table) || isDefineTable(table) ? null : defineTableOf(table);
+
+const holdsName = (table: ObjectValue): boolean => {
+  const fields = !table.metatable || isBlock(table) ? blockFields(table) : null;
+  return ["$type", "$name"].some((field) => fields?.has(field));
+};
+
+export const namesDefinition = (table: ObjectValue): boolean =>
+  !(isBlock(table) && isInStyle(table)) && (holdsName(table) || defineTableOf(table) !== null);
+
+export const isStyleBlock = (value: unknown): value is ObjectValue => isRecordTable(value) && !namesDefinition(value);
+
+export const isMergeableIn = (holder: ObjectValue, value: unknown): value is ObjectValue =>
+  isMergeable(value) && !(isInStyle(holder) && namesDefinition(value));
+
 export const inheritedFrom = (table: ObjectValue, read = unread, depth = 0): ObjectValue | null => {
   const place = blockPlace(table);
   if (!place) return indexOf(table);
   if (depth > INDEX_DEPTH_LIMIT) return null;
   const from = inheritedFrom(place.holder, read, depth + 1);
   const above = from && fieldOf(from, place.field, read, depth + 1);
-  return isMergeable(above) && above !== table ? above : null;
+  return isMergeableIn(place.holder, above) && above !== table ? above : null;
 };
 
 export const fieldOf = (table: ObjectValue, field: string, read = unread, depth = 0): AbstractValue | undefined => {
@@ -182,7 +227,7 @@ export const blockFields = (table: ObjectValue, read = unread, source: ObjectVal
 export const storeCopies = new WeakMap<ObjectValue, string[]>();
 
 const isRecord = (value: unknown): value is ObjectValue =>
-  isRecordTable(value) && (value.metatable === null || isBlock(value) || changedDefinitionOf(value) !== null);
+  isJoinedTable(value) && (value.metatable === null || isBlock(value) || changedDefinitionOf(value) !== null);
 
 const isSameTable = (table: AbstractValue, source: AbstractValue | undefined, depth = 0): boolean => {
   if (!isPlainTable(table) || !isPlainTable(source)) return isSameValue(table, source);
@@ -275,7 +320,7 @@ export const fieldChanges = (
       const nested = changesWithin((changedDefinitionOf(level)?.changes ?? changes)?.value!.get(key));
       const isWithin =
         isRecord(value) &&
-        isMergeable(original) &&
+        isMergeableIn(record, original) &&
         definitionNamedBy(value) === definitionNamedBy(original) &&
         isPartOf(value, original, isWritten, nested);
       const within = isWithin ? { record: value, source: changedDefinitionOf(value)?.definition ?? original, changes: nested } : null;
