@@ -657,18 +657,14 @@ impl<'program> Placer<'program> {
         choices.get(choice).copied()
     }
 
-    /// How many scopes the statement at `owner` has open around the body of the block that `head` heads, or `None` where it has no such block, and whether that statement reads as `print`.
-    pub(crate) fn scopes_around(
+    /// The block that `head` heads in the statement at `owner`, with what that statement reads as, or `None` where it has no such block.
+    pub(crate) fn block_at(
         &mut self,
         owner: Position,
         head: Head,
-        print: Option<Print>,
-    ) -> (Option<usize>, bool) {
-        let Some(chunk) = self.chunk(owner) else {
-            return (None, false);
-        };
-        let scopes = self.row_of(chunk, head).map(|row| row.scopes as usize);
-        (scopes, print == Some(chunk.fingerprint()))
+    ) -> Option<(&'program Block, Print)> {
+        let chunk = self.chunk(owner)?;
+        Some((self.row_of(chunk, head)?, chunk.fingerprint()))
     }
 }
 

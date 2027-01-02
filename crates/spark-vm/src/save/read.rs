@@ -444,7 +444,10 @@ impl<'save> Reader<'save> {
         self.global_cells = cells;
         Ok(LoadedMoment {
             is_whole: beat.member("variablesState").is_some(),
-            beat: self.beat_of(beat)?,
+            beat: match &standing {
+                Some(_) => self.beat_of(beat)?,
+                None => Beat::default(),
+            },
             turns: turns_of(beat.member("turnIdx")).ok_or_else(damaged)?,
             standing,
             visits,

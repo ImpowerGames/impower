@@ -128,14 +128,11 @@ impl Saved<'_, '_, '_> {
         self.warnings.extend(passed);
     }
 
-    /// The scene and the branch that gave a frame at `form` a scope each, with the names that their entries bound, as far as the form gives them. A place inside a function that is written in a flow has none.
+    /// The scene and the branch that gave a frame at `form` a scope each, with the names that their entries bound, as far as the form gives them.
     fn flows(placer: &mut Placer<'_>, form: &Form) -> Vec<FlowWas> {
         let Some(BodyOf::Flow(own)) = form.levels.first().map(|level| &level.of) else {
             return Vec::new();
         };
-        if form.levels.iter().any(|level| is_of_function(&level.of)) {
-            return Vec::new();
-        }
         let bound = form.bound.as_ref();
         let dot = own.iter().rposition(|byte| *byte == b'.');
         let scene = dot.and_then(|dot| own.get(..dot));
@@ -150,6 +147,51 @@ impl Saved<'_, '_, '_> {
             bound: names.cloned().unwrap_or_default(),
         });
         flows.collect()
+    }
+
+    /// The blocks that gave a frame at `form` scopes, each with how many it opened as far as that is known, and whether they begin at the body of a function that is written in a statement. `is_function` says whether the frame is a function's.
+    fn blocks(
+        placer: &mut Placer<'_>,
+        form: &Form,
+        is_function: bool,
+    ) -> (bool, Vec<(Block, Opened)>) {
+        let found = placer.statements(&form.levels);
+        let source = placer.source();
+        let owners = form.levels.iter().zip(found);
+        let mut in_function = false;
+        let mut blocks = Vec::new();
+        for (level, (owner, found)) in form.levels.iter().skip(1).zip(owners) {
+            let BodyOf::Block {
+                head,
+                looped,
+                scopes,
+            } = level.of
+            else {
+                continue;
+            };
+            let listing = source.listings.get(owner.listing);
+            let print = listing.and_then(|listing| listing.print(owner.entry));
+            let now = found.and_then(|found| placer.block_at(found, head));
+            let is_it = is_function && now.is_some_and(|(row, _)| row.form.is_function());
+            if is_it || is_of_function(&level.of) {
+                in_function = true;
+                blocks.clear();
+            }
+            let same = now.filter(|(_, now)| Some(*now) == print);
+            let block = Block {
+                is_loop: looped.is_some(),
+                source: print.unwrap_or_default(),
+                layout: looped,
+                scopes: None,
+                variables: LoopVariables::new(),
+            };
+            let opened = Opened {
+                was: scopes.or_else(|| same.map(|(row, _)| row.scopes as usize)),
+                now: now.map(|(row, _)| row.scopes as usize),
+            };
+            blocks.push((block, opened));
+        }
+        (in_function, blocks)
     }
 }
 
@@ -185,8 +227,14 @@ struct Opened {
     now: Option<usize>,
 }
 
-/// How many scopes each of `blocks` opened, where `room` is how many they opened together, for a frame whose statement says how many of its scopes are its own. Each opened as many as it does now where that comes to as many. Otherwise those of which nothing else is known opened what the others leave, where they stand next to one another and the program has none of them any longer, or there is one of them alone. `None` where that says it of none.
+/// How many scopes each of `blocks` opened, where `room` is how many they opened together, as far as the statement that the frame stands in says how many of the frame's are its own.
+///
+/// Where the save says it of each block, that is how many. Otherwise each opened as many as it does now, where that comes to as many as there is room for. Where it does not, those of which nothing else is known opened what the others leave, if they stand next to one another and the program has none of them any longer, or if there is one of them alone. `None` where that says it of none.
 fn scopes_opened(blocks: &[Opened], room: Option<usize>) -> Option<Vec<usize>> {
+    let was: Option<Vec<usize>> = blocks.iter().map(|block| block.was).collect();
+    if was.is_some() {
+        return was;
+    }
     let sum = |counts: &[usize]| counts.iter().copied().fold(0, usize::saturating_add);
     let now: Option<Vec<usize>> = blocks.iter().map(|block| block.was.or(block.now)).collect();
     if let Some(now) = now.filter(|now| room.is_none_or(|room| room == sum(now))) {
@@ -267,65 +315,37 @@ impl Stack for Saved<'_, '_, '_> {
         let Some(Some(Some(form))) = self.positions.get(frame) else {
             return Surroundings::default();
         };
-        let flows = Self::flows(self.placer, form);
-        let found = self.placer.statements(&form.levels);
-        let source = self.placer.source();
-        let mut levels = form.levels.iter();
-        let first = levels.rposition(|level| is_of_function(&level.of));
-        let first = first.unwrap_or(1);
-        let owners = form.levels.iter().zip(found);
-        let inside = form.levels.iter().skip(1).zip(owners);
-        let mut left = scopes.get(flows.len().saturating_add(1)..);
-        let mut blocks = Vec::new();
-        let mut counts = Vec::new();
-        for (level, (owner, found)) in inside.skip(first.saturating_sub(1)) {
-            let BodyOf::Block {
-                head,
-                looped,
-                scopes,
-            } = level.of
-            else {
-                continue;
-            };
-            let listing = source.listings.get(owner.listing);
-            let print = listing.and_then(|listing| listing.print(owner.entry));
-            let (now, reads_the_same) = found.map_or((None, false), |found| {
-                self.placer.scopes_around(found, head, print)
-            });
-            counts.push(Opened {
-                was: scopes.or_else(|| now.filter(|_| reads_the_same)),
-                now,
-            });
-            blocks.push(Block {
-                is_loop: looped.is_some(),
-                source: print.unwrap_or_default(),
-                layout: looped,
-                scopes: None,
-                variables: LoopVariables::new(),
-            });
-        }
-        let held = left.unwrap_or_default();
+        let kind = self
+            .frames
+            .get(frame)
+            .and_then(|frame| frame.member("type"));
+        let is_function = kind.and_then(Json::whole) == Some(1);
+        let (in_function, around) = Self::blocks(self.placer, form, is_function);
+        let flows = if in_function || (is_function && form.bound.is_none()) {
+            Vec::new()
+        } else {
+            Self::flows(self.placer, form)
+        };
+        let (mut blocks, counts): (Vec<Block>, Vec<Opened>) = around.into_iter().unzip();
+        let mut left = scopes
+            .get(flows.len().saturating_add(1)..)
+            .unwrap_or_default();
         let opened = placed.there().map(|at| opened_at(self.program, at));
-        let room = opened.and_then(|opened| held.len().checked_sub(opened));
+        let room = opened.and_then(|opened| left.len().checked_sub(opened));
         let counts = scopes_opened(&counts, room);
         for (number, block) in blocks.iter_mut().enumerate() {
-            block.scopes = counts
-                .as_ref()
-                .and_then(|counts| counts.get(number))
-                .copied();
-            let held = left.unwrap_or_default();
-            let (own, inner) = block
-                .scopes
-                .and_then(|scopes| held.split_at_checked(scopes))
-                .map_or((held, held), |(own, inner)| (own, inner));
-            left = Some(inner);
+            let count = counts.as_ref().and_then(|counts| counts.get(number));
+            block.scopes = count.copied();
+            let split = count.and_then(|count| left.split_at_checked(*count));
+            let (own, inner) = split.unwrap_or((left, left));
+            left = inner;
             block.variables = loop_variables(own);
         }
         Surroundings {
             flows,
             blocks,
             opened: None,
-            variables: loop_variables(left.unwrap_or_default()),
+            variables: loop_variables(left),
         }
     }
 
@@ -440,7 +460,7 @@ mod tests {
             (&[gone, edited(2)], Some(3), None),
             (&[gone, said(2)], Some(1), None),
             (&[gone, said(2)], None, None),
-            (&[said(1), said(2)], Some(4), None),
+            (&[said(1), said(2)], Some(4), Some(&[1, 2])),
         ] {
             let found = scopes_opened(blocks, room);
             assert_eq!(found, counts.map(Vec::from), "{blocks:?} {room:?}");

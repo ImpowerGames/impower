@@ -10,12 +10,12 @@ use std::time::Instant;
 
 use serde_json::{Value, json};
 use spark_corpus::{
-    Body, BodyKind, ChoiceMark, Code, CorpusHost, Function, Packed, Statement, program,
+    Body, BodyKind, ChoiceMark, Code, CorpusHost, Function, Packed, Scene, Statement, program,
 };
-use spark_program::{IntrinsicOp, Program};
+use spark_program::{CaptureForm, IntrinsicOp, Program};
 use spark_vm::{
     HostField, LoadError, OnError, Placement, RunOptions, Save, SaveHistory, SnapshotKind, Status,
-    Stop, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
+    Stop, StoryPart, SurfaceValue, Tracking, VariableScope, Vm, VmOptions,
 };
 
 fn vm_of(packed: &[u8]) -> Vm<CorpusHost> {
@@ -891,4 +891,173 @@ fn a_place_after_a_body_is_exact_only_while_the_body_is_there_and_otherwise_afte
             assert!(statement == 2 || is_there && statement == 1);
         }
     }
+}
+
+/// The statement of a block with a scope of its own, which runs `begin` and then `inside`.
+fn block(kind: BodyKind, begin: &[Code], inside: &[Statement]) -> Statement {
+    let resume = u32::try_from(begin.len()).unwrap() + 2;
+    let mut body = Body::new(kind, &[], resume).of(inside);
+    body.scopes = 1;
+    let code = [
+        &[Code::BeginScope],
+        begin,
+        &[Code::EnterBlock(0), Code::EndScope],
+    ]
+    .concat();
+    Statement::new(&code).block(body)
+}
+
+/// The statement that offers the choice `words` and then runs `taken`. With `is_around` it opens a scope of its own around that.
+fn option(words: &str, is_around: bool, taken: &[Code]) -> Statement {
+    let begin = [Code::BeginString, Code::text(words)];
+    let form = vec![ChoiceMark::Start];
+    let to = if is_around { 6 } else { 5 };
+    let raise = [
+        Code::EndString(CaptureForm::StoryText),
+        Code::Choice { to, form },
+        Code::DoneForChoices,
+    ];
+    let code = [&begin[..], &raise, taken].concat();
+    if is_around {
+        Statement::new(&[&[Code::BeginScope], &*code, &[Code::EndScope]].concat())
+    } else {
+        Statement::new(&code)
+    }
+}
+
+/// What the story of `vm` writes next.
+fn written(vm: &mut Vm<CorpusHost>) -> String {
+    let stop = vm.run(&RunOptions::default()).stop;
+    let Stop::Beat { beat } = stop else {
+        panic!("{stop:?}");
+    };
+    let text = beat.parts.into_iter().map(|part| {
+        let StoryPart::Text { text } = part else {
+            panic!("{part:?}");
+        };
+        String::from_utf8(text.to_vec()).unwrap()
+    });
+    text.collect()
+}
+
+fn show(name: &str) -> Statement {
+    Statement::new(&[Code::get(name), Code::Out, Code::Newline])
+}
+
+#[test]
+fn a_function_keeps_the_variables_of_its_blocks_whatever_heads_its_body() {
+    for name in ["f", "helper.f"] {
+        let inner = block(
+            BodyKind::Loop,
+            &[Code::Int(2), Code::local("__forIdx$")],
+            &[line("One."), show("x"), show("__forIdx$")],
+        );
+        let outer = block(BodyKind::Plain, &[Code::Int(1), Code::local("x")], &[inner]);
+        let mut packed = Packed::new();
+        packed.scene(&[
+            Statement::new(&[Code::call(name, 0), Code::Pop]),
+            line("After."),
+        ]);
+        packed.function(Function::named(name).statements(&[outer]));
+        let mut vm = vm_of(&packed.pack());
+        assert_eq!(written(&mut vm), "One.\n");
+        let text = vm.to_save("").unwrap();
+
+        for save in [text.clone(), text.replace(r#","scopes":1"#, "")] {
+            let loaded = vm.load_save(&Save::parse(&save).unwrap()).unwrap();
+
+            assert!(loaded.report.exact);
+            assert_eq!(
+                [written(&mut vm), written(&mut vm)],
+                ["1\n", "2\n"],
+                "{name}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_choice_keeps_the_variables_of_its_loop_where_its_menu_opens_another_scope_now() {
+    let story = |is_edited: bool| {
+        let menu = option("Ask", is_edited, &[Code::text("Asked."), Code::Newline]);
+        let begin = [
+            Code::Int(1),
+            Code::local("__forIdx$"),
+            Code::Int(7),
+            Code::local("i"),
+        ];
+        let inside = block(BodyKind::Loop, &begin, &[menu, show("i"), line("After.")]);
+        let merchant = if is_edited {
+            inside
+        } else {
+            block(
+                BodyKind::Plain,
+                &[Code::Int(10), Code::local("outer")],
+                &[inside],
+            )
+        };
+        let forks = [
+            Code::Thread { to: 2 },
+            Code::jump_sym("merchant"),
+            Code::Int(0),
+            Code::Pop,
+        ];
+        let stay = option("Stay", false, &[Code::text("Stayed."), Code::Newline]);
+        let mut packed = Packed::new();
+        packed.scene(&[Statement::new(&forks), line("Main."), stay]);
+        packed.add_scene(Scene::named("merchant", &[merchant]));
+        vm_of(&packed.pack())
+    };
+    let mut vm = story(false);
+    assert_eq!(written(&mut vm), "Main.\n");
+    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+
+    let mut other = story(true);
+    assert!(other.load_save(&save).unwrap().report.exact);
+    let menu = other.run(&RunOptions::default()).stop;
+    assert!(matches!(menu, Stop::Choices { .. }), "{menu:?}");
+    other.choose(0).unwrap();
+
+    assert_eq!(
+        [written(&mut other), written(&mut other)],
+        ["Asked.\n", "7\n"]
+    );
+}
+
+#[test]
+fn a_load_tells_nothing_of_a_choice_that_was_taken_at_a_beat_without_a_place() {
+    let story = |is_edited: bool| {
+        let pad = |value: i32| Statement::new(&[Code::Int(value), Code::Pop]);
+        let menu = option("Pick", false, &[Code::jump_sym("later")]);
+        let gone = [line("First."), pad(3)];
+        let begin = [
+            Code::Int(1),
+            Code::local("__forIdx$"),
+            Code::Int(2),
+            Code::Pop,
+        ];
+        let (begin, gone) = if is_edited {
+            (&begin[..], &[][..])
+        } else {
+            (&begin[..2], &gone[..])
+        };
+        let inside = [gone, &[pad(1), menu, pad(2)]].concat();
+        let mut packed = Packed::new();
+        packed.scene(&[block(BodyKind::Loop, begin, &inside)]);
+        packed.add_scene(Scene::named("later", &[line("Later."), line("Last.")]));
+        vm_of(&packed.pack())
+    };
+    let mut vm = story(false);
+    assert_eq!(written(&mut vm), "First.\n");
+    vm.run(&RunOptions::default());
+    vm.choose(0).unwrap();
+    assert_eq!(written(&mut vm), "Later.\n");
+    let save = Save::parse(&vm.to_save("").unwrap()).unwrap();
+
+    let mut other = story(true);
+    let report = other.load_save(&save).unwrap().report;
+
+    assert!(report.exact);
+    assert_eq!(report.warnings, Vec::<String>::new());
+    assert!(other.history().len() < report.beats);
 }
