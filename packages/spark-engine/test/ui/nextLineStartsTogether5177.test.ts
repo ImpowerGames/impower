@@ -648,6 +648,7 @@ describe("the files of the next line (#5177)", () => {
     const line = await LinePage.open(`${PHONE}\n[[show backdrop dusk]] Words.\nNext.`, { holdAssets: true });
     const { game } = line.page.h;
     const { lines } = (game.module.ui as any).composer;
+    expect(lines).toBeDefined();
     const moves = vi.spyOn(game, "autoAdvancedToContinue");
     const send = lines.sendLine.bind(lines);
     const sending = vi.spyOn(lines, "sendLine").mockImplementation((...sent: unknown[]) => {
