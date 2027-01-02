@@ -38,7 +38,7 @@ const arrivalKey = ({ followed, lost, due, strayed }: PinArrival): string =>
   [followed, lost, due, strayed].map((part) => part.join(",")).join("|");
 
 export class PinRanking {
-  protected readonly _mostStrayed: number;
+  protected _mostStrayed: number;
 
   protected readonly _arrivals = new Map<string, PinArrival>();
 
@@ -51,8 +51,8 @@ export class PinRanking {
 
   protected _settled?: { readonly lost: number; readonly route: RouteCandidate | null };
 
-  constructor(mostStrayed: number) {
-    this._mostStrayed = mostStrayed;
+  constructor(usual: RouteCandidate) {
+    this._mostStrayed = usual.pins.strayed.length;
   }
 
   arrive(arrival: PinArrival): void {
@@ -65,6 +65,10 @@ export class PinRanking {
 
   add(candidate: RouteCandidate): void {
     this._candidates.push(candidate);
+    this._mostStrayed = Math.min(
+      this._mostStrayed,
+      candidate.pins.strayed.length,
+    );
     this._departures.set(candidate, departuresOf(candidate));
     this._settled = undefined;
   }

@@ -274,7 +274,7 @@ const followPins = (
   usual: RouteCandidate,
 ): { search: FaithfulSearch; route: RouteCandidate } => {
   const { vm, states, pins, budget: usualBudget } = loop.search;
-  const ranking = new PinRanking(usual.forced);
+  const ranking = new PinRanking(usual);
   const search: FaithfulSearch = {
     ...loop.search,
     budget: createFaithfulBudget(loop.options).budget,

@@ -340,6 +340,29 @@ describe.each(planners)("%s", (_, budget) => {
     120_000,
   );
 
+  const NEEDS_HORSE = [
+    "  choose",
+    "    + [Out.]",
+    "      done",
+    "    if no then",
+    "      + [Horse.]",
+    "    end",
+    "  end",
+  ];
+
+  test.each([
+    ["before", [...AWAY, ...NEEDS_HORSE]],
+    ["after", [...NEEDS_HORSE, ...AWAY]],
+  ] as const)(
+    "does not force the `if` around a pinned menu %s the pinned option the line needs forced",
+    (_, lines) => {
+      expect(
+        routeOf(scene(...lines, "  Target."), "Target.", ["[Far.]", "[Horse.]"]),
+      ).toEqual(["forced no", "pinned Horse."]);
+    },
+    120_000,
+  );
+
   const twoWays = (...options: readonly string[]) => [
     "store shut = false",
     ...scene(

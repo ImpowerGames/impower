@@ -621,11 +621,14 @@ const costOf = ({ decisions, playedLeft }: FallbackNode): FallbackCost => ({
   playedLeft,
 });
 
-const compareFewest = (a: FallbackNode, b: FallbackNode): number =>
+const compareForced = (a: FallbackNode, b: FallbackNode): number =>
   forcedOn(a.decisions) - forcedOn(b.decisions);
 
+const compareStrayed = (a: FallbackNode, b: FallbackNode): number =>
+  a.strayed - b.strayed || compareForced(a, b);
+
 const enqueueBranch = (
-  { usual, states, mostStrayed }: FallbackSearch,
+  { usual, states, mostStrayed, following }: FallbackSearch,
   queue: FallbackNode[],
   branch: FallbackNode,
 ): void => {
@@ -633,7 +636,11 @@ const enqueueBranch = (
     if (branch.strayed > mostStrayed) {
       states.drop(branch.state);
     } else {
-      enqueueInOrder(queue, branch, compareFewest);
+      enqueueInOrder(
+        queue,
+        branch,
+        following ? compareForced : compareStrayed,
+      );
     }
   } else if (!usual) {
     queue.push(branch);
