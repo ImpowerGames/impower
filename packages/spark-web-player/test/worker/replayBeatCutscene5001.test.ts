@@ -59,6 +59,16 @@ const sweeps = ({ method }: any) => method === "ui/reconcile-sweep";
 const arrives = ({ method, params }: any) => method === "ui/update" && params.attributes?.["data-presence"] === "initial";
 const plays = ({ method }: any) => method === "ui/play-cutscene";
 
+function showsCutsceneAfter(heard: any[], before: number): number[] {
+  let shows = before;
+  return heard.map(({ method, params }) => {
+    if (method === "ui/showing") {
+      shows = (params.reset ? 0 : shows) + (params.changes.cutscene ?? 0);
+    }
+    return shows;
+  });
+}
+
 describe("Replay beat on a cutscene line (I-5001)", () => {
   it("opens no layout for a video that is not defined", async () => {
     const { count, replay } = await previewAt(story(), "[[play lost]]");
@@ -84,6 +94,23 @@ describe("Replay beat on a cutscene line (I-5001)", () => {
     expect(second.filter(creates)).toHaveLength(1);
     expect(second.findIndex(creates)).toBeLessThan(second.findIndex(sweeps));
     expect(second.filter(plays)).toHaveLength(1);
+  });
+
+  it.each([
+    ["the built-in look", []],
+    ["an arrival of its own", ["override style.cutscene {", "  (@initial) { opacity = 0 }", '  (@show) { transition = "opacity 1s linear" }', "}"]],
+  ])("with %s, the layout counts as showing from the beat on, not before it", async (_what, look) => {
+    const bends = ["override style.textbox {", "  opacity = 1", "  (@showing(cutscene)) { opacity = 0.5 }", "}"];
+    const { replay } = await previewAt(story(...look, ...bends), "[[play intro]]");
+    let before = 1;
+    for (let press = 0; press < 3; press += 1) {
+      const heard = await replay();
+      const shows = showsCutsceneAfter(heard, before);
+      expect(heard.filter(sweeps)).toHaveLength(1);
+      expect(shows[heard.findIndex(sweeps)]).toBe(0);
+      expect(shows[heard.findIndex(plays)]).toBe(1);
+      before = shows.at(-1)!;
+    }
   });
 
   it("starts the arrival that the author's style gives the layout on every press", async () => {

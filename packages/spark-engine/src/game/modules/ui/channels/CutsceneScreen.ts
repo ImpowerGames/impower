@@ -9,7 +9,7 @@ import type { ElementTree } from "../tree/ElementTree";
 export interface CutsceneScreenParts {
   readonly bindings: Pick<VmBindingRuntime, "reportError">;
   readonly layouts: Pick<MountedLayouts, "get">;
-  readonly navigator: Pick<LayoutNavigator, "closeLayout" | "openLayout" | "whenMounted">;
+  readonly navigator: Pick<LayoutNavigator, "closeLayout" | "openLayout" | "standAhead" | "whenMounted">;
   readonly timeline: Pick<PresenceTimeline, "looksOf">;
   readonly tree: Pick<ElementTree, "screenEdits">;
 }
@@ -30,12 +30,16 @@ export class CutsceneScreen {
   }
 
   open(instant: boolean): Promise<void> | undefined {
-    const opening = this.show({ instant });
+    const opening = this.show({ instant, awaitsFonts: this.root === undefined });
     return this.root === undefined ? Promise.race([opening, this._parts.navigator.whenMounted(CUTSCENE_LAYOUT)]) : undefined;
   }
 
   keep(): void {
-    void this.show({ instant: true, awaitsFonts: false });
+    const { navigator, tree } = this._parts;
+    const edits = tree.screenEdits;
+    this._unclaimed = false;
+    navigator.standAhead(CUTSCENE_LAYOUT);
+    tree.screenEdits = edits;
   }
 
   close(instant: boolean): void {

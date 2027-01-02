@@ -202,20 +202,43 @@ export class LayoutNavigator {
       return;
     }
     for (const { path } of this.stepsOf(events)) {
-      if (!path || !this._mounts.missing(path).some(({ name }) => templatesReadScope(sparkle, name))) {
-        continue;
+      if (path && this._mounts.missing(path).some(({ name }) => templatesReadScope(sparkle, name))) {
+        this.mountAhead(path);
       }
-      const mounted = this._stage.bindings.withoutChanges(() => this._mounts.mount(path));
-      const top = mounted[0]!;
-      this._port.hideUnwritten(top.element);
-      if (!top.parent?.ahead) {
-        this._port.updateElement(top.element, { style: { visibility: "hidden" } });
-      }
-      mounted.forEach((showing) => {
-        showing.ahead = true;
-      });
-      mounted.forEach((showing) => this._port.scopesMounted(showing.key));
     }
+  }
+
+  standAhead(name: string): void {
+    if (!this._port.reactive()) {
+      return;
+    }
+    const path = this._tree.withDefaults(this._tree.placeOf(name));
+    if (this._mounts.missing(path).length > 0) {
+      this.mountAhead(path);
+    }
+    this.setAhead(
+      this._mounts
+        .drawn(path)
+        .flatMap(({ key }) => this._mounted.get(key) ?? [])
+        .filter((showing) => this.shown(showing)),
+    );
+  }
+
+  protected mountAhead(path: LayoutPath): void {
+    const mounted = this._stage.bindings.withoutChanges(() => this._mounts.mount(path));
+    this._port.hideUnwritten(mounted[0]!.element);
+    this.setAhead(mounted);
+    mounted.forEach((showing) => this._port.scopesMounted(showing.key));
+  }
+
+  protected setAhead(showings: readonly MountedLayout[]): void {
+    const [top] = showings;
+    if (top && !top.parent?.ahead) {
+      this._port.updateElement(top.element, { style: { visibility: "hidden" } });
+    }
+    showings.forEach((showing) => {
+      showing.ahead = true;
+    });
   }
 
   async openLayout(name: string, move: LayoutMove = {}): Promise<void> {
