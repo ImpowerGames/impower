@@ -60,6 +60,7 @@ const plannerOf = (runs: readonly number[], linesGathered = 0) => {
     system: {} as never,
     beats: {
       startingDisplayMode: "textbox",
+      joinScreenLine: () => undefined,
       linesGathered: () => linesGathered,
       readsAhead: () => false,
       showSimulatedScreenLine: () => void played.push("screen line"),
@@ -72,6 +73,7 @@ const plannerOf = (runs: readonly number[], linesGathered = 0) => {
     replayEnded: () => {},
     simulationFailed: () => {},
     restoreCheckpoint: (index) => index < stored.length,
+    restoreScreen: () => {},
     checkpoint: () => {
       stored.push(stored.length + 1);
       planner.noteCheckpoint();

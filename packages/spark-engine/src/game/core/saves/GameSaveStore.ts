@@ -549,6 +549,28 @@ export class GameSaveStore {
     return true;
   }
 
+  restoreScreen(index: number, opened = index): void {
+    const states = this.modulesAt(index);
+    if (!states) {
+      return;
+    }
+    const replayedBranches = this.modulesAt(opened)?.["ui"]?.replayedBranches;
+    for (const [name, module] of this._host.modules()) {
+      if (name !== "interpreter") {
+        const state = states[name] ?? {};
+        module.load(name === "ui" ? { ...state, replayedBranches } : state);
+      }
+    }
+  }
+
+  protected modulesAt(index: number): SaveData["modules"] | null {
+    if (index < 0) {
+      return {};
+    }
+    const point = this._checkpoints.restorePointAt(index);
+    return point && readCheckpointBody(point.body).modules;
+  }
+
   protected checkSaveModules(saveData: SaveData): void {
     if (!isRecord(saveData.modules)) {
       throw new Error("The save holds no module states to load");

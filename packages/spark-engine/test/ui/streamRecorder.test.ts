@@ -149,6 +149,11 @@ describe("the entries a stream holds", () => {
     const once = structuredClone(t.store.state);
     t.recorder.record({ ...t.line("two"), uuid: "2" } as unknown as Instructions);
     expect(t.store.state).toEqual(once);
+  });
+
+  test("a beat that waits for the player adds its entry as any other", () => {
+    const t = recorderOf(phone());
+    t.beat(t.line("one"));
     t.beat({ ...t.line("two"), hold: true } as unknown as Instructions);
     expect(t.words()).toEqual(["one", "two"]);
   });

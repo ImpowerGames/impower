@@ -169,13 +169,20 @@ export class BeatPresenter {
     return this._host.simulating && isScreenLine(this.interpreter.queuedBeats);
   }
 
+  joinScreenLine(
+    screenLine: Instructions,
+    beat: Instructions | undefined,
+  ): Instructions | undefined {
+    return isOnLineAfter(screenLine, beat)
+      ? this.interpreter.joinLayoutBefore(beat, screenLine)
+      : undefined;
+  }
+
   placeSimulatedScreenLine(screenLine: Instructions): void {
     const interpreter = this.interpreter;
-    const beat = interpreter.queuedBeats[0];
-    const joined =
-      isOnLineAfter(screenLine, beat) && this._host.reachedTarget
-        ? interpreter.joinLayoutBefore(beat, screenLine)
-        : undefined;
+    const joined = this._host.reachedTarget
+      ? this.joinScreenLine(screenLine, interpreter.queuedBeats[0])
+      : undefined;
     if (joined) {
       this.ui.followReplay(screenLine.layout);
       interpreter.flush();

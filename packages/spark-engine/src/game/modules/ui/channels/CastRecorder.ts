@@ -171,7 +171,7 @@ export class CastRecorder {
       layoutCasts(sparkle, showingName(layout)).forEach((node, index) => {
         const key = streamKey(layout, index);
         let cast: CastState = (!closed.has(layout) && states[key]) || { entries: [], next: 0 };
-        if ((cast.beat === beat && cast.key === page) || instructions.hold) {
+        if (cast.beat === beat && cast.key === page) {
           const before = this._before.get(key);
           if (!before || before.beat !== cast.beat || before.key !== cast.key) {
             live[key] = cast;

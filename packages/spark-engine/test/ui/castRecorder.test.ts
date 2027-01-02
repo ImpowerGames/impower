@@ -378,12 +378,15 @@ describe("which beats a cast records", () => {
     expect(t.store.state.casts).toEqual(state);
   });
 
-  test("a held beat changes nothing it did not record itself", () => {
-    const t = recorderOf();
-    t.speak("mia", "Hello.");
-    t.recorder.cast("main/0")!.key = "loaded";
-    expect(t.speak("sam", "Hi.", { hold: true } as never)).toEqual([]);
-    expect(t.cards()).toEqual([[0, "mia", "", "Hello."]]);
+  test("a beat that waits for the player is recorded as any other", () => {
+    const held = recorderOf();
+    const plain = recorderOf();
+    for (const t of [held, plain]) {
+      t.speak("mia", "Hello.");
+      t.speak("sam", "Hi.", (t === held ? { hold: true } : {}) as never);
+    }
+    expect(held.cards()).toHaveLength(2);
+    expect(held.cards()).toEqual(plain.cards());
   });
 
   test("a loaded beat that is shown again is not recorded a second time", () => {

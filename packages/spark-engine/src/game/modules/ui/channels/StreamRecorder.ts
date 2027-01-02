@@ -220,7 +220,7 @@ export class StreamRecorder {
     const states = this._state.streams ?? {};
     const ending = new Map(
       Object.entries(states).flatMap(([id, stream]): [string, StreamEntry][] =>
-        stream.after && stream.beat !== number && !instructions.hold ? [[id, stream.after]] : [],
+        stream.after && stream.beat !== number ? [[id, stream.after]] : [],
       ),
     );
     const before = new Map([...ending.keys()].map((id) => [id, copyStream(states[id]!)]));
@@ -247,12 +247,12 @@ export class StreamRecorder {
     return beat.stacks;
   }
 
-  protected repeats({ instructions, number, states }: StreamBeat, id: string): boolean {
-    return states[id]?.beat === number || Boolean(instructions.hold);
+  protected repeats({ number, states }: StreamBeat, id: string): boolean {
+    return states[id]?.beat === number;
   }
 
   protected recordLayout(beat: StreamBeat, layout: string, closed: boolean): void {
-    const { instructions, events } = beat;
+    const { events } = beat;
     const name = showingName(layout);
     const lines = layoutStreams(this._port.sparkle(), name).map((node, index) =>
       this.lineAt(beat, node, { layout, index }),
@@ -263,7 +263,7 @@ export class StreamRecorder {
       clearedBy: events.filter((event) => event.control === LayoutVerb.clear && event.name === name),
       adds: lines.some((stream) => stream.adds),
       entered: lines.some((stream) => stream.line !== undefined),
-      repeated: Boolean(instructions.hold) || lines.some(({ id }) => this.repeats(beat, id)),
+      repeated: lines.some(({ id }) => this.repeats(beat, id)),
     };
     for (const line of lines) {
       this.recordLine(beat, around, line);
