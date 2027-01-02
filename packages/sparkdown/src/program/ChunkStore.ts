@@ -1,7 +1,6 @@
 import { LABEL_CLASH } from "../compiler/story/unsupportedConstructMessage";
 import { createProgramTable, reseedProgramTable, type ProgramTable } from "./ProgramTable";
 import {
-  alternatorSourceOf,
   functionShapeOf,
   isLoopInternal,
   loopExitOf,
@@ -10,7 +9,6 @@ import {
 } from "../compiler/lower/memo/statementShape";
 import type { DebugMetadata } from "../compiler/diagnostics/DebugMetadata";
 import { Choice } from "../inkjs/compiler/Parser/ParsedHierarchy/Choice";
-import { ChoiceStartValue } from "../inkjs/compiler/Parser/ParsedHierarchy/ChoiceStartValue";
 import { Divert } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/Divert";
 import { DivertTarget } from "../inkjs/compiler/Parser/ParsedHierarchy/Divert/DivertTarget";
 import { Gather } from "../inkjs/compiler/Parser/ParsedHierarchy/Gather/Gather";
@@ -24,7 +22,6 @@ import type { ParsedObject } from "../inkjs/compiler/Parser/ParsedHierarchy/Obje
 import { Story as ParsedStory } from "../inkjs/compiler/Parser/ParsedHierarchy/Story";
 import { Sequence } from "../inkjs/compiler/Parser/ParsedHierarchy/Sequence/Sequence";
 import { Text } from "../inkjs/compiler/Parser/ParsedHierarchy/Text";
-import { PartObject } from "../compiler/lower/display/partObjects";
 import { ConstantDeclaration } from "../inkjs/compiler/Parser/ParsedHierarchy/Declaration/ConstantDeclaration";
 import { VariableAssignment } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableAssignment";
 import { VariableReference } from "../inkjs/compiler/Parser/ParsedHierarchy/Variable/VariableReference";
@@ -58,6 +55,7 @@ import { StepLimitExceeded } from "./StepLimitExceeded";
 import { carryOverruns } from "./declarationOverruns";
 import { declaresGlobal } from "./declaresGlobal";
 import { AlternatorNames } from "./AlternatorNames";
+import { alternatorFingerprint, choiceFingerprint, numberGeneratedNames } from "./partFingerprints";
 import type { SourceLocation } from "../compiler/types/programAddress";
 import {
   ChunkTable,
@@ -83,7 +81,6 @@ import {
   internSymbol,
   isAnonymousSymbol,
   NUMBERED_SYNTHETIC_NAME,
-  NUMBERED_SYNTHETIC_NAMES,
   renumberAnonymousSymbols,
   snapshotTable,
   SymbolKind,
@@ -3739,60 +3736,6 @@ const choicesOf = (statement: StatementSource): Choice[] => {
   };
   statement.objects.forEach(visit);
   return out;
-};
-
-const choiceFingerprint = (
-  choice: Choice,
-  fingerprintOf?: (from: number, to: number) => string,
-): string => {
-  const range = alternatorSourceOf.get(choice);
-  if (range && fingerprintOf) {
-    return `choice|${fingerprintOf(range.from, range.to)}`;
-  }
-  const text = (list: ParsedObject): string =>
-    list.content
-      .map((obj): string =>
-        obj instanceof ChoiceStartValue ? text(obj) : obj instanceof Text ? obj.text : obj instanceof PartObject ? `Run:${JSON.stringify(obj.part)}` : obj.typeName,
-      )
-      .join("");
-  return `choice|${text(choice.startContent)}[${text(choice.choiceOnlyContent)}]`;
-};
-
-const numberGeneratedNames = (text: string): string => {
-  const generated = new Map<string, number>();
-  return text.replace(NUMBERED_SYNTHETIC_NAMES, (name) => {
-    if (!generated.has(name)) {
-      generated.set(name, generated.size);
-    }
-    return `__synth#${generated.get(name)}`;
-  });
-};
-
-const alternatorFingerprint = (
-  sequence: Sequence,
-  fingerprintOf?: (from: number, to: number) => string,
-): string => {
-  const range = alternatorSourceOf.get(sequence);
-  if (range && fingerprintOf) {
-    return `${sequence.sequenceType}|${fingerprintOf(range.from, range.to)}`;
-  }
-  const arms = (seq: Sequence): string =>
-    `${seq.sequenceType}|${seq.sequenceElements.map(text).join("|")}`;
-  const text = (obj: ParsedObject): string => {
-    if (obj instanceof Text) {
-      return obj.text;
-    }
-    if (obj instanceof Sequence) {
-      return `Sequence(${arms(obj)})`;
-    }
-    if (obj instanceof PartObject) {
-      return `Run:${JSON.stringify(obj.part)}`;
-    }
-    const children = obj instanceof FunctionCall ? obj.args : (obj.content ?? []);
-    const own = `${obj.typeName}:${String(obj)}`;
-    return children.length > 0 ? `${own}(${children.map(text).join("")})` : own;
-  };
-  return numberGeneratedNames(arms(sequence));
 };
 
 const fingerprintOf = (body: BodySource): string => body.partFingerprint?.() ?? "";
