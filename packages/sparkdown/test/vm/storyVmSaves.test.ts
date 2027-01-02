@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { buildDefinesContext } from "../../src/compiler/context/buildContextFromStory";
 import { fixedHost } from "../engineUnderTest";
+import { createVmUnderTest } from "../vmUnderTest";
+import { expectShownAsBefore, SAVED_DEFINITIONS } from "./savedDefinitions";
 import { runToStop, script, vmOf } from "./storyVmHarness";
 
 const STORY = script(
@@ -185,6 +187,50 @@ describe("the story VM's save operations over ProgramStory", () => {
     expect(other.loadSave(saved.save).ok).toBe(true);
     expect(runToStop(other).texts).toEqual(["Second."]);
     expect(vm.toSaveAt(-1, "", "beat")).toEqual({ ok: false, failure: { kind: "staleSnapshot" } });
+  });
+});
+
+describe("a save of the Rust VM that holds a library as a value", () => {
+  test("gives the library's functions and constants under the variable, and is saved again as the library", () => {
+    const { vm } = vmOf(
+      script("store m = nil", "store n = nil", "scene start", "  One.", "  Two {m.floor(2.5)} {m.pi > 3} {m == n}.", "  Three.", "end"),
+    );
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const held = saved.save.replace('"m":"nil","n":"nil"', '"m":{"objid":901,"obj":{},"library":"math"},"n":{"objref":901}');
+    expect(held).not.toBe(saved.save);
+
+    expect(vm.loadSave(held).ok).toBe(true);
+    const again = vm.toSave("");
+    if (!again.ok) throw new Error("no save");
+    expect(vm.run().stop).toMatchObject({ beat: { parts: [{ text: "Two 2 true true.\n" }] } });
+    expect(again.save).toContain('"m":{"obj":{},"library":"math"}');
+    expect(vm.loadSave(again.save).ok).toBe(true);
+    expect(vm.run().stop).toMatchObject({ beat: { parts: [{ text: "Two 2 true true.\n" }] } });
+  });
+});
+
+describe("a save that names a library there is none of", () => {
+  test("is refused each time, and leaves the story as it stood", () => {
+    const { vm } = vmOf(script("store m = nil", "scene start", "  One.", "  Two {m}.", "end"));
+    vm.run();
+    const saved = vm.toSave("");
+    if (!saved.ok) throw new Error("no save");
+    const standing = vm.standing();
+
+    for (const library of ["maths", "math.floor", "__proto__", "math"]) {
+      const held = saved.save.replace('"m":"nil"', `"m":{"objid":901,"obj":{},"library":"${library}"}`);
+      if (library === "math") {
+        expect(vm.loadSave(held).ok).toBe(true);
+        continue;
+      }
+      const refused = { ok: false, failure: { kind: "unreadable", message: "The save names a library that this engine does not have." } };
+      expect(vm.checkSave(held)).toEqual(refused);
+      expect(vm.loadSave(held)).toEqual(refused);
+      expect(vm.loadSave(held)).toEqual(refused);
+      expect(vm.standing()).toEqual(standing);
+    }
   });
 });
 
@@ -460,4 +506,8 @@ test("a save from before held definitions is written again with the paths of its
   const before = readFileSync(new URL("../program/fixtures/program-save-pre-4443-block.json", import.meta.url), "utf-8");
   expect(vm.loadSave(before)).toMatchObject({ ok: true });
   expect(changedListIn(savedBy(vm))).toEqual(paths);
+});
+
+test.each(SAVED_DEFINITIONS)("a story that loads a save shows $what as the story that was saved did", (saved) => {
+  expectShownAsBefore(saved, createVmUnderTest, createVmUnderTest);
 });

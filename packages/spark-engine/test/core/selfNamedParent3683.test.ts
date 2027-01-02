@@ -17,8 +17,8 @@ const contextOf = async (source: string, redefinitions: string[] = []) => {
 };
 
 describe("a define whose `as` parent is its own name", () => {
-  test("an animation named like a builtin animation extends that builtin and takes its parent from one of its kinds", async () => {
-    const ctx = await contextOf(`define animation.character {
+  test("an animation named like a builtin animation is refused with its parent, and the builtin keeps its values", async () => {
+    const kinds = `define animation.character {
 }
 
 define character.show {
@@ -27,14 +27,15 @@ define character.show {
     duration = 5
   }
 }
-
+`;
+    const ctx = await contextOf(`${kinds}
 define animation.show as show {
   marker = 1
 }
 `, ["redefined-builtin-with-parent"]);
-    expect(ctx.animation.show.origin).toBe(5);
-    expect(ctx.animation.show.timing.duration).toBe(0);
-    expect(ctx.animation.show.marker).toBe(1);
+    expect(ctx.animation.show).toEqual((await contextOf(kinds)).animation.show);
+    expect(ctx.animation.show.origin).toBeUndefined();
+    expect(ctx.animation.show.marker).toBeUndefined();
   });
 
   test("an animation takes a define of one of its kinds with its name as its parent", async () => {

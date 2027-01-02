@@ -77,18 +77,19 @@ impl core::error::Error for ChooseError {}
 
 /// A choice that was raised, with the flow that goes on when it is taken.
 #[derive(Clone, Debug)]
-struct Offer {
-    choice: Choice,
+pub(crate) struct Offer {
+    /// The choice as a menu shows it.
+    pub(crate) choice: Choice,
     /// Whether the story takes the choice by itself where nothing else was raised.
-    fallback: bool,
+    pub(crate) fallback: bool,
     /// Where the flow goes on.
-    target: Position,
+    pub(crate) target: Position,
     /// The call stack of the thread that raised the choice, whose captured variables live in the cells of the oldest thread that has them.
-    frames: Frames,
+    pub(crate) frames: Frames,
     /// The cell of each captured variable of that call stack, with what the variable held.
-    kept: Vec<(CellId, Value)>,
+    pub(crate) kept: Vec<(CellId, Value)>,
     /// Each fork's copy of a captured variable that something referred to, with the variable's cell.
-    copies: Vec<(CellId, CellId)>,
+    pub(crate) copies: Vec<(CellId, CellId)>,
 }
 
 /// The choices a story has raised since one was last taken.
@@ -113,6 +114,23 @@ struct Opened {
 }
 
 impl Choices {
+    /// The choices `offers`, in the order they were raised, with no menu showing. `None` where their call stacks hold more together than the choices of a story can.
+    pub(crate) fn of(offers: Vec<Offer>) -> Option<Self> {
+        let mut choices = Self::default();
+        for offer in offers {
+            if !choices.has_room_for(&offer.frames) {
+                return None;
+            }
+            choices.push(offer);
+        }
+        Some(choices)
+    }
+
+    /// Every choice that was raised, the oldest first.
+    pub(crate) fn each(&self) -> &[Offer] {
+        &self.offers
+    }
+
     /// The choices that were raised by the code that is running: the story's own, or those of the call that the VM waits for.
     fn own(&self) -> &[Offer] {
         self.offers.get(self.aside..).unwrap_or_default()
@@ -468,9 +486,9 @@ impl Story {
         true
     }
 
-    /// Shows the choices that were raised as a menu, where there is any, and says whether it did.
+    /// Shows the choices that were raised as a menu, where there is any that a menu shows, and says whether it did.
     pub(super) fn open_menu(&mut self) -> bool {
-        if self.choices.own().is_empty() {
+        if self.choices.shown().next().is_none() {
             return false;
         }
         let left = self.last_sequence;

@@ -6,6 +6,8 @@ import { type Rewrite } from "./rewrite";
 
 const COMPACTABLE_BLOCKS = nodeNameSet(["LuauFunctionDefinition", "LuauDefine", "LuauMethodDefinition"]);
 
+export const isCompactableBlock = (name: string): boolean => COMPACTABLE_BLOCKS.has(name);
+
 const SIGNATURE_NAMES = nodeNameSet([
   "LuauFunctionParameters",
   "LuauFunctionReturnType",
@@ -44,28 +46,25 @@ function emptyBodyStart(
   return signatureEnd ?? content.from;
 }
 
-export function compactEmptyBlocks({ document, tree, walk, edits }: Rewrite): void {
-  tree.iterate({
-    ...walk,
-    enter: ({ name, node }) => {
-      if (!COMPACTABLE_BLOCKS.has(name)) return;
-      if (isDefineMethodCall(node, (pos) => document.positionAt(pos).line)) return;
-      const begin = findChildByName(node, `${name}_begin`);
-      const content = findChildByName(node, `${name}_content`);
-      const end = findChildByName(node, `${name}_end`);
-      if (!content || !end || end.from === end.to) return;
-      const from = emptyBodyStart(
-        document,
-        content,
-        name === "LuauDefine" && begin ? textEnd(document, begin) : undefined,
-      );
-      if (from === undefined) return;
-      const endText = document.read(end.from, end.to);
-      const to = end.from + endText.length - endText.trimStart().length;
-      if (from >= to) return;
-      const between = document.read(from, to);
-      if (between === " " || between.trim() !== "") return;
-      edits.push({ from, to }, " ", "empty_block_compact");
-    },
-  });
+export function compactEmptyBlocks({ document, edits, nodes }: Rewrite): void {
+  for (const node of nodes) {
+    const { name } = node;
+    if (isDefineMethodCall(node, (pos) => document.positionAt(pos).line)) continue;
+    const begin = findChildByName(node, `${name}_begin`);
+    const content = findChildByName(node, `${name}_content`);
+    const end = findChildByName(node, `${name}_end`);
+    if (!content || !end || end.from === end.to) continue;
+    const from = emptyBodyStart(
+      document,
+      content,
+      name === "LuauDefine" && begin ? textEnd(document, begin) : undefined,
+    );
+    if (from === undefined) continue;
+    const endText = document.read(end.from, end.to);
+    const to = end.from + endText.length - endText.trimStart().length;
+    if (from >= to) continue;
+    const between = document.read(from, to);
+    if (between === " " || between.trim() !== "") continue;
+    edits.push({ from, to }, " ", "empty_block_compact");
+  }
 }

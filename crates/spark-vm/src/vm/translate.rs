@@ -49,18 +49,18 @@ pub(super) struct Crossing<'program> {
 
 /// One parameter that a scene or a branch binds where it is entered.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Parameter {
+pub(super) struct Parameter {
     /// The name its code binds it by, as the program writes it.
-    name: Box<[u8]>,
+    pub(super) name: Box<[u8]>,
     /// Whether it is the `...`.
     is_variadic: bool,
 }
 
 /// What binds the parameters of a frame's function or tunnel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Binding {
+pub(crate) enum Binding {
     /// Code with this layout.
-    Code([i32; 2]),
+    Code(Print),
     /// No code: the flow has no parameters.
     Nothing,
 }
@@ -344,7 +344,7 @@ fn entry_of(program: &Program, flow: SymbolId) -> Option<&Sequence> {
 }
 
 /// The parameters that the scene or the branch `flow` binds where it is entered, in the order its header writes them.
-fn parameters_of(program: &Program, flow: SymbolId) -> Vec<Parameter> {
+pub(super) fn parameters_of(program: &Program, flow: SymbolId) -> Vec<Parameter> {
     let entry = entry_of(program, flow).and_then(|body| body.chunks().first());
     let code = entry.map_or(&[][..], |chunk| chunk.code()).iter();
     let bound = code.map_while(|instruction| {
@@ -362,7 +362,7 @@ fn parameters_of(program: &Program, flow: SymbolId) -> Vec<Parameter> {
 }
 
 /// The code that binds the parameters of a frame which was entered at `symbol`, or `None` for a symbol whose frame binds none, as a label's does.
-fn binding_of(program: &Program, symbol: SymbolId) -> Option<Binding> {
+pub(crate) fn binding_of(program: &Program, symbol: SymbolId) -> Option<Binding> {
     let definition = program.definition(symbol)?;
     match definition.kind? {
         SymbolKind::Function => {

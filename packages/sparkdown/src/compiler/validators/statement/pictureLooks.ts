@@ -4,8 +4,7 @@ import { shownLook, shownLookStruct } from "../../../morph/channel";
 import { resolvePictureLook } from "../../../morph/look";
 import { MORPH_PICK_NONE, type MorphProgramChannel } from "../../../morph/types";
 import type { Reference } from "../../documents/annotators/ReferenceAnnotator";
-import { report } from "../../diagnostics/defineDiagnostics.ts";
-import { wordedCode, wordedText } from "../../diagnostics/wordedDiagnostics";
+import { report, reportKey } from "../../diagnostics/defineDiagnostics.ts";
 import type { Reported } from "../../types/diagnosticTypes";
 import { defineHeader, headerKindNode } from "../../syntax/defineSyntax";
 import { resolveImageAttributes } from "../../syntax/imageResolution";
@@ -121,8 +120,8 @@ const pictureLook = (context: Context, morphs: MorphProgramChannel | undefined, 
   const findings: PictureFinding[] = [];
   const emitted = new Set<string>();
   for (const diagnostic of resolved.diagnostics) {
-    if (!diagnostic.report || resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
-    const key = JSON.stringify([wordedCode(diagnostic), diagnostic.path, wordedText(diagnostic)]);
+    if (resolved.vocabulary?.diagnostics.includes(diagnostic)) continue;
+    const key = JSON.stringify([diagnostic.path, reportKey(diagnostic.report)]);
     if (emitted.has(key)) continue;
     emitted.add(key);
     const artwork = artworkUri(context, resolved.image, diagnostic.path, resolved.vocabulary);
@@ -294,7 +293,7 @@ export const PICTURE_VOCABULARY: ProjectCheck<string> = {
     for (const diagnostic of resolved.vocabulary?.diagnostics ?? []) {
       const uri = artworkUri(context, resolved.image, diagnostic.path, resolved.vocabulary);
       const reported = (isArtwork && diagnostic.artworkReport) || diagnostic.report;
-      if (!uri || !reported) continue;
+      if (!uri) continue;
       outcomes.push({
         kind: "diagnostic",
         place: { uri },

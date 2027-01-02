@@ -28,12 +28,12 @@ import {
   type TypeQueryTarget,
 } from "@impower/sparkdown/src/typecheck/typeQueries";
 import { withinLimit } from "@impower/sparkdown/src/typecheck/withinLimit";
-import { FAST_TIER_ORIGIN } from "@impower/sparkdown/src/compiler/types";
+import { FAST_TIER_ORIGIN, namedScriptOf } from "@impower/sparkdown/src/compiler/types";
 import type { Position, SparkDiagnostic } from "@impower/sparkdown/src/compiler/types";
 import { type SparkProgram } from "@impower/sparkdown/src/compiler/types";
 import { FastTier } from "@impower/sparkdown/src/compiler/documents";
 import type { SparkdownCompilerConfig } from "@impower/sparkdown/src/compiler/types";
-import { reconcileLuauSyntax, relateFastTier, report } from "@impower/sparkdown/src/compiler/diagnostics";
+import { publishedKey, reconcileLuauSyntax, relateFastTier, report } from "@impower/sparkdown/src/compiler/diagnostics";
 import { builtinTypeNames, ImageCompositeCache } from "@impower/sparkdown/src/compiler/syntax";
 import { profile } from "@impower/sparkdown/src/compiler/diagnostics";
 import { editsOnlyStoryText, isLuauFile, type ParsedStory } from "@impower/sparkdown/src/compiler/syntax";
@@ -903,14 +903,10 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     if (!open) {
       return true;
     }
-    const name = this.getFileName(script);
-    const namesPlace = open.own.some(({ message, relatedInformation }: SparkDiagnostic) => {
-      const written = typeof message === "string" ? message : message.value;
-      return (
-        (/line [0-9]/.test(written) && written.includes(name)) ||
-        relatedInformation?.some(({ location }) => location.uri === script)
-      );
-    });
+    const namesPlace = open.program.diagnostics?.[uri]?.some(
+      ({ data, relatedInformation }: SparkDiagnostic) =>
+        namedScriptOf(data) === script || relatedInformation?.some(({ location }) => location.uri === script),
+    );
     return namesPlace || this._fastTier.holdsMisreadCode(script);
   }
 
@@ -931,7 +927,7 @@ export class SparkdownLanguageServerWorkspace extends SparkdownWorkspace {
     const raised = new Map(
       this.entriesRaisingIn(uri)
         .flatMap(({ diagnostics }) => diagnostics)
-        .map((diagnostic) => [JSON.stringify([diagnostic.range, diagnostic.message]), diagnostic] as const),
+        .map((diagnostic) => [JSON.stringify([diagnostic.range, publishedKey(diagnostic)]), diagnostic] as const),
     );
     this.publishDiagnostics(uri, [...document.own, ...raised.values()], LUAU_DOCUMENT_OWNER);
   }

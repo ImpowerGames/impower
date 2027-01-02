@@ -65,8 +65,7 @@ interface CastBeat {
   readonly showing: CastLine[];
   readonly opened: readonly string[];
   readonly context: AnimationContext;
-  readonly created: Set<number>;
-  readonly returned: Set<number>;
+  readonly arrived: Set<number>;
   readonly hidden: Set<number>;
   readonly touched: Set<string>;
   readonly framings: Looks<string>;
@@ -211,8 +210,7 @@ export class CastRecorder {
       speaker: instructions.speaker?.character || undefined,
       texts: Object.entries(instructions.text ?? {}).filter(([target]) => !instructions.choices?.includes(target)),
       context: this._port.context() as AnimationContext,
-      created: new Set(),
-      returned: new Set(),
+      arrived: new Set(),
       hidden: new Set(),
       touched: new Set(),
       framings: structuredClone(cast.framings ?? {}),
@@ -354,7 +352,7 @@ export class CastRecorder {
   }
 
   protected recordPictures(beat: CastBeat): void {
-    const { key, context, framings, poses, pictures, writes } = beat;
+    const { key, context, framings, poses, pictures, arrived, writes } = beat;
     for (const [target, sequences] of pictures) {
       for (const [entry, sequence] of sequences) {
         const before = ownEntry(entry.image, target) ?? [];
@@ -368,6 +366,9 @@ export class CastRecorder {
           keepLook(poses, entry.speaker, target, pose.length > 0 ? pose : undefined);
         }
         setOwnEntry((entry.image ??= {}), target, after);
+        if (sequence.some(showsAsset) && pictureShown(after)) {
+          arrived.add(entry.id);
+        }
         this.noteWritten(beat, entry, "image", target);
         writes.push({
           key,
@@ -398,7 +399,7 @@ export class CastRecorder {
   }
 
   protected recordWords(beat: CastBeat): void {
-    const { key, instructions, speaker, texts, writes } = beat;
+    const { key, instructions, speaker, texts, arrived, writes } = beat;
     if (!speaker || this.passes(beat)) {
       return;
     }
@@ -411,6 +412,9 @@ export class CastRecorder {
       }
       const entry = this.entryOf(beat, speaker);
       setOwnEntry((entry.text ??= {}), target, events);
+      if (holdsWords(events)) {
+        arrived.add(entry.id);
+      }
       this.noteWritten(beat, entry, "text", target);
       writes.push({
         key,
@@ -459,17 +463,17 @@ export class CastRecorder {
     }
   }
 
-  protected dropEntries({ key, cast, node, created, returned, hidden, touched, writes }: CastBeat): void {
+  protected dropEntries({ key, cast, node, arrived, hidden, touched, writes }: CastBeat): void {
     const spoke = (entry: CastEntry) =>
       Object.keys(entry.text ?? {}).some((target) => touched.has(`${entry.id}|text|${target}`));
     const before = cast.entries;
     cast.entries = before.filter((entry) =>
       hidden.has(entry.id)
         ? this.showsPicture(entry) || spoke(entry)
-        : !this.empty(entry) || created.size === 0 || created.has(entry.id),
+        : !this.empty(entry) || arrived.size === 0 || arrived.has(entry.id),
     );
-    if (created.size > 0 || returned.size > 0) {
-      for (const entry of cast.entries.filter(({ id }) => !created.has(id) && !returned.has(id))) {
+    if (arrived.size > 0) {
+      for (const entry of cast.entries.filter(({ id }) => !arrived.has(id))) {
         this.leaveDrawings(entry, node, key);
       }
     }
@@ -538,22 +542,21 @@ export class CastRecorder {
     }
   }
 
-  protected entryOf({ key, cast, node, created }: CastBeat, owner: string): CastEntry {
+  protected entryOf({ key, cast, node, arrived }: CastBeat, owner: string): CastEntry {
     let entry = cast.entries.find((e) => e.speaker === owner);
     if (!entry) {
       const template = this.chosen(node, owner, key);
       entry = { id: cast.next, speaker: owner, template, templateKey: templateSignature(node.templates[template]!) };
       cast.next += 1;
       cast.entries.push(entry);
-      created.add(entry.id);
+      arrived.add(entry.id);
     }
     return entry;
   }
 
-  protected noteWritten({ showing, touched, returned }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
+  protected noteWritten({ showing, touched }: CastBeat, entry: CastEntry, kind: CastWrite["kind"], target: string): void {
     touched.add(`${entry.id}|${kind}|${target}`);
     if (entry.left && this.holdsContent(entry, kind, target)) {
-      returned.add(entry.id);
       delete entry.left;
     }
     refillCast(entry, `${kind}|${target}`);

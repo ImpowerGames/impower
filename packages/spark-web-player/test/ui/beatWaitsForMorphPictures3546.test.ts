@@ -6,6 +6,7 @@ import type { MorphTiming } from "@impower/sparkdown/src/morph/types";
 import { blink, talk, talkingPortrait } from "@impower/sparkdown/test/morph/fixtures";
 import type { WriteImageParams } from "@impower/spark-engine/src/game/modules/ui/classes/messages/WriteImageMessage";
 import { pictureViewOf } from "../../../spark-dom/src/utils/placePicture";
+import { PicturePaints } from "../../src/app/managers/PicturePaints";
 import { MorphPlayback, type PictureBitmap } from "../../src/app/morph/MorphPlayback";
 import { createDOMHarness, flushMicrotasks, untilShown } from "./domTestHarness";
 
@@ -287,6 +288,49 @@ describe("a click that shows the rest of an exchange at once (I-5179)", () => {
     await flushMicrotasks(10);
     expect(t.work).toEqual(drawn);
     expect(prepared(t).size).toBe(0);
+  });
+
+  test("the image files every line brings in are painted before any line shows, and not again for the last line", async () => {
+    const t = await setup();
+    await t.line(0);
+    const win = t.h.overlay.ownerDocument.defaultView as Window & typeof globalThis;
+    Object.defineProperty(win.document, "visibilityState", { configurable: true, value: "visible" });
+    win.requestAnimationFrame = (callback) => win.setTimeout(() => callback(win.performance.now()), 5) as unknown as number;
+    win.cancelAnimationFrame = (handle) => win.clearTimeout(handle);
+    const reports = new Map<string, () => void>();
+    const observer = Object.getOwnPropertyDescriptor(win, "PerformanceObserver");
+    class PaintObserver {
+      static supportedEntryTypes = ["element"];
+      constructor(told: (list: { getEntries(): object[] }) => void) {
+        const identifier = `unnamed-${reports.size}`;
+        reports.set(identifier, () => told({ getEntries: () => painted().map((el) => ({ identifier: el.getAttribute("elementtiming") })) }));
+      }
+      observe() {}
+      disconnect() {}
+    }
+    Object.defineProperty(win, "PerformanceObserver", { configurable: true, writable: true, value: PaintObserver });
+    cleanups.push(() => (observer ? Object.defineProperty(win, "PerformanceObserver", observer) : void delete (win as { PerformanceObserver?: unknown }).PerformanceObserver));
+    const painted = () => Array.from(win.document.querySelectorAll<HTMLElement>("[elementtiming]"));
+    (t.ui as unknown as { _paints: PicturePaints })._paints = new PicturePaints({
+      overlay: () => t.h.overlay,
+      files: () => ({ isResident: () => true, whenLoaded: () => Promise.resolve() }),
+      holders: () => Array.from(t.h.overlay.querySelectorAll<HTMLElement>(".instance")),
+    });
+    const file = (name: string) => {
+      const params = show(0);
+      params.instructions[0]!.content = { background: `url("/src/${name}.png")`, imageNames: name, srcs: [`/src/${name}.png`], enterAnimations: [SHOW as never], previousHideAnimations: [] };
+      return { id: `portrait-${name}`, method: "ui/write-image", params };
+    };
+    t.send(10, [t.boxChange(1), file("dusk")], undefined, 1, PASSES);
+    t.send(20, [t.boxChange(2), file("night")], undefined, 2, { time: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(t.events).toEqual([0, 1]);
+    expect(painted().map((el) => el.style.backgroundImage.replace(/["']/g, ""))).toEqual(["url(/src/dusk.png)", "url(/src/night.png)"]);
+    for (const report of reports.values()) report();
+    await until(() => t.events.length === 4, "the exchange");
+    expect(t.events).toEqual([0, 1, 10, 20]);
+    expect(new Set(t.tasks.slice(2)).size).toBe(1);
+    expect([reports.size, painted().length]).toEqual([2, 0]);
   });
 
   test("a picture the last line repeats and one it waits for leave nothing prepared once the exchange shows", async () => {

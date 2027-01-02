@@ -1063,3 +1063,34 @@ describe("a drawing made ahead is kept while it stays the right size for its pic
     expect({ a: a.release.mock.calls.length, c: c.release.mock.calls.length }).toEqual({ a: 0, c: 1 });
   });
 });
+
+describe("painting a listed picture's bitmaps ahead (I-5176)", () => {
+  const bitmap = { background: 'url("/hall.png")', imageNames: "hall", srcs: ["/hall.png"] };
+
+  test("mounts a plain bitmap, and nothing once the game has no page to paint on", async () => {
+    const t = await setup();
+    const mounted = () => (t.ui as any).mountAhead(t.ahead("hall", 1, bitmap)).length;
+    expect(mounted()).toBe(1);
+    (t.ui as any).app.overlay = undefined;
+    expect(mounted()).toBe(0);
+  });
+
+  test("lets the page paint the canvas of a morph whose looks alone bring in a bitmap", async () => {
+    const t = await setup({ host: true });
+    const morph = (src: string) => ({
+      ...portrait().morph,
+      plays: portrait().morph.plays.map((play) => ({ ...play, picture: { span: 1, files: [{ src, name: src }] } })),
+    });
+    const visibility = (src: string) => {
+      const content = { ...picture("hall"), morph: morph(src) };
+      const [staged] = (t.ui as any).stageLayers(content, [{ property: "background_image", base: "" }], { zoom: 1, scale: 1 }, { quiet: true });
+      const shown = staged.span.style.visibility;
+      staged.layer.dispose();
+      staged.span.remove();
+      return shown;
+    };
+    expect(visibility("/smile.png")).toBe("visible");
+    expect(visibility("/smile.svg")).toBe("");
+    expect(visibility("data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E")).toBe("");
+  });
+});

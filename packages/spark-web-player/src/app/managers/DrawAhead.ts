@@ -3,9 +3,17 @@ import type { RequestMessage } from "@impower/jsonrpc/src/common/types/RequestMe
 import type { StreamMessage } from "../../../../spark-engine/src/game/core/classes/Connection";
 import { BatchElementsMessage, isPlainBatch } from "../../../../spark-engine/src/game/modules/ui/classes/messages/BatchElementsMessage";
 import type { DrawAheadPicture } from "@impower/spark-engine/src/game/modules/assets/classes/messages/DrawAheadMessage";
+import { drawsOnCanvas } from "../../../../spark-engine/src/game/modules/assets/utils/drawsOnCanvas";
 import { morphPlaysKey } from "../../../../spark-engine/src/game/modules/assets/utils/morphPlaysKey";
-import type { AskedDrawing, MorphLayer, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
+import type { AskedDrawing, MorphPlayback, PoseTexts } from "../morph/MorphPlayback";
 import { standsStill } from "../utils/remainingMs";
+
+export interface AheadDrawing {
+  readonly drawn: boolean;
+  readonly span?: HTMLElement;
+  whenDrawn(): Promise<void>;
+  dispose(): void;
+}
 
 export interface DrawAheadHost {
   overlay(): HTMLElement | undefined;
@@ -14,8 +22,8 @@ export interface DrawAheadHost {
   seconds(): number;
   box(picture: DrawAheadPicture): string;
   kinds(picture: DrawAheadPicture): string;
-  mount(picture: DrawAheadPicture): MorphLayer[];
-  unmount(layers: MorphLayer[]): void;
+  mount(picture: DrawAheadPicture): AheadDrawing[];
+  unmount(layers: AheadDrawing[]): void;
 }
 
 export interface DrawAheadReach {
@@ -50,6 +58,8 @@ const reachKey = (target: string, background: string) => `${target}\n${backgroun
 
 const drawnKey = (picture: DrawAheadPicture) => `${reachKey(picture.target, picture.content.background)}\n${morphPlaysKey(picture.content)}\n${picture.zoom}\n${picture.scale}`;
 
+const paintsAgain = ({ distance, content }: DrawAheadPicture) => distance <= 1 && !drawsOnCanvas(content);
+
 const heldBack = (animation: Animation): boolean => {
   let el: Element | null | undefined = (animation.effect as KeyframeEffect | null)?.target;
   while (el && !(el as Element & { __sdHeldReveal?: unknown }).__sdHeldReveal) el = el.parentElement;
@@ -70,7 +80,7 @@ export class DrawAhead {
   protected unfinished?: DrawAheadWork;
   protected changed = false;
   protected run = 0;
-  protected current?: { picture: DrawAheadPicture; layers: MorphLayer[]; work: DrawAheadWork };
+  protected current?: { picture: DrawAheadPicture; layers: AheadDrawing[]; work: DrawAheadWork };
   protected abort?: { run: number; stopped: Promise<void>; stop: () => void };
   protected unlisten?: () => void;
   protected holds = 0;
@@ -158,7 +168,7 @@ export class DrawAhead {
       morphs.keptPoseText = this.keptText;
       morphs.listedAfter = this.listedAfter;
     }
-    morphs?.beginForecast(claims, this.changed, [...this.listed.values()].map(({ distance }) => distance));
+    morphs?.beginForecast(claims, this.changed, [...this.listed.values()].filter(({ content }) => drawsOnCanvas(content)).map(({ distance }) => distance));
     this.changed = false;
   }
 
@@ -277,6 +287,10 @@ export class DrawAhead {
     await this.wait(0, run);
   }
 
+  protected keeps(picture: DrawAheadPicture, known: { drawings: Map<string, AskedDrawing>; finished: boolean }, morphs: MorphPlayback | undefined): boolean {
+    return !paintsAgain(picture) && known.finished && morphs?.retain(known.drawings, picture.distance) === true;
+  }
+
   protected async applied(run: number): Promise<boolean> {
     await this.painted(run);
     while (run === this.run && this.host.busy()) await this.wait(BUSY_RETRY_MS, run);
@@ -298,7 +312,7 @@ export class DrawAhead {
       const known = this.drawn.get(key);
       const stopped = this.unfinished?.key === key ? this.unfinished : undefined;
       if (stopped) this.unfinished = undefined;
-      if (known?.finished && known.box === box && known.kinds === kinds && morphs?.retain(known.drawings, picture.distance)) continue;
+      if (known?.box === box && known.kinds === kinds && this.keeps(picture, known, morphs)) continue;
       const work = stopped?.box === box ? stopped : { key, box, drawings: new Map(), texts: new Map() };
       const recording = new Map<string, AskedDrawing>();
       if (morphs) {

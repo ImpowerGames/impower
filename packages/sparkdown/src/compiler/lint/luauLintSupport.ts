@@ -51,6 +51,7 @@ export interface LuauLint {
   from: number;
   to: number;
   message: string;
+  namedScript?: string;
 }
 
 export interface GlobalShadowCandidate extends NameRange {

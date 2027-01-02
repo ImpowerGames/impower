@@ -184,7 +184,7 @@ A collaborator is handed the ones built before it. What it needs of a later one 
 | File | Owned state and responsibilities |
 | --- | --- |
 | `packages/spark-engine/src/game/modules/ui/channels/TextChannel.ts` | `overwritten`, `#presented`. Writes, clears, retimes and restores the texts of a target. |
-| `packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts` | `overwritten`, `emptied`, `_clearedPictures`, `_clearedStyleShows`, `_sent`. Shows, hides, animates, clears and restores the pictures of a target. |
+| `packages/spark-engine/src/game/modules/ui/channels/ImageChannel.ts` | `overwritten`, `emptied`, `_cleared`, `_sent`. Shows, hides, animates, clears and restores the pictures of a target. |
 | `packages/spark-engine/src/game/modules/ui/channels/SentPictures.ts` | `_undrawn`, `_sent`. What each target was sent and when each picture is due, so that a picture the player has not seen yet is taken back when the next line hides its place. |
 | `packages/spark-engine/src/game/modules/ui/channels/TargetPatchChannels.ts` | No state. Holds `StyleChannel` and `AttributesChannel`: the styles and attributes a script sets on a target. |
 | `packages/spark-engine/src/game/modules/ui/channels/PageChannel.ts` | `_column`, `_elements`, `_rendered`, `_options`, `_choose`, `_loaded`, `_resumed`, `_presented`. The page of a story shown as running text, with its choices. |

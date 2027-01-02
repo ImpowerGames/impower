@@ -35,6 +35,7 @@ import { placeAmendments } from "./placedAmendments";
 import { autoTerminateFlow, collectChunkRecords, processChunkRecord, type ChunkPassContext, type StoryContributions } from "./parseStoryWeave";
 import { scopeDefineInstances } from "./scopeDefineInstances";
 import { StatementMemoCoordinator } from "./StatementMemoCoordinator";
+import type { RedefinedBlockLookup } from "../types/definitionTypes";
 import { refusedAtTopLevel } from "../lower/weave/storyWeave";
 import { buildDeferredStoryDiagnostics, makeDiagnosticHandler, reportBuiltinGlobalCollisions, reportStoryError, reportUnreachableBranches, type StoryDiagnosticCallback } from "./storyDiagnostics";
 import { clearStoryBindings, type StoryChunkBuilder } from "./StoryChunkBuilder";
@@ -50,7 +51,7 @@ export interface StoryWorkspaceHost {
   ensurePreludeDocument(): void;
   resolveFile(rootUri: string, relativePath: string): string;
   projectScriptsOf(uri: string): string[];
-  syncLayoutElementNames(scripts: readonly string[]): void;
+  syncLayoutElementNames(scripts: readonly string[]): RedefinedBlockLookup;
   projectLuauFilesOf(uri: string, files?: readonly string[]): string[];
   flowEndsOf(uri: string): [headerLine: number, endLine: number][];
   topLevelStatementsOf(
@@ -272,7 +273,7 @@ export class StoryAssembler {
     const state: SparkdownCompilerState = {
       projectScripts: this._workspace.projectScriptsOf(uri),
     };
-    this._workspace.syncLayoutElementNames([uri, ...state.projectScripts!]);
+    const redefined = this._workspace.syncLayoutElementNames([uri, ...state.projectScripts!]);
     for (const member of state.projectScripts!) {
       program.scripts[member] =
         this._workspace.documents.get(member)?.version ?? -1;
@@ -301,7 +302,7 @@ export class StoryAssembler {
       memoBlocks: new Set(),
       memoCandidates: new Map(),
       nextFlowRuns: new Map(),
-      contributions: { context: [], definitionLayers: [], amendments: [], writtenValues: [] },
+      contributions: { context: [], definitionLayers: [], amendments: [], writtenValues: [], redefined },
       censusEntries: [],
       flowReuseDisabled,
       attempt,
@@ -475,6 +476,9 @@ export class StoryAssembler {
           collect: preludeVAs,
           renamed: ctx.renamedNames,
         });
+        for (const declaration of preludeVAs) {
+          if (declaration instanceof ParsedVariableAssignment) declaration.isPreludeDeclaration = true;
+        }
         this._scopedPrelude = { story: preludeStory, declarations: preludeVAs };
       }
     }
@@ -491,7 +495,6 @@ export class StoryAssembler {
     if (DefineScopeRecord.verify) {
       DefineScopeRecord.check(parsedStory, userVAs, preludeVAs);
     }
-    this.applyBuiltinOverrides(preludeVAs);
     profile("end", this._profilerId, "scopeDefineInstances", uri);
   }
 
@@ -688,8 +691,9 @@ export class StoryAssembler {
     ctx: AttemptContext;
     declarationOnly: boolean;
     chunkRecords: readonly ChunkRecord[];
+    isRedefinition: (rec: ChunkRecord) => boolean;
   }): ChunkPassContext {
-    const { uri, fileHandler, state, program, ctx, declarationOnly, chunkRecords } = params;
+    const { uri, fileHandler, state, program, ctx, declarationOnly, chunkRecords, isRedefinition } = params;
     const document = this._workspace.documents.get(uri);
     const fileName = debugFileName(uri);
     const tree = declarationOnly ? this._workspace.documents.tree(uri) : undefined;
@@ -724,6 +728,7 @@ export class StoryAssembler {
       chunkRecords,
       topLevel,
       refused: (rec) => refusedAtTopLevel(topLevel?.get(rec.from), rec.block.content),
+      isRedefinition,
       sceneResumes: this._workspace.sceneResumesOf(uri, ctx.passWork),
       reportedByFastTier: declarationOnly && !this._workspace.config.skipValidation,
       prevCompilationIds: this._prevCompilationIds,
@@ -778,6 +783,8 @@ export class StoryAssembler {
     const chunkRecords = collectChunkRecords(
       this._workspace.documents.annotations(uri),
     );
+    const { redefined } = ctx.contributions;
+    const isRedefinition = ({ from }: ChunkRecord) => redefined.has(uri, from);
     if (
       this._flowRuns.scanChunksForCensus({
         uri,
@@ -785,6 +792,7 @@ export class StoryAssembler {
         injectingPrelude: ctx.injectingPrelude,
         prevCompilationIds: this._prevCompilationIds,
         censusEntries: ctx.censusEntries,
+        isRedefinition,
       })
     ) {
       ctx.changeHazard = true;
@@ -797,6 +805,7 @@ export class StoryAssembler {
       ctx,
       declarationOnly,
       chunkRecords,
+      isRedefinition,
     });
     passCtx.topLevelIncludedFileObjs.push(...preludeIncluded);
     for (let chunkIdx = 0; chunkIdx < chunkRecords.length; chunkIdx++) {
@@ -866,14 +875,6 @@ export class StoryAssembler {
       this._workspace.documents,
       previewUndo,
     );
-  }
-
-  protected applyBuiltinOverrides(preludeVAs: ReadonlySet<ParsedObject>): void {
-    for (const obj of preludeVAs) {
-      if (obj instanceof ParsedVariableAssignment) {
-        obj.isPreludeDeclaration = true;
-      }
-    }
   }
 
   mergePreludeSparkle(program: SparkProgram): void {

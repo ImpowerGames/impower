@@ -433,12 +433,10 @@ export class BeatComposer {
     return begun;
   }
 
-  hold(standing: StandingScreen | undefined): void {
+  hold(standing: StandingScreen | undefined, closing?: IMessage): void {
     const c = this._compose;
     if (c) {
-      c.standing = standing;
-      c.sweep = true;
-      c.heldForBeat = true;
+      Object.assign(c, { standing, closing, sweep: true, heldForBeat: true });
       this.keepStanding(c);
     }
   }
@@ -734,6 +732,10 @@ export class BeatComposer {
   protected adoptHeld(held: Composition, number?: number): boolean {
     this.flush(false);
     held.heldForBeat = false;
+    if (held.closing) {
+      held.messages.push(held.closing);
+      held.created = new WeakSet();
+    }
     held.kind = "beat";
     this.takeBeat(held);
     held.number = number ?? held.beat?.number ?? this.startBeat();
